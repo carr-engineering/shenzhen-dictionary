@@ -1,5 +1,8 @@
 package com.szdict.app.feature.ocr
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.szdict.recognition.OcrChar
@@ -53,6 +56,77 @@ fun hitTestChar(lines: List<OcrLine>, x: Float, y: Float, slop: Float): CharRef?
         }
     }
     return nearest
+}
+
+/** One glyph per line at the tap. A line covering the point may supply a near miss. */
+internal fun tapCandidates(lines: List<OcrLine>, point: Offset, slop: Float): List<CharRef> {
+    data class Hit(val ref: CharRef, val exact: Boolean, val distance: Float)
+
+    val hits = lines.mapIndexedNotNull { lineIndex, line ->
+        val coversPoint = line.box.hasArea() && line.box.contains(point.x, point.y)
+        var nearest: Hit? = null
+        for ((charIndex, char) in line.chars.withIndex()) {
+            if (firstSelectableOffset(char.text) == null || !char.box.hasArea()) continue
+            val ref = CharRef(lineIndex, charIndex)
+            if (char.box.contains(point.x, point.y)) return@mapIndexedNotNull Hit(ref, true, 0f)
+            if (!coversPoint) continue
+            val center = char.box.center
+            val distance = (Offset(center.x, center.y) - point).getDistance()
+            if (distance < (nearest?.distance ?: slop)) nearest = Hit(ref, false, distance)
+        }
+        nearest
+    }
+    if (hits.size < 2) return listOfNotNull(hitTestChar(lines, point.x, point.y, slop))
+    return hits.sortedWith(compareBy<Hit>({ !it.exact }, { it.distance }, { it.ref.line })).map { it.ref }
+}
+
+/** Keep the original hit order until the pointer leaves the overlap or the selection changes. */
+internal class OcrTapCycle {
+    private data class Run(
+        val anchorInRoot: Offset,
+        val anchorInImage: Offset,
+        val viewport: ImageViewport,
+        val candidates: List<CharRef>,
+        val index: Int = 0,
+    )
+
+    private var run by mutableStateOf<Run?>(null)
+
+    fun isActive(selected: CharRef?): Boolean = run?.let { it.candidates[it.index] == selected } == true
+
+    fun repeats(
+        selected: CharRef?,
+        tap: Offset,
+        tapInRoot: Offset,
+        candidates: List<CharRef>,
+        viewport: ImageViewport,
+        zoom: Float,
+        translation: Offset,
+        radius: Float,
+    ): Boolean {
+        val previous = run ?: return false
+        if (!isActive(selected)) return false
+        val projected = viewport.toView(previous.anchorInImage, zoom, translation)
+        val sameCandidates = candidates.size == previous.candidates.size && candidates.containsAll(previous.candidates)
+        // Opening the sheet can shrink or re-fit the viewer. Accept the initial screen spot as well.
+        return (sameCandidates && (tap - projected).getDistance() <= radius) ||
+            (viewport !== previous.viewport && (tapInRoot - previous.anchorInRoot).getDistance() <= radius)
+    }
+
+    fun start(tapInRoot: Offset, point: Offset, viewport: ImageViewport, candidates: List<CharRef>): CharRef? {
+        run = if (candidates.size > 1) Run(tapInRoot, point, viewport, candidates) else null
+        return candidates.firstOrNull()
+    }
+
+    fun advance(selected: CharRef?): CharRef? {
+        val previous = run ?: return null
+        if (!isActive(selected)) return null
+        val index = (previous.index + 1) % previous.candidates.size
+        run = previous.copy(index = index)
+        return previous.candidates[index]
+    }
+
+    fun reset() { run = null }
 }
 
 /** Keep the line aligned with its original top edge and clear of the selected glyph's outline. */

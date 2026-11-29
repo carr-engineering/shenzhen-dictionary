@@ -220,6 +220,29 @@ class OcrStateHolderTest {
     // ---- selection, stepping and the correction layer ----
 
     @Test
+    fun cyclingOverlapsKeepsTheWordSheetOpenWithoutRequestingAPan() = runTest {
+        val f = OcrFixture(this)
+        f.result(100, line("你好"), line("我们"), line("深圳"))
+        f.holder.onCameraCaptured(byteArrayOf(1))
+        settle()
+        val first = CharRef(0, 0)
+        f.holder.tapChar(first)
+        f.holder.tapChar(first, keepOpen = true)
+        val initial = assertNotNull(f.session.wordSheet)
+        assertEquals(first, f.holder.selected)
+
+        for (ref in listOf(CharRef(1, 0), CharRef(2, 0), first)) {
+            f.holder.selectOverlapChar(ref)
+            assertEquals(ref, f.holder.selected)
+            val sheet = assertNotNull(f.session.wordSheet)
+            assertSame(initial.passage, sheet.passage)
+            assertNull(f.holder.focusRequest)
+        }
+        f.holder.tapChar(first)
+        assertNull(f.session.wordSheet)
+    }
+
+    @Test
     fun tappingAGlyphOpensTheSheetAndSteppingCrossesLines() = runTest {
         val f = OcrFixture(this)
         f.result(100, line("你好"), line("ABC", y = 20f), line("我们", y = 40f))

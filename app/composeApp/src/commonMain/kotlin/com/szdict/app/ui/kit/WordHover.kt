@@ -79,13 +79,21 @@ internal val LocalWordHover = staticCompositionLocalOf<WordHoverState?> { null }
 
 /** Observe mouse movement without intercepting clicks, scrolling, or other gestures. */
 @Composable
-internal fun Modifier.wordHover(key: Any?, hitTest: (Offset) -> WordLookup?): Modifier {
+internal fun Modifier.wordHover(
+    key: Any?,
+    onHoverEnd: () -> Unit = {},
+    hitTest: (Offset) -> WordLookup?,
+): Modifier {
     val state = LocalWordHover.current ?: return this
     val target = remember(key) { Any() }
     val lookupAt by rememberUpdatedState(hitTest)
+    val hoverEnded by rememberUpdatedState(onHoverEnd)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     DisposableEffect(state, target) {
-        onDispose { state.clear(target) }
+        onDispose {
+            state.clear(target)
+            hoverEnded()
+        }
     }
     return onGloballyPositioned { coordinates = it }.pointerInput(state, target) {
         awaitPointerEventScope {
@@ -93,14 +101,19 @@ internal fun Modifier.wordHover(key: Any?, hitTest: (Offset) -> WordLookup?): Mo
                 val event = awaitPointerEvent()
                 val mouse = event.changes.firstOrNull { it.type == PointerType.Mouse } ?: continue
                 when (event.type) {
-                    PointerEventType.Exit, PointerEventType.Scroll, PointerEventType.Press -> state.clear(target)
-                    PointerEventType.Enter, PointerEventType.Move -> {
+                    PointerEventType.Exit, PointerEventType.Scroll -> {
+                        state.clear(target)
+                        hoverEnded()
+                    }
+                    PointerEventType.Enter, PointerEventType.Move, PointerEventType.Release -> {
                         val coords = coordinates?.takeIf { it.isAttached }
                         val inside = Rect(Offset.Zero, Size(size.width.toFloat(), size.height.toFloat()))
                             .contains(mouse.position)
                         val word = if (coords != null && inside && !mouse.pressed) lookupAt(mouse.position) else null
-                        if (word == null || coords == null) state.clear(target)
-                        else state.show(target, word, coords.localToRoot(mouse.position))
+                        if (word == null || coords == null) {
+                            state.clear(target)
+                            hoverEnded()
+                        } else state.show(target, word, coords.localToRoot(mouse.position))
                     }
                 }
             }

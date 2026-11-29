@@ -469,6 +469,7 @@ internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
     "Clear writing" to "清除笔迹",
     "Close handwriting" to "关闭手写",
     "Could also be" to "也可能是",
+    "Next overlapping match" to "下一个重叠文字",
     "Could not open the dropped image." to "无法打开拖入的图片。",
     "Downloading text recognition… {0}%" to "正在下载文字识别模型… {0}%",
     "Text recognition needs a one-time download of {0}. Check your connection and try again." to "文字识别需要一次性下载 {0}。请检查网络连接后重试。",

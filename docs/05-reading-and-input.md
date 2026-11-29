@@ -873,24 +873,27 @@ Dropping or pasting an image during review replaces the capture (`CAM-130`).
 
 `CAM-062` `[MUST]` The image is displayed fit-centre on black, with the recognition overlay drawn in
 the same transform:
-- each line uses a translucent accent outline. The selected line has a stronger, padded outline
-  around the original line and the selected character's outline;
-- the selected character keeps its padded, rounded outline and clear interior. Its uncertainty
-  marker is hidden while selected. Stroke widths stay constant on screen while zooming.
+- each line uses a black outer stroke and a white inner stroke. Idle lines are composited at 50%
+  opacity. Hovered and selected lines are fully opaque, and the selected line has additional padding
+  around the original line and the selected character's outline.
+- the selected character has a rounded, fully opaque black-and-white outline with a clear interior.
+  Its uncertainty marker is hidden while selected. Stroke widths stay constant on screen while zooming.
 
 `CAM-063` `[MUST]` Pinch-to-zoom between 1x and 8x with pan. The pinch centroid stays stationary.
 Translation is clamped so the image always covers the viewport (no rubber-band gaps).
 
-`CAM-064` `[MUST]` Double-tap toggles between 1x and 2.5x, zooming toward the tapped point.
+`CAM-064` `[MUST]` Outside an overlapping selection, double-tap toggles between 1x and 2.5x,
+zooming toward the tapped point.
 
 `CAM-065` `[MUST]` A single tap maps the view point back through (pan, zoom, fit-scale, letterbox) to
 image pixels and hit-tests the recognised symbols:
-- a point inside a symbol's quad wins immediately (convex containment, winding taken from the quad so
-  rotated text works);
-- otherwise the nearest symbol centre within a slop radius of 24 dp (divided by zoom and fit-scale, so
-  the tolerance is constant in screen space) is selected;
-- whitespace-only symbols are never selectable; a symbol's selectable offset is its first
-  non-whitespace code point.
+- a line contributes the symbol containing the point (including rotated quads) or, if its line box
+  covers the point, its nearest symbol centre within 24 dp on screen. Without an overlap, direct
+  symbol hits win in reading order, followed by the nearest centre within 24 dp.
+- with multiple candidates, direct hits rank first, then nearer centres, with ties in OCR reading
+  order. Repeated taps within 8 dp of the original point cycle through the fixed list and wrap around.
+  The compact sheet offers a next-overlap action when it can cover the tapped point.
+- whitespace-only symbols are skipped. A symbol's selectable offset is its first non-whitespace code point.
 
 `CAM-066` `[MUST]` Selecting a character opens the word-candidate sheet for that (line, offset)
 (`TXT-040`). The selection highlight moves immediately, before the lookup resolves. The bottom

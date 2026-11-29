@@ -59,6 +59,60 @@ class OcrGeometryTest {
     }
 
     @Test
+    fun sharedBoundaryFindsOneCandidatePerLineAndKeepsDirectHitsFirst() {
+        val lines = listOf(
+            line("你好", y = 0f).copy(box = box(0f, 0f, 20f, 20f)),
+            line("我们", y = 10f),
+            line("深圳", y = 10f),
+            line("远处", y = 23f),
+        ).map { rotated(it, 90.0) }
+
+        assertEquals(listOf(CharRef(1, 1), CharRef(2, 1), CharRef(0, 1)), tapCandidates(lines, Offset(-13f, 15f), 24f))
+        assertEquals(listOf(CharRef(1, 1), CharRef(2, 1)), tapCandidates(lines, Offset(-13f, 15f), 0f))
+        assertEquals(listOf(CharRef(3, 1)), tapCandidates(lines, Offset(-22f, 15f), 24f))
+    }
+
+    @Test
+    fun repeatTapsVisitEveryCandidateThenWrapEvenIfTheHitRankingChanges() {
+        val viewport = ImageViewport(100, 100, 100f, 100f)
+        val anchor = Offset(30f, 30f)
+        for (count in 2..4) {
+            val hits = List(count) { CharRef(it, 0) }
+            val cycle = OcrTapCycle()
+            var selected = cycle.start(anchor, anchor, viewport, hits)
+            assertEquals(hits.first(), selected)
+            for (expected in hits.drop(1) + hits.first()) {
+                val nearby = anchor + Offset(3f, 0f)
+                assertTrue(cycle.repeats(selected, nearby, nearby, hits.reversed(), viewport, 1f, Offset.Zero, 8f))
+                selected = cycle.advance(selected)
+                assertEquals(expected, selected)
+            }
+            val outside = anchor + Offset(9f, 0f)
+            assertFalse(cycle.repeats(selected, outside, outside, hits, viewport, 1f, Offset.Zero, 8f))
+            assertFalse(cycle.repeats(selected, anchor, anchor, hits.dropLast(1), viewport, 1f, Offset.Zero, 8f))
+            assertFalse(cycle.repeats(hits.last(), anchor, anchor, hits, viewport, 1f, Offset.Zero, 8f))
+            cycle.reset()
+            assertNull(cycle.advance(selected))
+        }
+    }
+
+    @Test
+    fun compactSheetRefitKeepsTheOriginalAndReprojectedTapSpotsReachable() {
+        val viewport = ImageViewport(100, 100, 100f, 100f)
+        val resized = ImageViewport(100, 100, 100f, 60f)
+        val anchor = Offset(20f, 40f)
+        val hits = List(3) { CharRef(it, 0) }
+        val cycle = OcrTapCycle()
+        val selected = cycle.start(anchor, anchor, viewport, hits)
+        val projected = resized.toView(anchor, 1f, Offset.Zero)
+
+        assertTrue(cycle.repeats(selected, Offset(5f, 40f), anchor, emptyList(), resized, 1f, Offset.Zero, 8f))
+        assertTrue(cycle.repeats(selected, projected, projected, hits, resized, 1f, Offset.Zero, 8f))
+        val away = Offset(5f, 5f)
+        assertFalse(cycle.repeats(selected, away, away, hits, resized, 1f, Offset.Zero, 8f))
+    }
+
+    @Test
     fun rotatedQuadsUseTheirOwnWinding() {
         for (degrees in listOf(30.0, 90.0, 180.0, 250.0)) {
             val lines = listOf(rotated(line("你好学"), degrees))

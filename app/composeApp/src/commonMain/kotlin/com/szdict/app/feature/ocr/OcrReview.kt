@@ -13,8 +13,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,14 +74,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -152,6 +159,7 @@ internal fun ReviewPhase(
                         holder = holder,
                         capture = capture,
                         wheelEnabled = detailBesideImage || session.routes.isEmpty(),
+                        showOverlapControl = !detailBesideImage,
                         modifier = Modifier.fillMaxSize(),
                     )
                     RecognitionProgress(
@@ -354,6 +362,7 @@ private fun SaveButton(holder: OcrStateHolder) {
 }
 
 private val TapSlop = 24.dp
+private val RepeatTapRadius = 8.dp
 
 /**
  * The capture, fit-centre on black, with the recognition overlay in the same transform (CAM-062),
@@ -361,16 +370,37 @@ private val TapSlop = 24.dp
  * The overlay lives inside the zoomed layer, so it only deals with the fit transform.
  */
 @Composable
-private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEnabled: Boolean, modifier: Modifier = Modifier) {
+private fun OcrImageViewer(
+    holder: OcrStateHolder,
+    capture: OcrCapture,
+    wheelEnabled: Boolean,
+    showOverlapControl: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val density = LocalDensity.current
     val image = capture.image
     var container by remember { mutableStateOf(IntSize.Zero) }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val viewport = remember(image, container) { ImageViewport(image.width, image.height, container.width.toFloat(), container.height.toFloat()) }
     val lines = holder.lines
     val ocrLines = remember(lines) { lines.map { it.original } }
     val selected = holder.selected
+    val cycle = remember(capture, ocrLines) { OcrTapCycle() }
+    var hovered by remember(capture, ocrLines) { mutableStateOf<CharRef?>(null) }
+    val idleOutlinePaint = remember { Paint().apply { alpha = 0.5f } }
+    DisposableEffect(cycle) { onDispose { cycle.reset() } }
+
+    val overlapControl: (@Composable () -> Unit)? = if (showOverlapControl) {
+        {
+            if (cycle.isActive(holder.selected)) {
+                TextButton(onClick = {
+                    cycle.advance(holder.selected)?.let(holder::selectOverlapChar)
+                }) { Text(appStrings().text("Next overlapping match")) }
+            }
+        }
+    } else null
 
     // Stepping pans so the newly selected glyph is centred, 220 ms (CAM-067).
     val focus = holder.focusRequest
@@ -379,6 +409,8 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
         if (!viewport.valid) return@LaunchedEffect
         val quad = ocrLines.getOrNull(ref.line)?.chars?.getOrNull(ref.char)?.box ?: return@LaunchedEffect
         if (!holder.takeFocus(focus)) return@LaunchedEffect
+        cycle.reset()
+        hovered = null
         val start = holder.translation
         val target = viewport.centreOn(Offset(quad.center.x, quad.center.y), holder.zoom)
         animate(0f, 1f, animationSpec = tween(220)) { progress, _ -> holder.translation = start + (target - start) * progress }
@@ -388,6 +420,7 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
         modifier
             .background(Color.Black)
             .clipToBounds()
+            .onGloballyPositioned { coordinates = it }
             .onSizeChanged { nextSize ->
                 if (nextSize != container) {
                     val next = ImageViewport(image.width, image.height, nextSize.width.toFloat(), nextSize.height.toFloat())
@@ -400,40 +433,89 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
             .wheelGestures(
                 enabled = wheelEnabled && viewport.valid,
                 onZoom = { position, factor ->
+                    cycle.reset()
                     val (zoom, translation) = viewport.transform(holder.zoom, holder.translation, position, Offset.Zero, factor)
                     holder.zoom = zoom
                     holder.translation = translation
                 },
-                onPan = { pan -> holder.translation = viewport.clamp(holder.translation + pan, holder.zoom) },
+                onPan = { pan ->
+                    cycle.reset()
+                    holder.translation = viewport.clamp(holder.translation + pan, holder.zoom)
+                },
             )
-            .pointerInput(viewport) {
+            .pointerInput(viewport, cycle) {
                 detectTransformGestures { centroid, pan, gestureZoom, _ ->
                     if (!viewport.valid) return@detectTransformGestures
+                    cycle.reset()
+                    hovered = null
                     val (zoom, translation) = viewport.transform(holder.zoom, holder.translation, centroid, pan, gestureZoom)
                     holder.zoom = zoom
                     holder.translation = translation
                 }
             }
-            .wordHover(capture) { position ->
-                if (!viewport.valid || !wheelEnabled) return@wordHover null
-                val point = viewport.toImage(position, holder.zoom, holder.translation)
-                hitTestChar(ocrLines, point.x, point.y, 0f)?.let(holder::hoverChar)
+            .wordHover(capture, onHoverEnd = { hovered = null }) { position ->
+                val ref = if (viewport.valid && wheelEnabled) {
+                    val point = viewport.toImage(position, holder.zoom, holder.translation)
+                    val current = holder.selected
+                    val box = current?.let { ocrLines.getOrNull(it.line)?.chars?.getOrNull(it.char)?.box }
+                    if (box != null && box.hasArea() && box.contains(point.x, point.y)) current
+                    else hitTestChar(ocrLines, point.x, point.y, 0f)
+                } else null
+                hovered = ref
+                ref?.let(holder::hoverChar)
             }
-            .pointerInput(viewport, ocrLines) {
-                detectTapGestures(
-                    onDoubleTap = { tap ->
-                        if (!viewport.valid) return@detectTapGestures
-                        val (zoom, translation) = viewport.doubleTap(holder.zoom, tap)
-                        holder.zoom = zoom
-                        holder.translation = translation
-                    },
-                    onTap = { tap ->
-                        if (!viewport.valid) return@detectTapGestures
-                        val point = viewport.toImage(tap, holder.zoom, holder.translation)
-                        val slop = viewport.slop(with(density) { TapSlop.toPx() }, holder.zoom)
-                        hitTestChar(ocrLines, point.x, point.y, slop)?.let(holder::tapChar)
-                    },
-                )
+            .pointerInput(viewport, cycle, overlapControl != null) {
+                if (!viewport.valid) return@pointerInput
+                val tapSlop = with(density) { TapSlop.toPx() }
+                val repeatRadius = with(density) { RepeatTapRadius.toPx() }
+
+                fun handleOverlap(tap: Offset, point: Offset, candidates: List<CharRef>): Boolean {
+                    val tapInRoot = coordinates?.takeIf { it.isAttached }?.localToRoot(tap) ?: tap
+                    val current = holder.selected
+                    if (cycle.repeats(current, tap, tapInRoot, candidates, viewport, holder.zoom, holder.translation, repeatRadius)) {
+                        cycle.advance(current)?.let(holder::selectOverlapChar)
+                        return true
+                    }
+                    cycle.reset()
+                    if (candidates.size < 2) return false
+                    cycle.start(tapInRoot, point, viewport, candidates)?.let { ref ->
+                        holder.tapChar(ref, keepOpen = true, overlapExtra = overlapControl)
+                    }
+                    return true
+                }
+
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    val first = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    first.consume()
+                    val firstPoint = viewport.toImage(first.position, holder.zoom, holder.translation)
+                    val firstHits = tapCandidates(ocrLines, firstPoint, viewport.slop(tapSlop, holder.zoom))
+                    // Overlaps handle each completed tap independently, including rapid repeat taps.
+                    if (handleOverlap(first.position, firstPoint, firstHits)) return@awaitEachGesture
+
+                    val secondDown = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+                        var down = awaitFirstDown()
+                        while (down.uptimeMillis - first.uptimeMillis < viewConfiguration.doubleTapMinTimeMillis) {
+                            down = awaitFirstDown()
+                        }
+                        down
+                    }
+                    val second = if (secondDown != null) {
+                        secondDown.consume()
+                        waitForUpOrCancellation()?.also { it.consume() }
+                    } else null
+                    if (second == null) {
+                        firstHits.firstOrNull()?.let { holder.tapChar(it) }
+                    } else {
+                        val secondPoint = viewport.toImage(second.position, holder.zoom, holder.translation)
+                        val secondHits = tapCandidates(ocrLines, secondPoint, viewport.slop(tapSlop, holder.zoom))
+                        if (!handleOverlap(second.position, secondPoint, secondHits)) {
+                            val (zoom, translation) = viewport.doubleTap(holder.zoom, second.position)
+                            holder.zoom = zoom
+                            holder.translation = translation
+                        }
+                    }
+                }
             },
     ) {
         val zoom = holder.zoom
@@ -456,8 +538,9 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
                 val s0 = fit.fitScale
                 val b = fit.letterbox
                 fun map(x: Float, y: Float) = Offset(b.x + x * s0, b.y + y * s0)
-                // Hairline whatever the zoom. Both borders leave the photographed ink unfilled.
+                // Keep stroke weights constant on screen and leave the photographed ink unfilled.
                 val hairline = 1.5.dp.toPx() / zoom
+                val outlineUnit = 1.dp.toPx() / zoom
                 val dots = PathEffect.dashPathEffect(floatArrayOf(hairline * 0.1f, hairline * 3.2f))
                 val glyphBounds = selected?.let { ref ->
                     val quad = lines.getOrNull(ref.line)?.original?.chars?.getOrNull(ref.char)?.box ?: return@let null
@@ -465,22 +548,30 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
                     val bounds = Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
                     bounds.inflate(maxOf(5.dp.toPx() / zoom, minOf(bounds.width, bounds.height) * 0.06f))
                 }
-                lines.forEachIndexed { lineIndex, line ->
-                    val points = line.original.box.points.map { map(it.x, it.y) }
-                    val selectedLine = lineIndex == selected?.line
-                    val outline = if (selectedLine && glyphBounds != null) {
-                        paddedLineOutline(points, glyphBounds, 4.dp.toPx() / zoom)
+                fun drawLineOutline(lineIndex: Int, active: Boolean) {
+                    val points = lines[lineIndex].original.box.points.map { map(it.x, it.y) }
+                    val outline = if (lineIndex == selected?.line && glyphBounds != null) {
+                        paddedLineOutline(points, glyphBounds, 5 * outlineUnit)
                     } else points
                     val path = Path().apply {
                         moveTo(outline[0].x, outline[0].y)
                         for (i in 1 until outline.size) lineTo(outline[i].x, outline[i].y)
                         close()
                     }
-                    drawPath(
-                        path,
-                        palette.accent.copy(alpha = if (selectedLine) 0.9f else 0.72f),
-                        style = Stroke(if (selectedLine) hairline * 1.2f else hairline),
-                    )
+                    drawPath(path, Color.Black, style = Stroke((if (active) 4f else 3f) * outlineUnit))
+                    drawPath(path, Color.White, style = Stroke((if (active) 2f else 1.25f) * outlineUnit))
+                }
+                if (lines.indices.any { it != selected?.line && it != hovered?.line }) {
+                    // Fade the finished boundaries together so overlapping strokes stay at 50% opacity.
+                    drawContext.canvas.withSaveLayer(Rect(Offset.Zero, size), idleOutlinePaint) {
+                        for (lineIndex in lines.indices) {
+                            if (lineIndex != selected?.line && lineIndex != hovered?.line) drawLineOutline(lineIndex, false)
+                        }
+                    }
+                }
+                hovered?.line?.takeIf { it in lines.indices && it != selected?.line }?.let { drawLineOutline(it, true) }
+                selected?.line?.takeIf { it in lines.indices }?.let { drawLineOutline(it, true) }
+                lines.forEachIndexed { lineIndex, line ->
                     line.original.chars.forEachIndexed glyph@{ charIndex, char ->
                         if (lineIndex == selected?.line && charIndex == selected.char) return@glyph
                         val corrected = line.isCorrected(charIndex)
@@ -503,11 +594,18 @@ private fun OcrImageViewer(holder: OcrStateHolder, capture: OcrCapture, wheelEna
                 }
                 glyphBounds?.let { glyph ->
                     drawRoundRect(
-                        color = palette.accent.copy(alpha = 0.72f),
+                        color = Color.Black,
                         topLeft = glyph.topLeft,
                         size = glyph.size,
                         cornerRadius = CornerRadius(4.dp.toPx() / zoom),
-                        style = Stroke(hairline),
+                        style = Stroke(5 * outlineUnit),
+                    )
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = glyph.topLeft,
+                        size = glyph.size,
+                        cornerRadius = CornerRadius(4 * outlineUnit),
+                        style = Stroke(2.5f * outlineUnit),
                     )
                 }
             }

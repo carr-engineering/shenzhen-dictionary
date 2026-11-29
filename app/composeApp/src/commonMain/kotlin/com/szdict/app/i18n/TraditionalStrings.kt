@@ -439,6 +439,7 @@ internal val TraditionalChineseStrings: Map<String, String> = mapOf(
     "Clear writing" to "清除筆跡",
     "Close handwriting" to "關閉手寫",
     "Could also be" to "也可能是",
+    "Next overlapping match" to "下一個重疊文字",
     "Downloading text recognition… {0}%" to "正在下載文字辨識模型… {0}%",
     "Text recognition needs a one-time download of {0}. Check your connection and try again." to "文字辨識需要一次性下載 {0}。請檢查網路連線後重試。",
     "Text recognition needs a one-time download. Check your connection and try again." to "文字辨識需要一次性下載模型。請檢查網路連線後重試。",

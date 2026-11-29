@@ -527,10 +527,20 @@ class OcrStateHolder(
     }
 
     /** A tap on a glyph of the image (always the original lines, CAM-135). */
-    fun tapChar(ref: CharRef) {
+    fun tapChar(ref: CharRef, keepOpen: Boolean = false, overlapExtra: (@Composable () -> Unit)? = null) {
         val current = review ?: return
         val offset = imageWordOffset(ref, current) ?: return
-        open(current, offset)
+        open(current, offset, keepOpen, overlapExtra)
+    }
+
+    /** Move between overlapping image hits without stepping or panning the viewer. */
+    internal fun selectOverlapChar(ref: CharRef) {
+        val current = review ?: return
+        if (busy && current.passage.mode != session.mode) return
+        val sheet = session.wordSheet ?: return
+        if (sheet.owner !== this || sheet.passage !== current.passage) return
+        val offset = imageWordOffset(ref, current) ?: return
+        session.openWordSheet(sheet.copy(offset = offset))
     }
 
     internal fun hoverChar(ref: CharRef): WordLookup? {
@@ -554,19 +564,28 @@ class OcrStateHolder(
     /** The alternatives of the selected character, shown by the word sheet under its header. */
     private val alternativesRow: @Composable () -> Unit = { AlternativesRow(this) }
 
-    private fun open(target: ReviewText, offset: Int) {
+    private fun open(
+        target: ReviewText,
+        offset: Int,
+        keepOpen: Boolean = false,
+        overlapExtra: (@Composable () -> Unit)? = null,
+    ) {
         // CAM-057: taps are ignored until the analysis matches the current dataset.
         if (busy && target.passage.mode != session.mode) return
-        session.toggleWordSheet(
-            WordSheetRequest(
-                owner = this,
-                passage = target.passage,
-                offset = offset,
-                mode = target.passage.mode,
-                onSelectionChanged = { moved -> onStepped(target, moved) },
-                headerExtra = alternativesRow,
-            ),
+        val request = WordSheetRequest(
+            owner = this,
+            passage = target.passage,
+            offset = offset,
+            mode = target.passage.mode,
+            onSelectionChanged = { moved -> onStepped(target, moved) },
+            headerExtra = if (overlapExtra == null) alternativesRow else {
+                {
+                    overlapExtra()
+                    alternativesRow()
+                }
+            },
         )
+        if (keepOpen) session.openWordSheet(request) else session.toggleWordSheet(request)
     }
 
     private fun onStepped(target: ReviewText, offset: Int) {
