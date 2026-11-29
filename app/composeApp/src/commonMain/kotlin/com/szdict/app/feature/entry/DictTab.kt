@@ -3,18 +3,12 @@ package com.szdict.app.feature.entry
 import com.szdict.app.ui.kit.WordLookup
 import com.szdict.app.ui.kit.passageOffsetAt
 import com.szdict.app.ui.kit.wordHover
-import com.szdict.app.ui.kit.WithTooltip
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,15 +23,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -69,6 +56,7 @@ import com.szdict.app.ui.kit.SectionLabel
 import com.szdict.app.ui.kit.TonedReadingText
 import com.szdict.app.ui.kit.codePointLength
 import com.szdict.app.ui.kit.passageAnnotatedString
+import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.BlockKind
@@ -351,52 +339,14 @@ internal fun translateSourceTag(mode: DictMode, script: Script): String = when {
 /** Play/stop (TTS), translate hand-off, copy: 40 dp outlined accent buttons (MED-020). */
 @Composable
 internal fun SentenceActionsRow(text: String, key: Any, actions: EntryActions, modifier: Modifier = Modifier) {
-    val strings = appStrings()
     val session = actions.session
     val playing by session.playing.collectAsState()
-    val enabled = text.isNotBlank()
-    val speaking = playing == key
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ActionButton(strings.text(if (speaking) "Stop sentence playback" else "Play sentence"), enabled, onClick = { session.speak(key, text.trim(), actions.route.mode) }) {
-            AnimatedContent(
-                targetState = speaking,
-                transitionSpec = {
-                    (fadeIn(tween(120)) + scaleIn(tween(120), initialScale = 0.86f)) togetherWith (fadeOut(tween(90)) + scaleOut(tween(90), targetScale = 0.86f))
-                },
-                label = "sentence-playback-icon",
-            ) { isSpeaking ->
-                Icon(
-                    if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = if (isSpeaking) strings.text("Stop sentence playback") else strings.text("Play sentence"),
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-        }
-        ActionButton(strings.text("Translate sentence"), enabled, onClick = { session.env.translator.translate(text.trim(), translateSourceTag(actions.route.mode, actions.script)) }) {
-            SmallIcon(Icons.Rounded.Translate, strings.text("Translate sentence"))
-        }
-        ActionButton(strings.text("Copy sentence"), enabled, onClick = { session.env.clipboard.writeText(text.trim()) }) {
-            SmallIcon(Icons.Rounded.ContentCopy, strings.text("Copy sentence"))
-        }
-    }
-}
-
-@Composable
-private fun SmallIcon(icon: ImageVector, description: String) {
-    Icon(icon, contentDescription = description, modifier = Modifier.size(21.dp))
-}
-
-@Composable
-private fun ActionButton(label: String, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val palette = LocalDictionaryPalette.current
-    WithTooltip(label) {
-        OutlinedIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(40.dp),
-            colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = palette.accent, disabledContentColor = palette.accent.copy(alpha = 0.35f)),
-            border = BorderStroke(1.dp, palette.border),
-            content = content,
-        )
-    }
+    SentenceActionButtons(
+        enabled = text.isNotBlank(),
+        playing = playing == key,
+        onPlay = { session.speak(key, text.trim(), actions.route.mode) },
+        onTranslate = { session.env.translator.translate(text.trim(), translateSourceTag(actions.route.mode, actions.script)) },
+        onCopy = { session.env.clipboard.writeText(text.trim()) },
+        modifier = modifier,
+    )
 }

@@ -40,7 +40,7 @@ class ReadingStateHolderTest {
         override val hasText: Flow<Boolean> = state
         override fun refresh() { state.value = !text.isNullOrBlank() }
         override fun readText(): String? = text?.takeIf { it.isNotBlank() }
-        override fun writeText(text: String) { written = text }
+        override suspend fun writeText(text: String): Boolean { written = text; return true }
     }
 
     private class FakeTranslator : Translator {

@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
@@ -45,10 +44,8 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedIconToggleButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -87,6 +83,8 @@ import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.ChipBarVerticalPadding
 import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.TranslucentChipBar
+import com.szdict.app.ui.kit.CopyActionButton
+import com.szdict.app.ui.kit.OutlinedActionButton
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.Route
@@ -225,8 +223,10 @@ private fun VoiceControls(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         PronunciationToggle(session)
-        HeaderAction(Icons.Rounded.ContentCopy, strings.text("Copy"), enabled = !holder.isEmpty, onClick = holder::copy)
-        HeaderAction(Icons.Rounded.Clear, strings.text("Clear"), enabled = !holder.isEmpty, onClick = holder::clear)
+        CopyActionButton(strings.text("Copy"), enabled = !holder.isEmpty, onCopy = holder::copy)
+        OutlinedActionButton(strings.text("Clear"), enabled = !holder.isEmpty, onClick = holder::clear) {
+            Icon(Icons.Rounded.Clear, contentDescription = null, modifier = Modifier.size(21.dp))
+        }
         ScriptConversionButton(
             selection = holder.selection,
             enabled = !holder.isEmpty,
@@ -477,24 +477,6 @@ private fun PanelButton(text: String, onClick: () -> Unit) {
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
     ) { Text(text) }
-}
-
-/** A 40 dp outlined accent icon button, as the sentence actions of Reading (MED-020). */
-@Composable
-private fun HeaderAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val palette = LocalDictionaryPalette.current
-    WithTooltip(label) {
-        OutlinedIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(40.dp),
-            colors = IconButtonDefaults.outlinedIconButtonColors(
-                contentColor = palette.accent,
-                disabledContentColor = palette.accent.copy(alpha = 0.35f),
-            ),
-            border = BorderStroke(1.dp, palette.border),
-        ) { Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(21.dp)) }
-    }
 }
 
 /** `238 MB`, `1.2 GB` — decimal units, as stores report download sizes. */

@@ -112,6 +112,7 @@ internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
     "Close word options" to "关闭词语选项",
     "Translate sentence" to "翻译句子",
     "Copy sentence" to "复制句子",
+    "Copied" to "已复制",
     "Stop sentence playback" to "停止朗读",
     "Play sentence" to "朗读句子",
     "Play pronunciation" to "播放发音",

@@ -57,7 +57,7 @@ class VoiceStateHolderTest {
         override val hasText: Flow<Boolean> = MutableStateFlow(false)
         override fun refresh() {}
         override fun readText(): String? = null
-        override fun writeText(text: String) { written = text }
+        override suspend fun writeText(text: String): Boolean { written = text; return true }
     }
 
     private object MemorySettings : SettingsStorage {

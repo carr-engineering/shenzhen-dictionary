@@ -30,11 +30,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,7 +51,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -163,12 +158,12 @@ internal fun SearchControl(
                     }
                 },
                 trailing = {
-                    if (field.text.isNotEmpty() || canPaste) {
+                    val clear = field.text.isNotEmpty()
+                    if (clear || canPaste) {
                         Box(Modifier.padding(end = 2.dp)) {
-                            if (field.text.isNotEmpty()) {
-                                ControlIcon(Icons.Rounded.Close, strings.text("Clear search"), palette.muted, onClear)
-                            } else {
-                                ControlIcon(Icons.Rounded.ContentPaste, strings.text("Paste clipboard into search"), palette.accent, onPaste)
+                            val label = strings.text(if (clear) "Clear search" else "Paste clipboard into search")
+                            ControlIcon(label, if (clear) onClear else onPaste) {
+                                SearchTrailingIcon(clear, label)
                             }
                         }
                     }
@@ -200,13 +195,6 @@ internal fun SearchControl(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ControlIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    ControlIcon(label, onClick) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 

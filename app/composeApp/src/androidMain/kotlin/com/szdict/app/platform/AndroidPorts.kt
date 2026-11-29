@@ -168,9 +168,8 @@ class AndroidClipboard(context: Context) : Clipboard {
         clip.getItemAt(0).coerceToText(null)?.toString()?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
-    override fun writeText(text: String) {
-        runCatching { manager.setPrimaryClip(ClipData.newPlainText("szdict", text)) }
-    }
+    override suspend fun writeText(text: String): Boolean =
+        runCatching { manager.setPrimaryClip(ClipData.newPlainText("szdict", text)) }.isSuccess
 }
 
 class AndroidTranslator(private val context: Context) : Translator {

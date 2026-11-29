@@ -76,7 +76,7 @@ class SearchStateHolderTest {
                     override val hasText: Flow<Boolean> = flowOf(false)
                     override fun refresh() {}
                     override fun readText(): String? = null
-                    override fun writeText(text: String) {}
+                    override suspend fun writeText(text: String) = true
                 },
                 translator = object : Translator { override fun translate(text: String, sourceLanguageTag: String) {} },
                 links = object : LinkOpener { override fun open(url: String) {} },

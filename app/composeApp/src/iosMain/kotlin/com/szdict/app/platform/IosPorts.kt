@@ -207,9 +207,10 @@ class IosClipboard : Clipboard {
 
     override fun readText(): String? = runCatching { UIPasteboard.generalPasteboard.string?.takeIf { it.isNotBlank() } }.getOrNull()
 
-    override fun writeText(text: String) {
-        runCatching { UIPasteboard.generalPasteboard.string = text }
+    override suspend fun writeText(text: String): Boolean {
+        val written = runCatching { UIPasteboard.generalPasteboard.string = text }.isSuccess
         refresh()
+        return written
     }
 }
 

@@ -556,9 +556,9 @@ class VoiceStateHolder(
     /** The transcript as displayed, one line per utterance, including the live one (VOICE-050). */
     fun transcriptText(): String = lines().joinToString("\n") { it.display }
 
-    fun copy() {
+    suspend fun copy(): Boolean {
         val text = transcriptText()
-        if (text.isNotBlank()) session.env.clipboard.writeText(text)
+        return text.isNotBlank() && session.env.clipboard.writeText(text)
     }
 
     /** The split button's main action: convert, or show the original. */

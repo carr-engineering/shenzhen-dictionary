@@ -1,12 +1,5 @@
 package com.szdict.app.feature.search
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,15 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -57,8 +43,8 @@ import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.passageTextStyle
 import com.szdict.app.ui.kit.TonedHanziText
 import com.szdict.app.ui.kit.TonedReadingText
-import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.hiddenFromAccessibility
+import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.Combination
@@ -74,7 +60,7 @@ internal fun PassageCard(
     onTap: (Int) -> Unit,
     onSpeak: () -> Unit,
     onTranslate: () -> Unit,
-    onCopy: () -> Unit,
+    onCopy: suspend () -> Boolean,
     modifier: Modifier = Modifier,
     /** At the trailing end of the action row: the pronunciation toggle of the passage. */
     trailing: @Composable () -> Unit = {},
@@ -97,65 +83,11 @@ internal fun PassageCard(
             PassageText(passage, selectedOffset, onTap, Modifier.fillMaxWidth(), style = passageTextStyle())
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SentenceActions(passage.text.isNotBlank(), speaking, onSpeak, onTranslate, onCopy)
+                SentenceActionButtons(passage.text.isNotBlank(), speaking, onSpeak, onTranslate, onCopy)
                 Spacer(Modifier.weight(1f))
                 trailing()
             }
         }
-    }
-}
-
-/** Sentence action row (MED-020, MED-021): play/stop, translate, copy — 40 dp outlined accent buttons. */
-@Composable
-internal fun SentenceActions(
-    enabled: Boolean,
-    speaking: Boolean,
-    onSpeak: () -> Unit,
-    onTranslate: () -> Unit,
-    onCopy: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val strings = appStrings()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ActionButton(strings.text(if (speaking) "Stop sentence playback" else "Play sentence"), enabled, onSpeak) {
-            AnimatedContent(
-                targetState = speaking,
-                transitionSpec = {
-                    (fadeIn(tween(120)) + scaleIn(tween(120), initialScale = 0.86f)) togetherWith
-                        (fadeOut(tween(90)) + scaleOut(tween(90), targetScale = 0.86f))
-                },
-                label = "sentence-playback-icon",
-            ) { playing ->
-                Icon(
-                    if (playing) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = strings.text(if (playing) "Stop sentence playback" else "Play sentence"),
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-        }
-        ActionButton(strings.text("Translate sentence"), enabled, onTranslate) { ActionIcon(Icons.Rounded.Translate, strings.text("Translate sentence")) }
-        ActionButton(strings.text("Copy sentence"), enabled, onCopy) { ActionIcon(Icons.Rounded.ContentCopy, strings.text("Copy sentence")) }
-    }
-}
-
-@Composable
-private fun ActionIcon(icon: ImageVector, label: String) = Icon(icon, contentDescription = label, modifier = Modifier.size(21.dp))
-
-@Composable
-private fun ActionButton(label: String, enabled: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val palette = LocalDictionaryPalette.current
-    WithTooltip(label) {
-        OutlinedIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(40.dp),
-            colors = IconButtonDefaults.outlinedIconButtonColors(
-                contentColor = palette.accent,
-                disabledContentColor = palette.accent.copy(alpha = 0.35f),
-            ),
-            border = BorderStroke(1.dp, palette.border),
-            content = content,
-        )
     }
 }
 

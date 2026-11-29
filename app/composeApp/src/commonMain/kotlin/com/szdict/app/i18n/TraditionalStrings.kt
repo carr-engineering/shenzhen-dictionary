@@ -85,6 +85,7 @@ internal val TraditionalChineseStrings: Map<String, String> = mapOf(
     "Close word options" to "關閉詞語選項",
     "Translate sentence" to "翻譯句子",
     "Copy sentence" to "複製句子",
+    "Copied" to "已複製",
     "Stop sentence playback" to "停止朗讀",
     "Play sentence" to "朗讀句子",
     "Play pronunciation" to "播放發音",

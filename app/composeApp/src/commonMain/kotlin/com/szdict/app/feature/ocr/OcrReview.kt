@@ -40,22 +40,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,6 +105,7 @@ import com.szdict.app.ui.kit.passageTextStyle
 import com.szdict.app.ui.kit.wordHover
 import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.SegmentedPillRow
+import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
 /** Review of a capture (CAM-060…CAM-070): header and the Image / Text views. */
@@ -616,32 +612,13 @@ private fun Card(content: @Composable () -> Unit) {
 /** Play/stop, translate, copy on the displayed text (MED-020). */
 @Composable
 private fun SentenceActions(holder: OcrStateHolder, line: Int?, playing: Boolean) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    val enabled = holder.displayedText(line).isNotBlank()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = palette.accent, disabledContentColor = palette.accent.copy(alpha = 0.35f))
-        val border = BorderStroke(1.dp, palette.border)
-        WithTooltip(strings.text(if (playing) "Stop sentence playback" else "Play sentence")) {
-            OutlinedIconButton(onClick = { holder.togglePlayback(line) }, enabled = enabled, modifier = Modifier.size(40.dp), colors = colors, border = border) {
-                Icon(
-                    if (playing) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = strings.text(if (playing) "Stop sentence playback" else "Play sentence"),
-                    modifier = Modifier.size(21.dp),
-                )
-            }
-        }
-        WithTooltip(strings.text("Translate sentence")) {
-            OutlinedIconButton(onClick = { holder.translate(line) }, enabled = enabled, modifier = Modifier.size(40.dp), colors = colors, border = border) {
-                Icon(Icons.Rounded.Translate, contentDescription = strings.text("Translate sentence"), modifier = Modifier.size(21.dp))
-            }
-        }
-        WithTooltip(strings.text("Copy sentence")) {
-            OutlinedIconButton(onClick = { holder.copy(line) }, enabled = enabled, modifier = Modifier.size(40.dp), colors = colors, border = border) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = strings.text("Copy sentence"), modifier = Modifier.size(21.dp))
-            }
-        }
-    }
+    SentenceActionButtons(
+        enabled = holder.displayedText(line).isNotBlank(),
+        playing = playing,
+        onPlay = { holder.togglePlayback(line) },
+        onTranslate = { holder.translate(line) },
+        onCopy = { holder.copy(line) },
+    )
 }
 
 /**

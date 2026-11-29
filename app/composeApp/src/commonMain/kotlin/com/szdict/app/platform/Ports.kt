@@ -30,7 +30,8 @@ interface Clipboard {
     val hasText: Flow<Boolean>
     fun refresh()
     fun readText(): String?
-    fun writeText(text: String)
+    /** Returns true once the platform accepts the write. Start from the click on Web. */
+    suspend fun writeText(text: String): Boolean
 
     /**
      * Reads the text for a paste and hands it to [onResult]: at once where the clipboard can be
@@ -42,6 +43,8 @@ interface Clipboard {
 
 /** Translate hand-off (MED-030…). */
 interface Translator {
+    /** Opening an external tab on Web requires the original click (MED-033). */
+    val requiresImmediateHandoff: Boolean get() = false
     fun translate(text: String, sourceLanguageTag: String)
 }
 

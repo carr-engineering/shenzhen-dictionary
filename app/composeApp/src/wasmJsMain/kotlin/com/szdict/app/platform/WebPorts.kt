@@ -60,8 +60,8 @@ private fun jsReadClipboard(): Promise<JsString?> = js(
     "(navigator.clipboard && navigator.clipboard.readText) ? navigator.clipboard.readText().catch(function () { return null; }) : Promise.resolve(null)"
 )
 
-private fun jsWriteClipboard(text: String): Unit = js(
-    "{ if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function () {}); }"
+private fun jsWriteClipboard(text: String): Promise<JsBoolean> = js(
+    "(navigator.clipboard && navigator.clipboard.writeText) ? navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; }) : Promise.resolve(false)"
 )
 
 /**
@@ -81,7 +81,7 @@ class WebClipboard(private val scope: CoroutineScope) : Clipboard {
         }
     }
 
-    override fun writeText(text: String) = jsWriteClipboard(text)
+    override suspend fun writeText(text: String): Boolean = jsWriteClipboard(text).await().toBoolean()
 }
 
 private fun jsOpen(url: String): Unit = js("{ window.open(url, '_blank', 'noopener,noreferrer'); }")
@@ -96,6 +96,8 @@ private fun jsEncode(text: String): String = js("encodeURIComponent(text)")
 
 /** Google Translate in a new tab (MED-030). */
 class WebTranslator : Translator {
+    override val requiresImmediateHandoff = true
+
     override fun translate(text: String, sourceLanguageTag: String) {
         val capped = text.take(1500)
         jsOpen("https://translate.google.com/?sl=${jsEncode(sourceLanguageTag)}&tl=en&text=${jsEncode(capped)}&op=translate")

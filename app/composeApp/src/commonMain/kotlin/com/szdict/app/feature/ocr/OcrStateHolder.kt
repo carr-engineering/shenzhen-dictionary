@@ -679,9 +679,9 @@ class OcrStateHolder(
         session.env.translator.translate(capped.text, translateSourceTag())
     }
 
-    fun copy(line: Int?) {
+    suspend fun copy(line: Int?): Boolean {
         val text = displayedText(line).trim()
-        if (text.isNotEmpty()) session.env.clipboard.writeText(text)
+        return text.isNotEmpty() && session.env.clipboard.writeText(text)
     }
 
     private fun translateSourceTag(): String {

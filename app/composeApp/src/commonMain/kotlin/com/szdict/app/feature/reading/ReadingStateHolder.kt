@@ -146,9 +146,9 @@ class ReadingStateHolder(
         session.env.translator.translate(capped.text, translateSourceTag())
     }
 
-    fun copy() {
+    suspend fun copy(): Boolean {
         val text = conversion.displayedText.trim()
-        if (text.isNotEmpty()) session.env.clipboard.writeText(text)
+        return text.isNotEmpty() && session.env.clipboard.writeText(text)
     }
 
     /** MED-030 with GLB-009: the displayed text's script stands in for script mode. */

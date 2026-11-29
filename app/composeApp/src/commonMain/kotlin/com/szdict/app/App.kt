@@ -2,6 +2,8 @@ package com.szdict.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,6 +79,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -96,9 +99,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.szdict.app.feature.entry.EntryDetailScreen
 import com.szdict.app.feature.handwriting.HandwritingSheet
 import com.szdict.app.feature.hsk.HskScreen
@@ -113,6 +118,7 @@ import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.LocalStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.DisplayPrefs
+import com.szdict.app.ui.kit.IconMotionEase
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSession
 import com.szdict.app.ui.kit.LocalSheetInset
@@ -521,19 +527,54 @@ private fun AppBottomBar(destinations: List<Destination>, selected: Destination,
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
         NavigationBar(containerColor = palette.panel, tonalElevation = 0.dp) {
             destinations.forEach { destination ->
-                NavigationBarItem(
-                    selected = destination == selected,
-                    onClick = { onSelect(destination) },
-                    icon = { Icon(icon(destination, destination == selected), null) },
-                    label = { Text(strings.text(label(destination))) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = palette.accent, selectedTextColor = palette.accent,
-                        unselectedIconColor = palette.muted, unselectedTextColor = palette.muted,
-                        indicatorColor = palette.accentSoft,
-                    ),
-                )
+                key(destination) {
+                    NavigationBarItem(
+                        selected = destination == selected,
+                        onClick = { onSelect(destination) },
+                        icon = { AnimatedDestinationIcon(destination, destination == selected) },
+                        label = { Text(strings.text(label(destination))) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedTextColor = palette.accent, unselectedTextColor = palette.muted,
+                            indicatorColor = palette.accentSoft,
+                        ),
+                    )
+                }
             }
         }
+    }
+}
+
+/** Lift the arriving glyph and dip the departing one, without moving the label or the target. */
+@Composable
+private fun AnimatedDestinationIcon(destination: Destination, selected: Boolean) {
+    val palette = LocalDictionaryPalette.current
+    val motion = remember { Animatable(1f) }
+    var previousSelection by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected) {
+        if (selected != previousSelection) {
+            previousSelection = selected
+            motion.snapTo(0f)
+            motion.animateTo(1f, tween(if (selected) 300 else 225, easing = IconMotionEase))
+        }
+    }
+    val fill = animateFloatAsState(
+        if (selected) 1f else 0f, tween(115, easing = IconMotionEase), label = "destination-fill",
+    )
+    Box(Modifier.graphicsLayer {
+        val pivot = if (selected) .54f else .56f
+        val peak = motion.value
+        val from = if (selected) 1.5f else 0f
+        val atPeak = if (selected) -2.4f else 1.7f
+        val fromScale = if (selected) .93f else 1f
+        val peakScale = if (selected) 1.09f else .91f
+        translationY = (if (peak < pivot) lerp(from, atPeak, peak / pivot)
+            else lerp(atPeak, 0f, (peak - pivot) / (1f - pivot))).dp.toPx()
+        scaleX = if (peak < pivot) lerp(fromScale, peakScale, peak / pivot)
+            else lerp(peakScale, 1f, (peak - pivot) / (1f - pivot))
+        scaleY = scaleX
+    }) {
+        Icon(icon(destination, selected = false), null, Modifier.graphicsLayer { alpha = 1f - fill.value }, tint = palette.muted)
+        Icon(icon(destination, selected = true), null, Modifier.graphicsLayer { alpha = fill.value }, tint = palette.accent)
     }
 }
 
@@ -546,11 +587,11 @@ private fun AppRail(destinations: List<Destination>, selected: Destination, onSe
             NavigationRailItem(
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
-                icon = { Icon(icon(destination, destination == selected), null) },
+                icon = { AnimatedDestinationIcon(destination, destination == selected) },
                 label = { Text(strings.text(label(destination))) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = palette.accent, selectedTextColor = palette.accent,
-                    unselectedIconColor = palette.muted, unselectedTextColor = palette.muted,
+                    selectedTextColor = palette.accent,
+                    unselectedTextColor = palette.muted,
                     indicatorColor = palette.accentSoft,
                 ),
             )
@@ -580,15 +621,15 @@ private fun AppExpandedRail(destinations: List<Destination>, selected: Destinati
         destinations.forEach { destination ->
             NavigationDrawerItem(
                 label = { Text(strings.text(label(destination)), maxLines = 1) },
-                icon = { Icon(icon(destination, destination == selected), null) },
+                icon = { AnimatedDestinationIcon(destination, destination == selected) },
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
                 modifier = Modifier.padding(vertical = 2.dp).height(48.dp),
                 colors = NavigationDrawerItemDefaults.colors(
                     selectedContainerColor = palette.accentSoft,
                     unselectedContainerColor = Color.Transparent,
-                    selectedIconColor = palette.accent, selectedTextColor = palette.accent,
-                    unselectedIconColor = palette.muted, unselectedTextColor = palette.muted,
+                    selectedTextColor = palette.accent,
+                    unselectedTextColor = palette.muted,
                 ),
             )
         }
