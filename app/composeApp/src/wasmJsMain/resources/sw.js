@@ -12,7 +12,11 @@
 // the decomposition pack in OPFS they are the "once first used" members of the offline set.
 //
 // Update: a new build installs beside the running one and waits; the start page activates it on
-// the next load, before the app starts (index.html), and its activation deletes the old shell.
+// the next load, before the app starts (index.html). The previous build's shell is kept through
+// that hand-over: a page that began on it (its start page and code came from the old worker, and
+// the app can start before the reload that follows activation) still asks for that build's
+// content-hashed WebAssembly, which the server no longer has. It is deleted once a page starts on
+// this build.
 //
 // The distribution task replaces the next line with this build's version and shell file list.
 // Left as it is (the development server), the worker caches nothing and only passes requests on.
@@ -47,14 +51,25 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    for (const name of await caches.keys()) {
-      if (name.startsWith(SHELL_PREFIX) && name !== SHELL_CACHE) await caches.delete(name);
-    }
-    // The first install starts keeping lazily fetched files for the page that registered it.
-    await self.clients.claim();
-  })());
+  // The first install starts keeping lazily fetched files for the page that registered it. Older
+  // shells stay until a page starts on this build (deleteOlderShells).
+  event.waitUntil(self.clients.claim());
 });
+
+const olderShells = async () => (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX) && name !== SHELL_CACHE);
+
+async function deleteOlderShells() {
+  for (const name of await olderShells()) await caches.delete(name);
+}
+
+/** A file of an earlier build, for a page that started on it: from that build's shell, else the network. */
+async function fromOlderShell(request) {
+  for (const name of await olderShells()) {
+    const hit = await (await caches.open(name)).match(request, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+  return fetch(request);
+}
 
 self.addEventListener('message', (event) => {
   if (event.data === 'activate') self.skipWaiting();
@@ -128,12 +143,20 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     // Every route of the route table is the app (GLB-110, GLB-112); a navigation to a file is that file.
     const file = /\.[a-z0-9]+$/i.test(path);
-    if (!file) event.respondWith(fromShell(request, new URL('index.html', scope).href));
-    else if (BUILD.shell.includes(path)) event.respondWith(fromShell(request));
+    if (!file) {
+      event.respondWith(fromShell(request, new URL('index.html', scope).href));
+      // A page starts on this build: no page needs an earlier build's shell any more.
+      event.waitUntil(deleteOlderShells().catch(() => {}));
+    } else if (BUILD.shell.includes(path)) event.respondWith(fromShell(request));
     return;
   }
   if (BUILD.shell.includes(path)) {
     event.respondWith(fromShell(request));
+    return;
+  }
+  // Content-hashed code (the app's and Skia's WebAssembly) of an earlier build.
+  if (/^[0-9a-f]{16,}\.wasm$/.test(path)) {
+    event.respondWith(fromOlderShell(request));
     return;
   }
   // Datasets and packs live in OPFS, models with the recognition worker, and their manifests are always asked fresh.
