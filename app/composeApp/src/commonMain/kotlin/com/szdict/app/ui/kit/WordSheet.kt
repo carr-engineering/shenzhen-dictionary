@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -74,10 +75,12 @@ fun WordSheet(
     session: AppSession,
     request: WordSheetRequest,
     maxHeight: Dp,
-    asDialog: Boolean,
     onVisibleHeight: (Dp) -> Unit,
     modifier: Modifier = Modifier,
+    floatingTitle: Modifier? = null,
+    initialChoices: SpanCandidates? = null,
 ) {
+    val asDialog = floatingTitle != null
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val density = LocalDensity.current
@@ -93,19 +96,28 @@ fun WordSheet(
         LaunchedEffect(height.value) { onVisibleHeight(with(density) { height.value.toDp() }) }
     }
 
-    var shown by remember { mutableStateOf<SpanCandidates?>(null) }
+    var shown by remember { mutableStateOf(initialChoices) }
     var loading by remember { mutableStateOf(false) }
     var showBar by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val script = session.settings.value.script(request.mode)
+    val lookup = WordLookup(request.passage, request.offset) to script
+    var resolvedLookup by remember { mutableStateOf(lookup.takeIf { initialChoices != null }) }
     LaunchedEffect(request.passage, request.offset, request.mode, script, request.fixedCards) {
-        if (request.fixedCards != null) { loading = false; return@LaunchedEffect }
+        if (request.fixedCards != null) {
+            loading = false
+            showBar = false
+            error = null
+            return@LaunchedEffect
+        }
+        if (resolvedLookup == lookup) return@LaunchedEffect
         loading = true
         error = null
         val barJob = launch { delay(150); showBar = true }  // GLB-033
         try {
             val result = session.dictionary(request.mode).spansAt(request.passage, request.offset, script)
             shown = result
+            resolvedLookup = lookup
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -159,7 +171,7 @@ fun WordSheet(
             }
         }
     }
-    val heightModifier = if (asDialog) Modifier.heightIn(max = minOf(560.dp, maxHeight - 16.dp))
+    val heightModifier = if (asDialog) Modifier.heightIn(max = maxHeight)
     else Modifier.height(with(density) { height.value.toDp() })
     val dragModifier = if (asDialog) Modifier else Modifier.draggable(
         state = dragState,
@@ -183,10 +195,17 @@ fun WordSheet(
                 if (!asDialog) {
                     Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(palette.border, RoundedCornerShape(2.dp)))
                 }
-                val current = shown
-                val title = request.fixedTitle ?: current?.let { wordChoicesTitle(strings, it) }.orEmpty()
+                val current = shown.takeIf { resolvedLookup == lookup }
+                val title = request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = palette.fg, modifier = Modifier.weight(1f))
+                    Row(
+                        Modifier.weight(1f).then(floatingTitle ?: Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (asDialog) Icon(Icons.Rounded.DragIndicator, contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = palette.fg)
+                    }
                     if (request.fixedCards == null) {
                         val prev = current?.previousCovered ?: request.passage.previousCovered(request.offset)
                         val next = current?.nextCovered ?: request.passage.nextCovered(request.offset)
@@ -224,7 +243,11 @@ fun WordSheet(
                 items(cards.orEmpty()) { card ->
                     EntryCardView(
                         card = card,
-                        onClick = { if (!loading) session.openEntry(card.id, request.mode, nested = request.nested) },
+                        onClick = {
+                            if (request.fixedCards != null || (!loading && resolvedLookup == lookup)) {
+                                session.openEntry(card.id, request.mode, nested = request.nested)
+                            }
+                        },
                         compact = true,
                         maxDefinitionLines = Int.MAX_VALUE,
                         audio = CardAudio(playing == card.id) { session.play(card.id, card.audio, request.mode) },

@@ -337,9 +337,11 @@ pronunciation, and example sentences enters native text selection and must **not
 link/tap behaviour of the pressed span. A normal tap on a link still follows it.
 
 `GLB-057` `[MUST]` **Word disambiguation.** A character selection opens non-modal word choices in
-a resizable bottom sheet or a floating dialog, depending on window size. Mouse hover previews the
-ranked candidates. A second tap on the same character closes the pinned choices. Opening word
-choices hides the handwriting sheet and dismissing them restores it (`HW-001`). See `TXT-040`…`TXT-047`.
+a resizable bottom sheet for touch or a draggable floating window for mouse clicks. Mouse hover
+previews the ranked candidates alongside the pinned choices. A second tap on the same character
+closes the bottom sheet, with repeat taps at OCR overlaps advancing through the matches (`CAM-065`).
+Opening word choices hides the handwriting sheet and dismissing them restores it (`HW-001`).
+See `TXT-040`…`TXT-047`.
 
 `GLB-058` `[MUST]` **Character stepping.** Where a selection sits inside a known text (search
 passage, reading passage, voice transcript, example sentence, OCR line), the sheet header offers

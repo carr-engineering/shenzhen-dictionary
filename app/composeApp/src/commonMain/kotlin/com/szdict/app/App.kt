@@ -33,6 +33,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.heading
@@ -92,8 +93,13 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -118,6 +124,7 @@ import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.LocalStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.DisplayPrefs
+import com.szdict.app.ui.kit.FloatingWordWindow
 import com.szdict.app.ui.kit.IconMotionEase
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSession
@@ -152,22 +159,31 @@ fun App(session: AppSession) {
         ) {
             val palette = LocalDictionaryPalette.current
             val lastPress = remember { arrayOfNulls<Offset>(1) }
-            val watchPress = Modifier.pointerInput(Unit) {
+            val watchPress = Modifier.pointerInput(session) {
                 awaitPointerEventScope {
                     while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type == PointerEventType.Press) lastPress[0] = event.changes.firstOrNull()?.position
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type != PointerEventType.Press) continue
+                        val press = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                        lastPress[0] = press.position
+                        session.wordLookupWithMouse = press.type == PointerType.Mouse
                     }
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg).then(watchPress)) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg).then(watchPress).onPreviewKeyEvent { event ->
+                if (session.wordSheetFloating && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    session.closeWordSheet()
+                    true
+                } else false
+            }) {
                 val windowWidth = maxWidth
                 val windowHeight = maxHeight
                 val navigation = navigationStyle(windowWidth)
                 val compact = navigation == NavigationStyle.BOTTOM_BAR
-                val wordSheetOpen = session.wordSheet != null
+                val floatingRequest = session.wordSheet?.takeIf { session.wordSheetFloating }
+                val bottomSheet = session.wordSheet?.takeUnless { session.wordSheetFloating }
+                val wordSheetOpen = bottomSheet != null
                 val topRoute = session.routes.lastOrNull()
-                val wordDialogAvailable = navigation == NavigationStyle.EXPANDED_RAIL && windowHeight >= 460.dp
                 val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, wordSheetOpen, topRoute is DetailRoute.Entry)
                 val sidePaneDestinations = remember(windowWidth, windowHeight) {
                     Destination.entries.filterTo(mutableSetOf()) {
@@ -196,9 +212,9 @@ fun App(session: AppSession) {
                     }
                 }
 
+                LaunchedEffect(session.destination, topRoute?.key) { hover.clear() }
                 // The word sheet takes the bottom of the screen: an open keyboard or handwriting sheet
                 // would cover it, so the field gives them up when a word is tapped.
-                LaunchedEffect(session.destination, topRoute?.key, wordSheetOpen) { hover.clear() }
                 LaunchedEffect(wordSheetOpen) {
                     if (wordSheetOpen) {
                         focusManager.clearFocus(force = true)
@@ -234,7 +250,7 @@ fun App(session: AppSession) {
                                 knownRoutes.addAll(liveRoutes)
                             }
                             val current = DestinationLayoutState(
-                                session.routes.toList(), session.wordSheet, handwritingHeight, session.dataGeneration,
+                                session.routes.toList(), bottomSheet, handwritingHeight, session.dataGeneration,
                             )
                             AnimatedContent(
                                 targetState = session.destination,
@@ -250,7 +266,7 @@ fun App(session: AppSession) {
                                 SideEffect { if (active) last[0] = current }
                                 DestinationContent(
                                     session, destination, layout, active, windowWidth, windowHeight,
-                                    wordDialogAvailable, lastPress, destinationStates, routeStates,
+                                    destinationStates, routeStates,
                                 )
                             }
                             // "Switch to keyboard" in the handwriting sheet: the platform input session restarts
@@ -284,7 +300,18 @@ fun App(session: AppSession) {
                         }
                     }
                 }
-                WordHoverOverlay(session, hover, Modifier.matchParentSize())
+                val handoff = if (floatingRequest != null) {
+                    remember(session) { hover.handoff(floatingRequest, settings.script(floatingRequest.mode)) }
+                } else null
+                val pinnedBounds = if (floatingRequest != null) {
+                    var bounds by remember { mutableStateOf<Rect?>(null) }
+                    FloatingWordWindow(
+                        session, floatingRequest, handoff, lastPress[0],
+                        onBounds = { bounds = it }, modifier = Modifier.matchParentSize(),
+                    )
+                    bounds
+                } else null
+                WordHoverOverlay(session, hover, handoff, pinnedBounds, Modifier.matchParentSize())
                 if (session.volumeNoticeVisible) {
                     Snackbar(
                         modifier = Modifier.align(Alignment.TopCenter)
@@ -315,8 +342,6 @@ private fun BoxWithConstraintsScope.DestinationContent(
     active: Boolean,
     windowWidth: Dp,
     windowHeight: Dp,
-    wordDialogAvailable: Boolean,
-    lastPress: Array<Offset?>,
     destinationStates: SaveableStateHolder,
     routeStates: SaveableStateHolder,
 ) {
@@ -325,7 +350,6 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val contentWidth = maxWidth
     val panes = paneLayout(contentWidth)
     val isOcr = destination == Destination.OCR
-    val wordDialog = !isOcr && wordDialogAvailable
     val wordSheetOpen = layout.wordSheet != null
     val topRoute = layout.routes.lastOrNull()
     val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, wordSheetOpen, topRoute is DetailRoute.Entry)
@@ -333,7 +357,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val wordsOnRight = twoPane && !fullScreenRoute
     var wordSheetHeight by remember { mutableStateOf(0.dp) }
     if (!wordSheetOpen) wordSheetHeight = 0.dp
-    val wordInset = if (wordDialog) 0.dp else wordSheetHeight
+    val wordInset = wordSheetHeight
     val destinationInset = maxOf(layout.handwritingHeight, if (wordsOnRight) 0.dp else wordInset)
     val detailInset = maxOf(layout.handwritingHeight, wordInset)
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
@@ -367,7 +391,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
                 if (twoPane) {
                     Box(Modifier.width(PaneDivider).fillMaxHeight().background(palette.border))
                     Box(Modifier.width(panes.detail).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        if (!wordSheetOpen || wordDialog) {
+                        if (!wordSheetOpen) {
                             Text(
                                 strings.text("Select an entry to see its detail"),
                                 color = palette.muted,
@@ -393,19 +417,6 @@ private fun BoxWithConstraintsScope.DestinationContent(
         StatusBarScrim(Modifier.align(Alignment.TopCenter))
         layout.wordSheet?.let { request ->
             val sheetModifier = when {
-                wordDialog -> {
-                    val density = LocalDensity.current
-                    val middle = with(density) { (windowWidth - contentWidth / 2).toPx() }
-                    // Pin across from the clicked glyph so it stays reachable for a second click.
-                    val placeOnLeft = remember(middle) { (lastPress[0]?.x ?: 0f) >= middle }
-                    val inset = if (wordsOnRight) panes.start + 16.dp else 16.dp
-                    val side = if (placeOnLeft) Alignment.TopStart else Alignment.TopEnd
-                    Modifier.align(side).padding(
-                        top = topInset + 8.dp,
-                        start = if (placeOnLeft) inset else 0.dp,
-                        end = if (placeOnLeft) 0.dp else inset,
-                    ).widthIn(max = 460.dp)
-                }
                 wordsOnRight -> Modifier.align(Alignment.BottomStart)
                     .absoluteOffset(x = panes.detailStart).width(panes.detail)
                 else -> Modifier.align(Alignment.BottomCenter)
@@ -414,7 +425,6 @@ private fun BoxWithConstraintsScope.DestinationContent(
                 session = session,
                 request = request,
                 maxHeight = sheetMaxHeight,
-                asDialog = wordDialog,
                 onVisibleHeight = { wordSheetHeight = it },
                 modifier = sheetModifier,
             )

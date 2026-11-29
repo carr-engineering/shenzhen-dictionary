@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -32,6 +33,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -39,12 +42,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
+import com.szdict.app.WordSheetRequest
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.EntryCard
+import com.szdict.core.api.Script
 import com.szdict.core.api.SpanCandidates
 import com.szdict.core.api.SpanKind
 import kotlinx.coroutines.CancellationException
@@ -53,14 +60,26 @@ import kotlin.math.roundToInt
 
 internal data class WordLookup(val passage: AnalysedPassage, val offset: Int)
 
+internal data class WordHoverPresentation(
+    val visit: Int,
+    val lookup: WordLookup,
+    val script: Script,
+    val choices: SpanCandidates,
+    val bounds: Rect,
+)
+
 internal class WordHoverState {
     var lookup by mutableStateOf<WordLookup?>(null)
         private set
     var pointer by mutableStateOf(Offset.Zero)
         private set
+    var visit by mutableIntStateOf(0)
+        private set
+    private var presentation: WordHoverPresentation? = null
     private var owner: Any? = null
 
     fun show(target: Any, word: WordLookup, position: Offset) {
+        if (owner !== target || lookup != word) visit++
         owner = target
         lookup = word
         pointer = position
@@ -73,6 +92,14 @@ internal class WordHoverState {
     }
 
     fun clear() { owner?.let(::clear) }
+
+    fun record(value: WordHoverPresentation) { presentation = value }
+
+    fun handoff(request: WordSheetRequest, script: Script): WordHoverPresentation? = presentation?.takeIf {
+        request.fixedCards == null && it.visit == visit && lookup == it.lookup &&
+            it.lookup.passage === request.passage && it.lookup.offset == request.offset && it.script == script &&
+            it.bounds.width > 0f && it.bounds.height > 0f
+    }
 }
 
 internal val LocalWordHover = staticCompositionLocalOf<WordHoverState?> { null }
@@ -129,9 +156,16 @@ internal fun wordChoicesTitle(strings: AppStrings, choices: SpanCandidates): Str
 
 /** A pointer-transparent preview rendered in the same Compose window as the source glyph. */
 @Composable
-internal fun WordHoverOverlay(session: AppSession, hover: WordHoverState, modifier: Modifier = Modifier) {
-    if (session.wordSheet != null) return
+internal fun WordHoverOverlay(
+    session: AppSession,
+    hover: WordHoverState,
+    handoff: WordHoverPresentation?,
+    pinnedBounds: Rect?,
+    modifier: Modifier = Modifier,
+) {
     val lookup = hover.lookup ?: return
+    val visit = hover.visit
+    if (handoff?.visit == visit && handoff.lookup == lookup) return
     val mode = lookup.passage.mode
     val script = session.settings.value.script(mode)
     var choices by remember(lookup, script) { mutableStateOf<SpanCandidates?>(null) }
@@ -146,7 +180,6 @@ internal fun WordHoverOverlay(session: AppSession, hover: WordHoverState, modifi
         }
     }
     val shown = choices ?: return
-    val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier) {
@@ -155,9 +188,9 @@ internal fun WordHoverOverlay(session: AppSession, hover: WordHoverState, modifi
         val margin = with(density) { 8.dp.roundToPx() }
         val gap = with(density) { 16.dp.roundToPx() }
         var panel by remember { mutableStateOf(IntSize.Zero) }
-        val visibleRows = ((maxHeight - 100.dp) / 48.dp).toInt().coerceAtLeast(1)
-        Column(
-            Modifier.absoluteOffset {
+        WordHoverContent(
+            shown = shown,
+            modifier = Modifier.absoluteOffset {
                 val cursor = hover.pointer
                 val x = cursor.x.roundToInt()
                 val y = cursor.y.roundToInt()
@@ -165,48 +198,127 @@ internal fun WordHoverOverlay(session: AppSession, hover: WordHoverState, modifi
                 val below = y + gap
                 val left = if (right + panel.width <= window.maxWidth - margin) right else x - gap - panel.width
                 val top = if (below + panel.height <= window.maxHeight - margin) below else y - gap - panel.height
-                IntOffset(
-                    left.coerceIn(margin, (window.maxWidth - margin - panel.width).coerceAtLeast(margin)),
-                    top.coerceIn(margin, (window.maxHeight - margin - panel.height).coerceAtLeast(margin)),
+                val maxX = (window.maxWidth - margin - panel.width).coerceAtLeast(margin)
+                val maxY = (window.maxHeight - margin - panel.height).coerceAtLeast(margin)
+                fun clamp(px: Int, py: Int) = IntOffset(px.coerceIn(margin, maxX), py.coerceIn(margin, maxY))
+                val preferred = clamp(left, top)
+                fun bounds(at: IntOffset) = Rect(
+                    at.x.toFloat(), at.y.toFloat(), (at.x + panel.width).toFloat(), (at.y + panel.height).toFloat(),
                 )
+                if (pinnedBounds == null || !bounds(preferred).overlaps(pinnedBounds)) preferred
+                else listOf(
+                    clamp(pinnedBounds.left.roundToInt() - panel.width - margin, preferred.y),
+                    clamp(pinnedBounds.right.roundToInt() + margin, preferred.y),
+                    clamp(preferred.x, pinnedBounds.top.roundToInt() - panel.height - margin),
+                    clamp(preferred.x, pinnedBounds.bottom.roundToInt() + margin),
+                ).firstOrNull { at ->
+                    val candidate = bounds(at)
+                    !candidate.overlaps(pinnedBounds) && !candidate.contains(cursor)
+                } ?: preferred
             }
-                .width(minOf(310.dp, (maxWidth - 16.dp).coerceAtLeast(0.dp)))
-                .heightIn(max = (maxHeight - 16.dp).coerceAtLeast(0.dp))
+                .width(minOf(400.dp, (maxWidth - 16.dp).coerceAtLeast(0.dp)))
+                .heightIn(max = minOf(510.dp, (maxHeight - 16.dp).coerceAtLeast(0.dp)))
                 .onSizeChanged { panel = it }
+                .onGloballyPositioned { hover.record(WordHoverPresentation(visit, lookup, script, shown, it.boundsInRoot())) }
                 .shadow(6.dp, shape)
                 .clip(shape)
                 .background(palette.panel)
                 .border(1.dp, palette.border, shape)
                 .clearAndSetSemantics { }
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        )
+    }
+}
+
+/** Fit complete entries into the preview, using the remaining lines for a long entry. */
+@Composable
+private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    val definitionLine = MaterialTheme.typography.bodyMedium.lineHeight
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val gap = 6.dp.roundToPx()
+        val header = subcompose("header") {
             Text(wordChoicesTitle(strings, shown), style = MaterialTheme.typography.titleSmall, color = palette.fg)
-            val candidates = shown.candidates
-            for (candidate in candidates.take(visibleRows)) {
-                val card = candidate.card
-                val reading = card.mandarinRow?.reading ?: card.reading
-                val definitions = card.mandarinRow?.definitions ?: card.definitions
-                Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(card.headword, style = MaterialTheme.typography.titleMedium, color = palette.fg, maxLines = 1)
-                        if (!reading.isEmpty) {
-                            Text(reading.display, style = MaterialTheme.typography.bodyMedium, color = palette.muted,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    definitions.firstOrNull()?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = palette.muted,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+        }.single().measure(loose)
+        val candidates = shown.candidates
+        val footer = subcompose("footer") {
+            Text(
+                when {
+                    candidates.isEmpty() -> strings.text("No dictionary entry")
+                    candidates.size == 1 -> strings.text("Click to see all definitions")
+                    else -> strings.text("Click to see all {0} results", candidates.size)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.muted,
+            )
+        }.single().measure(loose)
+        val rows = mutableListOf(header)
+        var height = header.height
+        var overflow = false
+        for ((index, candidate) in candidates.withIndex()) {
+            val remaining = constraints.maxHeight - height - gap
+            if (remaining < 24.dp.roundToPx()) {
+                overflow = true
+                break
+            }
+            val full = subcompose(index) { HoverEntry(candidate.card, Int.MAX_VALUE) }.single().measure(loose)
+            val budget = remaining - if (index < candidates.lastIndex) footer.height + gap else 0
+            if (full.height <= budget) {
+                rows += full
+                height += full.height + gap
+                continue
+            }
+            overflow = true
+            val partialBudget = remaining - footer.height - gap
+            val lines = (partialBudget - 26.dp.roundToPx()) / definitionLine.roundToPx().coerceAtLeast(1)
+            if (lines >= 2) {
+                val partial = subcompose("partial") { HoverEntry(candidate.card, lines) }.single().measure(loose)
+                if (partial.height <= partialBudget) {
+                    rows += partial
+                    height += partial.height + gap
                 }
             }
-            if (candidates.isEmpty()) {
-                Text(strings.text("No dictionary entry"), style = MaterialTheme.typography.bodySmall, color = palette.muted)
-            } else if (candidates.size > visibleRows) {
-                Text(strings.text("Click to see all {0} results", candidates.size),
-                    style = MaterialTheme.typography.labelMedium, color = palette.muted)
+            break
+        }
+        if ((overflow || candidates.isEmpty()) && height + gap + footer.height <= constraints.maxHeight) {
+            rows += footer
+            height += gap + footer.height
+        }
+        layout(constraints.maxWidth, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            for (row in rows) {
+                row.placeRelative(0, y)
+                y += row.height + gap
             }
+        }
+    }
+}
+
+@Composable
+private fun HoverEntry(card: EntryCard, maxDefinitionLines: Int) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val reading = card.mandarinRow?.reading ?: card.reading
+    val definitions = card.mandarinRow?.definitions ?: card.definitions
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(card.headword, style = MaterialTheme.typography.titleMedium, color = palette.fg, maxLines = 1)
+            if (!reading.isEmpty) {
+                Text(reading.display, style = MaterialTheme.typography.bodyMedium, color = palette.muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        NumberedDefinitions(definitions, maxDefinitionLines)
+        if (definitions.isEmpty() && card.notes.isNotEmpty()) {
+            Text(
+                card.notes.joinToString(" • ") { "${it.label.text(strings.lang)} ${it.text}".trim() },
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.muted,
+                maxLines = maxDefinitionLines,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

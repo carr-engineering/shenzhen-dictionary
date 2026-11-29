@@ -594,7 +594,7 @@ class VoiceStateHolder(
     /** A character of [utteranceId] was tapped. */
     fun onTap(utteranceId: Long, offset: Int) {
         val target = Anchor(utteranceId, offset)
-        if (anchor == target && session.wordSheet?.owner === this) {
+        if (anchor == target && session.wordSheet?.owner === this && !session.wordSheetFloating) {
             anchor = null
             session.closeWordSheet()
             return

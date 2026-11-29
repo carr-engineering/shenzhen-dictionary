@@ -162,6 +162,30 @@ class DetailStackTest {
     }
 
     @Test
+    fun mouseLookupKeepsOneFloatingWindowUntilDismissed() = runTest {
+        val session = session()
+        val passage = AnalysedPassage.empty("你好", DictMode.MANDARIN, SegmentationMode.HANZI, 0L)
+        val request = WordSheetRequest("list", passage, 0, DictMode.MANDARIN)
+
+        session.wordLookupWithMouse = true
+        session.toggleWordSheet(request)
+        session.toggleWordSheet(request)
+        assertTrue(session.wordSheetFloating)
+        assertEquals(0, session.wordSheet?.offset)
+
+        session.wordLookupWithMouse = false
+        session.toggleWordSheet(request.copy(offset = 1))
+        assertTrue(session.wordSheetFloating)
+        assertEquals(1, session.wordSheet?.offset)
+
+        session.closeWordSheet()
+        session.toggleWordSheet(request)
+        assertFalse(session.wordSheetFloating)
+        session.toggleWordSheet(request)
+        assertNull(session.wordSheet)
+    }
+
+    @Test
     fun backArrowOnlyWhereThereIsSomethingToGoBackTo() = runTest {
         val session = session()
         session.openEntry(1)

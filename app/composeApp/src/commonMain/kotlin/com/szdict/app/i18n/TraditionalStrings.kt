@@ -83,6 +83,8 @@ internal val TraditionalChineseStrings: Map<String, String> = mapOf(
     "Previous character" to "上一個字",
     "Next character" to "下一個字",
     "Close word options" to "關閉詞語選項",
+    "Click to see all definitions" to "點擊查看所有釋義",
+    "Drag to move, or use the arrow keys" to "拖動或使用方向鍵移動",
     "Translate sentence" to "翻譯句子",
     "Copy sentence" to "複製句子",
     "Copied" to "已複製",

@@ -110,6 +110,8 @@ internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
     "Previous character" to "上一个字",
     "Next character" to "下一个字",
     "Close word options" to "关闭词语选项",
+    "Click to see all definitions" to "点击查看所有释义",
+    "Drag to move, or use the arrow keys" to "拖动或使用方向键移动",
     "Translate sentence" to "翻译句子",
     "Copy sentence" to "复制句子",
     "Copied" to "已复制",

@@ -291,14 +291,18 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     // ---- word-candidate sheet ----
     var wordSheet by mutableStateOf<WordSheetRequest?>(null)
         private set
+    internal var wordLookupWithMouse = false
+    internal var wordSheetFloating by mutableStateOf(false)
+        private set
     private var handwritingHiddenBySheet = false
 
     fun toggleWordSheet(request: WordSheetRequest) {
-        if (selectionFor(request.owner, request.passage) == request.offset) closeWordSheet()
+        if (!wordSheetFloating && selectionFor(request.owner, request.passage) == request.offset) closeWordSheet()
         else openWordSheet(request)
     }
 
     fun openWordSheet(request: WordSheetRequest) {
+        if (wordSheet == null) wordSheetFloating = wordLookupWithMouse
         if (handwritingVisible) {           // TXT-047
             handwritingVisible = false
             handwritingHiddenBySheet = true
@@ -321,6 +325,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun closeWordSheet(userDismissed: Boolean = true) {
         if (wordSheet == null) return
         wordSheet = null
+        wordSheetFloating = false
         if (handwritingHiddenBySheet && userDismissed) handwritingVisible = true
         handwritingHiddenBySheet = false
     }

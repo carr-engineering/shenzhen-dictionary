@@ -213,13 +213,14 @@ passage card, OCR text-view lines and the Voice transcript render readings above
 
 ### 5. The word-candidate sheet
 
-`TXT-040` `[MUST]` Click or tap to pin the word choices. Compact and medium windows use a **non-modal**
-bottom sheet with a 256 dp peek, a 32x4 dp drag handle and a maximum width of 720 dp. Where the window
-fits two panes, the sheet is confined to the right pane. Large windows use a floating, non-modal
-dialog that leaves the clicked character reachable. OCR review uses a bottom sheet at every size.
-Mouse hover previews the same ranked candidates,
-follows the pointer and clears when the pointer leaves the character or moves into empty space. The
-preview passes input through to the content beneath it.
+`TXT-040` `[MUST]` Click or tap to pin the word choices. Mouse clicks open a **non-modal** floating
+window that moves by its title bar. The first click animates from the matching hover preview when
+available. Subsequent clicks replace the contents in place. Touch opens a non-modal bottom sheet
+with a 256 dp peek, a 32x4 dp drag handle and a maximum width of 720 dp. Where the window fits two
+panes, the bottom sheet is confined to the right pane.
+Mouse hover previews the same ranked candidates with numbered definitions that fit the available
+space. The preview remains available while word choices are open. It follows the pointer, clears
+when it leaves the character or moves into empty space, and passes input through to the content beneath it.
 
 `TXT-041` `[MUST]` Header row: the title (`Words at 「X」` / `「X」 appears in` / `At 「X」`), then the
 previous/next character stepper group (`GLB-058`, `TXT-033`; omitted when there is no navigable text
@@ -235,12 +236,12 @@ audio buttons. Empty state (after loading finishes): `No dictionary entry`.
 `TXT-044` `[MUST]` Scrollable content behind a bottom sheet is padded by the currently **visible**
 sheet height, live during the drag. In single-pane OCR review, the image reserves the sheet's peek
 height from the moment it opens. Dragging the sheet beyond its peek does not resize the image again.
-In wide landscape, selecting a glyph splits OCR review into an image pane and a right pane for
-the word choices or the opened entry. The padding rule for scrollable content also applies to
-the handwriting sheet (`HW-021`).
+In wide landscape, a bottom sheet or an opened entry splits OCR review into an image pane and a
+right pane. The floating window leaves the image viewport in place. The padding rule for scrollable
+content also applies to the handwriting sheet (`HW-021`).
 
-`TXT-045` `[MUST]` The sheet closes on: tapping the same character again, the close button, a drag down
-to hidden, back, tapping a row
+`TXT-045` `[MUST]` The bottom sheet also closes on a second tap on the same character or a drag down
+to hidden. The floating window also closes on Escape. Both close on the close button, back, tapping a row
 (which opens the entry), changing destination, changing script or dictionary mode, and any change to
 the underlying passage, including converting it or showing the original (`TXT-084`, `CAM-135`,
 `VOICE-096`). A programmatic hide must not be mistaken for a user dismissal.
