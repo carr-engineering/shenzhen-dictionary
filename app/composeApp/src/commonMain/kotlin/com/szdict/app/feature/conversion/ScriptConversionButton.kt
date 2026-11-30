@@ -1,5 +1,7 @@
 package com.szdict.app.feature.conversion
 
+import com.szdict.app.ui.kit.bleedHorizontally
+import androidx.compose.ui.draw.clip
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -225,9 +227,12 @@ private fun OptionRow(label: String, selected: Boolean, enabled: Boolean, onSele
     val palette = LocalDictionaryPalette.current
     Row(
         Modifier
+            .bleedHorizontally(8.dp)
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
             .heightIn(min = 44.dp)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(

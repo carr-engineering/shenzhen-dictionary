@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -49,9 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -228,13 +227,6 @@ internal fun SettingBlock(label: String, content: @Composable () -> Unit) {
 
 /** Inner horizontal padding of the clickable rows: the ripple's rounded shape stands clear of the text. */
 private val RowInset = 12.dp
-
-/** Makes the row [extra] wider on both sides, so padding of the same size inside it leaves the content where it was. */
-private fun Modifier.bleedHorizontally(extra: Dp): Modifier = layout { measurable, constraints ->
-    val e = extra.roundToPx()
-    val placeable = measurable.measure(constraints.offset(horizontal = 2 * e))
-    layout(placeable.width - 2 * e, placeable.height) { placeable.place(-e, 0) }
-}
 
 @Composable
 private fun SettingToggle(label: String, checked: Boolean, description: String? = null, onCheckedChange: (Boolean) -> Unit) {

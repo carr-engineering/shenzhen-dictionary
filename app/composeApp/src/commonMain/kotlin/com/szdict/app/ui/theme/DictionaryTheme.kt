@@ -89,7 +89,8 @@ fun DictionaryTheme(
                 // page background rippled white-ish in dark. Content colour is the foreground; dark ripples are low alpha.
                 CompositionLocalProvider(
                     LocalContentColor provides palette.fg,
-                    LocalRippleConfiguration provides if (dark) DarkRippleConfiguration else null,
+                    // Never null: a null configuration switches ripples off altogether.
+                    LocalRippleConfiguration provides if (dark) DarkRippleConfiguration else LightRippleConfiguration,
                     content = content,
                 )
             }
@@ -101,5 +102,8 @@ fun DictionaryTheme(
 private val DarkRippleConfiguration = RippleConfiguration(
     rippleAlpha = RippleAlpha(draggedAlpha = 0.10f, focusedAlpha = 0.08f, hoveredAlpha = 0.05f, pressedAlpha = 0.08f),
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val LightRippleConfiguration = RippleConfiguration()
 
 val LocalIsDark = staticCompositionLocalOf { false }

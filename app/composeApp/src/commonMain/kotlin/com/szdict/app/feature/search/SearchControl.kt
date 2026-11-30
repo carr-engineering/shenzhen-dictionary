@@ -278,7 +278,7 @@ private fun CategoryChipView(chip: CategoryChip, onClick: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     // The pill renders small; its touch area is 40 dp high (GLB-081).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.heightIn(min = 40.dp)) {
+        Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = Modifier.heightIn(min = 40.dp)) {
             Box(Modifier.padding(horizontal = 3.dp).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
                 Surface(shape = CircleShape, color = palette.bgSoft, border = BorderStroke(1.dp, palette.border)) {
                     Text(

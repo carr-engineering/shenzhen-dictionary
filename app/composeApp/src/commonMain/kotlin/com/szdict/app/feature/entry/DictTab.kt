@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.bleedHorizontally
+import androidx.compose.ui.draw.clip
 import com.szdict.app.ui.kit.WordLookup
 import com.szdict.app.ui.kit.passageOffsetAt
 import com.szdict.app.ui.kit.wordHover
@@ -142,9 +144,11 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
         if (block.showLabel) {
             val stateText = if (open) strings.text("Expanded") else strings.text("Collapsed")
             val rowModifier = if (block.collapsible) {
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                // Wider than the text column, so the rounded ripple stands clear of the label and the chevron.
+                Modifier.bleedHorizontally(12.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onToggle)
                     .semantics { stateDescription = stateText }
+                    .padding(horizontal = 12.dp)
             } else Modifier.fillMaxWidth().padding(top = 4.dp)
             Row(rowModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(
