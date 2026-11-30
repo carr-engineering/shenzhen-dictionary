@@ -245,7 +245,7 @@ fun WordSheet(
                         card = card,
                         onClick = {
                             if (request.fixedCards != null || (!loading && resolvedLookup == lookup)) {
-                                session.openEntry(card.id, request.mode, nested = request.nested)
+                                session.openWordSheetEntry(request, card.id)
                             }
                         },
                         compact = true,

@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.szdict.app.AppEnv
 import com.szdict.app.AppSession
+import com.szdict.app.DetailRoute
 import com.szdict.app.platform.Clipboard
 import com.szdict.app.platform.LinkOpener
 import com.szdict.app.platform.NoAudioPlayer
@@ -14,6 +15,7 @@ import com.szdict.app.integration.IncomingIntents
 import com.szdict.core.api.Route
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
+import com.szdict.core.api.EntryCard
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.Script
 import com.szdict.core.api.SearchOptions
@@ -46,6 +48,9 @@ class SearchStateHolderTest {
         var started = 0
         var finished = 0
         var failNext = false
+        var choiceReads = 0
+        var choiceDelay = 0L
+        var failNextChoice = false
 
         override fun searchProgressive(query: String, script: Script, options: SearchOptions): Flow<SearchResult> = flow {
             started++
@@ -53,6 +58,16 @@ class SearchStateHolderTest {
             if (failNext) { failNext = false; error("boom") }
             emit(inner.search(query, script, options))
             finished++
+        }
+
+        override suspend fun entryCards(ids: List<Int>, script: Script): List<EntryCard> {
+            choiceReads++
+            delay(choiceDelay)
+            if (failNextChoice) {
+                failNextChoice = false
+                error("Unable to read entries")
+            }
+            return inner.entryCards(ids, script)
         }
     }
 
@@ -266,6 +281,91 @@ class SearchStateHolderTest {
         f.holder.onFieldChange(TextFieldValue("ni", TextRange(1)))
         assertEquals(2, scrolls)
         assertEquals(1, f.dictionary.started)
+    }
+
+    @Test
+    fun combinationTapOpensOneEntryOrPresentsBothChoices() = runTest {
+        val f = Fixture(this)
+        f.type("hao")
+        advanceTimeBy(500)
+        val shown = assertNotNull(f.holder.displayed)
+        val word = f.dictionary.entryCards(listOf(3), Script.SIMPLIFIED).single()
+        val reads = f.dictionary.choiceReads
+
+        f.holder.openCombinationWord(shown, word, listOf(3), "好") {}
+        val route = f.session.routes.single() as DetailRoute.Entry
+        assertEquals(3, route.entryId)
+        assertEquals(reads, f.dictionary.choiceReads)
+        assertNull(f.session.wordSheet)
+
+        val choices = listOf(3, 4)
+        f.holder.openCombinationWord(shown, word, choices, "好") {}
+        runCurrent()
+        val touchSheet = assertNotNull(f.session.wordSheet)
+        assertFalse(f.session.wordSheetFloating)
+        assertEquals(choices, touchSheet.fixedCards?.map { it.id })
+        f.session.openWordSheetEntry(touchSheet, 3)
+        assertNull(f.session.wordSheet)
+        assertEquals(route, f.session.routes.single())
+
+        f.holder.openCombinationWord(shown, word, choices, "好") {}
+        runCurrent()
+        assertNotNull(f.session.wordSheet)
+        f.holder.openCombinationWord(shown, word, choices, "好") {}
+        assertNull(f.session.wordSheet)
+
+        f.session.wordLookupWithMouse = true
+        f.dictionary.choiceDelay = 20
+        f.holder.openCombinationWord(shown, word, choices, "好") {}
+        f.session.wordLookupWithMouse = false
+        advanceTimeBy(40)
+        assertTrue(f.session.wordSheetFloating)
+        f.session.openWordSheetEntry(assertNotNull(f.session.wordSheet), 4)
+        assertEquals(4, (f.session.routes.single() as DetailRoute.Entry).entryId)
+        assertNull(f.session.wordSheet)
+    }
+
+    @Test
+    fun supersededCombinationLookupCannotOpenThePicker() = runTest {
+        val f = Fixture(this)
+        f.type("hao")
+        advanceTimeBy(500)
+        val shown = assertNotNull(f.holder.displayed)
+        val (good, fond) = f.dictionary.entryCards(listOf(3, 4), Script.SIMPLIFIED)
+        f.dictionary.choiceDelay = 100
+        f.holder.openCombinationWord(shown, good, listOf(3, 4), "好") {}
+        runCurrent()
+        f.holder.openCombinationWord(shown, fond, listOf(4), "好") {}
+        advanceTimeBy(200)
+        assertEquals(4, (f.session.routes.single() as DetailRoute.Entry).entryId)
+        assertNull(f.session.wordSheet)
+
+        f.holder.openCombinationWord(shown, good, listOf(3, 4), "好") {}
+        runCurrent()
+        f.type("ni")
+        advanceTimeBy(500)
+        assertNull(f.session.wordSheet)
+        assertEquals("ni", f.holder.displayed?.result?.query)
+    }
+
+    @Test
+    fun combinationLookupFailureKeepsResultsAndCanBeRetried() = runTest {
+        val f = Fixture(this)
+        f.type("hao")
+        advanceTimeBy(500)
+        val shown = assertNotNull(f.holder.displayed)
+        val word = f.dictionary.entryCards(listOf(3), Script.SIMPLIFIED).single()
+        f.dictionary.failNextChoice = true
+        f.holder.openCombinationWord(shown, word, listOf(3, 4), "好") {}
+        runCurrent()
+        assertTrue(f.holder.combinationChoicesFailed)
+        assertEquals(shown, f.holder.displayed)
+        assertNull(f.session.wordSheet)
+
+        f.holder.openCombinationWord(shown, word, listOf(3, 4), "好") {}
+        runCurrent()
+        assertFalse(f.holder.combinationChoicesFailed)
+        assertNotNull(f.session.wordSheet)
     }
 
     @Test

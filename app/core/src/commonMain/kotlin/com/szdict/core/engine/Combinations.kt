@@ -101,7 +101,7 @@ internal object Combinations {
     class Word(val from: Int, val to: Int, val entryId: Int, val head: String)
 
     /** A grouped row: slots of alternative entry ids (first = the best sequence's word) and its best score. */
-    class Row(val slots: List<IntArray>, val score: Double)
+    class Row(val slots: List<IntArray>, val bounds: List<Pair<Int, Int>>, val score: Double)
 
     /**
      * Grouping (SRCH-065): sequences with the same word boundaries form one row, ranked by its best
@@ -113,10 +113,10 @@ internal object Combinations {
             val ids = List(n) { ArrayList<Int>() }
             val heads = List(n) { HashSet<String>() }
         }
-        val rows = LinkedHashMap<List<Long>, Acc>()
+        val rows = LinkedHashMap<List<Pair<Int, Int>>, Acc>()
         for ((words, score) in kept) {
             if (words.isEmpty()) continue
-            val key = words.map { (it.from.toLong() shl 32) or it.to.toLong() }
+            val key = words.map { it.from to it.to }
             val acc = rows.getOrPut(key) { Acc(words.size, score) }
             for ((i, w) in words.withIndex()) {
                 if (w.head in acc.heads[i] || acc.ids[i].size >= maxAlts) continue
@@ -124,6 +124,6 @@ internal object Combinations {
                 acc.ids[i].add(w.entryId)
             }
         }
-        return rows.values.take(maxRows).map { a -> Row(a.ids.map { it.toIntArray() }, a.score) }
+        return rows.entries.take(maxRows).map { (bounds, row) -> Row(row.ids.map { it.toIntArray() }, bounds, row.score) }
     }
 }

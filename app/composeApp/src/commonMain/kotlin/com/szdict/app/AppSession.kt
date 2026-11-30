@@ -301,13 +301,19 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         else openWordSheet(request)
     }
 
-    fun openWordSheet(request: WordSheetRequest) {
-        if (wordSheet == null) wordSheetFloating = wordLookupWithMouse
+    fun openWordSheet(request: WordSheetRequest, withMouse: Boolean? = null) {
+        if (withMouse != null || wordSheet == null) wordSheetFloating = withMouse ?: wordLookupWithMouse
         if (handwritingVisible) {           // TXT-047
             handwritingVisible = false
             handwritingHiddenBySheet = true
         }
         wordSheet = request
+    }
+
+    internal fun openWordSheetEntry(request: WordSheetRequest, entryId: Int) {
+        if (wordSheet !== request) return
+        closeWordSheet(userDismissed = false)
+        openEntry(entryId, request.mode, nested = request.nested)
     }
 
     fun moveWordSheet(offset: Int) {

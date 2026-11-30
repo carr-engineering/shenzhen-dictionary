@@ -109,6 +109,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
         onDispose {
             // The holder outlives the screen; only what points at this composition is released.
             holder.onScrollToTop = null
+            holder.cancelCombinationLookup()
             session.closeWordSheetOf(holder)
             if (session.handwritingSink === holder.handwritingSink) session.handwritingSink = null
         }
@@ -176,6 +177,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
         session.handwritingVisible = false
     }
     val openEntry: (EntryCard) -> Unit = { card ->
+        holder.cancelCombinationLookup()
         leaveField()
         session.openEntry(card.id, holder.linkMode ?: session.mode)
     }
@@ -252,9 +254,13 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                             contentPadding = contentPadding,
                             error = holder.error,
                             context = context,
+                            onCombinationTap = { word, choices ->
+                                holder.openCombinationWord(shown, word, choices, strings.text("Words at 「{0}」", word.headword), leaveField)
+                            },
                             onPassageTap = { offset ->
                                 val passage = shown.result.chinese.passage
                                 if (passage != null) {
+                                    holder.cancelCombinationLookup()
                                     keyboard?.hide()
                                     session.toggleWordSheet(WordSheetRequest(holder, passage, offset, shown.mode))
                                 }
@@ -453,6 +459,7 @@ private fun ResultPage(
     contentPadding: PaddingValues,
     error: SearchError?,
     context: CardContext,
+    onCombinationTap: (EntryCard, List<Int>) -> Unit,
     onPassageTap: (Int) -> Unit,
 ) {
     val strings = appStrings()
@@ -518,8 +525,18 @@ private fun ResultPage(
                 }
                 is Block.Combinations -> {
                     val combinations = block.state.section.combinations
+                    if (context.holder.combinationChoicesFailed) {
+                        item(key = "combination-choices-error", contentType = "message") {
+                            Text(
+                                strings.text("Unable to load word choices"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.accent,
+                                modifier = Modifier.padding(vertical = 6.dp),
+                            )
+                        }
+                    }
                     items(count = combinations.size, key = { "c:${block.state.section.key}:$it" }, contentType = { "combination" }) { index ->
-                        CombinationCard(combinations[index], context.selectedId, context.open)
+                        CombinationCard(combinations[index], context.selectedId, onCombinationTap)
                     }
                 }
                 is Block.Rows -> sectionRows(block.state, context)

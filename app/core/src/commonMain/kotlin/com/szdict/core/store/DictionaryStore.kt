@@ -373,17 +373,22 @@ internal class DictionaryStore private constructor(
 
     // ---- reading index ----
 
-    /** One reading-index lookup: exact key ([hi] null) or the half-open range `[lo, hi)`. */
-    class ReadSpec(val lo: String, val hi: String?)
+    /** One reading-index lookup: exact key ([hi] null) or the half-open range `[lo, hi)`, with an optional key glob. */
+    class ReadSpec(val lo: String, val hi: String?, val glob: String? = null)
 
     suspend fun readings(specs: List<ReadSpec>): List<List<ReadHit>> {
         if (specs.isEmpty()) return emptyList()
         return read { c ->
             specs.map { spec ->
                 val out = ArrayList<ReadHit>()
-                val sql = "SELECT r.key, r.alt, r.alt_note, r.tones, $PROJ_COLS FROM reading r JOIN entry e ON e.id = r.entry_id WHERE " +
-                    if (spec.hi == null) "r.key = ?" else "r.key >= ? AND r.key < ?"
-                c.query(sql, { it.bindText(1, spec.lo); if (spec.hi != null) it.bindText(2, spec.hi) }) {
+                val bounds = if (spec.hi == null) "r.key = ?" else "r.key >= ? AND r.key < ?"
+                val filter = if (spec.glob == null) "" else " AND r.key GLOB ?"
+                val sql = "SELECT r.key, r.alt, r.alt_note, r.tones, $PROJ_COLS FROM reading r JOIN entry e ON e.id = r.entry_id WHERE $bounds$filter"
+                c.query(sql, {
+                    it.bindText(1, spec.lo)
+                    if (spec.hi != null) it.bindText(2, spec.hi)
+                    if (spec.glob != null) it.bindText(if (spec.hi == null) 2 else 3, spec.glob)
+                }) {
                     out.add(
                         ReadHit(
                             it.getText(0), it.getLong(1).toInt(), if (it.isNull(2)) -1 else it.getLong(2).toInt(),

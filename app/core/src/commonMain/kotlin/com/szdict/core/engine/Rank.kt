@@ -27,10 +27,13 @@ internal class Candidate(
     val mandarinRow: Boolean = false,
     /** English side: index of the first matched sense, or -1. */
     val sense: Int = -1,
+    /** Mandarin syllables matched by supplying a missing final g (SRCH-055). */
+    val missingGs: Int = 0,
 ) {
-    /** SRCH-072: best class, then main reading over alternative, then lowest token cost. */
+    /** SRCH-072: best class, then fewest corrections, then main reading and lowest token cost. */
     fun betterThan(o: Candidate): Boolean {
         if (cls != o.cls) return cls < o.cls
+        if (missingGs != o.missingGs) return missingGs < o.missingGs
         if (alt != o.alt) return !alt
         return cost < o.cost
     }
@@ -50,7 +53,7 @@ internal object Ranking {
         return if (l <= 0) p.freqRank else minOf(p.freqRank, HSK_RANK_CAPS[minOf(l, HSK_RANK_CAPS.size - 1)])
     }
 
-    /** Effective rank, then the true frequency rank (SRCH-070 item 4). */
+    /** Effective rank, then the true frequency rank (SRCH-070 item 5). */
     fun compareRank(pa: Proj, pb: Proj): Int {
         val ea = effectiveRank(pa)
         val eb = effectiveRank(pb)
@@ -69,6 +72,7 @@ internal object Ranking {
         if (pa.isUnihan != pb.isUnihan) return@Comparator if (pa.isUnihan) 1 else -1
         if (a.cls != b.cls) return@Comparator a.cls.compareTo(b.cls)
         if (cantoFirst && pa.hasCanto != pb.hasCanto) return@Comparator if (pa.hasCanto) -1 else 1
+        if (a.missingGs != b.missingGs) return@Comparator a.missingGs.compareTo(b.missingGs)
         if (a.alt != b.alt) return@Comparator if (a.alt) 1 else -1
         val c = a.cost.compareTo(b.cost)
         if (c != 0) return@Comparator c

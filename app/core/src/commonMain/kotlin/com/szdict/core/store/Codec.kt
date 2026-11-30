@@ -328,6 +328,9 @@ internal class Inventory(
     val vIsUmlaut: Boolean = syllables.any { 'ü' in it } && syllables.none { 'v' in it }
 
     fun syllableOf(letters: String): String? = if (letters in index) letters else aliases[letters]?.takeIf { it in index }
+    fun syllableWithFinalG(syllable: String): String? =
+        if (syllable.endsWith('n')) (syllable + 'g').takeIf { it in index } else null
+
     fun isAbbrevOf(abbrev: String, syllable: String): Boolean = abbrevs[abbrev]?.contains(syllable) == true
     fun syllableAt(idx: Int): String = syllables.getOrElse(idx) { "" }
 }

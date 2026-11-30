@@ -3,6 +3,7 @@ package com.szdict.core
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.DictionaryFactory
+import com.szdict.core.api.EntryCard
 import com.szdict.core.api.QueryKind
 import com.szdict.core.api.RelatedKind
 import com.szdict.core.api.Script
@@ -69,6 +70,15 @@ class RealDatasetTest {
         assertEquals(SearchSide.CHINESE, dict.search("wxhn", s).forcedSide)
         assertEquals(null, dict.search("hen", s).forcedSide)
         assertEquals(SearchSide.CHINESE, dict.search("ni3hao3", s).forcedSide)
+    }
+
+    @Test
+    fun missingFinalGInIdiom() = real { dict ->
+        for (query in listOf("mo min qi miao", "mominqimiao", "mo4 min2 qi2 miao4")) {
+            val matches = dict.search(query, s).chinese.sections.first { it.kind == SectionKind.MATCHES }
+            val card = matches.cards.first { it.headword == "莫名其妙" }
+            assertEquals("mò míng qí miào", card.reading.display, query)
+        }
     }
 
     @Test
@@ -275,6 +285,44 @@ class RealDatasetTest {
         // nh never repeats 你好 as 你 + 好 (SRCH-063).
         val nh = dict.search("nh", s).chinese.sections.firstOrNull { it.kind == SectionKind.COMBINATIONS }?.combinations.orEmpty()
         assertTrue(nh.none { c -> c.words.joinToString("") { it.headword } == "你好" })
+    }
+
+    private suspend fun combinationChoices(dict: Dictionary, query: String, word: String, script: Script = s): List<EntryCard> {
+        val slot = dict.search(query, script).chinese.sections
+            .flatMap { it.combinations }.flatMap { it.slots }
+            .first { slot -> slot.alternatives.any { it.headword == word } }
+        val shown = slot.alternatives.first { it.headword == word }
+        val ids = slot.entryChoices.getValue(shown.id)
+        assertEquals(shown.id, ids.first())
+        return dict.entryCards(ids, script)
+    }
+
+    @Test
+    fun combinationChoicesMatchSpellingAndTone() = real { dict ->
+        val cao = combinationChoices(dict, "caotamade", "操")
+        assertEquals(listOf("cao1", "cao4"), cao.map { it.reading.canonical })
+        assertTrue(cao.first().memberIds.size > 1, "the same-reading Simplified variants are a single choice")
+        assertEquals("cao1", combinationChoices(dict, "cao1 ta ma de", "操").single().reading.canonical)
+        for (query in listOf("càotamade", "cao4 ta ma de", "cao4他妈的")) {
+            assertEquals("cao4", combinationChoices(dict, query, "操").single().reading.canonical, query)
+        }
+        assertEquals("ta1 ma1 de5", combinationChoices(dict, "caotamade", "他妈的").single().reading.canonical)
+        assertEquals("hang2", combinationChoices(dict, "bu hang", "行").single().reading.canonical)
+        assertEquals(listOf("cao1", "cao4"), combinationChoices(dict, "c tmd", "操").map { it.reading.canonical })
+        assertEquals("ta1 ma1 de5", combinationChoices(dict, "cao tamad", "他妈的").single().reading.canonical)
+    }
+
+    @Test
+    fun combinationChoicesMatchPinnedHanziAndToneWithinAWord() = real { dict ->
+        assertEquals(listOf("dong1 xi1", "dong1 xi5"), combinationChoices(dict, "是东xi", "东西").map { it.reading.canonical })
+        assertEquals("dong1 xi5", combinationChoices(dict, "是东xi5", "东西").single().reading.canonical)
+    }
+
+    @Test
+    fun cantoneseCombinationChoicesMatchJyutpingSpellingAndTone() = real(DictMode.CANTONESE) { dict ->
+        val script = Script.TRADITIONAL
+        assertEquals(listOf("hang4", "hang6"), combinationChoices(dict, "ngo5 hang", "行", script).map { it.reading.canonical })
+        assertEquals("hang4", combinationChoices(dict, "ngo5hang4", "行", script).single().reading.canonical)
     }
 
     /** Groups as text: `|p` punctuation, `|-` NO MATCH, `|e` English match (SRCH-028/b). */

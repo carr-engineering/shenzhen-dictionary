@@ -130,7 +130,7 @@ versions of Chrome/Edge/Safari/Firefox.
   (`ARCH-198`, `ENT-127`, `HSK-099`, `PIPE-083`). Flashcards built on them come later still and
   require user-data storage beyond `PROD-017`.
 - An iOS share extension (sharing images or text into the app is Android only in v1; `Q-042`).
-- Fuzzy pinyin matching (`Q-105`).
+- Fuzzy pinyin matching beyond a missing final `g` (`Q-105`, `SRCH-055`).
 
 ## 4. Dictionary modes (Mandarin / Cantonese)
 
@@ -195,7 +195,7 @@ dictionary entries (`ENT-126`, `SRCH-079`, `DATA-190`).
 - Web — five destinations: `Search`, `OCR`, `Reading`, `HSK`, `Settings` (`PROD-022`).
 
 Compact widths (< 600 dp / < 600 px) use a bottom navigation bar; medium and expanded widths use a
-navigation rail on the leading edge.
+navigation rail on the leading edge. Both animate the destination icons when the selection changes.
 
 **Settings is not a destination** on Android and iOS. It is reached from the Settings card on the empty Search screen
 (`SRCH-116`, `SET-005`); as a full-screen route it hides the compact bottom bar while open. On Web, Settings is a top-level destination of the navigation.

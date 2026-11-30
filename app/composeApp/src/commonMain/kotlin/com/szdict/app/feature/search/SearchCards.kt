@@ -94,8 +94,8 @@ internal fun PassageCard(
 /**
  * One combination row (SRCH-065): slots in order, each followed by a dot but the last; a slot's alternatives (the
  * homophones the row offers at those syllables) side by side, separated by a thin slash, the first —
- * the word of the best sequence — at full strength. Every alternative is its own tap target opening
- * its entry; there is no target for the row as a whole. A slot whose alternatives share one reading
+ * the word of the best sequence — at full strength. Each alternative is a tap target for its entry
+ * or reading choices (SRCH-130). A slot whose alternatives share one reading
  * shows it once beneath them, else each alternative carries its own. The row is described as a whole
  * for assistive technology ("就 jiù or 九 jiǔ, 点 diǎn"), each alternative also on its own.
  */
@@ -104,7 +104,7 @@ internal fun PassageCard(
 internal fun CombinationCard(
     combination: Combination,
     selectedId: Int?,
-    onOpen: (EntryCard) -> Unit,
+    onOpen: (EntryCard, List<Int>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -112,11 +112,12 @@ internal fun CombinationCard(
     val or = strings.text("or")
     fun said(word: EntryCard) = if (!word.reading.isEmpty) "${word.headword} ${word.reading.display}" else word.headword
     val spoken = combination.slots.joinToString(", ") { slot -> slot.alternatives.joinToString(" $or ") { said(it) } }
+    val selected = combination.slots.any { slot -> slot.alternatives.any { slot.isSelected(it, selectedId) } }
     Surface(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { contentDescription = spoken },
         shape = MaterialTheme.shapes.medium,
         color = palette.panel,
-        border = BorderStroke(1.dp, if (combination.slots.any { s -> s.alternatives.any { it.id == selectedId } }) palette.accent else palette.border),
+        border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
     ) {
         FlowRow(
             Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -139,7 +140,7 @@ internal fun CombinationCard(
 private fun CombinationSlotView(
     slot: CombinationSlot,
     selectedId: Int?,
-    onOpen: (EntryCard) -> Unit,
+    onOpen: (EntryCard, List<Int>) -> Unit,
     said: (EntryCard) -> String,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -156,8 +157,8 @@ private fun CombinationSlotView(
                 Column(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (word.id == selectedId) palette.accentSoft else Color.Transparent)
-                        .clickable(role = Role.Button) { onOpen(word) }
+                        .background(if (slot.isSelected(word, selectedId)) palette.accentSoft else Color.Transparent)
+                        .clickable(role = Role.Button) { onOpen(word, slot.entryChoices[word.id] ?: listOf(word.id)) }
                         // One announcement per alternative: headword and reading (the texts inside are not read again).
                         .clearAndSetSemantics { contentDescription = said(word) }
                         .heightIn(min = 48.dp)
@@ -186,6 +187,9 @@ private fun CombinationSlotView(
         }
     }
 }
+
+private fun CombinationSlot.isSelected(word: EntryCard, id: Int?): Boolean =
+    id != null && (word.id == id || entryChoices[word.id]?.contains(id) == true)
 
 /** Thin separator between alternatives (`/`) or slots (`·`), aligned with the hanzi line. */
 @Composable

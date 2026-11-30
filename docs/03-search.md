@@ -256,7 +256,8 @@ alternatives are explored.
   a syllable item matches the syllable at that position by the per-kind rule of `SRCH-042`.
 
 `SRCH-038` `[MUST]` Pattern match class is `EXACT` when the entry length equals the pattern length,
-`PREFIX` otherwise. Abbreviated and partial items add their token cost (`SRCH-052`).
+`PREFIX` otherwise. Abbreviated and partial items add their token cost (`SRCH-052`). Supplying a
+missing final `g` contributes to the correction count (`SRCH-055`).
 
 `SRCH-039` `[MUST]` Candidates for pattern search are drawn from the character posting list of the
 pattern's **first Hanzi item**. For `我xiang qu` the candidate set is entries containing 我.
@@ -300,11 +301,10 @@ Every token must match its position. An entry with **more** syllables than token
 (`PREFIX`). An entry with **fewer** syllables than tokens cannot match as a single word; such input is
 served by multi-word combinations (`SRCH-060`).
 
-`SRCH-043` `[MUST]` Class assignment for reading matches: the entry's syllable count equals the token
-count, no token is `ABBR` or `PARTIAL`, and every `FULL` token carries a tone → `EXACT`; the syllable
-count equals the token count and no token is `PARTIAL` → `EXACT_TONELESS` (abbreviated syllables
-allowed); anything longer or ending in a partial token → `PREFIX`. An entry reached by several paths
-keeps its best (class, token cost) pair (`SRCH-072`).
+`SRCH-043` `[MUST]` An equal-length reading is `EXACT` when it has no `ABBR` or `PARTIAL` tokens
+and every `FULL` token carries a tone. The other equal-length readings without a `PARTIAL` token
+are `EXACT_TONELESS`. A longer reading or a match ending in a partial token is `PREFIX`.
+An entry reached by several paths keeps its best match by the ranking rules of `SRCH-072`.
 
 `SRCH-044` `[MUST]` The Chinese side for a Latin query **also** runs a headword-prefix search on the
 raw compacted query (spaces removed), so Latin-containing headwords (`AA制`, `K金`, `X光`) are
@@ -353,10 +353,6 @@ Any mix is allowed: from one syllable to all of them may be abbreviated (`nh`, `
 `ni h`, `n hao` all reach 你好). Mandarin `i`, `u` and `v` are never abbreviations; single-letter
 syllables such as `a`, `e`, `o` (Mandarin) or `m`, `ng` (Jyutping) are `FULL` tokens.
 
-There is **no fuzzy pinyin** in v1 (decided: `Q-105`): a full syllable is never matched against a
-similar-sounding one (`zhi`/`zi`, `lan`/`nan`, `fan`/`fang`). `z` reaching `zhong` is an abbreviation
-(`DATA-150`), not a fuzzy match.
-
 `SRCH-051` `[MUST]` **Paths and limits.**
 - A path is a sequence of tokens covering the whole letter stream. A single-token path is never
   `ABBR`: abbreviation needs at least two tokens, so a one-token reading of `x` or `sh` is a full or
@@ -397,6 +393,12 @@ On Web only the dataset is kept offline (`ARCH-145`); the first-letter index is 
 language-model file, which is fetched when needed and browser-cached (`DATA-170`, `ARCH-143`), not
 guaranteed offline. Until it is present, `ABBR` paths yield no candidates, the rest of the query is
 served normally, and when it arrives the visible results refresh in place (`GLB-033`) without a skeleton.
+
+`SRCH-055` `[MUST]` In Mandarin pronunciation and mixed-pattern search, a `FULL` syllable ending
+in `n` can also match the same syllable with a final `g` when that spelling is in the inventory
+(`DATA-070`). Each eligible syllable can match independently, and any typed tone still applies.
+For example, `mo min qi miao` matches 莫名其妙 (`mò míng qí miào`). Within each match class,
+matches rank by the number of syllables that required a `g`, fewest first (`SRCH-070`).
 
 ### 4.7 Multi-word combinations
 
@@ -450,10 +452,9 @@ slots. Alternatives stand side by side, separated by a thin slash, the first at 
 the others receded; slots are separated by a dot and wrap. Each alternative shows its tone-coloured
 headword (`GLB-066`) and its reading, which follows the pronunciation toggle (`GLB-120`: hidden
 readings keep their space); when all alternatives of a slot share one reading it is shown once
-beneath them. Each alternative is its own tap target: tapping it opens that word's entry
-(`SRCH-130`); there is no target for the row as a whole. The card's accessibility label reads the
-slots in order, alternatives joined by "or", each with its reading unless hidden (`GLB-122`); each
-alternative also announces its own headword and reading.
+beneath them. Each alternative has its own tap target for that headword's entries (`SRCH-130`).
+The card's accessibility label reads the slots in order, alternatives joined by "or", each with
+its reading unless hidden (`GLB-122`); each alternative also announces its own headword and reading.
 
 `SRCH-066` `[MUST]` **Progressive.** Single-word results never wait for combinations: they are
 rendered as soon as they are ready, and the Combinations group is added when the decoder finishes,
@@ -526,22 +527,23 @@ combination unigram blocks, bigram blocks and trigram pages — and no per-word 
 are collected — within each source tier (dictionary entries, then Unicode-only entries, `SRCH-079`)
 and, in Cantonese mode, within each source group (`SRCH-076`):
 
-1. match-class weight ascending (`SRCH-030`);
-2. reading kind: a match through the entry's main reading before a match only through an alternative
-   reading (`SRCH-078`; candidates not found through romanisation count as main);
-3. token cost ascending (`SRCH-052`; 0 for candidates not found through romanisation);
-4. frequency rank ascending (lower is more common; entries with no frequency data use a sentinel of
-   1000000). The rank comes from the active mode's dataset: the Mandarin frequency table (`DATA-110`)
+1. Match-class weight ascending (`SRCH-030`).
+2. Number of supplied final `g` letters ascending (`SRCH-055`).
+3. Main-reading matches before alternative-reading matches (`SRCH-078`). Candidates found outside
+   romanisation count as main.
+4. Token cost ascending (`SRCH-052`). Candidates found outside romanisation have cost 0.
+5. Frequency rank ascending. Lower values are more common, and entries with no frequency data have
+   rank 1000000. The rank comes from the active mode's dataset, using the Mandarin frequency table (`DATA-110`)
    in Mandarin mode, the custom Cantonese frequency table (`DATA-189`) in Cantonese mode. It is
    compared **HSK-capped**: the effective rank is min(rank, cap of the entry's lowest HSK level in
    `entry.hsk`) with caps 300, 600, 1100, 1900, 3500, 6000, 11000 for levels 1…6 and 7–9 (about the
    40th percentile of the Mandarin ranks of each level's entries), ties by the plain rank — HSK words
    generally first, by level, while a more frequent non-HSK word keeps its place. Every other
    ordering in this specification by "frequency rank" (sub-spans, related words, word candidates)
-   uses the same effective rank; language-model scoring and handwriting re-ranking do not;
-5. headword length ascending (in code points);
-6. common reading before proper-noun reading, only when all earlier keys are equal (`GLB-013`);
-7. entry id ascending (final, stable tiebreak).
+   uses the same effective rank. Language-model scoring and handwriting re-ranking use their own ranking.
+6. Headword length ascending (in code points).
+7. Common reading before proper-noun reading, only when all earlier keys are equal (`GLB-013`).
+8. Entry id ascending (final, stable tiebreak).
 
 `SRCH-071` `[MUST]` **Rank before limiting.** Any result cap is applied strictly *after* the full
 candidate set has been ranked. Applying a storage-level `LIMIT` before ranking is forbidden: measured
@@ -552,8 +554,8 @@ regression-tested (`PIPE-140`). The precomputed per-key caps of the first-letter
 are a dataset bound in frequency order, not a query-time limit.
 
 `SRCH-072` `[MUST]` When the same entry is produced by several match paths, it keeps its **best**
-(lowest) match class — and, within it, a main-reading match over an alternative-reading one
-(`SRCH-078`), then its lowest token cost — and appears once.
+(lowest) match class, then fewest supplied final `g` letters, then a main-reading match over an
+alternative-reading one (`SRCH-078`), then its lowest token cost. It appears once.
 
 `SRCH-073` `[SHOULD]` Result cap per side: 1200 ranked ids. Cards are materialised lazily as the list
 scrolls; only the visible window plus a small prefetch margin is hydrated.
@@ -629,11 +631,10 @@ as postings flagged `alt` in the reading index (`DATA-073`) and the first-letter
 - **Active romanisation only.** Pinyin alternatives are keys in Mandarin mode, Jyutping alternatives
   in Cantonese mode; a `Taiwan pr.` Pinyin inside a Cantonese entry's Mandarin block is not a
   Jyutping key.
-- **Ranking.** Within a match class, an entry matched only through an alternative reading sorts after
-  every entry matched by its main reading (`SRCH-070`, key 2), then by the remaining keys: for `qi2`,
-  期 (`qī`, Taiwan pr. `qí`) is `EXACT` but follows every `EXACT` entry whose main reading is `qí`.
-  An entry with several alternative readings, or reached through both kinds, keeps its best (class,
-  reading kind, token cost) (`SRCH-072`).
+- **Ranking.** Within a match class and correction count, an entry matched only through an alternative
+  reading sorts after entries matched by their main reading (`SRCH-070`, key 3). For `qi2`,
+  期 (`qī`, Taiwan pr. `qí`) is `EXACT` and follows every `EXACT` entry whose main reading is `qí`.
+  An entry reached through multiple readings keeps its best match by `SRCH-072`.
 - **Scope.** Alternative readings serve pronunciation search (`ROMANISATION` queries) only. Mixed
   pattern search (`SRCH-037`), combinations (`SRCH-060`…`SRCH-068`), sub-span promotion (`SRCH-104`)
   and variant merging (`SRCH-080`, which compares displayed main readings) use main readings only.
@@ -1012,10 +1013,17 @@ disappears.
 
 ## 9. Navigation from results
 
-`SRCH-130` `[MUST]` Tapping a result card — or a word inside a combination card (`SRCH-065`) or the Word
-of the Day card (`SRCH-115`) — pushes an entry-detail route for that entry (`ENT-010`); a CC-CEDICT
-row (`SRCH-077`) opens the headword's primary Cantonese entry. Tapping the same entry that is already
-the top route is a no-op.
+`SRCH-130` `[MUST]` Tapping a result card or the Word of the Day card (`SRCH-115`) opens its
+entry-detail route (`ENT-010`). A CC-CEDICT row (`SRCH-077`) opens the headword's primary
+Cantonese entry. Tapping the same entry that is already the top route is a no-op.
+
+For a combination alternative (`SRCH-065`), count exact matches for its displayed headword in
+the active dictionary and script. A match must fit the tapped span's spelling, abbreviations, or
+partial syllables and respect explicitly typed tones and pinned Hanzi. Merged variants count once.
+A single match opens directly. Multiple matches open the existing word-candidate sheet or floating
+window (`TXT-040`) with the displayed entry first and the remaining entries in dictionary order.
+For example, `caotamade` offers **cāo** and **cào** when tapping 操, and `cao4 ta ma de` opens
+**cào** directly. A later tap or a change of search context cancels any pending choice lookup.
 
 `SRCH-131` `[MUST]` Tapping an inside-words row (`SRCH-105`) opens that row's entry, not the parent.
 

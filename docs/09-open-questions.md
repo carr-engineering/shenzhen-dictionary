@@ -77,7 +77,7 @@ meaningful; their full discussion is in the git history of this file.
 | `Q-042` iOS share extension | No iOS share target in v1 (a save-then-open flow would feel janky). Sharing images → OCR and text → Reading is **Android only** | `SET-054`…`SET-056`, `TXT-080` |
 | `Q-092` Android minimum | API 26; legacy photo saving uses `WRITE_EXTERNAL_STORAGE` with `maxSdkVersion="28"` | `PROD-025`, `CAM-017` |
 | `Q-100` App licence | **Apache-2.0** for the app code, so others can build on it easily. Datasets and models stay separate files under their own licences (CC BY-SA 4.0 dictionaries and derived data, LGPL-2.1+ language-model table, Arphic stroke data) | `REL-050`, `SET-041` |
-| `Q-105` Fuzzy pinyin | Not in v1 | — |
+| `Q-105` Fuzzy pinyin | Missing final `g` supported (`SRCH-055`). Other substitutions deferred. | — |
 | `Q-106` Combinations | Confirmed: in pinyin search, after whole-query matches and before PREFIX matches, for every query of 2+ tokens | `SRCH-060`…`SRCH-068` |
 | `Q-115` No-Jyutping headwords | (a) shown in Cantonese mode with their Mandarin senses and a "No Cantonese reading" note; no guessed readings | `ENT-116`, `DATA-022` |
 | `Q-116` iOS voice | iOS minimum raised to **26**; the voice model is an Apple-hosted Background Assets pack; Voice available on every supported iOS version | `PROD-025`, `VOICE-095`, `ARCH-142` |

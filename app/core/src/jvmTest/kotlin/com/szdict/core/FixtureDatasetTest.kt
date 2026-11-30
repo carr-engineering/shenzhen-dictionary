@@ -133,6 +133,24 @@ class FixtureDatasetTest {
     }
 
     @Test
+    fun missingFinalG() = with(Fixture().apply {
+        entry("親民", "亲民", "qin1 min2", "close to the people", freq = 500)
+        entry("親名", "亲名", "qin1 ming2", "fixture for one correction", freq = 100)
+        entry("清明", "清明", "qing1 ming2", "clear and bright", freq = 1)
+        entry("清明節", "清明节", "qing1 ming2 jie2", "Qingming Festival", freq = 1)
+    }.build(withLm = false)) { dict ->
+        for (query in listOf("qin min", "qin1 min2", "qīn mín")) {
+            val result = dict.search(query, s)
+            assertEquals(listOf("亲民", "亲名", "清明"), result.heads(SectionKind.MATCHES), query)
+            assertEquals(listOf("清明节"), result.heads(SectionKind.MORE_MATCHES), query)
+        }
+        assertEquals(listOf("清明"), dict.search("qing1 ming2", s).heads(SectionKind.MATCHES))
+        assertTrue(dict.search("qin1 min3", s).heads(SectionKind.MATCHES).isEmpty())
+        assertEquals(listOf("清明节"), dict.search("qin min j", s).heads(SectionKind.MORE_MATCHES))
+        assertEquals(listOf("亲民", "亲名"), dict.search("亲 min2", s).heads(SectionKind.PATTERN))
+    }
+
+    @Test
     fun literalInitialsAndLatinHeadwords() = with { dict ->
         for (q in listOf("Txu", "T xu", "t xu4")) assertEquals(listOf("T恤", "体恤"), dict.search(q, s).heads(SectionKind.MATCHES).sorted(), q)
         assertEquals("T恤", dict.search("t恤", s).groups().single().cards.single().headword)

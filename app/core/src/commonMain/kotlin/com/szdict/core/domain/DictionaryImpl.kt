@@ -320,8 +320,11 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         val byId = cards.build(refs, base.script, merge = false).associateBy { it.id }
         val list = combos.mapNotNull { c ->
             // An alternative whose card is missing is left out; a slot without any drops the row.
-            val slots = c.slots.map { s -> s.toList().mapNotNull { byId[it] } }
-            if (slots.any { it.isEmpty() }) null else Combination(slots.map(::CombinationSlot), c.score)
+            val slots = c.slots.mapIndexed { index, ids ->
+                val alternatives = ids.asList().mapNotNull { byId[it] }
+                CombinationSlot(alternatives, c.entryChoices[index])
+            }
+            if (slots.any { it.alternatives.isEmpty() }) null else Combination(slots, c.score)
         }
         if (list.isEmpty()) return base.result
         val zh = base.result.chinese

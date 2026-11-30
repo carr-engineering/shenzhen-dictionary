@@ -8,7 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.szdict.app.AppSession
+import com.szdict.app.Destination
 import com.szdict.app.HandwritingSink
+import com.szdict.app.WordSheetRequest
+import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DailyPick
 import com.szdict.core.api.DictException
 import com.szdict.core.api.DictMode
@@ -17,6 +20,7 @@ import com.szdict.core.api.InsideWord
 import com.szdict.core.api.LatestOnly
 import com.szdict.core.api.RowRef
 import com.szdict.core.api.Script
+import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.SearchResult
 import com.szdict.core.api.SearchSection
 import com.szdict.core.api.SearchSide
@@ -27,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -160,6 +165,10 @@ class SearchStateHolder(
     private var emptyJob: Job? = null
     private var settingsJob: Job? = null
     private var started = false
+    private var combinationLookup: Job? = null
+    private val combinationSheetOwner = Any()
+    var combinationChoicesFailed by mutableStateOf(false)
+        private set
 
     private val latest = LatestOnly<SearchRequest, Unit>(scope, ::runSearch) { request, result ->
         if (request.seq != seq) return@LatestOnly
@@ -222,6 +231,7 @@ class SearchStateHolder(
         latest.close()
         settingsJob?.cancel()
         emptyJob?.cancel()
+        cancelCombinationLookup()
         session.closeWordSheetOf(this)
         if (session.handwritingSink === handwritingSink) session.handwritingSink = null
     }
@@ -323,6 +333,7 @@ class SearchStateHolder(
     // ---- search ----
 
     private fun submit(newQuery: Boolean) {
+        cancelCombinationLookup()
         val q = input.text
         if (q.isBlank()) {
             // GLB-042: the empty state is applied in the same frame; everything in flight is superseded.
@@ -403,6 +414,7 @@ class SearchStateHolder(
     /** A tap on the indicator or a settled swipe (SRCH-025): authoritative until the query changes. */
     fun onManualSide(target: SearchSide) {
         if (target == side) return
+        cancelCombinationLookup()
         side = target
         manualSide = true
         sideFromLink = false
@@ -454,6 +466,74 @@ class SearchStateHolder(
         val current = displayed
         val mode = current?.mode ?: session.mode
         return session.dictionary(mode).insideWords(entryId, current?.result?.script ?: session.script)
+    }
+
+    internal fun cancelCombinationLookup() {
+        resetCombinationLookup()
+        session.closeWordSheetOf(combinationSheetOwner)
+    }
+
+    private fun resetCombinationLookup() {
+        combinationLookup?.cancel()
+        combinationLookup = null
+        combinationChoicesFailed = false
+    }
+
+    internal fun openCombinationWord(
+        shown: DisplayedSearch,
+        word: EntryCard,
+        choices: List<Int>,
+        title: String,
+        leaveField: () -> Unit,
+    ) {
+        fun isCurrent() = displayed === shown && countsCurrent &&
+            session.destination == Destination.SEARCH && session.dataGeneration == shown.dataGeneration &&
+            (linkMode ?: session.mode) == shown.mode && session.settings.value.script(shown.mode) == shown.result.script
+
+        if (!isCurrent()) return
+        val currentSheet = session.wordSheet?.takeIf { it.owner === combinationSheetOwner }
+        val withMouse = session.wordLookupWithMouse
+        val closeOnRetap = !withMouse && !session.wordSheetFloating && currentSheet?.fixedCards?.map { it.id } == choices
+        val replaceFloating = withMouse && session.wordSheetFloating && currentSheet != null && choices.size > 1
+        resetCombinationLookup()
+        if (!replaceFloating) session.closeWordSheetOf(combinationSheetOwner)
+        if (closeOnRetap) return
+
+        leaveField()
+        if (choices.size <= 1) {
+            session.openEntry(word.id, shown.mode)
+            return
+        }
+        val openRoute = session.routes.lastOrNull()
+        val sheetBeforeLookup = session.wordSheet
+        fun canOpen() = isCurrent() && session.routes.lastOrNull() == openRoute && session.wordSheet === sheetBeforeLookup
+        combinationLookup = scope.launch {
+            try {
+                val dictionary = session.dictionary(shown.mode)
+                if (dictionary.generation != shown.result.generation) return@launch
+                val byId = dictionary.entryCards(choices, shown.result.script).associateBy { it.id }
+                val cards = choices.map { id -> checkNotNull(byId[id]) }
+                ensureActive()
+                if (canOpen()) {
+                    session.openWordSheet(
+                        WordSheetRequest(
+                            owner = combinationSheetOwner,
+                            passage = AnalysedPassage.empty(word.headword, shown.mode, SegmentationMode.HANZI, dictionary.generation),
+                            offset = 0,
+                            mode = shown.mode,
+                            fixedTitle = title,
+                            fixedCards = cards,
+                        ),
+                        withMouse = withMouse,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ensureActive()
+                if (canOpen()) combinationChoicesFailed = true
+            }
+        }
     }
 
     // ---- empty state ----

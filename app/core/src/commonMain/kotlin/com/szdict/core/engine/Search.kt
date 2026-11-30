@@ -43,7 +43,7 @@ internal class EnglishOut(val sections: List<SectionOut>, val capped: Boolean)
  * One grouped combination row (SRCH-065): per slot the alternative entry ids, the first being the
  * best sequence's word; [score] is the row's best sequence.
  */
-internal class ComboOut(val slots: List<IntArray>, val score: Double) {
+internal class ComboOut(val slots: List<IntArray>, val entryChoices: List<Map<Int, List<Int>>>, val score: Double) {
     val entryIds: IntArray get() = IntArray(slots.size) { slots[it][0] }
 }
 
@@ -100,30 +100,51 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         return ChineseOut(emptyList(), sections, false, null, capped)
     }
 
-    private class AbbrHit(val entryId: Int, val cls: Int, val alt: Boolean, val cost: Double, val altKey: String?, val path: RomanPath)
+    private class AbbrHit(val entryId: Int, val cls: Int, val alt: Boolean, val altKey: String?, val path: RomanPath, val missingGs: Int)
+
+    private class ReadingLookup(val spec: DictionaryStore.ReadSpec, val path: RomanPath, val cls: Int?)
 
     /** Reading-index and first-letter-index retrieval for all kept paths, in two batched reads (SRCH-053). */
     private suspend fun romanCandidates(parse: RomanParse): Collection<Candidate> = coroutineScope {
         val inv = store.inventory()
-        val specs = ArrayList<DictionaryStore.ReadSpec>()
-        val specPath = ArrayList<RomanPath>()
-        val specKind = ArrayList<Int>() // 0 exact, 1 longer, 2 partial
+        val lookups = ArrayList<ReadingLookup>()
         val abbrPaths = ArrayList<Pair<RomanPath, String>>()
         for (path in parse.paths) {
             if (path.hasAbbr) {
                 if (store.lmReady()) abbrPaths.add(path to path.tokens.joinToString("") { it.initial.toString() })
                 continue
             }
-            val full = path.tokens.filter { it.kind != TokKind.PARTIAL }.joinToString(" ") { it.syllable }
+            val finalGs = if (cantonese) emptyList() else path.tokens.map {
+                if (it.kind == TokKind.FULL) inv.syllableWithFinalG(it.syllable) else null
+            }
+            val first = finalGs.indexOfFirst { it != null }
+            if (first >= 0) {
+                // Anchor each index range to one spelling of the first ambiguous syllable.
+                // The glob narrows any later ambiguity before the per-syllable check.
+                for (spelling in listOf(path.tokens[first].syllable, checkNotNull(finalGs[first]))) {
+                    val glob = path.tokens.mapIndexed { i, tok ->
+                        when {
+                            i == first -> if (i == path.tokens.lastIndex) "$spelling*" else spelling
+                            tok.kind == TokKind.PARTIAL -> tok.text + "*"
+                            finalGs[i] != null || i == path.tokens.lastIndex -> tok.syllable + "*"
+                            else -> tok.syllable
+                        }
+                    }.joinToString(" ")
+                    val lo = glob.substringBefore('*')
+                    val hi = if (first == path.tokens.lastIndex) "$lo!" else DictionaryStore.upperBound(lo)
+                    lookups.add(ReadingLookup(DictionaryStore.ReadSpec(lo, hi, glob), path, null))
+                }
+                continue
+            }
+            val key = path.tokens.joinToString(" ") { if (it.kind == TokKind.PARTIAL) it.text else it.syllable }
             if (path.endsPartial) {
-                val lo = if (full.isEmpty()) path.tokens.last().text else full + " " + path.tokens.last().text
-                specs.add(DictionaryStore.ReadSpec(lo, DictionaryStore.upperBound(lo))); specPath.add(path); specKind.add(2)
+                lookups.add(ReadingLookup(DictionaryStore.ReadSpec(key, DictionaryStore.upperBound(key)), path, MatchClass.PREFIX))
             } else {
-                specs.add(DictionaryStore.ReadSpec(full, null)); specPath.add(path); specKind.add(0)
-                specs.add(DictionaryStore.ReadSpec("$full ", "$full!")); specPath.add(path); specKind.add(1)
+                lookups.add(ReadingLookup(DictionaryStore.ReadSpec(key, null), path, fullReadingClass(path)))
+                lookups.add(ReadingLookup(DictionaryStore.ReadSpec("$key ", "$key!"), path, MatchClass.PREFIX))
             }
         }
-        val readingsJob = async { store.readings(specs) }
+        val readingsJob = async { store.readings(lookups.map { it.spec }) }
         val abbrJob = async {
             if (abbrPaths.isEmpty()) emptyMap() else {
                 val keys = abbrPaths.map { it.second }.toSet()
@@ -136,30 +157,21 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             if (old == null || cand.betterThan(old)) best[cand.proj.id] = cand
         }
         val readings = readingsJob.await()
-        for (i in specs.indices) {
-            val path = specPath[i]
-            val toks = path.tokens
-            val allToned = toks.all { it.kind != TokKind.FULL || it.tone != 0 }
-            val cls = when (specKind[i]) {
-                0 -> if (allToned) MatchClass.EXACT else MatchClass.EXACT_TONELESS
-                else -> MatchClass.PREFIX
-            }
+        for ((i, lookup) in lookups.withIndex()) {
+            val path = lookup.path
             var n = 0
             for (hit in readings[i]) {
                 if (++n and 2047 == 0) currentCoroutineContext().ensureActive()
-                if (path.hasTone) {
-                    val tones = hit.tones ?: continue
-                    var ok = true
-                    for (t in toks.indices) {
-                        val want = toks[t].tone
-                        if (want != 0 && (t >= tones.size || tones[t].toInt() != want)) {
-                            ok = false
-                            break
-                        }
-                    }
-                    if (!ok) continue
+                if (path.hasTone && !tonesMatch(path.tokens, hit.tones ?: continue)) continue
+                var cls = lookup.cls
+                var missingGs = 0
+                if (cls == null) {
+                    val syllables = hit.key.split(' ')
+                    missingGs = readingCorrections(path.tokens, syllables.size, inv, allowLonger = true, allowMissingG = true) { syllables[it] }
+                    if (missingGs < 0) continue
+                    cls = if (syllables.size == path.tokens.size && !path.endsPartial) fullReadingClass(path) else MatchClass.PREFIX
                 }
-                offer(Candidate(hit.proj, cls, hit.alt != 0, path.cost, if (hit.alt != 0) hit.altNote else -1))
+                offer(Candidate(hit.proj, cls, hit.alt != 0, path.cost, if (hit.alt != 0) hit.altNote else -1, missingGs = missingGs))
             }
         }
         val postings = abbrJob.await()
@@ -170,11 +182,12 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
                     if (!k.startsWith(key)) continue
                     currentCoroutineContext().ensureActive()
                     for (p in list) {
-                        if (!matches(p, path.tokens, inv, allowLonger = true)) continue
+                        val missingGs = readingCorrections(path.tokens, p.syl.size, inv, allowLonger = true, allowMissingG = !cantonese) { inv.syllableAt(p.syl[it]) }
+                        if (missingGs < 0) continue
                         if (p.alt != 0 && path.hasTone) continue // tones of alternative postings are not in the index
                         val cls = if (p.syl.size == path.tokens.size && !path.endsPartial) MatchClass.EXACT_TONELESS else MatchClass.PREFIX
                         val altKey = if (p.alt != 0) p.syl.joinToString(" ") { inv.syllableAt(it) } else null
-                        hits.add(AbbrHit(p.entryId, cls, p.alt != 0, path.cost, altKey, path))
+                        hits.add(AbbrHit(p.entryId, cls, p.alt != 0, altKey, path, missingGs))
                     }
                 }
             }
@@ -185,16 +198,19 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
                     for (h in hits) {
                         val f = forms[h.entryId] ?: continue
                         if (h.path.hasTone && !tonesMatch(h.path.tokens, f.tones)) continue
-                        offer(Candidate(f.proj, h.cls, h.alt, h.cost, -1, h.altKey))
+                        offer(Candidate(f.proj, h.cls, h.alt, h.path.cost, altKey = h.altKey, missingGs = h.missingGs))
                     }
                 } else {
                     val projs = store.projections(ids)
-                    for (h in hits) projs[h.entryId]?.let { offer(Candidate(it, h.cls, h.alt, h.cost, -1, h.altKey)) }
+                    for (h in hits) projs[h.entryId]?.let { offer(Candidate(it, h.cls, h.alt, h.path.cost, altKey = h.altKey, missingGs = h.missingGs)) }
                 }
             }
         }
         best.values
     }
+
+    private fun fullReadingClass(path: RomanPath): Int =
+        if (path.tokens.all { it.kind != TokKind.FULL || it.tone != 0 }) MatchClass.EXACT else MatchClass.EXACT_TONELESS
 
     private fun tonesMatch(toks: List<Tok>, tones: ByteArray): Boolean {
         for (t in toks.indices) {
@@ -204,22 +220,33 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         return true
     }
 
-    /** SRCH-042 per-position match of a first-letter posting against tokens. */
-    private fun matches(p: AbbrPosting, toks: List<Tok>, inv: Inventory, allowLonger: Boolean): Boolean {
-        if (p.syl.size < toks.size || (!allowLonger && p.syl.size != toks.size)) return false
+    /** SRCH-042 and SRCH-055: the number of supplied g endings, or -1 for a mismatch. */
+    private inline fun readingCorrections(
+        toks: List<Tok>, syllableCount: Int, inv: Inventory, allowLonger: Boolean, allowMissingG: Boolean, syllableAt: (Int) -> String,
+    ): Int {
+        if (syllableCount < toks.size || (!allowLonger && syllableCount != toks.size)) return -1
+        var missingGs = 0
         for (t in toks.indices) {
-            val syl = inv.syllableAt(p.syl[t])
-            val tok = toks[t]
-            val ok = when (tok.kind) {
-                TokKind.FULL -> syl == tok.syllable
-                TokKind.ABBR -> inv.isAbbrevOf(tok.text, syl)
-                TokKind.PARTIAL -> syl.length > tok.text.length && syl.startsWith(tok.text)
-                TokKind.LITERAL -> false
-            }
-            if (!ok) return false
+            val corrections = syllableCorrections(toks[t], syllableAt(t), inv, allowMissingG)
+            if (corrections < 0) return -1
+            missingGs += corrections
         }
-        return true
+        return missingGs
     }
+
+    private fun syllableCorrections(tok: Tok, syl: String, inv: Inventory, allowMissingG: Boolean): Int = when (tok.kind) {
+        TokKind.FULL -> when {
+            syl == tok.syllable -> 0
+            allowMissingG && syl == inv.syllableWithFinalG(tok.syllable) -> 1
+            else -> -1
+        }
+        TokKind.ABBR -> if (inv.isAbbrevOf(tok.text, syl)) 0 else -1
+        TokKind.PARTIAL -> if (syl.length > tok.text.length && syl.startsWith(tok.text)) 0 else -1
+        TokKind.LITERAL -> if (syl == tok.syllable) 0 else -1
+    }
+
+    private fun matches(p: AbbrPosting, toks: List<Tok>, inv: Inventory): Boolean =
+        readingCorrections(toks, p.syl.size, inv, allowLonger = false, allowMissingG = false) { inv.syllableAt(p.syl[it]) } >= 0
 
     private suspend fun hanzi(c: Classified, script: Script, generation: Long, cap: Int): ChineseOut = coroutineScope {
         val projOrder = Ranking.projComparator(cantonese)
@@ -405,19 +432,24 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
                     if (items.firstOrNull { it.tok == null }?.hanzi != cp) continue
                     if (simp.size < items.size || trad.size != simp.size) continue
                     var ok = true
+                    var missingGs = 0
                     for (pos in items.indices) {
                         val item = items[pos]
                         val tok = item.tok
-                        ok = if (tok == null) simp[pos] == item.hanzi || trad[pos] == item.hanzi else when (tok.kind) {
-                            TokKind.FULL -> syl[pos] == tok.syllable && (tok.tone == 0 || (pos < f.tones.size && f.tones[pos].toInt() == tok.tone))
-                            TokKind.ABBR -> inv.isAbbrevOf(tok.text, syl[pos])
-                            TokKind.PARTIAL -> pos == items.size - 1 && syl[pos].length > tok.text.length && syl[pos].startsWith(tok.text)
-                            TokKind.LITERAL -> syl[pos] == tok.text
+                        if (tok == null) {
+                            ok = simp[pos] == item.hanzi || trad[pos] == item.hanzi
+                        } else {
+                            val corrections = syllableCorrections(tok, syl[pos], inv, allowMissingG = !cantonese)
+                            ok = corrections >= 0 &&
+                                (tok.kind != TokKind.PARTIAL || pos == items.lastIndex) &&
+                                (tok.tone == 0 || (pos < f.tones.size && f.tones[pos].toInt() == tok.tone))
+                            missingGs += corrections
                         }
                         if (!ok) break
                     }
                     if (!ok) continue
-                    val cand = Candidate(f.proj, if (simp.size == items.size) MatchClass.EXACT else MatchClass.PREFIX, false, cost)
+                    val cls = if (simp.size == items.size) MatchClass.EXACT else MatchClass.PREFIX
+                    val cand = Candidate(f.proj, cls, cost = cost, missingGs = missingGs)
                     val old = best[f.proj.id]
                     if (old == null || cand.betterThan(old)) best[f.proj.id] = cand
                 }
@@ -706,7 +738,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         val raws = ArrayList<Raw>()
         for (span in spans.values) {
             val list = postings[span.key] ?: continue
-            for ((seq, p) in list.withIndex()) if (p.alt == 0 && p.lmWord >= 0 && matches(p, span.tokens, inv, allowLonger = false)) raws.add(Raw(span, p, seq))
+            for ((seq, p) in list.withIndex()) if (p.alt == 0 && p.lmWord >= 0 && matches(p, span.tokens, inv)) raws.add(Raw(span, p, seq))
         }
         // Toned tokens constrain edges too; tones are not in the index, so read them once for the survivors.
         val toneCheck = if (spans.values.any { s -> s.tokens.any { it.tone != 0 } }) store.forms(raws.map { it.p.entryId }.toSet().toIntArray()) else null
@@ -740,7 +772,17 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             bucket.values.sortedWith(compareByDescending<LatticeEdge> { it.unigram + it.penalty }.thenBy { order[it.payload] ?: 0 }.thenBy { it.payload })
                 .filter { seenWords.add(it.word) }.take(MAX_WORDS_PER_SPAN).forEach { edges.add(it) }
         }
-        return decodeCombos(nodes.size, edges, u2Applied = false, script, wholeIds, Combinations.FLOOR_PER_SYLLABLE)
+        val spansByBounds = spans.values.groupBy { nodeIndex.getValue(it.from) to nodeIndex.getValue(it.to) }
+        return decodeCombos(nodes.size, edges, u2Applied = false, script, wholeIds, Combinations.FLOOR_PER_SYLLABLE) { bounds, form ->
+            spansByBounds[bounds].orEmpty().any { matchesCombinationReading(form, it.tokens, inv) }
+        }
+    }
+
+    private fun matchesCombinationReading(form: DictionaryStore.Form, tokens: List<Tok>, inv: Inventory): Boolean {
+        if (form.syllables.isEmpty()) return false
+        val syllables = form.syllables.split(' ')
+        return readingCorrections(tokens, syllables.size, inv, allowLonger = false, allowMissingG = false) { syllables[it] } >= 0 &&
+            tonesMatch(tokens, form.tones)
     }
 
     /**
@@ -751,6 +793,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
      */
     private suspend fun decodeCombos(
         nodeCount: Int, edgesIn: List<LatticeEdge>, u2Applied: Boolean, script: Script, wholeIds: IntArray, floor: Double,
+        matchesSpan: (Pair<Int, Int>, DictionaryStore.Form) -> Boolean,
     ): CombosOut {
         var edges = edgesIn
         if (edges.isEmpty()) return CombosOut.EMPTY
@@ -774,13 +817,13 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
 
         // Candidates: the first POOL distinct sequences, a sequence spelling a whole-query headword left out.
         val forms = store.forms((paths.flatMap { p -> p.edges.map { it.payload } } + wholeIds.take(400)).toSet().toIntArray())
-        fun head(id: Int): String = forms[id]?.let { if (script == Script.SIMPLIFIED) it.simp else it.trad } ?: ""
+        fun head(form: DictionaryStore.Form): String = if (script == Script.SIMPLIFIED) form.simp else form.trad
         val whole = HashSet<String>()
         for (id in wholeIds.take(400)) forms[id]?.let { whole.add(it.simp); whole.add(it.trad) }
         val seen = HashSet<String>()
         val cands = ArrayList<Pair<LatticePath, List<String>>>()
         for (p in paths) {
-            val heads = p.edges.map { head(it.payload) }
+            val heads = p.edges.map { forms[it.payload]?.let(::head).orEmpty() }
             if (heads.joinToString("") in whole) continue
             if (!seen.add(heads.joinToString("\u0001"))) continue
             cands.add(p to heads)
@@ -791,7 +834,31 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         val rows = Combinations.group(kept.map { (p, heads) ->
             p.edges.mapIndexed { i, e -> Combinations.Word(e.from, e.to, e.payload, heads[i]) } to p.score
         })
-        return CombosOut(rows.map { ComboOut(it.slots, it.score) }, kept.map { (p, _) -> IntArray(p.edges.size) { p.edges[it].payload } })
+        // The first-letter index is capped and the decoder chooses one reading per LM word.
+        // Look up all dictionary entries for the visible headwords after ranking the rows.
+        val shownIds = rows.flatMap { row -> row.slots.flatMap { it.asList() } }.toSet()
+        val exactIds = store.headwordIds(shownIds.mapNotNull { forms[it]?.let(::head) }.toSet())
+        val missingIds = exactIds.values.flatMap { it.asList() }.filter { it !in forms }.toSet()
+        val extraForms = store.forms(missingIds.toIntArray())
+        val order = Ranking.projComparator(cantonese)
+        val shown = rows.map { row ->
+            val choices = row.slots.mapIndexed { index, slot ->
+                slot.associateWith { id ->
+                    val displayed = forms[id] ?: return@associateWith listOf(id)
+                    val headword = head(displayed)
+                    val others = exactIds[headword]?.asSequence().orEmpty()
+                        .filter { it != id }
+                        .mapNotNull { forms[it] ?: extraForms[it] }
+                        .filter { !it.proj.isUnihan && head(it) == headword && matchesSpan(row.bounds[index], it) }
+                        .map { it.proj }
+                        .sortedWith(order)
+                        .toList()
+                    Ranking.dedupeMerged(listOf(displayed.proj) + others, script) { it }.map { it.id }
+                }
+            }
+            ComboOut(row.slots, choices, row.score)
+        }
+        return CombosOut(shown, kept.map { (p, _) -> IntArray(p.edges.size) { p.edges[it].payload } })
     }
 
     /**
@@ -816,6 +883,28 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         val from: Int get() = items.first().from
         val to: Int get() = items.last().to
         val pinned: Int get() = items.count { it.tok == null }
+    }
+
+    private fun fitsMixedCombination(form: DictionaryStore.Form, span: MSpan, inv: Inventory): Boolean {
+        val n = span.items.size
+        if (form.proj.charCount != n || form.syllables.isEmpty()) return false
+        val syllables = form.syllables.split(' ')
+        if (syllables.size != n) return false
+        val simp = form.simp.cps()
+        val trad = form.trad.cps()
+        if (simp.size != n || trad.size != n) return false
+        for ((pos, item) in span.items.withIndex()) {
+            val token = item.tok
+            if (token == null) {
+                if (simp[pos] != item.hanzi && trad[pos] != item.hanzi) return false
+            } else {
+                if (token.kind == TokKind.LITERAL ||
+                    syllableCorrections(token, syllables[pos], inv, allowMissingG = false) < 0 ||
+                    (token.tone != 0 && form.tones.getOrNull(pos)?.toInt() != token.tone)
+                ) return false
+            }
+        }
+        return true
     }
 
     /**
@@ -928,7 +1017,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         for (span in tokenSpans) {
             val toks = span.items.map { it.tok!! }
             val list = postings[toks.joinToString("") { it.initial.toString() }] ?: continue
-            for ((seq, p) in list.withIndex()) if (p.alt == 0 && p.lmWord >= 0 && matches(p, toks, inv, allowLonger = false)) raws.add(Raw(span, p.entryId, p.lmWord, books[0][p.unigram], seq))
+            for ((seq, p) in list.withIndex()) if (p.alt == 0 && p.lmWord >= 0 && matches(p, toks, inv)) raws.add(Raw(span, p.entryId, p.lmWord, books[0][p.unigram], seq))
         }
         // Spans holding pinned Hanzi are checked on the entries' forms, read once for all of them.
         val pending = ArrayList<Pair<MSpan, IntArray>>()
@@ -946,31 +1035,10 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         if (toneSpans) for (r in raws) formIds.add(r.entryId)
         val forms = store.forms(formIds.toIntArray())
         currentCoroutineContext().ensureActive()
-        fun fits(f: DictionaryStore.Form, span: MSpan): Boolean {
-            val n = span.items.size
-            if (f.proj.charCount != n) return false
-            val syl = if (f.syllables.isEmpty()) return false else f.syllables.split(' ')
-            if (syl.size != n) return false
-            val simp = f.simp.cps()
-            val trad = f.trad.cps()
-            if (simp.size != n || trad.size != n) return false
-            for (pos in 0 until n) {
-                val item = span.items[pos]
-                val tok = item.tok
-                val ok = if (tok == null) simp[pos] == item.hanzi || trad[pos] == item.hanzi else when (tok.kind) {
-                    TokKind.FULL -> syl[pos] == tok.syllable && (tok.tone == 0 || (pos < f.tones.size && f.tones[pos].toInt() == tok.tone))
-                    TokKind.ABBR -> inv.isAbbrevOf(tok.text, syl[pos])
-                    TokKind.PARTIAL -> syl[pos].length > tok.text.length && syl[pos].startsWith(tok.text)
-                    TokKind.LITERAL -> false
-                }
-                if (!ok) return false
-            }
-            return true
-        }
         val viaForms = ArrayList<Raw>()
         for ((span, ids) in pending) for ((seq, id) in ids.withIndex()) {
             val f = forms[id] ?: continue
-            if (fits(f, span)) viaForms.add(Raw(span, id, -1, 0.0, seq))
+            if (fitsMixedCombination(f, span, inv)) viaForms.add(Raw(span, id, -1, 0.0, seq))
         }
         if (viaForms.isNotEmpty()) {
             val lm = store.lmEntries(viaForms.map { it.entryId }.toSet())
@@ -1023,7 +1091,13 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             bucket.values.sortedWith(compareByDescending<Pair<LatticeEdge, Int>> { it.first.unigram + it.first.penalty }.thenBy { it.second }.thenBy { it.first.payload })
                 .filter { seenWords.add(it.first.word) }.take(MAX_WORDS_PER_SPAN).forEach { edges.add(it.first) }
         }
-        decodeCombos(nodes.size, edges, u2Applied = true, script, wholeIds, Combinations.FLOOR_PER_SYLLABLE)
+        val spansByBounds = spans.values.groupBy { nodeIndex.getValue(it.from) to nodeIndex.getValue(it.to) }
+        decodeCombos(nodes.size, edges, u2Applied = true, script, wholeIds, Combinations.FLOOR_PER_SYLLABLE) { bounds, form ->
+            spansByBounds[bounds].orEmpty().any { span ->
+                if (span.pinned == 0) matchesCombinationReading(form, span.items.map { checkNotNull(it.tok) }, inv)
+                else fitsMixedCombination(form, span, inv)
+            }
+        }
     }
 
     companion object {

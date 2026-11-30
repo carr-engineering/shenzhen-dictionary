@@ -51,7 +51,11 @@ data class WordGroup(
  * One slot of a combination row (SRCH-065): 1…4 alternative words for the same syllables, each its
  * own tap target; the first is the word of the row's best sequence.
  */
-data class CombinationSlot(val alternatives: List<EntryCard>)
+data class CombinationSlot(
+    val alternatives: List<EntryCard>,
+    /** Eligible entry IDs per displayed alternative, with that alternative's own entry first. */
+    val entryChoices: Map<Int, List<Int>> = emptyMap(),
+)
 
 /**
  * One combination row (SRCH-063/065): sequences with the same word boundaries grouped into slots
