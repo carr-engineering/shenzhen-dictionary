@@ -120,12 +120,21 @@ fun TranslucentChipBar(
             color = palette.bg.copy(alpha = CHIP_BAR_ALPHA),
             content = content,
         )
-        if (!LocalIsDark.current) {
-            Box(
-                Modifier.fillMaxWidth().height(8.dp).background(
-                    Brush.verticalGradient(listOf(palette.border.copy(alpha = 0.52f * shadowAlpha), palette.border.copy(alpha = 0f)))
-                )
-            )
-        }
+        BarShadow(shadowAlpha)
     }
+}
+
+/**
+ * The bottom-only gradient shadow under a top bar, at [alpha] of its strength. Light theme only: in dark theme
+ * the border colour is lighter than the page, so it reads as a glow and nothing is drawn.
+ */
+@Composable
+fun BarShadow(alpha: Float) {
+    if (LocalIsDark.current) return
+    val border = LocalDictionaryPalette.current.border
+    Box(
+        Modifier.fillMaxWidth().height(8.dp).background(
+            Brush.verticalGradient(listOf(border.copy(alpha = 0.52f * alpha), border.copy(alpha = 0f)))
+        )
+    )
 }

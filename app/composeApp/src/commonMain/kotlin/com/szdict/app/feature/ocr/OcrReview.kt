@@ -1,5 +1,6 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.BarShadow
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -72,7 +73,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -206,11 +206,7 @@ internal fun ReviewPhase(
             Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                 ReviewHeader(holder, pickImage, onHeight = { headerHeightPx = it })
                 // CAM-061: the gradient shadow fades in only when the text list can scroll up.
-                Box(
-                    Modifier.fillMaxWidth().height(8.dp).background(
-                        Brush.verticalGradient(listOf(palette.border.copy(alpha = 0.52f * shadowAlpha), palette.border.copy(alpha = 0f))),
-                    ),
-                )
+                BarShadow(shadowAlpha)
             }
         }
     }
