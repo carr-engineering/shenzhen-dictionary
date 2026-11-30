@@ -1,10 +1,14 @@
 package com.szdict.app.feature.ocr
 
 import com.szdict.app.Destination
+import com.szdict.app.feature.conversion.CountingDictionary
 import com.szdict.app.feature.conversion.ScriptVariant
 import com.szdict.app.feature.conversion.settle
 import com.szdict.app.integration.IncomingIntents
+import com.szdict.core.api.Dictionary
+import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.Route
+import com.szdict.core.api.ScoredText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -271,10 +275,15 @@ class OcrStateHolderTest {
     }
 
     @Test
-    fun alternativesAreRankedThroughTheDictionaryAndKeepTheRecognisedReading() = runTest {
-        val f = OcrFixture(this)
+    fun recognisedReadingComesFirstAndOtherAlternativesKeepTheirDictionaryOrder() = runTest {
+        val fake = FakeDictionary()
+        val dictionary = object : Dictionary by fake {
+            override suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText> =
+                fake.characterAlternatives(alternatives).asReversed()
+        }
+        val f = OcrFixture(this, dictionary = CountingDictionary(dictionary))
         // 您 is not in the dataset: filtered out. X is what the recogniser read: always offered.
-        f.result(100, line("你X", alternatives = mapOf(0 to listOf("好", "您"), 1 to listOf("我"))))
+        f.result(100, line("你X", alternatives = mapOf(0 to listOf("好", "您", "我"), 1 to listOf("我"))))
         f.holder.onCameraCaptured(byteArrayOf(1))
         settle()
         assertTrue(f.holder.alternatives(CharRef(0, 0)).isEmpty(), "nothing until ranked")
@@ -282,7 +291,11 @@ class OcrStateHolderTest {
         f.holder.loadAlternatives(CharRef(0, 1))
         settle()
         assertEquals(
-            listOf(AltChoice("你", current = true, recognised = true), AltChoice("好", current = false, recognised = false)),
+            listOf(
+                AltChoice("你", current = true, recognised = true),
+                AltChoice("我", current = false, recognised = false),
+                AltChoice("好", current = false, recognised = false),
+            ),
             f.holder.alternatives(CharRef(0, 0)),
         )
         assertEquals(listOf("X", "我"), f.holder.alternatives(CharRef(0, 1)).map { it.text })

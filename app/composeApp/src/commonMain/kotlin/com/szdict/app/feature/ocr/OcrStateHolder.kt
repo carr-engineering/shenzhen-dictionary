@@ -604,18 +604,17 @@ class OcrStateHolder(
     // ---- per-character alternatives ----
 
     /**
-     * The readings that could stand at [ref], best first: the recogniser's alternatives filtered to
-     * dataset characters and ranked by score and frequency ([Dictionary.characterAlternatives]),
-     * always including what the recogniser read and what is shown now. Empty until [loadAlternatives]
-     * has ranked them, and when there is nothing to choose from.
+     * The original recognised reading at [ref] comes first, followed by alternatives filtered to
+     * dataset characters and ranked by score and frequency ([Dictionary.characterAlternatives]).
+     * The current reading is also included. Empty until [loadAlternatives] has ranked the candidates,
+     * and when there is nothing to choose from.
      */
     fun alternatives(ref: CharRef): List<AltChoice> {
         val ranked = rankedAlternatives[ref] ?: return emptyList()
         val line = lines.getOrNull(ref.line) ?: return emptyList()
         val recognised = line.original.chars.getOrNull(ref.char)?.text ?: return emptyList()
         val current = line.chars[ref.char]
-        val texts = LinkedHashSet<String>()
-        if (recognised !in ranked) texts += recognised
+        val texts = linkedSetOf(recognised)
         texts += ranked
         texts += current
         if (texts.size < 2) return emptyList()

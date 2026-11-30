@@ -720,11 +720,11 @@ private fun SentenceActions(holder: OcrStateHolder, line: Int?, playing: Boolean
 }
 
 /**
- * The other characters that could stand at the selected position, best first, as the first row of
- * the word sheet (the sheet's header slot). The current reading is filled; picking another
- * replaces the character in its line (the sheet refreshes on the same position), and picking the
- * recognised reading — marked with a dot — undoes the correction. Absent when there is nothing to
- * choose from and while the Text view shows converted text.
+ * The recognised character followed by ranked alternatives, in the word sheet's header slot.
+ * The current reading is filled. Picking another replaces the character in its line and refreshes
+ * the sheet at the same position. Picking the recognised reading, marked with a dot, undoes the
+ * correction. The row is hidden when there is nothing to choose from or the Text view shows
+ * converted text.
  */
 @Composable
 internal fun AlternativesRow(holder: OcrStateHolder) {

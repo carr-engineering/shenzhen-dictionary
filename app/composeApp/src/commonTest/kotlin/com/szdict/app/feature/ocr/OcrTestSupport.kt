@@ -97,10 +97,13 @@ class FakePlatform(val recognizer: FakeRecognizer = FakeRecognizer()) : OcrPlatf
     override fun clipboardImage(): String? = clipboard
 }
 
-class OcrFixture(scope: TestScope, timeoutMs: Long = 20_000) {
+class OcrFixture(
+    scope: TestScope,
+    timeoutMs: Long = 20_000,
+    val dictionary: CountingDictionary = CountingDictionary(),
+) {
     val platform = FakePlatform()
     val recognizer get() = platform.recognizer
-    val dictionary = CountingDictionary()
     val converter = FakeScriptConverter()
     val session = AppSession(
         AppEnv(
