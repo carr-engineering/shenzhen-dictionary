@@ -44,6 +44,8 @@ const LOCK_WAIT_MS = 600;
 const POOL_RETRY_MS = [100, 250, 500, 1000, 2000];
 const SHARE_CHANNEL = 'szdict-store-share';
 const SHARE_WAIT_MS = 1200;
+const MANIFEST_TIMEOUT_MS = 10000;
+const DOWNLOAD_IDLE_MS = 30000;
 
 let sqlite3 = null;
 let pool = null;
@@ -131,9 +133,15 @@ class Sha256 {
  * is a read of nothing; one that cannot be read or parsed is not trusted to say what to delete.
  */
 async function readPointers() {
+  let root;
+  try {
+    root = await navigator.storage.getDirectory();
+  } catch (e) {
+    // Safari can expose storage APIs even when this browsing session cannot use them.
+    return null;
+  }
   let file;
   try {
-    const root = await navigator.storage.getDirectory();
     file = await (await root.getFileHandle(POINTER_FILE)).getFile();
   } catch (e) {
     return { pointers: {}, trusted: !!e && e.name === 'NotFoundError' };
@@ -160,7 +168,7 @@ async function writePointers() {
     const access = await handle.createSyncAccessHandle();
     try {
       // Written over the old content and then cut to length: the file is never empty in between.
-      access.write(bytes, { at: 0 });
+      if (access.write(bytes, { at: 0 }) !== bytes.byteLength) throw new StorageWriteError();
       access.truncate(bytes.byteLength);
       access.flush();
     } finally {
@@ -253,11 +261,16 @@ function serveOtherTabs() {
 
 const initialPointers = (async () => {
   if (!opfsAvailable()) return null;
-  if (!await takeStoreLock()) {
+  if (!await takeStoreLock().catch(() => false)) {
     canShareFromHolder = true;
     return null;
   }
-  return readPointers();
+  try {
+    const read = await readPointers();
+    if (read) return read;
+  } catch (e) { /* use memory if the store is unavailable */ }
+  releaseStoreLock();
+  return null;
 })();
 
 const ready = (async () => {
@@ -296,9 +309,12 @@ let manifestPromise = null;
 /** data/manifest.json — dataset_version plus size and SHA-256 per file — or null when it cannot be fetched. */
 function manifest(refresh) {
   if (!manifestPromise || refresh) {
-    const request = fetch(MANIFEST_URL, { cache: 'no-cache' })
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS);
+    const request = fetch(MANIFEST_URL, { cache: 'no-cache', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => clearTimeout(timer));
     manifestPromise = request;
     // A failed fetch is not remembered: the next question asks again.
     request.then((m) => { if (!m && manifestPromise === request) manifestPromise = null; });
@@ -308,18 +324,46 @@ function manifest(refresh) {
 
 const listed = (m, name) => (m && m.files ? m.files[name.replace(/^data\//, '')] : null) || null;
 
+/** Bound a stalled connection without imposing a time limit on an active transfer. */
+function downloadDeadline() {
+  const controller = new AbortController();
+  let timer;
+  return {
+    signal: controller.signal,
+    refresh() {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), DOWNLOAD_IDLE_MS);
+    },
+    close() { clearTimeout(timer); },
+  };
+}
+
+class StorageWriteError extends Error {
+  constructor() { super('Browser storage could not write the dataset'); }
+}
+
+function isStorageFailure(error) {
+  return error instanceof StorageWriteError ||
+    ['QuotaExceededError', 'NotAllowedError', 'SecurityError', 'InvalidStateError', 'NotSupportedError',
+      'NoModificationAllowedError', 'UnknownError', 'NotFoundError'].includes(error?.name) ||
+    [8, 10, 13, 14].includes(error?.resultCode & 0xff); // SQLite READONLY, IOERR, FULL, CANTOPEN
+}
+
 /** Streams `url`, reporting progress; `sink` receives each chunk. */
 async function download(url, expectedSize, background, sink) {
   let loaded = 0;
   let total = expectedSize || 0;
   notify({ evt: 'download', file: url, loaded, total, done: false, background });
+  const deadline = downloadDeadline();
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    deadline.refresh();
+    const response = await fetch(url, { cache: 'no-store', signal: deadline.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
     if (!total) total = Number(response.headers.get('Content-Length')) || 0;
     const reader = response.body.getReader();
     let lastReport = 0;
     for (;;) {
+      deadline.refresh();
       const { done, value } = await reader.read();
       if (done) break;
       await sink(value);
@@ -334,6 +378,8 @@ async function download(url, expectedSize, background, sink) {
   } catch (e) {
     notify({ evt: 'download', file: url, loaded, total, done: true, error: String((e && e.message) || e), background });
     throw e;
+  } finally {
+    deadline.close();
   }
 }
 
@@ -381,6 +427,7 @@ async function partialDirectory() {
 /** Deletes partial downloads of `name` other than `keep` (an older or newer version of it). */
 async function dropOtherPartials(directory, name, keep) {
   const prefix = partialName('/' + name + '@');
+  if (typeof directory.entries !== 'function') return;
   const stale = [];
   for await (const [entry] of directory.entries()) if (entry.startsWith(prefix) && entry !== keep) stale.push(entry);
   for (const entry of stale) await directory.removeEntry(entry).catch(() => {});
@@ -395,12 +442,16 @@ async function downloadToPartial(name, handle, wanted, background) {
   const total = resumable ? wanted.size : 0;
   const access = await handle.createSyncAccessHandle();
   let offset = 0;
+  const deadline = downloadDeadline();
   try {
     offset = resumable ? access.getSize() : 0;
     if (!resumable || offset > total) { access.truncate(0); offset = 0; }
     if (resumable && offset === total) return offset;
     notify({ evt: 'download', file: name, loaded: offset, total, done: false, background });
-    const response = await fetch(name, offset > 0 ? { cache: 'no-store', headers: { Range: 'bytes=' + offset + '-' } } : { cache: 'no-store' });
+    const options = { cache: 'no-store', signal: deadline.signal };
+    if (offset > 0) options.headers = { Range: 'bytes=' + offset + '-' };
+    deadline.refresh();
+    const response = await fetch(name, options);
     if (response.status === 206) {
       const range = /^bytes (\d+)-/.exec(response.headers.get('Content-Range') || '');
       if (!range || Number(range[1]) !== offset) throw new Error('unexpected range for ' + name);
@@ -414,10 +465,15 @@ async function downloadToPartial(name, handle, wanted, background) {
     let lastReport = 0;
     let unflushed = 0;
     for (;;) {
+      deadline.refresh();
       const { done, value } = await reader.read();
       if (done) break;
       let written = 0;
-      while (written < value.byteLength) written += access.write(value.subarray(written), { at: offset + written });
+      while (written < value.byteLength) {
+        const count = access.write(value.subarray(written), { at: offset + written });
+        if (count <= 0) throw new StorageWriteError();
+        written += count;
+      }
       offset += value.byteLength;
       unflushed += value.byteLength;
       if (unflushed >= FLUSH_EVERY) { access.flush(); unflushed = 0; }
@@ -435,6 +491,7 @@ async function downloadToPartial(name, handle, wanted, background) {
     notify({ evt: 'download', file: name, loaded: offset, total, done: true, error: String((e && e.message) || e), background });
     throw e;
   } finally {
+    deadline.close();
     access.close();
   }
 }
@@ -510,7 +567,7 @@ function warmDataset(name) {
   initialPointers.then((read) => {
     if (read === null) return ensureMemory(name);
   }).catch(() => {});
-  ready.then(() => pool ? ensurePooled(name) : ensureMemory(name)).catch(() => {});
+  ready.then(() => pool ? ensurePooledOrMemory(name) : ensureMemory(name)).catch(() => {});
 }
 
 function takeWarmDownload(name) {
@@ -545,7 +602,12 @@ function ensurePooled(name) {
       const wanted = prefetched?.wanted || listed(await manifest(false), name);
       const entry = await fetchIntoPool(name, wanted, false, prefetched?.partial);
       pointers[name] = entry;
-      await writePointers();
+      try {
+        await writePointers();
+      } catch (e) {
+        delete pointers[name];
+        throw e;
+      }
       return entry.file;
     });
     pending.set(name, p);
@@ -645,10 +707,18 @@ function fromHolder(name) {
 
 async function downloadToMemory(name, wanted) {
   const parts = [];
-  const size = await download(name, wanted ? wanted.size : 0, false, async (chunk) => { parts.push(chunk); });
-  const bytes = new Uint8Array(size);
+  let bytes = wanted?.size ? new Uint8Array(wanted.size) : null;
   let at = 0;
-  for (const part of parts) { bytes.set(part, at); at += part.byteLength; }
+  const size = await download(name, wanted?.size, false, (chunk) => {
+    if (bytes) bytes.set(chunk, at);
+    else parts.push(chunk);
+    at += chunk.byteLength;
+  });
+  if (!bytes) {
+    bytes = new Uint8Array(size);
+    at = 0;
+    for (const part of parts) { bytes.set(part, at); at += part.byteLength; }
+  }
   try {
     const hash = new Sha256();
     hash.update(bytes);
@@ -674,7 +744,10 @@ function ensureMemory(name) {
     transfer = (async () => {
       const shared = canShareFromHolder ? await fromHolder(name) : null;
       if (shared) return shared;
-      const prefetched = await takeWarmDownload(name);
+      const prefetched = await takeWarmDownload(name)?.catch((e) => {
+        if (!isStorageFailure(e)) throw e;
+        return null;
+      });
       if (prefetched) {
         const bytes = new Uint8Array(await (await prefetched.partial.handle.getFile()).arrayBuffer());
         const hash = new Sha256();
@@ -691,21 +764,34 @@ function ensureMemory(name) {
   return transfer;
 }
 
+const memoryOnly = new Set();
+
+async function ensurePooledOrMemory(name) {
+  if (!memoryOnly.has(name)) {
+    try {
+      return { target: await ensurePooled(name) };
+    } catch (e) {
+      if (!isStorageFailure(e)) throw e;
+      memoryOnly.add(name);
+      notify({ evt: 'storage', persistent: false });
+    }
+  }
+  return { bytes: await ensureMemory(name) };
+}
+
 async function open(name) {
   await ready;
   let db;
-  if (pool) {
-    let target = opened.get(name);
-    if (!target) {
-      target = await ensurePooled(name);
-      opened.set(name, target);
-    }
-    db = new sqlite3.oo1.DB(target, 'r', pool.vfsName);
+  const installed = opened.get(name);
+  const file = installed ? { target: installed } :
+    pool ? await ensurePooledOrMemory(name) : { bytes: await ensureMemory(name) };
+  if (file.target) {
+    db = new sqlite3.oo1.DB(file.target, 'r', pool.vfsName);
+    opened.set(name, file.target);
   } else {
-    const bytes = await ensureMemory(name);
     memoryDownloads.delete(name);
-    const size = bytes.byteLength;
-    const p = sqlite3.wasm.allocFromTypedArray(bytes);
+    const size = file.bytes.byteLength;
+    const p = sqlite3.wasm.allocFromTypedArray(file.bytes);
     db = new sqlite3.oo1.DB();
     const rc = sqlite3.capi.sqlite3_deserialize(
       db.pointer, 'main', p, size, size,

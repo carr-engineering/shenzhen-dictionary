@@ -157,8 +157,9 @@ private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, ini
                         color = palette.accent,
                         trackColor = palette.border,
                     )
+                    val progressLabel = if (datasets.persistent) "{0} of {1} MB · kept on this device for offline use" else "{0} of {1} MB"
                     Text(
-                        strings.text("{0} of {1} MB · kept on this device for offline use", megabytes(progress.loaded), megabytes(progress.total)),
+                        strings.text(progressLabel, megabytes(progress.loaded), megabytes(progress.total)),
                         color = palette.muted,
                         style = MaterialTheme.typography.bodySmall,
                     )

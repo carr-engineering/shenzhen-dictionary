@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "engineering.carr.szdict",
+      "sha256_cert_fingerprints": [
+        "08:AF:D0:16:77:EB:75:35:FE:E4:2A:09:EE:54:22:90:0E:09:A4:64:23:BF:C1:18:74:16:20:E6:71:09:4D:DA",
+        "8A:5F:E0:52:DE:53:DE:21:1B:C1:47:8B:F3:58:C2:3A:27:D4:4A:F5:12:B5:86:47:DB:0B:44:CF:53:AF:04:14",
+        "10:B0:0C:E9:6A:64:BE:7F:60:1E:E7:82:A0:F3:DD:2D:3A:51:AE:AA:D5:8E:70:C8:5C:41:E8:B8:F4:DF:77:EE"
+      ]
+    }
+  }
+]

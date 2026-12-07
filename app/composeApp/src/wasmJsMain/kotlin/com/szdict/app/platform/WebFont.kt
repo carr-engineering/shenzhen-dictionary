@@ -62,6 +62,13 @@ fun WithCjkFont(session: AppSession, initialMode: DictMode?, content: @Composabl
     val resolver = LocalFontFamilyResolver.current
     var generation by remember { mutableIntStateOf(0) }
     var coreReady by remember(resolver) { mutableStateOf(false) }
+    // Make the dictionary's progress or retry screen reachable even if the font index or tier stalls.
+    LaunchedEffect(resolver, coreReady) {
+        if (!coreReady) {
+            delay(CORE_FONT_WAIT_MS)
+            coreReady = true
+        }
+    }
     LaunchedEffect(resolver) {
         var hashes: Map<String, String> = emptyMap()
         suspend fun register(name: String, urls: List<String>): Boolean {
@@ -104,9 +111,7 @@ fun WithCjkFont(session: AppSession, initialMode: DictMode?, content: @Composabl
         val complete = listOfNotNull(staged?.full, FONT_HOST + variant.hostPath)
         if (staged == null || !register("NotoSansCJK-0", listOf(staged.tiers.first()))) {
             // Only the fallback may come from another host. Keep startup usable if it is slow.
-            val deadline = launch { delay(FALLBACK_FONT_WAIT_MS); coreReady = true }
             register("NotoSansCJK", complete)
-            deadline.cancel()
             coreReady = true
             return@LaunchedEffect
         }
@@ -220,7 +225,7 @@ private fun fontLog(message: String) {
     if (jsFontLogEnabled()) consoleLog("[font] ${jsNow().toInt()} $message")
 }
 
-private const val FALLBACK_FONT_WAIT_MS = 2500L
+private const val CORE_FONT_WAIT_MS = 2500L
 private const val REFRESH_STEP = 1f / 4096
 private const val TIER_DELAY_MS = 1500L
 private const val FONT_HOST = "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@Sans2.004/Sans/OTF/"

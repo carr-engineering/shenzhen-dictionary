@@ -28,7 +28,8 @@ function handle(req, res) {
     if (path.extname(p)) { res.writeHead(404); return res.end('not found'); }
     file = path.join(root, 'index.html');
   }
-  const headers = { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+  const type = path.basename(file) === 'apple-app-site-association' ? 'application/json' : types[path.extname(file)];
+  const headers = { 'Content-Type': type || 'application/octet-stream', 'Cache-Control': 'no-cache' };
   const accept = req.headers['accept-encoding'] || '';
   let send = file;
   if (!process.env.NOCOMPRESS && !req.headers.range) {

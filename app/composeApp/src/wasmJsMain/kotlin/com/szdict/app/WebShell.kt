@@ -52,7 +52,7 @@ internal fun DatasetUpdatedNotice(session: AppSession, datasets: WebDatasets) {
         Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
                 Modifier.clip(RoundedCornerShape(22.dp)).background(palette.panel).border(1.dp, palette.border, RoundedCornerShape(22.dp))
-                    .padding(start = 16.dp, end = 6.dp),
+                    .padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -66,7 +66,7 @@ internal fun DatasetUpdatedNotice(session: AppSession, datasets: WebDatasets) {
                     Icon(
                         Icons.Filled.Close, contentDescription = strings.text("Close"), tint = palette.muted,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { datasets.dismissUpdate() }
-                            .padding(10.dp).size(18.dp),
+                            .padding(12.dp).size(18.dp),
                     )
                 }
             }

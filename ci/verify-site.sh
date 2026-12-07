@@ -39,4 +39,9 @@ for path in /sw.js /index.html /data/manifest.json; do
   [ "$(header "$BASE$path" cache-control)" = "no-cache" ] || fail "$path is not served with Cache-Control: no-cache"
 done
 [ "$(curl -fsS "$BASE/data/manifest.json" | sha)" = "$(sha < "$DIST/data/manifest.json")" ] || fail "data/manifest.json differs"
+# App Links and Universal Links (GLB-111): the uploaded files, as JSON, not rewritten to the app.
+for path in /.well-known/assetlinks.json /.well-known/apple-app-site-association; do
+  [ "$(curl -fsS "$BASE$path" | sha)" = "$(sha < "$DIST$path")" ] || fail "$path is not the deployed one"
+  [ "$(header "$BASE$path" content-type)" = "application/json" ] || fail "$path is not served as application/json"
+done
 echo "szdict.com serves $(cat "$DIST/version.json")"

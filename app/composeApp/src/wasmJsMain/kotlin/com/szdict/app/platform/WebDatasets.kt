@@ -72,9 +72,11 @@ class WebDatasets(
     /** The last dataset download failed (offline first visit, missing file). Cleared by the next attempt. */
     private val failures = mutableStateMapOf<String, Boolean>()
 
-    val failed: Boolean get() = failures.isNotEmpty()
+    private var workerFailed by mutableStateOf(false)
 
-    fun failed(mode: DictMode): Boolean = datasetFile(mode) in failures
+    val failed: Boolean get() = workerFailed || failures.isNotEmpty()
+
+    fun failed(mode: DictMode): Boolean = workerFailed || datasetFile(mode) in failures
 
     /** False when the dataset could not be kept in OPFS and lives in memory for this page only. */
     var persistent by mutableStateOf(true)
@@ -93,19 +95,30 @@ class WebDatasets(
 
     init {
         jsOnDatasetBroadcast { updateInstalled = true }
-        val worker = jsCreateWorker()
-        WebStore.attach(worker)
-        // The driver owns `onmessage`; progress events arrive on a second listener.
-        worker.addEventListener("message", { event: Event ->
-            val data = eventOf((event as MessageEvent).data)
-            if (data != null) onEvent(data)
-        })
-        val early = jsEarlyEvents()
-        for (i in 0 until early.length) early[i]?.let { message -> eventOf(message)?.let(::onEvent) }
+        val worker = runCatching { jsCreateWorker() }.getOrNull()
+        if (worker == null) {
+            workerFailed = true
+        } else {
+            WebStore.attach(worker)
+            // The driver owns `onmessage`; progress events arrive on a second listener.
+            worker.addEventListener("message", { event: Event ->
+                val data = eventOf((event as MessageEvent).data)
+                if (data != null) onEvent(data)
+            })
+            worker.addEventListener("error", { _: Event -> onWorkerError() })
+            val early = jsEarlyEvents()
+            for (i in 0 until early.length) early[i]?.let { message -> eventOf(message)?.let(::onEvent) }
+        }
+    }
+
+    private fun onWorkerError() {
+        workerFailed = true
+        downloads.clear()
     }
 
     private fun onEvent(event: WorkerEvent) {
         when (event.evt) {
+            "worker-error" -> onWorkerError()
             "storage" -> persistent = event.persistent
             "updated" -> updateInstalled = true
             "download" -> {
@@ -128,6 +141,7 @@ class WebDatasets(
     fun progress(mode: DictMode): Download? = downloads[datasetFile(mode)]
 
     suspend fun open(mode: DictMode): Dictionary {
+        check(!workerFailed) { "The dictionary worker could not start" }
         if (!catalogRequested) {
             // The audio catalogue decides between a recording and TTS. It is fetched beside the
             // dataset, never ahead of it: until it is here everything is spoken (MED-011).

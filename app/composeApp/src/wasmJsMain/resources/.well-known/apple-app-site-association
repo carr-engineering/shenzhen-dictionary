@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["9HCAA7296L.com.szdict.app"],
+        "components": [
+          { "/": "/", "comment": "Search" },
+          { "/": "/zh", "comment": "Mandarin search" },
+          { "/": "/zh/*", "comment": "Mandarin routes (GLB-110)" },
+          { "/": "/yue", "comment": "Cantonese search" },
+          { "/": "/yue/*", "comment": "Cantonese routes (GLB-110)" },
+          { "/": "/reading" },
+          { "/": "/ocr" },
+          { "/": "/voice" },
+          { "/": "/settings" },
+          { "/": "/privacy" }
+        ]
+      }
+    ]
+  }
+}

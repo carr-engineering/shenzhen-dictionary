@@ -26,7 +26,7 @@
         #app { position: absolute; inset: 0; }
         #loading {
             position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 14px; font: 15px system-ui, sans-serif; color: #6b665c; background: #faf7f1;
+            gap: 16px; font: 15px system-ui, sans-serif; color: #6b665c; background: #faf7f1;
         }
         #loading .name { font-size: 22px; font-weight: 600; color: #2b2925; }
         #loading .bar { width: 160px; height: 3px; border-radius: 2px; background: #ddd7c9; overflow: hidden; }
@@ -49,6 +49,7 @@
     <div class="name" id="loading-name">Shenzhen Dictionary</div>
     <div class="bar"></div>
     <div id="loading-text">Loading…</div>
+    <button id="loading-retry" type="button" hidden>Try again</button>
 </div>
 <noscript>Shenzhen Dictionary needs JavaScript and WebAssembly.</noscript>
 <script>
@@ -71,6 +72,30 @@
     var downloadText = language === 'zh-Hans' ? '正在下载词典…' :
         language === 'zh-Hant' ? '正在下載詞典…' : 'Downloading the dictionary…';
     document.getElementById('loading-text').textContent = loadingText;
+    var startFailed = false;
+    function showStartError(unsupported) {
+        var message = document.getElementById('loading-text');
+        var retry = document.getElementById('loading-retry');
+        if (!message || !retry) return;
+        startFailed = true;
+        message.textContent = unsupported
+            ? (language === 'zh-Hans' ? '请更新浏览器以打开词典。' : language === 'zh-Hant' ? '請更新瀏覽器以開啟詞典。' : 'Update your browser to open the dictionary.')
+            : (language === 'zh-Hans' ? '无法启动词典。' : language === 'zh-Hant' ? '無法啟動詞典。' : 'The dictionary could not start.');
+        message.previousElementSibling.hidden = true;
+        retry.textContent = language === 'zh-Hans' ? '重试' : language === 'zh-Hant' ? '再試一次' : 'Try again';
+        retry.hidden = false;
+        retry.onclick = function () { location.reload(); };
+    }
+    function wasmError(error) {
+        return typeof WebAssembly === 'undefined' || error instanceof WebAssembly.CompileError ||
+            error instanceof WebAssembly.LinkError;
+    }
+    window.addEventListener('unhandledrejection', function (event) {
+        if (wasmError(event.reason)) showStartError(true);
+    });
+    window.addEventListener('error', function (event) {
+        if (wasmError(event.error)) showStartError(true);
+    });
 
     // The CJK font's first tier is fetched with the page, beside the code and the dataset, and is
     // here when the app asks for it (WebFont.kt chooses the same variant from the same settings).
@@ -108,12 +133,16 @@
             var worker = new Worker('sqlite-worker.js', { type: 'module' });
             var events = [];
             var dataset = 'data/' + (mode === 'cantonese' || mode === 'yue' ? 'cantonese' : 'mandarin') + '.db';
+            worker.addEventListener('error', function () {
+                events.push({ id: -1, data: { evt: 'worker-error' } });
+                showStartError(false);
+            });
             worker.addEventListener('message', function (event) {
                 if (!event.data || event.data.id !== -1) return;
                 events.push(event.data);
                 var update = event.data.data;
                 var message = document.getElementById('loading-text');
-                if (!message || update.evt !== 'download' || update.file !== dataset || update.background) return;
+                if (startFailed || !message || update.evt !== 'download' || update.file !== dataset || update.background) return;
                 message.textContent = update.done ? loadingText : downloadText;
             });
             worker.postMessage({ warm: dataset });
@@ -133,16 +162,18 @@
         startStore();
         var script = document.createElement('script');
         script.src = 'szdict.js';
+        script.onerror = function () { showStartError(false); };
         document.body.appendChild(script);
     }
-    var sw = navigator.serviceWorker;
+    var sw;
+    try { sw = navigator.serviceWorker; } catch (e) { boot(); return; }
     if (!sw) { boot(); return; }
     window.addEventListener('load', function () { sw.register('sw.js').catch(function () {}); });
     if (!sw.controller) { boot(); return; }
     // Only a controlled page can have a shell update to activate. Cap the registration lookup so
     // a busy service worker cannot delay the dictionary and app code on a normal startup.
     var check = setTimeout(boot, 250);
-    sw.getRegistration().then(function (registration) {
+    Promise.resolve().then(function () { return sw.getRegistration(); }).then(function (registration) {
         clearTimeout(check);
         if (started) return;
         if (registration && registration.waiting) {
