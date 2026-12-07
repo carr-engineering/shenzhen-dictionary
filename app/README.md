@@ -128,8 +128,9 @@ from the `PrivacyPolicy*.kt` sources).
 - **Compression.** `node tools/web-precompress.mjs` writes `.br` and `.gz` siblings into the
   distribution for hosts that serve precompressed files; otherwise the host must compress
   (the code is 4.6 MB with Brotli, 17 MB without).
-- **Hosting.** Static files. Every route of the route table (`/zh/…`, `/yue/…`, `/reading`, `/ocr`,
-  `/settings`) is answered with `index.html`; `/privacy` with `privacy.html` (the running app
+- **Hosting.** Caddy serves static files. App routes (`/zh/…`, `/yue/…`, `/reading`, `/ocr`,
+  `/settings`) use `index.html`. The [word preview service](#word-link-previews) adds entry metadata
+  to the shell for direct requests to a word URL. Caddy serves `/privacy` from `privacy.html` (the running app
   opens its own bundled copy); `sw.js`, `index.html` and `data/manifest.json` must be revalidated
   on every request (`Cache-Control: no-cache`).
 - `http://localhost:8081/?selftest=1` runs the shared engine in the browser (search, entry, examples,
@@ -195,6 +196,43 @@ Every push to `main` runs `.github/workflows/release.yml`:
 **Roll back** by reactivating an earlier release with the deploy key:
 `ssh -i <deploy key> szdict-deploy@45.115.38.102 activate <version>-<sha>`.
 Alternatively, as root, run `ln -sfn releases/<name> /var/www/szdict/current.tmp && mv -T /var/www/szdict/current.tmp /var/www/szdict/current` in `/var/www/szdict`.
+
+### Word link previews
+
+Caddy forwards word URLs and their PNG image URLs to a local Python service. The service resolves
+`/var/www/szdict/current` once per request, then reads the app shell and dictionary from that release.
+It uses Pinyin for Mandarin and Jyutping for Cantonese, with HSK word levels where the dataset
+provides them. The same web release and rollback commands switch preview data along with the app.
+
+On the web host, install Python Pillow and the Noto CJK font collection (`python3-pil` and
+`fonts-noto-cjk` on Debian or Ubuntu; the images use its Regular and Bold collections). From a checkout at the version being installed, run:
+
+```sh
+for file in app/tools/word-preview.py \
+  pipeline/szdict/__init__.py pipeline/szdict/enc.py pipeline/szdict/roman.py \
+  pipeline/data/pinyin_syllables.txt \
+  app/composeApp/src/commonMain/composeResources/font/source_sans_3_regular.otf \
+  app/composeApp/src/commonMain/composeResources/font/source_sans_3_medium.otf \
+  app/composeApp/src/commonMain/composeResources/font/source_sans_3_bold.otf
+do
+  sudo install -D -m 0644 "$file" "/opt/szdict-word-preview/$file"
+done
+sudo install -m 0644 ci/szdict-word-preview.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now szdict-word-preview
+```
+
+Add these lines in the Caddy site’s `route` block, before its static file or app-shell rewrites.
+If the fallback is a top-level `try_files`, put it inside the same `route` block after the proxy rule.
+
+```caddyfile
+@wordPreview path_regexp wordPreview ^/((zh|yue)/word/[0-9a-f]{16}/?|share/word/(zh|yue)/[0-9a-f]{16}[.]png)$
+reverse_proxy @wordPreview 127.0.0.1:8765
+```
+
+Validate the Caddy configuration and reload it. Check a known word URL for its Open Graph tags
+and a successful PNG response at the advertised image URL. The release key can upload and activate
+static releases. Installing the service and updating the Caddy configuration require host access.
 
 ## iOS
 

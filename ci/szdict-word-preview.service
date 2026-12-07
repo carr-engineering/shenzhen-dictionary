@@ -1,0 +1,11 @@
+[Unit]
+Description=Shenzhen Dictionary word link previews
+After=local-fs.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -B /opt/szdict-word-preview/app/tools/word-preview.py /var/www/szdict/current
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

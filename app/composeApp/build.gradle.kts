@@ -863,7 +863,7 @@ tasks.named("stageWebStatic") {
 tasks.matching { it.name == "wasmJsBrowserDistribution" }.configureEach {
     doLast {
         val dist = layout.buildDirectory.dir("dist/wasmJs/productionExecutable").get().asFile
-        val lazyRoots = setOf("data", "opencc", "strokes", "fonts", "models", "licenses")
+        val lazyRoots = setOf("data", "opencc", "strokes", "fonts", "models", "licenses", "share")
         val shell = dist.walkTopDown().filter { it.isFile }.map { it.relativeTo(dist).invariantSeparatorsPath }.filter { path ->
             // Of the icons only the tab icon is part of a start; the installer fetches the others itself.
             (path == "fonts/index.json" || path.substringBefore('/') !in lazyRoots) && path != "sw.js" && (!path.startsWith("icons/") || path == "icons/favicon.svg" || path == "icons/favicon-32.png") &&
