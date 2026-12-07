@@ -1,0 +1,154 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.98039,0.96471,0.92549,1.00000"
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "srgb:0.14902,0.13333,0.11373,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "card_front",
+      "layers": [
+        {
+          "image-name": "card_front_glyph.svg",
+          "name": "card_front_glyph",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.94118,0.47843,0.41961,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_front_rule.svg",
+          "name": "card_front_rule",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.55686,0.29020,0.25882,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_front_edge.svg",
+          "name": "card_front_edge",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.41961,0.37255,0.32157,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_front_face.svg",
+          "name": "card_front_face",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.23137,0.20784,0.18039,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      },
+      "blur-material": 0.7,
+      "lighting": "individual"
+    },
+    {
+      "name": "card_back",
+      "layers": [
+        {
+          "image-name": "card_back_glyph.svg",
+          "name": "card_back_glyph",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.43529,0.65882,0.89412,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_back_rule.svg",
+          "name": "card_back_rule",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.23922,0.35294,0.47843,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_back_edge.svg",
+          "name": "card_back_edge",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.41961,0.37255,0.32157,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "card_back_face.svg",
+          "name": "card_back_face",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.23137,0.20784,0.18039,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.4
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      },
+      "blur-material": 0.6,
+      "lighting": "individual"
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

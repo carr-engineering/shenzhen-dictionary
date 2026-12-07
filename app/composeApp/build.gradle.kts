@@ -438,7 +438,7 @@ tasks.matching { it.name == "wasmJsBrowserDistribution" || it.name == "wasmJsBro
 // the static privacy page, rendered from the policy sources the apps bundle so the two can never differ.
 
 /** One `<path>` of a vector drawable: its outline and a flat colour or a gradient (colour stops in path space). */
-class IconPath(val data: String, val evenOdd: Boolean, val color: String?, val gradient: IconGradient?)
+class IconPath(val data: String, val evenOdd: Boolean, val color: String?, val gradient: IconGradient?, val name: String = "")
 class IconGradient(val radial: Boolean, val numbers: Map<String, Float>, val stops: List<Pair<Float, String>>)
 class IconGroup(val rotation: Double, val scale: Double, val translateX: Double, val translateY: Double, val paths: List<IconPath>)
 
@@ -463,6 +463,7 @@ fun readVectorDrawable(file: File): List<IconGroup> {
                 IconPath(
                     path.getAttribute("android:pathData"), path.getAttribute("android:fillType") == "evenOdd",
                     path.getAttribute("android:fillColor").takeIf { it.startsWith("#") }, gradient,
+                    path.getAttribute("android:name"),
                 )
             },
         )
@@ -545,6 +546,25 @@ class WebIcon(val foreground: List<IconGroup>, val background: List<IconGroup>, 
         ImageIO.write(image, "png", target)
     }
 
+    private fun gradientSvg(name: String, g: IconGradient): String {
+        val n = g.numbers
+        val stops = g.stops.joinToString("") { (offset, color) -> "<stop offset=\"$offset\" stop-color=\"$color\"/>" }
+        return if (g.radial) "<radialGradient id=\"$name\" gradientUnits=\"userSpaceOnUse\" cx=\"${n["centerX"]}\" cy=\"${n["centerY"]}\" r=\"${n["gradientRadius"]}\">$stops</radialGradient>"
+        else "<linearGradient id=\"$name\" gradientUnits=\"userSpaceOnUse\" x1=\"${n["startX"]}\" y1=\"${n["startY"]}\" x2=\"${n["endX"]}\" y2=\"${n["endY"]}\">$stops</linearGradient>"
+    }
+    private fun number(value: Double) = "%.4f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.')
+    private fun matrix(t: AffineTransform) =
+        "matrix(${number(t.scaleX)} ${number(t.shearY)} ${number(t.shearX)} ${number(t.scaleY)} ${number(t.translateX)} ${number(t.translateY)})"
+
+    /** One foreground path alone on the full 1024 canvas, where it sits in the whole mark: a layer of the iOS icon. */
+    fun layerSvg(group: IconGroup, path: IconPath): String {
+        val transform = AffineTransform(markTransform).apply { concatenate(iconGroupTransform(group)) }
+        val defs = path.gradient?.let { gradientSvg("g0", it) } ?: ""
+        val fill = if (path.gradient != null) "url(#g0)" else path.color ?: "#000"
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" height=\"1024\" viewBox=\"0 0 1024 1024\">\n<defs>$defs</defs>\n" +
+            "<path transform=\"${matrix(transform)}\" d=\"${path.data}\" fill=\"$fill\"${if (path.evenOdd) " fill-rule=\"evenodd\"" else ""}/>\n</svg>\n"
+    }
+
     fun svg(): String {
         val defs = StringBuilder()
         val body = StringBuilder()
@@ -552,17 +572,9 @@ class WebIcon(val foreground: List<IconGroup>, val background: List<IconGroup>, 
         fun fill(path: IconPath): String {
             val g = path.gradient ?: return path.color ?: "#000"
             val name = "g${id++}"
-            val n = g.numbers
-            val stops = g.stops.joinToString("") { (offset, color) -> "<stop offset=\"$offset\" stop-color=\"$color\"/>" }
-            defs.append(
-                if (g.radial) "<radialGradient id=\"$name\" gradientUnits=\"userSpaceOnUse\" cx=\"${n["centerX"]}\" cy=\"${n["centerY"]}\" r=\"${n["gradientRadius"]}\">$stops</radialGradient>"
-                else "<linearGradient id=\"$name\" gradientUnits=\"userSpaceOnUse\" x1=\"${n["startX"]}\" y1=\"${n["startY"]}\" x2=\"${n["endX"]}\" y2=\"${n["endY"]}\">$stops</linearGradient>",
-            )
+            defs.append(gradientSvg(name, g))
             return "url(#$name)"
         }
-        fun number(value: Double) = "%.4f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.')
-        fun matrix(t: AffineTransform) =
-            "matrix(${number(t.scaleX)} ${number(t.shearY)} ${number(t.shearX)} ${number(t.scaleY)} ${number(t.translateX)} ${number(t.translateY)})"
         background.forEach { group ->
             group.paths.forEach { path -> body.append("<rect width=\"1024\" height=\"1024\" rx=\"${number(1024 * corner)}\" fill=\"${fill(path)}\"/>\n") }
         }
@@ -744,26 +756,32 @@ $body</main>
         )
     }
 }
-// The iOS app icon (1024 px, full square: iOS masks it), drawn from the same vectors. Run once after
-// the launcher drawables change: `./gradlew :composeApp:generateIosAppIcon`; the PNG is committed.
+// The iOS app icon, also the App Store icon: the Icon Composer document iosApp/SZDict/AppIcon.icon.
+// Its layers (Assets/*.svg) are the parts of the two cards, drawn here from the launcher vectors where
+// they sit in the mark; its icon.json (groups, Liquid Glass settings, Dark colours) is edited in Icon
+// Composer and only read here, to check that every layer it names is drawn. Run after the launcher
+// drawables change: `./gradlew :composeApp:generateIosAppIcon`; the document is committed.
 val generateIosAppIcon by tasks.registering {
-    val drawables = layout.projectDirectory.dir("src/androidMain/res/drawable")
-    val iconForeground = drawables.file("ic_launcher_foreground.xml")
-    val iconBackground = drawables.file("ic_launcher_background.xml")
-    val target = rootProject.layout.projectDirectory.file("iosApp/SZDict/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
-    inputs.files(iconForeground, iconBackground)
-    outputs.file(target)
+    val iconForeground = layout.projectDirectory.file("src/androidMain/res/drawable/ic_launcher_foreground.xml")
+    val document = rootProject.layout.projectDirectory.dir("iosApp/SZDict/AppIcon.icon")
+    val settings = document.file("icon.json")
+    inputs.files(iconForeground, settings)
+    outputs.dir(document.dir("Assets"))
     doLast {
-        System.setProperty("java.awt.headless", "true")
-        val icon = WebIcon(readVectorDrawable(iconForeground.asFile), readVectorDrawable(iconBackground.asFile), markSize = 0.80, corner = 0.0)
-        val file = target.asFile
-        file.parentFile.mkdirs()
-        icon.png(1024, file)
-        // App Store icons must be opaque: flatten onto the background's own pixels (already full square).
-        val image = ImageIO.read(file)
-        val opaque = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
-        opaque.createGraphics().apply { drawImage(image, 0, 0, null); dispose() }
-        ImageIO.write(opaque, "png", file)
+        val foreground = readVectorDrawable(iconForeground.asFile)
+        val icon = WebIcon(foreground, emptyList(), markSize = 0.80, corner = 0.0)
+        val assets = document.dir("Assets").asFile
+        assets.deleteRecursively()
+        assets.mkdirs()
+        val drawn = foreground.flatMap { group ->
+            group.paths.map { path ->
+                if (path.name.isEmpty()) throw GradleException("iOS icon: every launcher foreground path needs an android:name (its layer file)")
+                assets.resolve("${path.name}.svg").writeText(icon.layerSvg(group, path))
+                "${path.name}.svg"
+            }
+        }.toSet()
+        val named = Regex("\"image-name\"\\s*:\\s*\"([^\"]+)\"").findAll(settings.asFile.readText()).map { it.groupValues[1] }.toSet()
+        (named - drawn).takeIf { it.isNotEmpty() }?.let { throw GradleException("iOS icon: icon.json names layers that are not drawn: $it") }
     }
 }
 
