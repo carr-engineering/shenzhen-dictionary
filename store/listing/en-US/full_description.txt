@@ -1,0 +1,46 @@
+Shenzhen Dictionary is a complete Chinese–English dictionary that is free, works offline and is open source. Every feature is included from the first launch: there are no ads, no accounts, no subscriptions and no paid add-ons.
+
+FREE, OFFLINE AND PRIVATE
+• More than 120,000 entries installed with the app, so search works on a plane, on the metro or abroad.
+• The app does not ask for the internet permission. Camera and microphone input is processed on your device and never leaves it.
+• No accounts, no analytics, no tracking.
+• Open source under the Apache 2.0 licence, built on open data such as CC-CEDICT and CC-Canto.
+
+MANDARIN AND CANTONESE
+• Switch between a Mandarin dictionary with Pinyin and a Cantonese dictionary with Jyutping.
+• Simplified and Traditional characters in both, with conversion between them (including Hong Kong and Taiwan standards).
+• Optional tone colours, recorded pronunciation, and a single switch that hides every reading when you want to test yourself.
+
+SEARCH THE WAY YOU THINK
+• Type Chinese characters, Pinyin or Jyutping (with or without tones), or English.
+• Type only the initials: "nh" finds 你好, and "wxhn" finds 我喜欢你 as a combination of words.
+• Mix characters and pronunciation in one query when you only remember part of a word.
+• Draw a character by hand when you cannot type it.
+• Sentence mode: paste or type a whole sentence and it is split into words. Tap any character to see every word it could belong to at that position.
+
+UNDERSTAND EVERY WORD
+• Clear definitions, example sentences and audio for each entry.
+• Parts: see the components each character is built from, highlighted inside the character itself.
+• Related words: the words inside an entry, and the words that start with or contain it.
+• Every Chinese character on screen can be tapped, so you can follow one word to the next.
+
+LEARN TO WRITE
+• Stroke-order animation for each character.
+• Guided practice: trace each stroke with your finger, with a hint when you get stuck.
+
+READ THE WORLD AROUND YOU
+• Camera (OCR): point your phone at a sign, menu or book, or pick a photo, and tap the recognised words.
+• Live transcription: listen to spoken Mandarin and watch it become text you can tap, word by word. (One-time model download through Google Play.)
+• Reading: paste or share any text into the app and read it with a dictionary behind every word.
+
+THE NEW HSK 3.0, COMPLETE
+• The full word list of the 2026 HSK 3.0 syllabus: 11,000 words across levels 1 to 7–9.
+• The full list of 3,088 HSK characters, level by level.
+• HSK levels shown on every entry, and a home-screen widget with an HSK word of the day.
+
+DESIGNED TO BE READ
+• A calm ink-and-paper design with light and dark themes.
+• Layouts for phones, tablets and large screens, with the list and the entry side by side when there is room.
+• Interface in English, Simplified Chinese and Traditional Chinese.
+
+Shenzhen Dictionary is made for learners and for anyone who meets Chinese in daily life. Website: https://szdict.com

@@ -1,0 +1,157 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyjwt[crypto]>=2.8", "requests>=2.32"]
+# ///
+"""Submits an uploaded iOS build for App Review, released automatically once approved.
+
+    ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_PRIVATE_KEY=<.p8 text> \\
+      uv run ci/appstore-submit.py <bundle id> <version> <build number> <notes file>
+
+1. Waits until App Store Connect has processed the build (<version> (<build number>)).
+2. Finds the app's version in progress. One still waiting for review is taken back out of the
+   queue, so the newest build replaces it; one already in review (or approved, waiting for
+   release) is left alone and this build is not submitted: the next release picks it up.
+3. Sets the version string, "release after approval", the build and the "What's New" text.
+4. Submits it for review.
+
+Apple refuses the submission while the listing is incomplete (screenshots, description, privacy
+answers, age rating …); the error then names what is missing.
+"""
+import os
+import sys
+import time
+
+import jwt
+import requests
+
+API = "https://api.appstoreconnect.apple.com/v1"
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+QUEUED = {"WAITING_FOR_REVIEW", "READY_FOR_REVIEW"}
+BUSY = {"IN_REVIEW", "PENDING_APPLE_RELEASE", "PENDING_DEVELOPER_RELEASE", "PROCESSING_FOR_DISTRIBUTION",
+        "WAITING_FOR_EXPORT_COMPLIANCE", "ACCEPTED"}
+
+
+class Client:
+    def __init__(self) -> None:
+        self.key = os.environ["ASC_PRIVATE_KEY"]
+        if "BEGIN PRIVATE KEY" not in self.key:   # stored without its armour lines
+            self.key = "-----BEGIN PRIVATE KEY-----\n" + self.key.strip() + "\n-----END PRIVATE KEY-----\n"
+        self.key_id = os.environ["ASC_KEY_ID"].strip()
+        self.issuer = os.environ["ASC_ISSUER_ID"].strip()
+        self.session = requests.Session()
+        self.expires = 0.0
+
+    def _auth(self) -> None:
+        now = time.time()
+        if now < self.expires - 60:
+            return
+        self.expires = now + 15 * 60
+        token = jwt.encode({"iss": self.issuer, "iat": int(now), "exp": int(self.expires), "aud": "appstoreconnect-v1"},
+                           self.key, algorithm="ES256", headers={"kid": self.key_id, "typ": "JWT"})
+        self.session.headers["Authorization"] = f"Bearer {token}"
+
+    def call(self, method: str, path: str, ok_conflict: bool = False, **kwargs) -> dict:
+        self._auth()
+        for attempt in range(4):
+            r = self.session.request(method, path if path.startswith("http") else API + path, timeout=120, **kwargs)
+            if r.status_code < 500 and r.status_code != 429:
+                break
+            time.sleep(15 * (attempt + 1))
+        if ok_conflict and r.status_code == 409:
+            print(f"  skipped ({r.json().get('errors', [{}])[0].get('detail', 'conflict')})")
+            return {}
+        if not r.ok:
+            raise SystemExit(f"{method} {path} -> {r.status_code}: {r.text}")
+        return r.json() if r.content else {}
+
+
+def state(version: dict) -> str:
+    a = version["attributes"]
+    return a.get("appVersionState") or a.get("appStoreState") or ""
+
+
+def main() -> None:
+    bundle_id, version_string, build_number, notes_file = sys.argv[1:5]
+    notes = open(notes_file, encoding="utf-8").read().strip()[:4000]
+    asc = Client()
+    app = asc.call("GET", "/apps", params={"filter[bundleId]": bundle_id})["data"][0]["id"]
+
+    # 1. The processed build.
+    deadline = time.time() + 90 * 60
+    while True:
+        builds = asc.call("GET", "/builds", params={
+            "filter[app]": app, "filter[version]": build_number,
+            "filter[preReleaseVersion.version]": version_string, "limit": 1})["data"]
+        processing = builds[0]["attributes"]["processingState"] if builds else "NOT_FOUND"
+        if processing == "VALID":
+            build = builds[0]["id"]
+            break
+        if processing in ("FAILED", "INVALID"):
+            raise SystemExit(f"build {version_string} ({build_number}) is {processing}")
+        if time.time() > deadline:
+            raise SystemExit(f"build {version_string} ({build_number}) still {processing} after 90 minutes")
+        print(f"build {version_string} ({build_number}): {processing}; waiting")
+        time.sleep(60)
+    print(f"build {version_string} ({build_number}) processed")
+
+    # 2. The version in progress.
+    versions = asc.call("GET", f"/apps/{app}/appStoreVersions", params={"filter[platform]": "IOS", "limit": 20})["data"]
+    current = next((v for v in versions if state(v) in EDITABLE | QUEUED | BUSY), None)
+    if current and state(current) in BUSY:
+        print(f"::notice::version {current['attributes']['versionString']} is {state(current)}; "
+              f"build {version_string} ({build_number}) is uploaded and the next release will submit it")
+        return
+    if current and state(current) in QUEUED:
+        print(f"taking version {current['attributes']['versionString']} out of the review queue")
+        for s in asc.call("GET", "/reviewSubmissions", params={
+                "filter[app]": app, "filter[platform]": "IOS",
+                "filter[state]": "WAITING_FOR_REVIEW,READY_FOR_REVIEW,UNRESOLVED_ISSUES"})["data"]:
+            asc.call("PATCH", f"/reviewSubmissions/{s['id']}",
+                     json={"data": {"type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}})
+        for _ in range(30):
+            current = asc.call("GET", f"/appStoreVersions/{current['id']}")["data"]
+            if state(current) in EDITABLE:
+                break
+            time.sleep(20)
+        else:
+            raise SystemExit(f"version still {state(current)} after cancelling its review")
+
+    # 3. Version string, release type, build, notes.
+    attributes = {"versionString": version_string, "releaseType": "AFTER_APPROVAL"}
+    if current:
+        version = current["id"]
+        asc.call("PATCH", f"/appStoreVersions/{version}",
+                 json={"data": {"type": "appStoreVersions", "id": version, "attributes": attributes}})
+    else:
+        version = asc.call("POST", "/appStoreVersions", json={"data": {
+            "type": "appStoreVersions", "attributes": {"platform": "IOS", **attributes},
+            "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]["id"]
+    asc.call("PATCH", f"/appStoreVersions/{version}/relationships/build", json={"data": {"type": "builds", "id": build}})
+    print(f"version {version_string} has build {build_number}")
+    for loc in asc.call("GET", f"/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]:
+        if loc["attributes"]["locale"].startswith("en"):
+            # Not accepted on an app's first version, which has nothing to compare against.
+            asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}", ok_conflict=True, json={"data": {
+                "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": notes}}})
+
+    # 4. Submit.
+    open_submissions = asc.call("GET", "/reviewSubmissions", params={
+        "filter[app]": app, "filter[platform]": "IOS", "filter[state]": "READY_FOR_REVIEW"})["data"]
+    if open_submissions:
+        submission = open_submissions[0]["id"]
+    else:
+        submission = asc.call("POST", "/reviewSubmissions", json={"data": {
+            "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+            "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]["id"]
+    items = asc.call("GET", f"/reviewSubmissions/{submission}/items")["data"]
+    if not items:
+        asc.call("POST", "/reviewSubmissionItems", json={"data": {"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission}},
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
+    asc.call("PATCH", f"/reviewSubmissions/{submission}",
+             json={"data": {"type": "reviewSubmissions", "id": submission, "attributes": {"submitted": True}}})
+    print(f"version {version_string} ({build_number}) submitted for review; released automatically once approved")
+
+
+if __name__ == "__main__":
+    main()

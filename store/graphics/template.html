@@ -1,0 +1,228 @@
+<!doctype html>
+<!-- One store image. Open as template.html?locale=en-US&form=phone&slide=1 (form=feature needs no slide). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Store graphic</title>
+<style>
+  @font-face { font-family: 'Source Sans 3'; font-weight: 400; src: url('../../app/composeApp/src/commonMain/composeResources/font/source_sans_3_regular.otf'); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 500; src: url('../../app/composeApp/src/commonMain/composeResources/font/source_sans_3_medium.otf'); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 600; src: url('../../app/composeApp/src/commonMain/composeResources/font/source_sans_3_semibold.otf'); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 700; src: url('../../app/composeApp/src/commonMain/composeResources/font/source_sans_3_bold.otf'); }
+
+  /* The app's own palette (DictionaryPalette.kt). */
+  .light { --bg: #FAF7F1; --bg-soft: #F2EEE5; --panel: #FFFDF8; --fg: #221F1A; --muted: #6F695E; --border: #DDD6C8; --accent: #A53A2B; --bezel: #221F1A; --bezel-edge: #221F1A; --shadow: rgba(60, 45, 20, .22); --glyph: rgba(165, 58, 43, .085); }
+  .dark  { --bg: #17140F; --bg-soft: #242019; --panel: #1E1A14; --fg: #EAE4D8; --muted: #A69E8F; --border: #3C362B; --accent: #D46A58; --bezel: #0C0A07; --bezel-edge: #3C362B; --shadow: rgba(0, 0, 0, .5); --glyph: rgba(212, 106, 88, .13); }
+
+  html, body { margin: 0; }
+  body { font-family: 'Source Sans 3', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; overflow: hidden; background: var(--bg); color: var(--fg); }
+
+  /* Oversized character behind the caption, in a faint wash of the seal red. */
+  .glyph { position: absolute; color: var(--glyph); font-weight: 700; line-height: 1; user-select: none; }
+
+  .caption { position: absolute; }
+  /* App logo and name, on the first image only. */
+  .brand { display: flex; align-items: center; gap: .35em; font-weight: 700; margin-left: -.12em; }
+  .brand img { height: 2.3em; width: auto; filter: drop-shadow(0 .12em .2em var(--shadow)); }
+  .title { font-weight: 700; line-height: 1.04; letter-spacing: -.015em; white-space: pre-line; margin: 0 0 .3em; }
+  .brand + .title { margin-top: .22em; }
+  .sub { color: var(--muted); font-weight: 400; line-height: 1.3; }
+
+  .device { position: absolute; box-sizing: border-box; background: var(--bezel); box-shadow: 0 0 0 2px var(--bezel-edge), 0 30px 70px var(--shadow); }
+  .screen { position: relative; width: 100%; overflow: hidden; background: var(--panel); }
+  .screen img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .device.phone    { border-radius: 9.5% / 4.4%; }
+  .device.phone .screen    { aspect-ratio: 9 / 20; border-radius: 7.6% / 3.4%; }
+  .device.tablet7  { border-radius: 5.5% / 3.5%; }
+  .device.tablet7 .screen  { aspect-ratio: 10 / 16; border-radius: 3.4% / 2.1%; }
+  .device.tablet10 { border-radius: 3% / 4.7%; }
+  .device.tablet10 .screen { aspect-ratio: 16 / 10; border-radius: 1.7% / 2.7%; }
+  .device.laptop   { border-radius: 1.8% 1.8% 0 0 / 3.1% 3.1% 0 0; }
+  .device.laptop .screen   { aspect-ratio: 16 / 9; border-radius: .8% .8% 0 0 / 1.4% 1.4% 0 0; }
+  .device.foldopen { border-radius: 4% / 4.7%; }
+  .device.foldopen .screen { aspect-ratio: 2208 / 1840; border-radius: 2.4% / 2.9%; }
+  .device.foldopen .screen::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(255,255,255,.05)); }
+  .device.foldclosed { border-radius: 9% / 4.8%; }
+  .device.foldclosed .screen { aspect-ratio: 1080 / 2092; border-radius: 7% / 3.7%; }
+  .device.iphone   { border-radius: 13% / 6%; }
+  .device.iphone .screen   { aspect-ratio: 1206 / 2622; border-radius: 11% / 5.1%; }
+  .device.ipad     { border-radius: 5% / 3.8%; }
+  .device.ipad .screen     { aspect-ratio: 2064 / 2752; border-radius: 3.2% / 2.4%; }
+  .device.duoouter { border-radius: 10% / 6.9%; }
+  .device.duoouter .screen { aspect-ratio: 1398 / 2034; border-radius: 8.3% / 5.7%; }
+  .device.duoinner { border-radius: 6% / 4.2%; }
+  .device.duoinner .screen { aspect-ratio: 2007 / 2853; border-radius: 4.4% / 3.1%; }
+  .device.laptop::after { content: ''; position: absolute; left: -7%; right: -7%; top: 100%; height: 26px; background: var(--bezel); border-radius: 0 0 26px 26px; box-shadow: 0 0 0 2px var(--bezel-edge); }
+
+  /* Placeholder shown until the capture file exists. */
+  .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--bg); color: var(--fg); }
+  .ph::before { content: ''; position: absolute; inset: 4%; border: 3px dashed var(--border); border-radius: 4%; }
+  .ph > * { position: relative; max-width: 76%; }
+  .ph .tag { color: var(--accent); font-weight: 700; letter-spacing: .16em; font-size: 1.05em; }
+  .ph .brief { font-weight: 600; font-size: 1.3em; line-height: 1.25; margin: .7em 0; }
+  .ph .meta { color: var(--muted); font-size: .85em; line-height: 1.45; word-break: break-all; }
+
+  /* Portrait images: caption on top, device below, running off the bottom edge. */
+  .portrait .glyph { font-size: 720px; right: -120px; top: -90px; }
+  .portrait .caption { left: 84px; top: 96px; width: 912px; }
+  .portrait .brand { font-size: 46px; }
+  .portrait .title { font-size: 98px; }
+  .portrait .sub { font-size: 47px; }
+
+  /* Square image (foldable): compact caption on top, the whole unfolded device below. Sizes are doubled by zoom. */
+  .square .glyph { font-size: 620px; right: -100px; top: -110px; }
+  .square .caption { left: 84px; top: 56px; width: 912px; }
+  .square .brand { font-size: 34px; }
+  .square .title { font-size: 74px; }
+  .square .sub { font-size: 36px; }
+
+  /* Landscape images: caption on the left, the whole device on the right. */
+  .landscape .glyph { font-size: 1300px; right: -180px; top: -330px; }
+  .landscape .caption { left: 140px; top: 50%; transform: translateY(-50%); width: 850px; }
+  .landscape .brand { font-size: 50px; }
+  .landscape .title { font-size: 92px; }
+  .landscape .sub { font-size: 53px; }
+
+  /* Feature graphic. */
+  .feature .glyph { font-size: 520px; left: 250px; top: -40px; }
+  .feature .caption { left: 56px; top: 50%; transform: translateY(-50%); width: 500px; }
+  .feature .brand { font-size: 36px; gap: 14px; margin-left: -10px; }
+  .feature .brand img { height: auto; width: 132px; }
+  .feature .title { font-size: 54px; margin: .3em 0 .25em; color: var(--accent); }
+  .feature .sub { font-size: 23px; }
+  .feature .ph::before { border-width: 2px; }
+</style>
+<script src="slides.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+  const L = window.LISTING;
+  const q = new URLSearchParams(location.search);
+  const locale = q.get('locale') || 'en-US';
+  const group = q.get('form') || 'phone';          // capture folder
+  // A foldable image takes its shape from its slide.
+  const formName = group === 'foldable' ? L.foldable[Number(q.get('slide') || 1) - 1] : group;
+  const form = L.forms[formName];
+  const zoom = form.zoom || 1;
+  const copy = L.copy[locale];
+  const stage = document.getElementById('stage');
+  stage.style.width = form.w / zoom + 'px';
+  stage.style.height = form.h / zoom + 'px';
+  stage.style.zoom = zoom;
+
+  const el = (cls, parent, text) => {
+    const node = document.createElement('div');
+    node.className = cls;
+    if (text != null) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  };
+
+  // Bezel thickness as a share of the frame's width.
+  const BEZEL = { phone: .032, tablet7: .03, tablet10: .018, laptop: .014, foldopen: .02, foldclosed: .034,
+                  iphone: .03, ipad: .026, duoouter: .03, duoinner: .024 };
+
+  // A device frame holding the capture, or its placeholder when the file is missing.
+  function device(kind, theme, box, file, brief, captureSize) {
+    const frame = el(`device ${kind} ${theme}`, stage);
+    Object.entries(box).forEach(([k, v]) => { frame.style[k] = typeof v === 'number' ? v + 'px' : v; });
+    const bezel = Math.round(box.width * BEZEL[kind]);
+    frame.style.padding = kind === 'laptop' ? `${bezel}px ${bezel}px 0` : bezel + 'px';
+    const screen = el('screen', frame);
+    const img = new Image();
+    img.onerror = () => {
+      img.remove();
+      const ph = el('ph', screen);
+      ph.style.fontSize = Math.max(9, box.width / (kind === 'phone' || kind === 'iphone' ? 21 : 34)) + 'px';
+      el('tag', ph, 'PLACEHOLDER');
+      el('brief', ph, brief);
+      el('meta', ph, `${theme} theme · ${captureSize}`);
+      el('meta', ph, file);
+    };
+    img.src = file;
+    screen.appendChild(img);
+    return frame;
+  }
+
+  // Where the frames sit, per form. `second` is the phone laid over the hero image.
+  const LAYOUT = {
+    phone:    { main: { width: 665, left: 207, top: 530 },
+                heroMain: { width: 560, left: 70, top: 680 }, second: { width: 560, left: 450, top: 800 } },
+    tablet7:  { main: { width: 900, left: 90, top: 560 },
+                heroMain: { width: 860, left: 60, top: 690 }, second: { width: 430, left: 600, top: 1040 } },
+    tablet10: { main: { width: 1500, left: 1005, top: 228 },
+                heroMain: { width: 1320, left: 1020, top: 240 }, second: { width: 340, left: 2120, top: 560 } },
+    'fold-square': { main: { width: 780, left: 150, top: 372 },
+                heroMain: { width: 690, left: 110, top: 462 }, second: { width: 214, left: 740, top: 590 } },
+    'fold-wide':   { main: { width: 1470, left: 1020, top: 345 },
+                heroMain: { width: 1400, left: 1040, top: 350 }, second: { width: 340, left: 2120, top: 760 } },
+    'fold-outer':  { main: { width: 620, left: 230, top: 520 },
+                heroMain: { width: 760, left: 160, top: 640 }, second: { width: 400, left: 620, top: 1000 } },
+    // App Store forms, in the 1080 px design width (zoomed to the output size).
+    iphone:      { main: { width: 800, left: 140, top: 560 },
+                   heroMain: { width: 660, left: 60, top: 700 }, second: { width: 560, left: 470, top: 940 } },
+    ipad13:      { main: { width: 880, left: 100, top: 520 },
+                   heroMain: { width: 800, left: 60, top: 680 }, second: { width: 330, left: 690, top: 900 } },
+    'duo-outer': { main: { width: 820, left: 130, top: 540 },
+                   heroMain: { width: 720, left: 60, top: 640 }, second: { width: 420, left: 610, top: 880 } },
+    'duo-inner': { main: { width: 880, left: 100, top: 520 },
+                   heroMain: { width: 800, left: 60, top: 680 }, second: { width: 360, left: 670, top: 900 } },
+    desktop:  { main: { width: 1420, left: 1040, top: 290 },
+                heroMain: { width: 1240, left: 1040, top: 300 }, second: { width: 340, left: 2110, top: 540 } },
+  };
+
+  if (formName === 'feature') {
+    const f = L.feature;
+    stage.className = `feature ${f.theme}`;
+    el('glyph', stage, '典');
+    const cap = el('caption', stage);
+    const brand = el('brand', cap);
+    const icon = new Image();
+    icon.src = 'assets/cards.svg';
+    brand.appendChild(icon);
+    el('', brand, copy.name);
+    el('title', cap, copy.feature.title);
+    el('sub', cap, copy.feature.sub);
+    const boxes = [
+      { width: 216, left: 574, top: 46, transform: 'rotate(-5deg)' },
+      { width: 216, left: 786, top: 96, transform: 'rotate(5deg)' },
+    ];
+    f.shots.forEach((shot, i) => {
+      const slide = L.slides.find(s => s.id === shot.slide);
+      device('phone', shot.theme, boxes[i], `captures/${locale}/phone/${shot.slide}${shot.suffix}.png`,
+        slide.shots[i].brief, L.forms.phone.capture);
+    });
+    document.title = 'feature';
+  } else {
+    const index = Number(q.get('slide') || 1);
+    const slide = L.slides[index - 1];
+    const text = copy[slide.id];
+    stage.className = `${form.w > form.h ? 'landscape' : form.w === form.h ? 'square' : 'portrait'} ${slide.theme}`;
+    el('glyph', stage, slide.glyph);
+    const cap = el('caption', stage);
+    if (index === 1) {
+      const brand = el('brand', cap);
+      const logo = new Image();
+      logo.src = 'assets/cards.svg';
+      brand.appendChild(logo);
+      el('', brand, copy.name);
+    }
+    el('title', cap, text.title);
+    el('sub', cap, text.sub);
+    const hero = slide.shots.length > 1;
+    const place = LAYOUT[formName];
+    slide.shots.forEach((shot, i) => {
+      // An iOS image takes its second phone from the iPhone captures, not the Android phone.
+      const from = shot.from ? (form.phone || shot.from) : formName;
+      const folder = shot.from ? (form.phone || shot.from) : group;
+      const suffix = i === 0 ? '' : '-b';
+      device(L.forms[from].device, shot.theme, i === 0 ? (hero ? place.heroMain : place.main) : place.second,
+        `captures/${locale}/${folder}/${slide.id}${suffix}.png`, shot.brief, L.forms[from].capture);
+    });
+    document.title = slide.id;
+  }
+</script>
+</body>
+</html>

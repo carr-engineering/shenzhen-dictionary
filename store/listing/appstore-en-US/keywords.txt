@@ -1,0 +1,1 @@
+pinyin,jyutping,hsk,hanzi,ocr,stroke order,translate,learn,vocabulary,characters,simplified,zh

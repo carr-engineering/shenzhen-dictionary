@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 val webStaticDir = layout.buildDirectory.dir("web/static")
 // REL-001: one version YYYY.MM.DD-X for every platform. The release workflow passes -PappVersionName
 // (.github/workflows/release.yml); local builds use the literal.
-val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "2026.11.11-1"
+val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "2026.12.01-3"
 // REL-002: versionCode = YYYYMMDD × 100 + X, unless -PappVersionCode overrides it.
 val appVersionCode = providers.gradleProperty("appVersionCode").orNull?.toInt()
     ?: requireNotNull(Regex("""(\d{4})\.(\d{2})\.(\d{2})-(\d{1,2})""").matchEntire(appVersionName)) {

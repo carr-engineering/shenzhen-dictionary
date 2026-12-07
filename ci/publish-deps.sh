@@ -4,8 +4,8 @@
 #   shenzhen-hanzi-animator-kmp -> app/local-maven            (app/tools/publish-animator.sh)
 #   opencc-kmp                  -> .ci/opencc-maven           (pass -Popencc.repository=<that dir>)
 #
-# Sources are cloned into .ci/src (gitignored). Only the targets the CI builds are published
-# (Android, JVM, Wasm); the iOS publications need Xcode and the iOS app is not built by CI.
+# Sources are cloned into .ci/src (gitignored). Only the targets the CI builds are published:
+# Android, JVM and Wasm, plus iOS with DEPS_IOS=1 (needs Xcode; the iOS release job on macOS).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=deps.lock
@@ -21,12 +21,19 @@ checkout() { # url sha dir
 }
 
 checkout "$ANIMATOR_REPO" "$ANIMATOR_SHA" "$SRC/animator"
-ANIMATOR_SKIP_IOS=1 "$ROOT/app/tools/publish-animator.sh" "$SRC/animator"
+IOS="${DEPS_IOS:-0}"
+if [ "$IOS" = 1 ]; then
+  "$ROOT/app/tools/publish-animator.sh" "$SRC/animator"
+  OPENCC_TARGETS=jvm,android,wasmJs,iosArm64,iosSimulatorArm64
+else
+  ANIMATOR_SKIP_IOS=1 "$ROOT/app/tools/publish-animator.sh" "$SRC/animator"
+  OPENCC_TARGETS=jvm,android,wasmJs
+fi
 
 checkout "$OPENCC_REPO" "$OPENCC_SHA" "$SRC/opencc"
 (
   cd "$SRC/opencc"
-  ./gradlew -Popencc.targets=jvm,android,wasmJs --no-configuration-cache \
+  ./gradlew -Popencc.targets="$OPENCC_TARGETS" --no-configuration-cache \
     :opencc-core:publishAllPublicationsToConsumerRepository \
     :opencc-detect:publishAllPublicationsToConsumerRepository \
     :opencc-data:publishAllPublicationsToConsumerRepository

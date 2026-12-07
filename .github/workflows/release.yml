@@ -1,6 +1,8 @@
 # Every push to main is a release (decision of 2026-11-15, see docs/08-engineering.md REL-004):
-# version YYYY.MM.DD-X (REL-001), the Web app deployed to https://szdict.com, and a GitHub Release
-# with the signed direct APK, the Web distribution and SHA256SUMS. iOS is not built yet.
+# version YYYY.MM.DD-X (REL-001), the Web app deployed to https://szdict.com, the Android bundle on
+# Google Play's production track, the iOS build submitted to App Review (released automatically once
+# approved), and a GitHub Release with the signed direct APK, the Web distribution and SHA256SUMS.
+# Release notes come from the commits since the previous release (ci/release-notes.py).
 name: Release
 
 on:
@@ -51,6 +53,13 @@ jobs:
             echo "release=$day-$x-${GITHUB_SHA::7}"
             echo "previous=$previous"
           } | tee -a "$GITHUB_OUTPUT"
+      - name: Release notes
+        run: python3 ci/release-notes.py "${{ steps.version.outputs.previous }}" notes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes/
+          retention-days: 7
 
   deps:
     name: Sibling libraries
@@ -178,6 +187,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: sh app/recognition/tools/fetch_ocr2_models.sh
       - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
+      - run: sh app/recognition/tools/fetch_ort_android.sh
       - name: Build
         working-directory: app
         env:
@@ -189,7 +199,7 @@ jobs:
           [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "::error::the ANDROID_KEYSTORE_* secrets are not set"; exit 1; }
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload-keystore.p12"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-          ./gradlew :composeApp:assembleRelease -PrequireVoiceModel \
+          ./gradlew :composeApp:assembleRelease :composeApp:bundleRelease -PrequireVoiceModel \
             -PappVersionName=${{ needs.prepare.outputs.version }} \
             -PappVersionCode=${{ needs.prepare.outputs.code }} \
             -Popencc.repository="$OPENCC_REPOSITORY"
@@ -206,12 +216,139 @@ jobs:
           "$tools/aapt2" dump badging "$apk" | head -n 1 | tee badging.txt
           grep -q "name='engineering.carr.szdict' versionCode='$CODE' versionName='$VERSION'" badging.txt || { echo "::error::unexpected package or version"; exit 1; }
           mkdir -p out && mv "$apk" "out/szdict-$VERSION.apk"
+          mkdir -p play && mv app/composeApp/build/outputs/bundle/release/composeApp-release.aab "play/szdict-$VERSION.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: out/
           compression-level: 0
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play
+          path: play/
+          compression-level: 0
+          retention-days: 7
+
+  play:
+    name: Google Play
+    needs: [prepare, android, test]
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://play.google.com/store/apps/details?id=engineering.carr.szdict
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: play
+          path: play
+      - uses: actions/download-artifact@v5
+        with:
+          name: notes
+          path: notes
+      - uses: astral-sh/setup-uv@v6
+      - name: Upload to the production track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set"; exit 1; }
+          uv run ci/play-upload.py engineering.carr.szdict "play/szdict-$VERSION.aab" notes/play-en-US.txt production
+
+  ios:
+    name: iOS (App Store)
+    needs: [prepare, test]
+    runs-on: macos-26
+    timeout-minutes: 180
+    environment:
+      name: production
+      url: https://appstoreconnect.apple.com/apps
+    steps:
+      - uses: actions/checkout@v5
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: astral-sh/setup-uv@v6
+      # The sibling libraries with their iOS publications (the Linux deps job leaves those out).
+      - id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/local-maven
+            .ci/opencc-maven
+          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - if: steps.deps.outputs.cache-hit != 'true'
+        run: DEPS_IOS=1 ci/publish-deps.sh
+      - run: ci/fetch-build-inputs.sh
+      - uses: actions/cache@v4
+        with:
+          path: app/recognition/build/ocr2-models
+          key: ocr2-${{ hashFiles('app/recognition/tools/fetch_ocr2_models.sh', 'app/recognition/tools/pack_ocr2_recogniser.py') }}
+      - run: sh app/recognition/tools/fetch_ocr2_models.sh
+      - uses: actions/download-artifact@v5
+        with:
+          name: notes
+          path: notes
+      - name: Archive and upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          [ -n "$ASC_PRIVATE_KEY" ] || { echo "::error::the ASC_* secrets are not set"; exit 1; }
+          # The Kotlin build run by Xcode finds the opencc-kmp publication through this property.
+          mkdir -p ~/.gradle && echo "opencc.repository=$OPENCC_REPOSITORY" >> ~/.gradle/gradle.properties
+          key="$RUNNER_TEMP/AuthKey.p8"
+          case "$ASC_PRIVATE_KEY" in
+            *"BEGIN PRIVATE KEY"*) printf '%s\n' "$ASC_PRIVATE_KEY" > "$key" ;;
+            *) printf -- '-----BEGIN PRIVATE KEY-----\n%s\n-----END PRIVATE KEY-----\n' "$ASC_PRIVATE_KEY" > "$key" ;;
+          esac
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # CFBundleShortVersionString is the date part of the release version, CFBundleVersion its
+          # number X with the run number appended, so a re-run never reuses a build number.
+          version="${VERSION%-*}"
+          build="${VERSION##*-}.$GITHUB_RUN_NUMBER"
+          echo "version=$version" >> "$GITHUB_ENV"
+          echo "build=$build" >> "$GITHUB_ENV"
+          xcodebuild -project app/iosApp/SZDict.xcodeproj -scheme SZDict -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/SZDict.xcarchive" "${auth[@]}" \
+            MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" archive | tail -n 40
+          cat > "$RUNNER_TEMP/export.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>9HCAA7296L</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SZDict.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
+          rm -f "$key"
+      - name: Submit for review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: uv run ci/appstore-submit.py com.szdict.app "$version" "$build" notes/appstore-en-US.txt
 
   test:
     name: Tests
@@ -300,7 +437,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$VERSION" -m "Release $VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$VERSION"
-          notes=()
-          [ -n "$PREVIOUS" ] && notes=(--notes-start-tag "$PREVIOUS")
-          gh release create "$VERSION" --verify-tag --title "$VERSION" --generate-notes "${notes[@]}" \
+          gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file github.md \
             "szdict-$VERSION.apk" "szdict-web-$VERSION.tar.gz" SHA256SUMS
