@@ -35,7 +35,9 @@ private struct RootView: View {
 
 private struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        let controller = MainViewControllerKt.MainViewController()
+        EdgeBarRegions.shared.view = controller.view
+        return controller
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
@@ -87,6 +89,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         MainViewControllerKt.setAppleSpeechBackend(backend: SystemSpeech())
         #endif
         TranslationPresenter.shared.install()
+        MainViewControllerKt.setEdgeBars(bars: EdgeBarRegions.shared)
         // SET-015 / SET-067: the widget follows appearance settings, the date and the time zone.
         MainViewControllerKt.setWidgetReloader { WidgetCenter.shared.reloadAllTimelines() }
         NotificationCenter.default.addObserver(forName: UIApplication.significantTimeChangeNotification, object: nil, queue: .main) { _ in
@@ -113,5 +116,24 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         completionHandler(MainViewControllerKt.handleShortcut(type: shortcutItem.type))
+    }
+}
+
+/// Where UIKit fits a bar along the window's leading edge: the navigation rail keeps to the edge and moves its
+/// items past a cutout in a corner (the iPhone Duo's camera, folded and in landscape) instead of leaving the
+/// whole edge. UIKit's layout regions have no Kotlin binding, so the shared UI asks through this.
+final class EdgeBarRegions: NSObject, EdgeBars {
+    static let shared = EdgeBarRegions()
+    weak var view: UIView?
+
+    func startBar(extent: Double) -> KotlinDoubleArray? {
+        guard #available(iOS 27.1, *), let view else { return nil }
+        let insets = view.directionalEdgeInsets(for: .bar(onEdge: NSDirectionalRectEdge.leading, extent: extent))
+        let values = KotlinDoubleArray(size: 4)
+        values.set(index: 0, value: insets.top)
+        values.set(index: 1, value: insets.leading)
+        values.set(index: 2, value: insets.bottom)
+        values.set(index: 3, value: insets.trailing)
+        return values
     }
 }

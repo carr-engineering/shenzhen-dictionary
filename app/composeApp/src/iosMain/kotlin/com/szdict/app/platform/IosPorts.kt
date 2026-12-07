@@ -51,6 +51,18 @@ object IosHost {
 
     /** Asks WidgetKit to reload every home-screen widget (SET-015); WidgetKit has no Objective-C API. */
     var reloadWidgets: (() -> Unit)? = null
+
+    /** Where UIKit fits a bar along the window's edge (the rail beside a corner cutout); see [EdgeBars]. */
+    var edgeBars: EdgeBars? = null
+}
+
+/** Implemented by the Swift host, which asks UIKit; the layout-region API has no Kotlin binding yet. */
+interface EdgeBars {
+    /**
+     * UIKit's insets for a bar [extent] points wide down the leading edge, as top, leading, bottom and
+     * trailing, or null before iOS 27.1.
+     */
+    fun startBar(extent: Double): DoubleArray?
 }
 
 /**

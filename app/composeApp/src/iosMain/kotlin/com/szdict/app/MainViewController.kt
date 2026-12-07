@@ -18,6 +18,7 @@ import com.szdict.app.feature.voice.VoiceServices
 import com.szdict.app.integration.IosAppLanguage
 import com.szdict.app.integration.IosIntegrations
 import com.szdict.app.integration.IosWidget
+import com.szdict.app.platform.EdgeBars
 import com.szdict.app.platform.IosAudioPlayer
 import com.szdict.app.platform.IosBundle
 import com.szdict.app.platform.IosClipboard
@@ -134,6 +135,11 @@ fun setAppleSpeechBackend(backend: AppleSpeechBackend) {
  */
 fun setDemoEpochDay(day: Long) {
     demoEpochDay = day
+}
+
+/** Installed by the Swift host: UIKit's layout regions for the navigation rail; see [IosHost.edgeBars]. */
+fun setEdgeBars(bars: EdgeBars) {
+    IosHost.edgeBars = bars
 }
 
 /** Installed by the Swift host: reloads the WidgetKit timelines when the widget's appearance changes (SET-015). */

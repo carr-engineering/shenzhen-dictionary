@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CameraAlt
@@ -100,6 +101,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Brush
@@ -107,6 +109,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.szdict.app.feature.entry.EntryDetailScreen
@@ -133,6 +136,7 @@ import com.szdict.app.ui.kit.WordHoverOverlay
 import com.szdict.app.ui.kit.WordHoverState
 import com.szdict.app.ui.kit.WordSheet
 import com.szdict.app.ui.kit.imeVisible
+import com.szdict.app.ui.kit.startBarPadding
 import com.szdict.app.ui.theme.DictionaryTheme
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
@@ -589,7 +593,20 @@ private fun AnimatedDestinationIcon(destination: Destination, selected: Boolean)
 private fun AppRail(destinations: List<Destination>, selected: Destination, onSelect: (Destination) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
-    NavigationRail(containerColor = palette.panel, modifier = Modifier.drawBehind { trailingHairline(palette.border) }) {
+    // The panel reaches the window edge; the items keep clear of a cutout (startBarPadding).
+    val padding = startBarPadding(RailWidth)
+    val direction = LocalLayoutDirection.current
+    val start = padding.calculateStartPadding(direction)
+    NavigationRail(
+        containerColor = palette.panel,
+        modifier = Modifier.drawBehind { trailingHairline(palette.border) },
+        windowInsets = WindowInsets(
+            left = if (direction == LayoutDirection.Ltr) start else 0.dp,
+            top = padding.calculateTopPadding(),
+            right = if (direction == LayoutDirection.Rtl) start else 0.dp,
+            bottom = padding.calculateBottomPadding(),
+        ),
+    ) {
         destinations.forEach { destination ->
             NavigationRailItem(
                 selected = destination == selected,
@@ -620,7 +637,7 @@ private fun AppExpandedRail(destinations: List<Destination>, selected: Destinati
             .width(ExpandedRailWidth)
             .background(palette.panel)
             .drawBehind { trailingHairline(palette.border) }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            .padding(startBarPadding(ExpandedRailWidth))
             .padding(horizontal = 12.dp)
             .selectableGroup(),
     ) {
@@ -644,6 +661,9 @@ private fun AppExpandedRail(destinations: List<Destination>, selected: Destinati
 }
 
 private val ExpandedRailWidth = 220.dp
+
+/** Material's navigation rail is this wide, before any inset. */
+private val RailWidth = 80.dp
 
 /** A 1 px line down the trailing edge: the rail is told apart from the page by more than its tone. */
 private fun DrawScope.trailingHairline(color: Color) {

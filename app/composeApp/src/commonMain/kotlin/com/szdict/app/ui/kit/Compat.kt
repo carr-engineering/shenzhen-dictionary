@@ -1,5 +1,12 @@
 package com.szdict.app.ui.kit
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -8,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,3 +63,23 @@ fun InputMethodGate(content: @Composable () -> Unit) {
 /** Whether the soft keyboard is showing (the bottom bar hides under it). */
 @Composable
 expect fun imeVisible(): Boolean
+
+/**
+ * Room for a bar of the given width down the window's start edge (the navigation rail): its start, top and
+ * bottom padding, the bar's background still reaching the edge.
+ *
+ * A camera cutout in a corner of that edge moves the bar's items along the edge, past the cutout, instead of
+ * the whole bar off the edge: the iPhone Duo's folded display has its camera in the top-left corner in
+ * landscape. Only a cutout in the middle of the edge, which the items cannot clear, takes the whole edge, as
+ * the safe area does.
+ */
+@Composable
+expect fun startBarPadding(width: Dp): PaddingValues
+
+/** The whole start edge's safe area, and the top and bottom ones: where the platform cannot say better. */
+@Composable
+internal fun safeStartBarPadding(): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+    return PaddingValues(start = safe.calculateStartPadding(direction), top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding())
+}
