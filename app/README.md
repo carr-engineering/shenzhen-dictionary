@@ -29,8 +29,8 @@ app/tools/fetch-voice-model.sh       # Android Voice: sherpa-onnx library + voic
 
 ```bash
 cd app
-./gradlew :core:jvmTest :composeApp:testDebugUnitTest :recognition:testDebugUnitTest
-./gradlew :composeApp:assembleDebug      # or assembleRelease (R8, debug-signed)
+./gradlew :core:jvmTest :composeApp:testPlayDebugUnitTest :recognition:testDebugUnitTest
+./gradlew :composeApp:assembleDirectDebug   # or assembleDirectRelease (R8, debug-signed); see "Voice model delivery"
 ```
 
 - **OCR on Android and iOS.** `recognition/tools/fetch_ocr2_models.sh` restores `det.onnx`,
@@ -55,7 +55,12 @@ cd app
   publishes them to the `onnxruntime-reduced` release. Pinning the assets in `ci/onnxruntime.lock`
   switches the builds over: `fetch_ios_frameworks.sh` restores the reduced xcframework and
   `recognition/tools/fetch_ort_android.sh` (after `fetch-voice-model.sh`) the AAR and sherpa
-  libraries. With the lock empty, the full upstream runtimes are used.
+  libraries. With the lock empty, the full upstream runtimes are used. Android is pinned (since
+  2026.12.08: about 10 MB less to download); iOS still uses the full runtime. To build the Android
+  assets by hand on a Mac: `brew install cmake ninja pkgconf openjdk@17`, NDK r28 or newer, a Python
+  3.12 with `flatbuffers`, then `JAVA_HOME=<JDK 17> ANDROID_HOME=… ANDROID_NDK_HOME=…
+  CMAKE_POLICY_VERSION_MINIMUM=3.5 ci/build-onnxruntime.sh android <out>` (about 20 minutes on an
+  M4); upload them to the release and pin their names and SHA-256 sums. Never replace a pinned asset.
 - **Rare characters on Android.** Android's system CJK font (AOSP's Noto Sans CJK) has no glyph for
   2,435 of the 25,451 characters in the datasets, packs and interface text (the same set as the Web
   rare tier; `gen3` → 𫖱), and the system fallback never reaches a font the app brings, so — as on
@@ -70,6 +75,19 @@ cd app
   (`tools/stage-app-fonts.py --record-android NotoSansCJK-Regular.ttc`, pulled from an emulator's
   `/system/fonts`): only characters Noto lacks are added, so every other hanzi still comes from the
   system font, and phones with other system fonts get the same conservative set.
+- **Voice model delivery (`VOICE-095`).** The voice model (226 MB) lives in the asset-pack module
+  `voicepack/` (`voicepack/src/main/assets/voice-model/`, written by `tools/fetch-voice-model.sh`).
+  The app has two flavours. `play` (Google Play: `bundlePlayRelease`) puts it in the bundle as the
+  **on-demand** pack `voicepack`: the install leaves it out, and Voice asks the Play Store for it after
+  the user taps `Download model` (`PlayVoiceModelPack` in `src/androidPlay`, Play Asset Delivery; the
+  Play Store downloads it, so the app still declares no `INTERNET` permission). `direct` (the APK of
+  the GitHub release: `assembleDirectRelease`) packages the same files as assets. A Play APK built
+  with `assemble` has no model, so test the Play flavour from the bundle:
+  `bundletool build-apks --bundle=composeApp/build/outputs/bundle/playDebug/composeApp-play-debug.aab
+  --output=/tmp/szdict.apks --local-testing` then `bundletool install-apks --apks=/tmp/szdict.apks`.
+  With `--local-testing` the pack comes from the device's storage instead of the Play Store, so the
+  download states can be tried offline; the real Play behaviour (the Wi-Fi hold above 200 MB, Play's
+  mobile-data dialog) needs the internal testing track.
 
 ## Web
 
@@ -137,10 +155,10 @@ from the `PrivacyPolicy*.kt` sources).
   decomposition, analysis and HSK in both modes) and logs `[selftest] …` lines to the console.
 - `localStorage["szdict.debug"] = "1"` adds `window.szdictState()` (destination, query, side,
   counts, download state) for browser automation: the app draws on a canvas.
-- OCR and handwriting run the Android graphs in `recognition-worker.js` (TFLite Web runtime). The
-  model files are staged under `models/` with a `manifest.json` (sizes, SHA-256, files per set); the
-  worker downloads a set on first use (OCR graphs 1.9 MB, handwriting 7.9 MB, plus the 3.8 MB
-  runtime they share; about 2.5 MB and 6.5 MB over gzip), verifies it and keeps it in Cache Storage.
+- OCR runs the shared PP-OCR models (`ocr2/`) with ONNX Runtime Web, and handwriting runs the
+  Android ink graph in `recognition-worker.js` (TFLite Web runtime). The model files are staged under
+  `models/` with a `manifest.json` (sizes, SHA-256, files per set); the browser downloads a set on
+  first use, verifies it and keeps it in Cache Storage.
   `/?selftest=recognition&base=testdata/&ocr=a.png,b.png&ink=ink-fixtures.txt` runs both on files
   served under `base` (the module's `androidInstrumentedTest/assets/testdata`) and logs the results.
 

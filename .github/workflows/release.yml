@@ -200,7 +200,9 @@ jobs:
           [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "::error::the ANDROID_KEYSTORE_* secrets are not set"; exit 1; }
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload-keystore.p12"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-          ./gradlew :composeApp:assembleRelease :composeApp:bundleRelease -PrequireVoiceModel \
+          # VOICE-095: the Play bundle carries the voice model as an on-demand asset pack, the direct
+          # APK packages it.
+          ./gradlew :composeApp:assembleDirectRelease :composeApp:bundlePlayRelease -PrequireVoiceModel \
             -PappVersionName=${{ needs.prepare.outputs.version }} \
             -PappVersionCode=${{ needs.prepare.outputs.code }} \
             -Popencc.repository="$OPENCC_REPOSITORY"
@@ -211,13 +213,18 @@ jobs:
           CODE: ${{ needs.prepare.outputs.code }}
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          apk=app/composeApp/build/outputs/apk/release/composeApp-release.apk
+          apk=app/composeApp/build/outputs/apk/direct/release/composeApp-direct-release.apk
+          aab=app/composeApp/build/outputs/bundle/playRelease/composeApp-play-release.aab
           "$tools/apksigner" verify --print-certs "$apk" | tee certs.txt
           grep -qi "certificate SHA-256 digest: $UPLOAD_CERT_SHA256" certs.txt || { echo "::error::APK is not signed with the upload key"; exit 1; }
           "$tools/aapt2" dump badging "$apk" | head -n 1 | tee badging.txt
           grep -q "name='engineering.carr.szdict' versionCode='$CODE' versionName='$VERSION'" badging.txt || { echo "::error::unexpected package or version"; exit 1; }
+          # The model is in the APK's assets and in the bundle's voicepack asset pack, never in its base.
+          unzip -l "$apk" | grep -q "assets/voice-model/encoder.int8.onnx" || { echo "::error::the direct APK lacks the voice model"; exit 1; }
+          unzip -l "$aab" | grep -q "voicepack/assets/voice-model/encoder.int8.onnx" || { echo "::error::the bundle lacks the voicepack asset pack"; exit 1; }
+          ! unzip -l "$aab" | grep -q "base/assets/voice-model/" || { echo "::error::the bundle's base module carries the voice model"; exit 1; }
           mkdir -p out && mv "$apk" "out/szdict-$VERSION.apk"
-          mkdir -p play && mv app/composeApp/build/outputs/bundle/release/composeApp-release.aab "play/szdict-$VERSION.aab"
+          mkdir -p play && mv "$aab" "play/szdict-$VERSION.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -377,7 +384,7 @@ jobs:
       - run: ci/fetch-build-inputs.sh
       - working-directory: app
         run: >-
-          ./gradlew :core:jvmTest :composeApp:testDebugUnitTest :recognition:testDebugUnitTest
+          ./gradlew :core:jvmTest :composeApp:testPlayDebugUnitTest :recognition:testDebugUnitTest
           -Popencc.repository="$OPENCC_REPOSITORY"
 
   deploy:

@@ -3,8 +3,8 @@
   PYTHONPATH=<LiteRT deps with numpy + Pillow> python3.12 tools/make_eval_set.py <output dir>
 
 Each case is `<category>__<n>.jpg|png` with its ground truth in `<category>__<n>.txt` (one line of
-text per line). HostPipelineTest.ocrEvaluation (env RECOGNITION_EVAL_DIR) scores a directory of such
-pairs per category. The set is generated, not committed: it is deterministic (fixed seeds).
+text per line). The set is generated, not committed: it is deterministic (fixed seeds). With
+--testdata, the few cases the committed OCR tests read are also copied into the instrumented-test assets.
 """
 import math, sys
 from pathlib import Path

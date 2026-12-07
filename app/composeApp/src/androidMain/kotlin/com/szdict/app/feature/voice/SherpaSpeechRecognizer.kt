@@ -1,9 +1,9 @@
 package com.szdict.app.feature.voice
 
-import android.content.res.AssetManager
 import com.szdict.voice.VoiceEngine
 import com.szdict.voice.VoiceEngineConfig
 import com.szdict.voice.VoiceEngines
+import com.szdict.voice.VoiceModelFiles
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -14,10 +14,12 @@ import kotlinx.coroutines.withContext
 /**
  * [SpeechRecognizer] over the sherpa-onnx engine of the `:voice` module (ARCH-095). The engine and
  * its streams are confined to one background thread: loading, decoding and releasing all run
- * there, in order, so the model is never released under a running session.
+ * there, in order, so the model is never released under a running session. [files] says where
+ * the model is: in the APK (direct flavour) or in the installed asset pack (Play), null while it
+ * is not on the device.
  */
 class SherpaSpeechRecognizer(
-    private val assets: AssetManager,
+    private val files: () -> VoiceModelFiles?,
     private val config: VoiceEngineConfig = VoiceEngineConfig(),
 ) : SpeechRecognizer {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "voice-recognizer").apply { isDaemon = true } }
@@ -70,7 +72,8 @@ class SherpaSpeechRecognizer(
         releasePending = false
         engine?.let { return it }
         return try {
-            VoiceEngines.open(assets, config).also { engine = it }
+            val location = checkNotNull(files()) { "voice model is not on the device" }
+            VoiceEngines.open(location, config).also { engine = it }
         } catch (e: Throwable) {
             throw SpeechModelException(cause = e)
         }

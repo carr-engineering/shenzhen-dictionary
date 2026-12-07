@@ -16,6 +16,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.szdict.voice.VoiceEngines
 import com.szdict.voice.VoiceModel
+import com.szdict.voice.VoiceModelFiles
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,22 +28,30 @@ object AndroidVoice {
     fun services(context: Context): VoiceServices {
         val app = context.applicationContext
         val activities = ActivityTracker(app as Application)
+        // The flavour's delivery: bundled in the direct APK, an on-demand Play asset pack (VOICE-095).
+        val pack = VoiceDelivery.pack(app, activities)
         return VoiceServices(
             capture = AndroidAudioCapture(app),
-            recognizer = SherpaSpeechRecognizer(app.assets),
-            modelPack = BundledVoiceModelPack(app),
+            recognizer = SherpaSpeechRecognizer(pack::files),
+            modelPack = pack,
             permission = AndroidMicPermission(app, activities),
             foreground = activities,
         )
     }
 }
 
+/** A [VoiceModelPack] that also says where the installed model's files are, for the recogniser. */
+interface AndroidVoiceModelPack : VoiceModelPack {
+    /** The loadable model, or null while it is not on the device. */
+    fun files(): VoiceModelFiles?
+}
+
 /**
  * Direct-APK delivery (ARCH-142): the model is inside the APK, so there is no download state
  * (VOICE-095). A build without the model or the native library is a build error (VOICE-023); at
- * runtime it degrades to "unavailable". A Play flavour replaces this with an on-demand asset pack.
+ * runtime it degrades to "unavailable". The Play flavour uses an on-demand asset pack instead.
  */
-class BundledVoiceModelPack(private val context: Context) : VoiceModelPack {
+class BundledVoiceModelPack(private val context: Context) : AndroidVoiceModelPack {
     private val _state = MutableStateFlow(read())
     override val state: StateFlow<VoicePackState> = _state
 
@@ -51,6 +60,9 @@ class BundledVoiceModelPack(private val context: Context) : VoiceModelPack {
     }
 
     override fun request() = refresh()
+
+    override fun files(): VoiceModelFiles? =
+        VoiceModelFiles.Assets(context.assets).takeIf { VoiceModel.isBundled(context.assets) }
 
     private fun read(): VoicePackState =
         if (VoiceEngines.AVAILABLE && VoiceModel.isBundled(context.assets)) VoicePackState.Present

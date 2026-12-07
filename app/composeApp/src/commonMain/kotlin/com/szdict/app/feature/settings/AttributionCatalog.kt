@@ -162,6 +162,16 @@ internal val ModelCredits: List<Credit> = listOf(
         "Apache-2.0",
         listOf(CreditLink("PaddleOCR", "https://github.com/PaddlePaddle/PaddleOCR"), CreditLink("RapidOCR", "https://github.com/RapidAI/RapidOCR")),
     ),
+    // The handwriting model is Google's, taken from ML Kit's own download (recognition/tools/fetch_models.sh).
+    Credit(
+        "ML Kit Digital Ink Recognition (Chinese)",
+        "Handwriting recognition model on Android, iOS and Web: the Chinese model of ML Kit Digital Ink Recognition (© Google), run on the device with LiteRT rather than through the ML Kit SDK",
+        "Google ML Kit terms",
+        listOf(
+            CreditLink("ML Kit Digital Ink Recognition", "https://developers.google.com/ml-kit/vision/digital-ink-recognition"),
+            CreditLink("ML Kit terms", "https://developers.google.com/ml-kit/terms"),
+        ),
+    ),
     Credit("LiteRT", "On-device runtime for handwriting recognition", "Apache-2.0", listOf(CreditLink("LiteRT", "https://github.com/google-ai-edge/LiteRT"))),
     Credit("opencc-kmp", "Simplified and Traditional Chinese conversion engine", "Apache-2.0", emptyList()),
 )

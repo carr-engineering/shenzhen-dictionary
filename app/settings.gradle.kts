@@ -54,6 +54,8 @@ include(":core")
 include(":composeApp")
 include(":recognition")
 include(":voice")
+// The voice model as an on-demand Play asset pack (VOICE-095).
+include(":voicepack")
 include(":speech")
 // Evaluation harness (ML Kit baseline against the own recogniser); not part of any app.
 include(":ocr-baseline")

@@ -19,16 +19,16 @@
 
     <!-- ARCH-105: nothing a library merges may add a permission. There is no network access in any
          build (PROD-070, GLB-090); these removals are harmless when no library contributes them.
-         Contributors: ML Kit / datatransport and onnxruntime (INTERNET, ACCESS_NETWORK_STATE),
-         WorkManager via Glance (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED,
-         FOREGROUND_SERVICE). Recheck on every dependency update (ARCH-106). -->
+         Contributors: onnxruntime (INTERNET, ACCESS_NETWORK_STATE), WorkManager via Glance and Play
+         Asset Delivery (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED). The foreground-service
+         permissions are removed in the direct flavour only (src/androidDirect/AndroidManifest.xml):
+         the Play flavour keeps the ones Play Asset Delivery needs (ARCH-107). Recheck on every
+         dependency update (ARCH-106). -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
@@ -116,16 +116,5 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/hsk_word_widget_info" />
         </receiver>
-
-        <!-- ARCH-105: Google datatransport's upload components (pulled in by ML Kit) never ship. -->
-        <service
-            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
-            tools:node="remove" />
-        <service
-            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
-            tools:node="remove" />
-        <receiver
-            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
-            tools:node="remove" />
     </application>
 </manifest>

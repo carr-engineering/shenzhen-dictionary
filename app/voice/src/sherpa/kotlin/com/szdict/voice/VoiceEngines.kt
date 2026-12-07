@@ -1,6 +1,5 @@
 package com.szdict.voice
 
-import android.content.res.AssetManager
 import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
@@ -10,21 +9,31 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 
-/** sherpa-onnx streaming Paraformer, loaded straight from the APK's assets (ARCH-095). */
+/** sherpa-onnx streaming Paraformer, loaded from the APK's assets or from the asset pack's files (ARCH-095). */
 object VoiceEngines {
     const val AVAILABLE = true
 
     /** Loads the model (slow: call off the UI thread). Throws when the model is missing or corrupt. */
-    fun open(assets: AssetManager, config: VoiceEngineConfig = VoiceEngineConfig()): VoiceEngine {
-        check(VoiceModel.isBundled(assets)) { "voice model is not bundled" }
+    fun open(files: VoiceModelFiles, config: VoiceEngineConfig = VoiceEngineConfig()): VoiceEngine {
+        // sherpa-onnx reads asset paths through an AssetManager, and file paths without one.
+        val (assets, path) = when (files) {
+            is VoiceModelFiles.Assets -> {
+                check(VoiceModel.isBundled(files.assets)) { "voice model is not bundled" }
+                files.assets to { name: String -> "${VoiceModel.ASSET_DIR}/$name" }
+            }
+            is VoiceModelFiles.Directory -> {
+                check(VoiceModel.isComplete(files.dir)) { "voice model is not installed" }
+                null to { name: String -> files.dir.resolve(name).absolutePath }
+            }
+        }
         val recognizerConfig = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = VoiceModel.SAMPLE_RATE, featureDim = 80),
             modelConfig = OnlineModelConfig(
                 paraformer = OnlineParaformerModelConfig(
-                    encoder = "${VoiceModel.ASSET_DIR}/${VoiceModel.ENCODER}",
-                    decoder = "${VoiceModel.ASSET_DIR}/${VoiceModel.DECODER}",
+                    encoder = path(VoiceModel.ENCODER),
+                    decoder = path(VoiceModel.DECODER),
                 ),
-                tokens = "${VoiceModel.ASSET_DIR}/${VoiceModel.TOKENS}",
+                tokens = path(VoiceModel.TOKENS),
                 numThreads = config.threads,
                 debug = false,
                 provider = "cpu",

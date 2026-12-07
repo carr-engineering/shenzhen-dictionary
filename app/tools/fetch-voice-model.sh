@@ -6,7 +6,8 @@
 #   1. sherpa-onnx Android AAR (static onnxruntime) -> app/voice/libs/sherpa-onnx-classes.jar
 #                                                    + app/voice/src/main/jniLibs/arm64-v8a/*.so
 #   2. streaming Paraformer bilingual (zh / en), int8
-#                                                   -> app/voice/src/main/voice-assets/voice-model/
+#                                                   -> app/voicepack/src/main/assets/voice-model/
+#      (the Play asset pack; the direct APK packages the same files, VOICE-095)
 #
 # VOICE_TARGETS selects the inputs to fetch ("android" by default). Add "ios-legacy" to fetch the
 # sherpa-onnx xcframework for the standalone :speech benchmark (-> app/speech/ios-frameworks/).
@@ -28,7 +29,7 @@ VOICE="$HERE/../voice"
 CACHE="$VOICE/.cache"
 LIBS="$VOICE/libs"
 JNI="$VOICE/src/main/jniLibs"
-MODEL="$VOICE/src/main/voice-assets/voice-model"
+MODEL="$HERE/../voicepack/src/main/assets/voice-model"
 TEST_ASSETS="$VOICE/src/androidTest/assets/voice-test-bilingual"
 IOS_FRAMEWORKS="$HERE/../speech/ios-frameworks"
 mkdir -p "$CACHE" "$LIBS" "$JNI" "$MODEL" "$TEST_ASSETS"

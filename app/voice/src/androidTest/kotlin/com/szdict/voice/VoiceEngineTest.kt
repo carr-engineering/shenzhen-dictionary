@@ -25,7 +25,7 @@ class VoiceEngineTest {
         assumeTrue("library, model and test recordings are fetched", VoiceEngines.AVAILABLE && VoiceModel.isBundled(assets) && "0.wav" in wavs)
 
         val loadStart = System.nanoTime()
-        val engine = VoiceEngines.open(assets)
+        val engine = VoiceEngines.open(VoiceModelFiles.Assets(assets))
         println("VOICE-TEST model loaded in ${(System.nanoTime() - loadStart) / 1_000_000} ms")
         try {
             val samples = readWav(testAssets.open("voice-test-bilingual/0.wav").use { it.readBytes() })

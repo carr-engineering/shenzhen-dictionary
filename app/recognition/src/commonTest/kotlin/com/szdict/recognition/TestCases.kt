@@ -76,9 +76,9 @@ object OcrCases {
 }
 
 /**
- * What the Android and iOS pipeline (PP-OCR detector and recogniser, `ocr2`) reads on the same
- * images. It differs from the Web pipeline's [OcrCases] where the detector separates text that the
- * older pipeline joins by its own layout rules:
+ * What the OCR pipeline (PP-OCR detector and recogniser, `ocr2`) reads on the same images. It differs
+ * from [OcrCases], the reference pipeline's answers, where the detector separates text that the
+ * reference joins by its own layout rules:
  *  - a wide gap inside a row starts a new line ("中文 Chinese" and "123");
  *  - a vertical column whose characters stand more than about half a character apart is found as
  *    single characters, each a line of its own (the tight columns are read as columns).

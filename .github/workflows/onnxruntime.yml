@@ -42,6 +42,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: brew install ninja || true
+      - run: python -m pip install flatbuffers
       - run: ci/build-onnxruntime.sh ios dist
       - uses: actions/upload-artifact@v4
         with:
@@ -65,6 +66,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: python -m pip install flatbuffers
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ci/build-onnxruntime.sh android dist
       - uses: actions/upload-artifact@v4
         with:
@@ -88,7 +90,16 @@ jobs:
           gh release view onnxruntime-reduced >/dev/null 2>&1 || \
             gh release create onnxruntime-reduced --prerelease --title "Reduced ONNX Runtime" \
               --notes "ONNX Runtime built with only the operators of the app's models (ci/build-onnxruntime.sh). Pinned by ci/onnxruntime.lock."
-          gh release upload onnxruntime-reduced dist/* --clobber
+          # Never replace an asset: ci/onnxruntime.lock pins each by its SHA-256, and a rebuild of the
+          # same config is not byte-identical. A changed config gives new asset names.
+          have="$(gh release view onnxruntime-reduced --json assets --jq '.assets[].name')"
+          for f in dist/*; do
+            if printf '%s\n' "$have" | grep -qxF "$(basename "$f")"; then
+              echo "kept the published $(basename "$f")"
+            else
+              gh release upload onnxruntime-reduced "$f"
+            fi
+          done
       - name: Lock lines
         run: |
           line() { f="$(ls dist/$2 | head -1)"; echo "$1_ASSET=$(basename "$f")"; echo "$1_SHA256=$(sha256sum "$f" | cut -d' ' -f1)"; }

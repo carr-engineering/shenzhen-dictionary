@@ -555,12 +555,11 @@ Models, recognition and conversion engines (mobile only unless stated):
 | Component | Role | Licence |
 |-----------|------|---------|
 | sherpa-onnx | voice recognition runtime of the Android app (`VOICE-001`…); not listed on iOS or Web | Apache-2.0 |
-| onnxruntime | text recognition on Android and iOS; also inside sherpa-onnx on Android | MIT |
-| Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
-| ML Kit Text Recognition (Chinese) | OCR destination on Android (`CAM-006`…); iOS uses the system's Vision framework | Google ML Kit terms |
-| Web OCR model (ML Kit Text Recognition model repackaged for the browser) | OCR destination on Web (`CAM-130`…, `ARCH-197`, `DATA-196`); Web only | Google ML Kit terms |
+| onnxruntime | text recognition on Android and iOS (ONNX Runtime Web on Web); on Android one shared runtime also runs sherpa-onnx | MIT |
+| Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android: an on-demand Play asset pack in the Play build, packaged in the direct APK (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
+| PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
-| ML Kit Digital Ink Recognition models | handwriting recognition (`HW-001`…); also on Web | Google ML Kit terms |
+| ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with LiteRT, not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
 
 `SET-041` `[MUST]` The app's own code is licensed **Apache-2.0**, so others can build on it
 easily. Datasets and models are **separate files under their own licences**, never relicensed: the

@@ -73,9 +73,9 @@ dataset and models), on-device-only camera and microphone use, and share intents
 `PROD-021` `[MUST]` Product behaviour is identical across platforms except where recorded in a
 "Platform differences" section of a feature spec. The intentional divergences are:
 - **Voice is mobile only**: Android and iOS (`PROD-022`, `PROD-023`);
-- **OCR engine**: OCR exists on every platform with the same inputs (`PROD-052`), but the engine
-  differs — ML Kit text recognition bundled on Android, Apple Vision on iOS, and the ML Kit model
-  repackaged for the browser on Web (`CAM-130`…, `ARCH-197`);
+- **OCR delivery**: OCR exists on every platform with the same inputs (`PROD-052`) and the same
+  PP-OCR models; Android and iOS bundle them and run them with ONNX Runtime, the browser downloads
+  them on first use and runs them with ONNX Runtime Web (`CAM-130`…, `ARCH-197`);
 - **asset delivery**: mobile installs everything up front except the voice model, which Play and iOS
   builds download once on demand; Web keeps the app shell, the dataset and, once first downloaded,
   the OCR model and the character-decomposition data offline, and fetches other assets when needed
@@ -92,7 +92,7 @@ camera permission, and flash and tap-to-focus are offered only where the browser
 `PROD-023` `[MUST]` No dead affordance: no platform shows a disabled Voice control or a "not
 supported" toast for an omitted destination. Where OCR has no usable camera (e.g. a desktop without a
 webcam, or camera permission denied), the camera area shows the permission or unavailable state —
-never a dead shutter — and the image-pick button stays (`PROD-052`). On Web the OCR model (~2.6 MB) is
+never a dead shutter — and the image-pick button stays (`PROD-052`). On Web the OCR models (~15 MB) are
 downloaded the first time OCR is opened, with a loading state, then stored for offline use and
 versioned: when online the app checks the model manifest and downloads only a changed version
 (`DATA-196`, `ARCH-197`). **Handwriting input is available on all platforms**; on
@@ -294,7 +294,7 @@ handwriting, text analysis, script conversion and settings — and voice transcr
 On **Web**, the app is a PWA whose offline set is the **app shell, the dataset, the OCR model and the
 character-decomposition data**. The app shell and dataset are stored on first visit (`PERF-060`, `ARCH-145`),
 and when a new dataset is published the app updates itself by applying a per-release changeset
-rather than downloading the whole dataset again (`DATA-216`, `PIPE-167`). The OCR model (~2.6 MB) is
+rather than downloading the whole dataset again (`DATA-216`, `PIPE-167`). The OCR models (~15 MB) are
 downloaded the first time OCR is used and then stored for offline use like the dataset. The OCR model is versioned: a manifest carries
 its version and SHA-256, and when online the app downloads a new model only when the manifest has
 changed (`DATA-196`, `ARCH-197`). The decomposition data — and the stroke graphics and

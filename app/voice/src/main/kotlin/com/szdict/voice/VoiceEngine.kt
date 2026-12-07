@@ -1,22 +1,36 @@
 package com.szdict.voice
 
 import android.content.res.AssetManager
+import java.io.File
 
-/** The bundled voice model: streaming Paraformer bilingual (zh / en), int8 (VOICE-020). */
+/** The voice model: streaming Paraformer bilingual (zh / en), int8 (VOICE-020). */
 object VoiceModel {
+    /** The model's folder, in the APK's assets (direct flavour) and in the Play asset pack. */
     const val ASSET_DIR = "voice-model"
     const val ENCODER = "encoder.int8.onnx"
     const val DECODER = "decoder.int8.onnx"
     const val TOKENS = "tokens.txt"
     const val SAMPLE_RATE = 16_000
+    private val FILES = listOf(ENCODER, DECODER, TOKENS)
 
     /** True when every model file is packaged in the APK (ARCH-142, direct flavour). */
     fun isBundled(assets: AssetManager): Boolean = try {
-        val present = assets.list(ASSET_DIR)?.toSet().orEmpty()
-        ENCODER in present && DECODER in present && TOKENS in present
+        assets.list(ASSET_DIR)?.toSet().orEmpty().containsAll(FILES)
     } catch (e: Exception) {
         false
     }
+
+    /** True when [dir] holds every model file (the Play asset pack, VOICE-095). */
+    fun isComplete(dir: File): Boolean = FILES.all { dir.resolve(it).isFile }
+}
+
+/** Where a loadable copy of the model is. */
+sealed interface VoiceModelFiles {
+    /** Packaged in the APK, under [VoiceModel.ASSET_DIR] (direct flavour). */
+    class Assets(val assets: AssetManager) : VoiceModelFiles
+
+    /** Files in [dir], such as the installed Play asset pack's `voice-model/` folder. */
+    class Directory(val dir: File) : VoiceModelFiles
 }
 
 /** Endpointing and decoding constants (VOICE-024, VOICE-025). */

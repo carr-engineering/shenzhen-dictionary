@@ -1,21 +1,17 @@
 package com.szdict.recognition
 
 import com.szdict.recognition.ink.InkNet
-import com.szdict.recognition.ocr.DetectorOutput
-import com.szdict.recognition.ocr.OcrNets
-import com.szdict.recognition.ocr.SequenceModel
-import com.szdict.recognition.ocr.SequenceOutput
 import java.io.DataInputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Runs the real graphs on the host through `tools/host_nets.py` (see that file). Only available when
- * the `recognition.hostPython` system property (env `RECOGNITION_HOST_PYTHON`) names a Python command
- * line with LiteRT installed; host pipeline tests are skipped otherwise.
+ * Runs the handwriting graph on the host through `tools/host_nets.py` (see that file). Only available
+ * when the `recognition.hostPython` system property (env `RECOGNITION_HOST_PYTHON`) names a Python
+ * command line with LiteRT installed; the host handwriting test is skipped otherwise.
  */
-internal class HostNets private constructor(private val process: Process) : OcrNets, InkNet {
+internal class HostNets private constructor(private val process: Process) : InkNet {
     private val input = DataInputStream(process.inputStream.buffered())
     private val output = process.outputStream.buffered()
 
@@ -28,26 +24,6 @@ internal class HostNets private constructor(private val process: Process) : OcrN
             sb.append(c.toChar())
         }
         return sb.toString().split(' ')
-    }
-
-    override suspend fun detect(gray: ByteArray, width: Int, height: Int): DetectorOutput {
-        output.write("detect $width $height\n".toByteArray())
-        output.write(gray, 0, width * height)
-        output.flush()
-        val h = header()
-        val data = ByteArray(h[0].toInt() * h[1].toInt() * 7)
-        input.readFully(data)
-        return DetectorOutput(data, h[0].toInt(), h[1].toInt(), h[2].toFloat(), h[3].toInt())
-    }
-
-    override suspend fun sequence(model: SequenceModel, columns: ByteArray, width: Int): SequenceOutput {
-        output.write("seq ${model.assetPrefix} $width\n".toByteArray())
-        output.write(columns, 0, width * 24)
-        output.flush()
-        val h = header()
-        val data = ByteArray(h[0].toInt() * h[1].toInt())
-        input.readFully(data)
-        return SequenceOutput(data, h[0].toInt(), h[1].toInt(), h[2].toFloat(), h[3].toInt())
     }
 
     override val classes: Int = 12362

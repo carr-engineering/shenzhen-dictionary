@@ -909,7 +909,7 @@ Behaviour:
   used without any check;
 - a new version is downloaded and verified completely before it replaces the stored one (`DATA-210`);
   a failed download or a hash mismatch leaves the stored model in use;
-- Android bundles its ML Kit model and iOS uses Apple Vision, so neither has a manifest or a download.
+- Android and iOS bundle the OCR models, so neither has a manifest or a download.
 
 `DATA-171` `[MUST]` Each pack declares an index that maps its access key to a record location, so
 reading one record costs one seek plus one decode. The reference packs are 256 whole-JSON shards that

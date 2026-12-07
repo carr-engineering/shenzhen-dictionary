@@ -14,8 +14,10 @@
 #                                          runtime instead of its own static copy
 #                                          -> <out>/sherpa-onnx-jni-<sherpa>-ort-<version>-<config>.tar.gz
 #
-# Needs: git, Python 3, CMake 3.28+, Ninja; for iOS Xcode; for Android ANDROID_HOME and
-# ANDROID_NDK_HOME (NDK r27 or newer) and a JDK 17+.
+# Needs: git, Python 3 with the flatbuffers module (--include_ops_by_config), CMake 3.28+, Ninja,
+# pkg-config (vcpkg, which the upstream AAR build uses); for iOS Xcode; for Android ANDROID_HOME and
+# ANDROID_NDK_HOME (NDK r27 or newer) and JAVA_HOME a JDK 17 (the upstream AAR build's AGP 7.4 fails
+# on JDK 21).
 set -euo pipefail
 PLATFORM="${1:?usage: build-onnxruntime.sh ios|android <out>}"
 OUT="$(mkdir -p "${2:?usage: build-onnxruntime.sh ios|android <out>}" && cd "$2" && pwd)"
@@ -88,7 +90,8 @@ s['android_min_sdk_version'] = max(int(s.get('android_min_sdk_version', 24)), 26
 s['build_params'] = [f for f in s['build_params'] if not f.startswith(('--use_nnapi', '--use_qnn', '--use_webgpu'))]
 if '--use_xnnpack' not in s['build_params']:
     s['build_params'].append('--use_xnnpack')
-s['build_params'] += ['--disable_ml_ops', '--include_ops_by_config=$CONFIG']
+# No unit tests: they need the operators the reduced build leaves out, and do not link.
+s['build_params'] += ['--disable_ml_ops', '--include_ops_by_config=$CONFIG', '--cmake_extra_defines=onnxruntime_BUILD_UNIT_TESTS=OFF']
 "
     rm -rf "$WORK/android-build"
     python3 "$SRC/tools/ci_build/github/android/build_aar_package.py" \

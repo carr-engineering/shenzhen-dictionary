@@ -436,9 +436,9 @@ separately.
 
 `ARCH-093` `[MUST]` `HandwritingRecognizer`: `recognize(ink, model) → ranked candidates`, where `ink` is
 the strokes of the current character (points with timestamps) and `model` is selected by mode and
-script (simplified, traditional, Hong Kong — `HW-001`…). Android and iOS use the ML Kit Digital Ink
-recogniser with the model files **bundled in the app** and loaded locally; the ML Kit model-download
-path is never used. Web uses the same model repackaged for the web, fetched on first open of the
+script (simplified, traditional, Hong Kong — `HW-001`…). Android and iOS run the ML Kit Digital Ink
+Recognition Chinese model with LiteRT, from model files **bundled in the app**; neither the ML Kit
+SDK nor its model download is used. Web uses the same model repackaged for the web, fetched on first open of the
 handwriting sheet (`ARCH-143`) with a loading state. Filtering candidates to dataset characters and
 re-ranking them by dataset frequency happen in shared `domain` code, not in the port. Ink is held in
 memory only and never logged or persisted (`GLB-092`).
@@ -529,10 +529,11 @@ pack is downloaded by the Play Store, not by the app. `minSdkVersion` is **26** 
 `ARCH-105` `[MUST]` Every permission or component contributed by a library through manifest merging
 and not in the flavour's allow-list is removed in the app manifest with `tools:node="remove"`. Known
 contributors at the time of writing:
-- ML Kit Digital Ink Recognition merges `INTERNET` for its model download — removed; the bundled model
-  is used (`ARCH-093`);
-- ML Kit common pulls `transport-backend-cct` (Google `datatransport`), which merges `INTERNET` and its
-  upload services and receivers — all removed;
+- WorkManager (through Glance, and Play Asset Delivery in the Play flavour) merges `WAKE_LOCK`,
+  `RECEIVE_BOOT_COMPLETED` and `ACCESS_NETWORK_STATE` — removed;
+- Play Asset Delivery (Play flavour only, `VOICE-095`) merges `FOREGROUND_SERVICE` and
+  `FOREGROUND_SERVICE_DATA_SYNC` for its extraction service — kept in the Play flavour (`ARCH-107`),
+  removed in the direct flavour;
 - onnxruntime-android 1.29 and later merges `INTERNET`, `ACCESS_NETWORK_STATE` and a
   `TelemetryInitializer` provider — all three removed.
 `[REC]` Also remove by default `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` (except

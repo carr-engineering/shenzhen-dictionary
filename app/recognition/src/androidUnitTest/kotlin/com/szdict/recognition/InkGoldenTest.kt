@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 
 /** The ink curve encoder and single-character decoder against the reference Python implementation. */
 class InkGoldenTest {
@@ -127,5 +128,26 @@ class InkGoldenTest {
         val scores = SingleCharCtc.scores(logits, frames, 3)
         assertTrue(scores[0].isFinite() && scores[0] > -1f, "symbol 0 score ${scores[0]}")
         assertTrue(scores[1] < scores[0])
+    }
+
+    /** The whole handwriting pipeline against the real graph (optional; needs `RECOGNITION_HOST_PYTHON`, see HostNets). */
+    @Test
+    fun inkRecognisesReferenceDrawings() {
+        val nets = HostNets.startOrNull()
+        assumeTrue("no host Python configured", nets != null)
+        nets!!
+        try {
+            val pipeline = InkPipeline(nets, HostNets.labels("ink/labels.txt"))
+            for (case in TestData.inkGolden().cases) {
+                val start = System.nanoTime()
+                val candidates = runBlocking { pipeline.recognize(case.strokes, 30) }
+                val ms = (System.nanoTime() - start) / 1e6
+                println("${case.expected} ${"%.1f".format(ms)} ms -> " + candidates.joinToString(" ") { "${it.text}:${"%.2f".format(it.score)}" })
+                assertEquals(case.referenceTop.first(), candidates.first().text, "first candidate for ${case.expected}")
+                assertEquals(30, candidates.size)
+            }
+        } finally {
+            nets.close()
+        }
     }
 }

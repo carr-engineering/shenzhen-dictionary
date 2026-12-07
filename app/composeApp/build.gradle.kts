@@ -159,6 +159,16 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     buildFeatures { buildConfig = true }
+    // VOICE-095, ARCH-142: how the voice model reaches the device. `play` (the Play bundle) leaves it
+    // to the on-demand asset pack :voicepack, which the Play Store downloads when Voice asks; `direct`
+    // (the APK of the GitHub release) packages the same files as assets. Release outputs:
+    // bundlePlayRelease for Google Play, assembleDirectRelease for the direct APK.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") { dimension = "distribution" }
+        create("direct") { dimension = "distribution" }
+    }
+    assetPacks += ":voicepack"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -193,6 +203,16 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+}
+
+// The direct APK packages the voice model the Play bundle delivers as an asset pack (VOICE-095),
+// and its manifest removes the foreground-service permissions only the Play flavour needs (ARCH-107).
+// The Kotlin Multiplatform layout does not pick a flavour's manifest up by itself.
+android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("voicepack/src/main/assets"))
+android.sourceSets.getByName("direct").manifest.srcFile("src/androidDirect/AndroidManifest.xml")
+dependencies {
+    // Play Asset Delivery for the voice pack (VOICE-095); the Play flavour only.
+    "playImplementation"("com.google.android.play:asset-delivery:2.3.0")
 }
 
 // Dataset, packs and audio come from the pipeline output (PROD-090); they are copied into the

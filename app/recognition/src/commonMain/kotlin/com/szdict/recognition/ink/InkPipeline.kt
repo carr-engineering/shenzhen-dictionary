@@ -3,8 +3,6 @@ package com.szdict.recognition.ink
 import com.szdict.recognition.InkCandidate
 import com.szdict.recognition.InkModel
 import com.szdict.recognition.InkStroke
-import com.szdict.recognition.ocr.firstCodePoint
-import com.szdict.recognition.ocr.isHan
 
 /** The Digital Ink network: `frames x 10` curve features in, `frames x classes` logits out. */
 internal interface InkNet {
@@ -91,3 +89,13 @@ internal class InkPipeline(private val net: InkNet, private val labels: List<Str
         const val MAX_FRAMES = 1024
     }
 }
+
+private fun String.firstCodePoint(): Int =
+    if (isEmpty()) -1
+    else if (length > 1 && this[0].isHighSurrogate() && this[1].isLowSurrogate()) ((this[0].code - 0xD800) shl 10) + (this[1].code - 0xDC00) + 0x10000
+    else this[0].code
+
+/** Han ideographs (URO, Extension A, compatibility, supplementary planes). */
+private fun isHan(codePoint: Int): Boolean =
+    codePoint in 0x3400..0x4DBF || codePoint in 0x4E00..0x9FFF || codePoint in 0xF900..0xFAFF ||
+        codePoint in 0x20000..0x2FA1F || codePoint in 0x30000..0x3347F || codePoint == 0x3007
