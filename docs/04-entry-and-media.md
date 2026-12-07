@@ -102,6 +102,11 @@ drawn, matching the real header.
    classes (`ENT-070`).
 5. Optional inline status text (e.g. a failed word-candidate lookup message).
 
+A loaded entry's app bar has a Share action before Close, for the entry's canonical word URL
+(`GLB-110`). On Android and iOS it opens the system share sheet, with each platform's own share glyph.
+On Web it is a link button that copies the URL: the icon turns into the copy check and the window's
+notice says the link was copied.
+
 `ENT-021` `[MUST]` Headword, alternate form and pronunciation are inside a text-selection container so
 they can be long-pressed and copied. The play button and the pronunciation toggle are outside it so a
 drag does not start a selection. A hidden reading (`GLB-120`) is not part of the selectable text.

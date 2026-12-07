@@ -6,6 +6,10 @@ package com.szdict.app.i18n
  * A key missing here still falls back to zh-Hans, then to English (GLB-101).
  */
 internal val TraditionalChineseStrings: Map<String, String> = mapOf(
+    "Share entry" to "分享詞條",
+    "Copy link" to "複製連結",
+    "Link copied" to "連結已複製",
+    "Couldn’t copy the link" to "無法複製連結",
     "{0} · Character" to "{0} · 漢字",
     "Search" to "搜尋",
     "Reading" to "閱讀",

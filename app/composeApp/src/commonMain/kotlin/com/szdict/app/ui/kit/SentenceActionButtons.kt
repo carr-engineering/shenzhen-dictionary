@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -174,24 +177,25 @@ private fun TranslateActionButton(label: String, enabled: Boolean, onTranslate: 
 
 @Composable
 internal fun CopyActionButton(label: String, enabled: Boolean, onCopy: suspend () -> Boolean) {
-    val scope = rememberCoroutineScope()
-    val stroke = remember { Animatable(0f) }
-    var copied by remember { mutableStateOf(false) }
-    var request by remember { mutableStateOf<Job?>(null) }
-    val confirmation = updateTransition(copied, label = "copy-confirmation")
-    val checkAlpha = confirmation.animateFloat(transitionSpec = { tween(135, easing = IconMotionEase) }, label = "check-alpha") {
-        if (it) 1f else 0f
+    val confirmation = rememberCopyConfirmation()
+    OutlinedActionButton(label, enabled, confirmed = confirmation.copied, onClick = { confirmation.run(onCopy) }) {
+        CopyConfirmationIcon(confirmation, Modifier.size(21.dp)) {
+            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.matchParentSize())
+        }
     }
-    val sheetScale = confirmation.animateFloat(transitionSpec = { tween(180, easing = IconMotionEase) }, label = "sheet-scale") {
-        if (it) .62f else 1f
-    }
-    val checkScale = confirmation.animateFloat(transitionSpec = { tween(180, easing = IconMotionEase) }, label = "check-scale") {
-        if (it) 1f else .82f
-    }
+}
 
-    OutlinedActionButton(label, enabled, confirmed = copied, onClick = {
+/** The copy-then-check motion shared by every copy action: [run] copies and, on success, shows the check. */
+@Stable
+internal class CopyConfirmation(private val scope: CoroutineScope) {
+    internal val stroke = Animatable(0f)
+    var copied by mutableStateOf(false)
+        private set
+    private var request: Job? = null
+
+    /** Calls [onCopy] before suspending, while the click still grants a browser's clipboard access. */
+    fun run(onCopy: suspend () -> Boolean) {
         request?.cancel()
-        // Call the browser's clipboard API before suspending, while the click still grants access.
         request = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             copied = false
             if (!onCopy()) return@launch
@@ -201,38 +205,63 @@ internal fun CopyActionButton(label: String, enabled: Boolean, onCopy: suspend (
             delay(990)
             copied = false
         }
-    }) {
-        val tint = LocalContentColor.current
-        Box(Modifier.size(21.dp)) {
-            Icon(Icons.Rounded.ContentCopy, null, Modifier.matchParentSize().graphicsLayer {
-                alpha = 1f - checkAlpha.value
-                scaleX = sheetScale.value
-                scaleY = sheetScale.value
-            })
-            Box(Modifier.matchParentSize().graphicsLayer {
-                alpha = checkAlpha.value
-                scaleX = checkScale.value
-                scaleY = checkScale.value
-            }.drawWithCache {
-                val check = Path().apply {
-                    moveTo(4.7f, 12.1f)
-                    lineTo(9.5f, 17f)
-                    lineTo(19.5f, 7.4f)
-                }
-                val measure = PathMeasure().apply { setPath(check, false) }
-                val segment = Path()
-                val style = Stroke(2.25f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                onDrawBehind {
-                    val progress = stroke.value
-                    if (progress > 0f) {
-                        segment.rewind()
-                        measure.getSegment(0f, progress * measure.length, segment)
-                        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
-                            drawPath(segment, tint, style = style)
-                        }
+    }
+}
+
+@Composable
+internal fun rememberCopyConfirmation(): CopyConfirmation {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { CopyConfirmation(scope) }
+}
+
+/** [icon] shrinks away while a check draws itself in its place, for as long as [confirmation] shows a copy. */
+@Composable
+internal fun CopyConfirmationIcon(
+    confirmation: CopyConfirmation,
+    modifier: Modifier,
+    icon: @Composable BoxScope.() -> Unit,
+) {
+    val transition = updateTransition(confirmation.copied, label = "copy-confirmation")
+    val checkAlpha = transition.animateFloat(transitionSpec = { tween(135, easing = IconMotionEase) }, label = "check-alpha") {
+        if (it) 1f else 0f
+    }
+    val iconScale = transition.animateFloat(transitionSpec = { tween(180, easing = IconMotionEase) }, label = "icon-scale") {
+        if (it) .62f else 1f
+    }
+    val checkScale = transition.animateFloat(transitionSpec = { tween(180, easing = IconMotionEase) }, label = "check-scale") {
+        if (it) 1f else .82f
+    }
+    val tint = LocalContentColor.current
+    val stroke = confirmation.stroke
+    Box(modifier) {
+        Box(Modifier.matchParentSize().graphicsLayer {
+            alpha = 1f - checkAlpha.value
+            scaleX = iconScale.value
+            scaleY = iconScale.value
+        }, content = icon)
+        Box(Modifier.matchParentSize().graphicsLayer {
+            alpha = checkAlpha.value
+            scaleX = checkScale.value
+            scaleY = checkScale.value
+        }.drawWithCache {
+            val check = Path().apply {
+                moveTo(4.7f, 12.1f)
+                lineTo(9.5f, 17f)
+                lineTo(19.5f, 7.4f)
+            }
+            val measure = PathMeasure().apply { setPath(check, false) }
+            val segment = Path()
+            val style = Stroke(2.25f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            onDrawBehind {
+                val progress = stroke.value
+                if (progress > 0f) {
+                    segment.rewind()
+                    measure.getSegment(0f, progress * measure.length, segment)
+                    scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+                        drawPath(segment, tint, style = style)
                     }
                 }
-            })
-        }
+            }
+        })
     }
 }

@@ -90,6 +90,8 @@ import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DictException
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.EntryDetail
+import com.szdict.core.api.Route
+import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
 import com.szdict.core.api.Segment
 import com.szdict.core.api.SegmentationMode
@@ -199,6 +201,8 @@ private fun EntryFrame(
     title: String?,
     frame: EntryFrameState,
     titleVisible: Boolean = false,
+    /** An app bar action before Close (a loaded entry's Share). */
+    action: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val twoPane = frame.twoPane
@@ -232,7 +236,10 @@ private fun EntryFrame(
                             IconButton(onClick = frame.onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.text("Back")) }
                         }
                     },
-                    actions = { closeButton() },
+                    actions = {
+                        action?.invoke()
+                        closeButton()
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = palette.bg,
                         titleContentColor = palette.fg,
@@ -257,6 +264,7 @@ private fun EntryFrame(
                             ProvideTextStyle(MaterialTheme.typography.titleLarge, titleContent)
                         }
                     }
+                    if (action != null) CompositionLocalProvider(LocalContentColor provides palette.muted, action)
                     closeButton()
                     if (!twoPane) Spacer(Modifier.width(4.dp))
                 }
@@ -412,7 +420,14 @@ private fun EntryReady(
     val headerScroll = rememberScrollableState { headerState.scrollBy(it) }
     val scrollableHeader = Modifier.scrollable(headerScroll, Orientation.Vertical)
 
-    EntryFrame(title = detail.card.headword, frame = frame, titleVisible = titleVisible) {
+    // Every natural key is 16 lowercase hex digits (the pipeline's hash), so every entry has a word URL.
+    val shareUrl = remember(route.mode, detail.card.naturalKey) { Routes.url(Route.Word(route.mode, detail.card.naturalKey)) }
+    EntryFrame(
+        title = detail.card.headword,
+        frame = frame,
+        titleVisible = titleVisible,
+        action = { EntryShareButton(shareUrl, detail.card.headword) },
+    ) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Column(Modifier.collapsingHeader(headerState)) {
                 EntryHeader(

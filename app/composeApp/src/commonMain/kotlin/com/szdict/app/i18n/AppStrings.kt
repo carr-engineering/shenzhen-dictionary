@@ -33,6 +33,10 @@ val LocalStrings = staticCompositionLocalOf { AppStrings(UiLang.EN) }
 fun appStrings(): AppStrings = LocalStrings.current
 
 internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
+    "Share entry" to "分享词条",
+    "Copy link" to "复制链接",
+    "Link copied" to "链接已复制",
+    "Couldn’t copy the link" to "无法复制链接",
     "{0} · Character" to "{0} · 汉字",
     "Search" to "搜索",
     "Reading" to "阅读",

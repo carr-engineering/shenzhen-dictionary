@@ -364,19 +364,27 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     /** Key of what is playing now (an entry id, a sentence id…), or null. */
     val playing: StateFlow<Any?> = _playing.asStateFlow()
     private var playJob: Job? = null
-    private var volumeNoticeJob: Job? = null
-    var volumeNoticeVisible by mutableStateOf(false)
+    /** The short notice for the window's snackbar, or null. Each call to [showNotice] makes a new one. */
+    var notice by mutableStateOf<Notice?>(null)
         private set
 
+    /** Shows [key]'s text as the window's notice, replacing any notice on screen. */
+    fun showNotice(key: String) {
+        notice = Notice(key)
+    }
+
+    /** Called by the shell once [shown] has left the screen. */
+    fun noticeShown(shown: Notice) {
+        if (notice === shown) notice = null
+    }
+
     private fun canPlayAudibly(): Boolean {
-        volumeNoticeJob?.cancel()
-        volumeNoticeVisible = env.audio.isOutputMuted()
-        if (!volumeNoticeVisible) return true
-        volumeNoticeJob = scope.launch {
-            delay(3000)
-            volumeNoticeVisible = false
+        if (env.audio.isOutputMuted()) {
+            showNotice(VolumeNotice)
+            return false
         }
-        return false
+        if (notice?.key == VolumeNotice) notice = null
+        return true
     }
 
     fun stopPlayback() {
@@ -446,3 +454,9 @@ interface HandwritingSink {
     fun insert(text: String)
     fun deleteBackward()
 }
+
+/** The notice shown when audio would play with the output muted. */
+private const val VolumeNotice = "Please increase the volume"
+
+/** One showing of a notice; a new instance shows the same text again. */
+class Notice(val key: String)

@@ -70,9 +70,13 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.material3.Text
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -323,19 +327,32 @@ fun App(session: AppSession) {
                     bounds
                 } else null
                 WordHoverOverlay(session, hover, handoff, pinnedBounds, Modifier.matchParentSize())
-                if (session.volumeNoticeVisible) {
-                    Snackbar(
-                        modifier = Modifier.align(Alignment.TopCenter)
-                            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
-                            .padding(horizontal = 16.dp)
-                            .widthIn(max = 360.dp)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                    ) { Text(strings.text("Please increase the volume")) }
+                // Material's host shows and announces the notice; it stays for the short toast time (2 s),
+                // longer where accessibility settings ask for more time.
+                val snackbars = remember { SnackbarHostState() }
+                val notice = session.notice
+                val accessibility = LocalAccessibilityManager.current
+                LaunchedEffect(notice) {
+                    if (notice == null) return@LaunchedEffect
+                    val showing = launch { snackbars.showSnackbar(strings.text(notice.key), duration = SnackbarDuration.Indefinite) }
+                    delay(accessibility?.calculateRecommendedTimeoutMillis(NoticeMillis, containsText = true) ?: NoticeMillis)
+                    showing.cancel()
+                    session.noticeShown(notice)
                 }
+                SnackbarHost(
+                    snackbars,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 360.dp),
+                ) { Snackbar(it) }
             }
         }
     }
 }
+
+/** How long a window notice stays: Android's short toast time. */
+private const val NoticeMillis = 2_000L
 
 private data class DestinationLayoutState(
     val routes: List<DetailRoute>,
