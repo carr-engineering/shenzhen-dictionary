@@ -1128,8 +1128,10 @@ def build_decomposition() -> dict:
 
 AUDIO_SETS = {
     # dir -> (source folder per format, tone digits)
-    "cmn-syl": ({"opus": "mandarin_syllables_voice1_opus_48k", "aac": "mandarin_syllables_voice1_aac_48k"}, "1-5"),
-    "cmn-word": ({"opus": "mandarin_words_opus_48k", "aac": "mandarin_words_aac_48k"}, "1-5"),
+    # Opus: the compact sets (24 kbps speech encoding, silence trimmed; the audio repository's
+    # scripts/encode_compact.py). Cantonese is already 24 kbps from upstream.
+    "cmn-syl": ({"opus": "mandarin_syllables_voice1_opus_24k", "aac": "mandarin_syllables_voice1_aac_48k"}, "1-5"),
+    "cmn-word": ({"opus": "mandarin_words_opus_24k", "aac": "mandarin_words_aac_48k"}, "1-5"),
     "yue-syl": ({"opus": "cantonese_syllables_voice1_opus_24k", "aac": "cantonese_syllables_voice1_aac_48k"}, "1-6"),
 }
 SOURCE_EXT = {"opus": ".opus", "aac": ".m4a"}
