@@ -55,3 +55,7 @@ include(":composeApp")
 include(":recognition")
 include(":voice")
 include(":speech")
+// Evaluation harness (ML Kit baseline against the own recogniser); not part of any app.
+include(":ocr-baseline")
+// Browser evaluation only: runs the production recognition library and worker without the app UI.
+include(":ocr-web-benchmark")

@@ -1,0 +1,127 @@
+[
+  {
+    "key": "ch_PP-OCRv4_det_mobile",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx",
+    "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+    "bytes": 4745517,
+    "file": "ch_PP-OCRv4_det_mobile.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "ch_PP-OCRv4_rec_mobile",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile.onnx",
+    "sha256": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b",
+    "bytes": 10857958,
+    "file": "ch_PP-OCRv4_rec_mobile.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "ch_PP-OCRv5_det_mobile",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx",
+    "sha256": "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae",
+    "bytes": 4819576,
+    "file": "ch_PP-OCRv5_det_mobile.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "ch_PP-OCRv5_rec_mobile",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile.onnx",
+    "sha256": "5825fc7ebf84ae7a412be049820b4d86d77620f204a041697b0494669b1742c5",
+    "bytes": 16631306,
+    "file": "ch_PP-OCRv5_rec_mobile.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "multi_PP-OCRv6_det_tiny",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx",
+    "sha256": "f42c0fbd294d95eac1a550e131b277dac97462c8025fa4b6c3cec1b7894bd3d5",
+    "bytes": 1829618,
+    "file": "PP-OCRv6_det_tiny.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "multi_PP-OCRv6_rec_tiny",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx",
+    "sha256": "e16e242de5937ad92609223f19bc2aff3727ee40b095f996907c24749bad251b",
+    "bytes": 4489813,
+    "file": "PP-OCRv6_rec_tiny.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "multi_PP-OCRv6_det_small",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx",
+    "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+    "bytes": 9929594,
+    "file": "PP-OCRv6_det_small.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "multi_PP-OCRv6_rec_small",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+    "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+    "bytes": 21234383,
+    "file": "PP-OCRv6_rec_small.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "ch_ppocr_mobile_v2.0_cls_mobile",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+    "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
+    "bytes": 585532,
+    "file": "ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+    "license": "Apache-2.0"
+  },
+  {
+    "key": "chineseocr_angle_net.onnx",
+    "url": "https://raw.githubusercontent.com/DayBreak-u/chineseocr_lite/master/models/angle_net.onnx",
+    "git_blob_sha1": "3d7057e272db288379e8abf9c455755ac31a9786",
+    "bytes": 778127,
+    "file": "chineseocr_angle_net.onnx",
+    "license": "repository GPL-2.0; weight-specific terms not separately stated",
+    "sha256": "3c70f78733c84c9cc08814e55fee51cf15fbe33e23460b9af0302e0a84d9f6e0"
+  },
+  {
+    "key": "chineseocr_crnn_lite_lstm.onnx",
+    "url": "https://raw.githubusercontent.com/DayBreak-u/chineseocr_lite/master/models/crnn_lite_lstm.onnx",
+    "git_blob_sha1": "51a15c3cf550e77c4721737b89caf520329536c2",
+    "bytes": 5293632,
+    "file": "chineseocr_crnn_lite_lstm.onnx",
+    "license": "repository GPL-2.0; weight-specific terms not separately stated",
+    "sha256": "97cf9dcdb7a47063bea4207237ae922231f51228529ff5198d958ac99e2804e8"
+  },
+  {
+    "key": "chineseocr_dbnet.onnx",
+    "url": "https://raw.githubusercontent.com/DayBreak-u/chineseocr_lite/master/models/dbnet.onnx",
+    "git_blob_sha1": "0b1b1627518b6d64d8ed019b19751c79db1064d7",
+    "bytes": 3637234,
+    "file": "chineseocr_dbnet.onnx",
+    "license": "repository GPL-2.0; weight-specific terms not separately stated",
+    "sha256": "ec31eb2b7daa39c4e0307ebb290045deecd515f4e9656d5d987eb82148aea867"
+  },
+  {
+    "key": "openocr_det_model.onnx",
+    "url": "https://github.com/Topdu/OpenOCR/releases/download/develop0.0.1/openocr_det_model.onnx",
+    "file": "openocr_det_model.onnx",
+    "bytes": 12420719,
+    "sha256": "51d2362ddefd987328e852b8196058d1cf11909a0d30bba8207eabf1f18f0881",
+    "license": "Apache-2.0",
+    "source": "Topdu/OpenOCR develop0.0.1 release; checksum recorded on download"
+  },
+  {
+    "key": "openocr_rec_model.onnx",
+    "url": "https://github.com/Topdu/OpenOCR/releases/download/develop0.0.1/openocr_rec_model.onnx",
+    "file": "openocr_rec_model.onnx",
+    "bytes": 25138527,
+    "sha256": "2cebf56ec416d97a3a656337ae026502fbb95be11400c2ec8df512404f225085",
+    "license": "Apache-2.0",
+    "source": "Topdu/OpenOCR develop0.0.1 release; checksum recorded on download"
+  },
+  {
+    "file": "openocr-dict.txt",
+    "url": "https://raw.githubusercontent.com/Topdu/OpenOCR/main/tools/utils/ppocr_keys_v1.txt",
+    "bytes": 26249,
+    "sha256": "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7",
+    "license": "Apache-2.0",
+    "target": "research"
+  }
+]

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Full-resolution photographs are held as a bitmap and as a pixel array at once. -->
+    <application android:largeHeap="true" />
+</manifest>
