@@ -407,7 +407,7 @@ per platform, injected at the app layer:
 | `TextRecognizer` | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime C API | same Kotlin pipeline and ONNX models; ONNX Runtime Web in a worker, fetched on first use, cached offline and versioned (`ARCH-197`) |
 | `HandwritingRecognizer` (`ARCH-093`) | ML Kit Digital Ink, bundled model | ML Kit Digital Ink, bundled model | repackaged web model, lazily loaded |
 | `AudioCapture` (`ARCH-094`) | AudioRecord | AVAudioEngine | absent |
-| `SpeechRecognizer` (`ARCH-095`) | sherpa-onnx (AAR, JNI) | sherpa-onnx C API via Kotlin/Native | absent |
+| `SpeechRecognizer` (`ARCH-095`) | sherpa-onnx (AAR, JNI) | Apple `SpeechAnalyzer` through a Swift adapter | absent |
 | `ImagePicker` (pick an image from local files) | Photo Picker, plus the document picker (`ACTION_OPEN_DOCUMENT`) for files | PHPicker, plus `UIDocumentPickerViewController` for files | file input (`accept="image/*"`) |
 | `ImageDropTarget` (drag and drop an image) | Compose `dragAndDropTarget` (`DragEvent` with `ClipData`, `requestDragAndDropPermissions`) | `UIDropInteraction` (Compose drag-and-drop) | HTML drag-and-drop `drop` event (`dataTransfer.files`) |
 | `PhotoLibraryWriter` | MediaStore | PHPhotoLibrary (add-only) | absent |
@@ -418,7 +418,7 @@ per platform, injected at the app layer:
 | `Translator` (hand-off, `MED-030`…) | `ACTION_PROCESS_TEXT` to Google Translate; web URL if not installed | Translation framework sheet (`.translationPresentation`); Google Translate web URL only when the language pair is unsupported | new tab to Google Translate |
 | `SettingsStore` | DataStore | UserDefaults | IndexedDB / localStorage |
 | `DatasetLocator` | install-time asset pack / APK assets | app bundle | OPFS (`ARCH-145`) |
-| `VoiceModelPack` (state, request, progress, path — `VOICE-095`) | Play: on-demand asset pack via `AssetPackManager`; direct APK: always present | Background Assets `AssetPackManager`, Apple-hosted pack | absent |
+| `VoiceModelPack` (state, request, progress, path — `VOICE-095`) | Play: on-demand asset pack via `AssetPackManager`; direct APK: always present | Speech `AssetInventory`, locale-specific system models | absent |
 
 Sharing into the app is **Android only** in v1 (decided: `Q-042`): the Android app layer handles the
 incoming intents itself — `ACTION_SEND image/*` → OCR capture review through the image-input layer
@@ -449,15 +449,11 @@ memory only and never logged or persisted (`GLB-092`).
 the app is backgrounded or the Voice destination is left; samples are never written to storage
 (`GLB-092`).
 
-`ARCH-095` `[MUST]` `SpeechRecognizer`: a streaming session fed by `AudioCapture` that emits
-**committed text** (an utterance closed by an endpoint), **live text** (the current utterance, append-only
-under greedy decoding) and **endpoint events**. Android: sherpa-onnx via its Android AAR (JNI);
-iOS: the sherpa-onnx C API called from Kotlin/Native (cinterop over the static framework built for
-iOS). Model: the bilingual Mandarin–English streaming Paraformer, int8 (`PERF-070`), located through
-`VoiceModelPack` — the Play on-demand pack, the iOS Background Assets pack, or the copy bundled in the
-direct APK (`ARCH-142`). While the pack is not present the session cannot start and Voice shows its
-download state (`VOICE-095`, `GLB-035`). The session runs on its own background thread, loads the model
-when Voice is entered and releases it when Voice is left. Absent on Web.
+`ARCH-095` `[MUST]` `SpeechRecognizer` receives microphone PCM from `AudioCapture` and emits
+live text, committed utterances, and endpoint events. Android uses sherpa-onnx via JNI and the
+int8 Mandarin–English streaming Paraformer. iOS bridges `SpeechAnalyzer` to Kotlin and uses
+`SpeechTranscriber` or `DictationTranscriber` with the selected locale. The platform’s
+`VoiceModelPack` exposes readiness and download state (`VOICE-095`). Web has no Voice service.
 
 `ARCH-197` `[MUST]` **OCR on all platforms** (`PROD-022`, `PROD-023`, `CAM-130`…`CAM-135`, `DATA-196`).
 - **Engines behind `TextRecognizer`:** all three platforms use the shared Kotlin `ocr2` pipeline in
@@ -656,8 +652,8 @@ abbreviation data, recorded audio, strokes, example sentences, the OCR model (An
 models, the OpenCC dictionaries (`ARCH-196`), the decomposition data with its Make Me a Hanzi
 `matches` file (`DATA-191`, `ARCH-200`), the Unihan data
 (`DATA-190`) and the bundled fonts. The **voice model is the only separate
-download**, made through the store's own mechanism the first time the user opens Voice (`VOICE-095`);
-the direct APK bundles it. There is no in-app downloader and no app-initiated network request on
+download**, managed by Play or iOS after the user requests it (`VOICE-095`).
+The direct APK bundles it. There is no in-app downloader and no app-initiated network request on
 mobile.
 
 `ARCH-142` `[MUST]` Packaging per flavour (sizes: `PERF-073`):
@@ -671,12 +667,9 @@ mobile.
   needs no `INTERNET` permission (`ARCH-104`). The pack size is shown before the download is
   requested; on mobile data Play holds a download above 200 MB until Wi-Fi unless the user confirms,
   so the app calls `showConfirmationDialog()` when Play reports that state.
-- **iOS:** everything except the voice model inside the app bundle. The voice model is an
-  **Apple-hosted Background Assets** asset pack, downloaded through the BackgroundAssets
-  `AssetPackManager` when the user starts the download from Voice. Apple-hosted packs require iOS 26,
-  which is the iOS minimum, so Voice is available on every supported iOS version (decided:
-  `Q-116`). The system asks before a cellular download above 200 MB. On-Demand Resources are not used (deprecated in the
-  iOS 27 SDK).
+- **iOS:** the app links ONNX Runtime for OCR. Voice uses Apple’s on-device speech models,
+  downloaded by `AssetInventory` after consent. iOS manages these transfers and storage outside the
+  app bundle. The app keeps a separate progress state per locale.
 - **Direct APK:** everything, including the voice model, inside the APK; one APK per ABI. Voice never
   shows a download state in this flavour.
 - `[REC]` All mobile builds: R8 in full mode, resource shrinking, and locale stripping per `GLB-103`.
@@ -1186,8 +1179,8 @@ loads none of the voice, handwriting or OCR models, OpenCC dictionaries or decom
 | OCR models (PP-OCR detector, orientation classifier, recogniser and labels) | 16.12 MB uncompressed; model budget ≤ 20 MB | Android and iOS: bundled; Web: lazy on first OCR use, then kept offline and versioned (`ARCH-197`) |
 | Web OCR runtime (ONNX Runtime Web 1.31.1 WASM SIMD) + manifest | 14.93 MB uncompressed, additional to the models; transfer size depends on server compression | Web only: fetched with the OCR models, cached offline and replaced on manifest changes (`ARCH-197`) |
 | Handwriting models (simplified, traditional, Hong Kong) | 30 MB total (estimate; re-baseline at first integration) | mobile; Web: repackaged, one model per script, lazy |
-| Voice model (bilingual Mandarin–English streaming Paraformer, int8: encoder, decoder, tokens) | ~240 MB | Play: on-demand asset pack; iOS: Background Assets pack; direct APK: bundled (`ARCH-142`) |
-| sherpa-onnx + onnxruntime native libraries | 10–15 MB per ABI | mobile only |
+| Voice model (bilingual Mandarin–English streaming Paraformer, int8: encoder, decoder, tokens) | ~240 MB | Play: on-demand asset pack; direct APK: bundled (`ARCH-142`) |
+| sherpa-onnx native libraries | Remeasure per ABI | Android Voice |
 | OpenCC dictionaries for every config used (`ARCH-196`, `DATA-195`) | ~1.35 MB raw text, < ~0.5 MB gzipped (estimate; measure the compact binaries) | mobile: bundled; Web: lazy per config, browser-cached |
 | Decomposition data (BabelStone IDS + radical mappings, `DATA-191`) plus the Make Me a Hanzi stroke → component `matches` as a separate LGPL-3.0 file (~9k characters) | ≤ 3 MB (estimate; measure when built) | mobile: bundled; Web: lazy on first Parts section, then kept offline in OPFS, versioned with the dataset (`ARCH-145`) |
 | Unihan data: fallback definitions and Unihan-only entries, per mode (`DATA-190`) | ≤ 2 MB (estimate; measure in the pipeline report) | in the dataset — mobile: both modes; Web: active mode |
@@ -1206,8 +1199,7 @@ loads none of the voice, handwriting or OCR models, OpenCC dictionaries or decom
 | Play AAB — as installed from the store | base + install-time packs, without the voice model | 240 MB | 260 MB |
 | Play AAB — on-demand voice pack (`ARCH-142`, `VOICE-095`) | voice model | 240 MB | 240 MB |
 | Direct APK (one per ABI; arm64-v8a measured) | everything, voice model included | 480 MB | 500 MB |
-| iOS (App Store, thinned for the device) | everything except the voice model; PP-OCR bundled | remeasure with bundled PP-OCR | remeasure with bundled PP-OCR |
-| iOS — Background Assets voice pack | voice model | 240 MB | 240 MB |
+| iOS (App Store, thinned for the device) | everything; PP-OCR bundled; no voice model (system speech models, `VOICE-020`) | 200 MB (measured 2026-12-06: ~195 MB) | 320 MB (measured 2026-12-06: ~310 MB) |
 | Web — initial payload | code only | 4 MB compressed | — |
 | Web — first visit, one mode | code + active-mode dataset (incl. its Unihan data) into OPFS | 22 MB | 22 MB in OPFS |
 | Web — dataset update per release (`ARCH-145`) | changeset (`DATA-216`); the full dataset when the changeset would exceed half of it | ≤ 50% of the dataset line | in place in OPFS |
@@ -1215,9 +1207,8 @@ loads none of the voice, handwriting or OCR models, OpenCC dictionaries or decom
 | Web — OCR on first use (`ARCH-197`) | PP-OCR models, labels, ONNX Runtime Web and manifest; afterwards only changed files | 31.05 MB uncompressed; server compression reduces transfer size | Cache Storage, kept offline |
 | Web — decomposition on first Parts section (`ARCH-143`, `ARCH-145`) | decomposition data, `matches` file and the stroke graphics shown; afterwards only on a dataset version change | per `PERF-070` lines | OPFS, kept offline |
 
-The voice model is the largest single asset. Play and iOS installs leave it out and fetch it once,
-through the store's own delivery, when the user first opens Voice; from then on Voice works offline.
-The direct APK carries it, so it has no download step.
+The direct APK carries the Paraformer model. Play downloads that model on demand. iOS installs
+any required system speech assets separately, then runs recognition offline.
 
 ---
 
@@ -1314,8 +1305,20 @@ commit built. Pushing such a tag is the only release trigger (`REL-040`).
 > **Decision 2026-11-15 (supersedes the trigger in `REL-004`/`REL-040` until revisited):** every push
 > to `main` is a release. `.github/workflows/release.yml` computes the next `YYYY.MM.DD-X`, builds the
 > signed direct APK and the Web build, deploys szdict.com, and only then creates the annotated tag
-> (unsigned, made by the workflow) and the GitHub Release. iOS, the AAB/Play upload, the Worker and the
-> dataset build are not part of it yet; the dataset is a pinned snapshot (`ci/build-inputs.lock`).
+> (unsigned, made by the workflow) and the GitHub Release. The Worker and the dataset build are not
+> part of it yet; the dataset is a pinned snapshot (`ci/build-inputs.lock`).
+>
+> **Decision 2026-12-06 (supersedes "promotion is a manual step" in `REL-040`):** each release also
+> goes to both stores with no manual step. The signed AAB is uploaded to Google Play's **production**
+> track (`ci/play-upload.py`); the iOS build is archived on a macOS runner, uploaded to App Store
+> Connect and **submitted to App Review with release after approval** (`ci/appstore-submit.py`). A
+> version still waiting for review is taken out of the queue so the newer build replaces it; a
+> version already in review is left alone, and the next release submits the newer build. iOS build
+> numbers are `X.<workflow run number>` under the version `YYYY.MM.DD`. Release notes for the GitHub
+> Release, Play ("What's new", ≤ 500 characters) and the App Store ("What's New", ≤ 4000) are the
+> subjects of the commits since the previous release (`ci/release-notes.py`); a store gets only the
+> commits that change what it ships (by the paths they touch). Secrets: `PLAY_SERVICE_ACCOUNT_JSON`,
+> `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`.
 > Android signing uses the Play **upload key** of `engineering.carr.szdict`: the existing listing uses
 > Google-managed app signing, so `REL-041`'s single key is not available for it. See `app/README.md`
 > ("Release and deploy").
@@ -1380,8 +1383,8 @@ HSK parser repository (`REL-042`), which passes the pipeline's HSK verification 
 2. builds and signs the **direct APK** (everything bundled, voice model included, one per ABI) and the
    **AAB** with its install-time asset packs and the on-demand voice pack (`ARCH-142`), and uploads the
    AAB to the Play **internal** track;
-3. builds iOS with **fastlane** and uploads it to **TestFlight**, and uploads the Apple-hosted Background
-   Assets voice pack to App Store Connect when its version changed (`ARCH-142`);
+3. builds iOS with **fastlane** and uploads it to **TestFlight** (Voice uses the system's speech models,
+   so there is no voice pack to upload, `ARCH-142`);
 4. deploys the Web build to **szdict.com**, including `/.well-known/assetlinks.json` and
    `/.well-known/apple-app-site-association` with path patterns for the `/zh/…` and `/yue/…` routes
    (`GLB-110`, `GLB-111`), `robots.txt`, and the static, indexable **privacy page** at `/privacy` in

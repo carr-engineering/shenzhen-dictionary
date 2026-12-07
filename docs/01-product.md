@@ -276,12 +276,13 @@ its stroke-to-component matches), example sentences, the OCR model, the
 handwriting model, the language model for combinations, the script-conversion dictionaries
 (`DATA-195`), the privacy policy text and the bundled fonts — is installed with the
 app. The **voice (ASR) model is the only separate download** (`VOICE-095`):
-- Play builds: an on-demand Play Asset Delivery pack, downloaded by the Play Store when the user
-  first opens Voice, with its size disclosed before the download;
-- iOS: an Apple-hosted Background Assets pack (available on every supported iOS version, `PROD-025`);
-- direct APK: bundled inside the package, so there is no download at all.
+- Play builds use an on-demand Play Asset Delivery pack. Voice shows its size before requesting
+  it through the Play Store.
+- iOS uses system-managed language models. Voice asks for consent before requesting a missing
+  model through Speech `AssetInventory` (`VOICE-095`).
+- Direct APKs bundle the model.
 
-While the pack is missing, the Voice destination shows a download state instead of the microphone
+While speech assets are being fetched, Voice shows download progress and waits for them to start recording
 (`GLB-035`, `VOICE-095`). Android builds declare no `INTERNET` permission — Play asset delivery
 downloads through the Play Store — and each flavour's permissions are fixed by an allow-list
 (`ARCH-104`…`ARCH-107`). A freshly installed app with the network permanently disabled supports every
@@ -309,7 +310,7 @@ bundled fonts, including the rare-character fallback font (`Q-109`).
 
 `PROD-071` `[MUST]` The app never requires the network for correctness. Network use is limited to:
 - Android and iOS: none from the app itself. The voice-model download is performed by the platform
-  (Play Store, Background Assets). Attribution links open in the system browser. Text handed to the
+  (Play Store or Speech AssetInventory). Attribution links open in the system browser. Text handed to the
   translator (`MED-030`) is processed by that app: Google Translate on Android (falling back to the
   Google Translate web page in the browser when the app is not installed), Apple Translation on iOS
   (falling back to that web page only when the language pair is unsupported).

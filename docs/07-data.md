@@ -866,7 +866,7 @@ the repository lock file, `PIPE-162`), and are credited in `SET-040`.
 
 | Asset | Approx. size | Licence | Platforms and delivery |
 |-------|--------------|---------|------------------------|
-| Voice model: sherpa-onnx streaming Paraformer, bilingual Mandarin/English, int8 (`VOICE-001`…) | about 240 MB | Apache-2.0 (per the model's ModelScope page; decided: `Q-101`) | **The only separate download on mobile** (`VOICE-095`): Google Play — on-demand Play Asset Delivery pack, requested when Voice is first opened and downloaded by Play (no app networking); iOS — Apple-hosted Background Assets pack (`Q-116`); direct APK — bundled. Not on Web |
+| Voice model: sherpa-onnx streaming Paraformer, bilingual Mandarin/English, int8 (`VOICE-001`…) | about 240 MB | Apache-2.0 (per the model's ModelScope page; decided: `Q-101`) | **The only separate download on mobile** (`VOICE-095`): Google Play — on-demand Play Asset Delivery pack, requested when Voice is first opened and downloaded by Play (no app networking); iOS — not used: iOS Voice runs on the system's on-device speech models (`VOICE-020`, `Q-116`); direct APK — bundled. Not on Web |
 | OpenCC dictionaries (`DATA-195`) — shipped by the OpenCC Kotlin Multiplatform library (`ARCH-196`), used at runtime for script conversion on Reading, OCR text and Voice transcript (`TXT-081`…, `CAM-130`…, `VOICE-096`) | about 1.35 MB raw text for all configurations used (under about 0.5 MB gzipped, estimate) | Apache-2.0 | Android, iOS: installed with the app (bundled with the library); Web: fetched lazily per configuration when conversion is first used, browser-cached, not guaranteed offline |
 | Handwriting model: ML Kit Digital Ink, simplified / traditional / Hong Kong (`HW-001`…) | about 20 MB per script model (measure) | ML Kit terms (`SET-040`) | Android, iOS: installed with the app; Web: repackaged, fetched on demand |
 | OCR models: PP-OCR ONNX (`CAM-001`…, `DATA-196`) | Models about 16 MB; Web runtime about 15 MB | Apache-2.0 model source and MIT runtime (`SET-040`) | Android and iOS: bundled. Web: downloaded with the runtime on first use of OCR, **stored offline** and updated when its manifest version changes (`DATA-196`) |
@@ -1137,8 +1137,8 @@ crosses a `schema_version` change; that always takes a full download.
   non-dataset asset (`DATA-170`) **except the voice model** are installed with the app — Google Play:
   base module plus install-time asset packs; direct APK: bundled inside the APK; iOS: inside the app
   bundle. The voice model is the only separate delivery: an on-demand Play Asset Delivery pack
-  downloaded by Play when Voice is first opened, an Apple-hosted Background Assets pack on iOS, and
-  bundled in the direct APK (`VOICE-095`). Those downloads are performed by the store's mechanism; the
+  downloaded by Play when Voice is first opened, the system's speech models on iOS (downloaded by iOS
+  per language), and bundled in the direct APK (`VOICE-095`). Those downloads are performed by the store's mechanism; the
   app itself makes no network requests (`PROD-071`).
 - **Web**: **the offline set is exactly the app shell, the dataset, the OCR model and the
   decomposition data.** The dataset for a mode is fetched on first use of
@@ -1979,8 +1979,8 @@ OCR model and its manifest (`DATA-196`) are published with the Web deployment, m
 the manifest last, and change only when the repackaged model's version changes.
 
 `PIPE-151` `[MUST]` The manifest is consumed by the app build, which packages every artefact for each
-flavour (`DATA-215`; the voice model goes into the Play on-demand pack and the iOS Background Assets
-pack, `VOICE-095`), and by the Web loader, which verifies fetched files against it. It includes the
+flavour (`DATA-215`; the voice model goes into the Play on-demand pack and the direct APK; iOS uses the
+system's speech models, `VOICE-095`), and by the Web loader, which verifies fetched files against it. It includes the
 minimum supported `schema_version` for each artefact.
 
 `PIPE-152` `[SHOULD]` Data changes reach a release only through a reviewed pull request that carries

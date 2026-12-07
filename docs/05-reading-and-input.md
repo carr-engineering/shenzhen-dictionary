@@ -213,11 +213,11 @@ passage card, OCR text-view lines and the Voice transcript render readings above
 
 ### 5. The word-candidate sheet
 
-`TXT-040` `[MUST]` Click or tap to pin the word choices. Mouse clicks open a **non-modal** floating
-window that moves by its title bar. The first click animates from the matching hover preview when
-available. Subsequent clicks replace the contents in place. Touch opens a non-modal bottom sheet
-with a 256 dp peek, a 32x4 dp drag handle and a maximum width of 720 dp. Where the window fits two
-panes, the bottom sheet is confined to the right pane.
+`TXT-040` `[MUST]` Click or tap to pin the word choices. Below **760 dp**, use a non-modal bottom
+sheet with a 256 dp peek, a 32x4 dp drag handle and a maximum width of 720 dp. At **760 dp** and
+above, use a non-modal floating window draggable by its title bar. The breakpoint applies to
+all input methods. The floating window animates from a matching hover preview if available, and
+subsequent lookups replace the contents in place.
 Mouse hover previews the same ranked candidates with numbered definitions that fit the available
 space. The preview remains available while word choices are open. It follows the pointer, clears
 when it leaves the character or moves into empty space, and passes input through to the content beneath it.
@@ -236,12 +236,12 @@ audio buttons. Empty state (after loading finishes): `No dictionary entry`.
 `TXT-044` `[MUST]` Scrollable content behind a bottom sheet is padded by the currently **visible**
 sheet height, live during the drag. In single-pane OCR review, the image reserves the sheet's peek
 height from the moment it opens. Dragging the sheet beyond its peek does not resize the image again.
-In wide landscape, a bottom sheet or an opened entry splits OCR review into an image pane and a
-right pane. The floating window leaves the image viewport in place. The padding rule for scrollable
+In wide landscape, an opened entry splits OCR review into an image pane and a right pane.
+The floating window leaves the image viewport in place. The padding rule for scrollable
 content also applies to the handwriting sheet (`HW-021`).
 
-`TXT-045` `[MUST]` The bottom sheet also closes on a second tap on the same character or a drag down
-to hidden. The floating window also closes on Escape. Both close on the close button, back, tapping a row
+`TXT-045` `[MUST]` Word choices close on a second tap on the same character or on Escape. The bottom
+sheet also closes when dragged down to hidden. Both close on the close button, back, tapping a row
 (which opens the entry), changing destination, changing script or dictionary mode, and any change to
 the underlying passage, including converting it or showing the original (`TXT-084`, `CAM-135`,
 `VOICE-096`). A programmatic hide must not be mistaken for a user dismissal.
@@ -1271,30 +1271,26 @@ iOS version (the iOS minimum is 26, `PROD-025`). On Web the destination, its rou
 point are absent; its route falls back per `GLB-112`.
 
 `VOICE-002` `[MUST]` On windows that fit two panes, Voice uses the left pane for the transcript
-and the right pane for word choices and entry details. Voice opens in this layout before a word
-is selected. The transcript pane contains, from top to bottom:
-- a header with the title `Voice`, the pronunciation toggle (`GLB-120`), the actions `Copy`
-  and `Clear` (`VOICE-050`), and, to the right of them, the script-conversion split button
-  (`VOICE-096`);
-- the transcript area (`VOICE-030`), scrolling; with no transcript, the hint
-  `Tap the microphone and speak Mandarin or English.`;
-- a status line (`Listening…`, `Preparing…`, or an error);
-- a bottom-centre 72 dp circular accent **start/stop** button.
+and the right pane for entry details. The word choices float over the layout (`TXT-040`). Voice
+opens in this layout before a word is selected. The toolbar puts an icon-only microphone or
+Stop control at the start and pronunciation, Copy, Clear, and script conversion at the end.
+The recording control keeps its tap target in place while its icon and circular background
+scale and fade. iOS shows the three spoken-language choices together below the toolbar.
+The transcript scrolls below the toolbar. Voice shows preparation, download, or error status
+when necessary and preserves the existing transcript while a new language is prepared.
 
-While the voice model is not yet on the device, the transcript area shows the model download panel
-instead and the start button is disabled (`VOICE-095`).
-
-`VOICE-003` `[MUST]` Opening the destination never starts listening; listening starts only when the
-user taps start. The button is labelled `Start listening` / `Stop listening` and, while listening,
-shows a live input-level indication.
+`VOICE-003` `[MUST]` On iOS and Android, Voice starts listening when opened by default.
+Settings offers `Start listening when Voice opens`. With the preference off, the microphone
+button starts listening. Stop ends the current recording. The control has an accessible
+`Start listening` or `Stop listening` label. Leaving Voice or backgrounding the app stops capture.
 
 ---
 
 ### 2. Microphone permission
 
 `VOICE-010` `[MUST]` The microphone permission (Android `RECORD_AUDIO`; iOS
-`NSMicrophoneUsageDescription`, `CAM-017`) is requested **lazily**, on the first tap of start — never
-at app start and never on merely opening the destination.
+`NSMicrophoneUsageDescription`, `CAM-017`) is requested **lazily**, when Voice first starts, either on entry with auto-start enabled or on
+a tap of the microphone button. App launch alone does not request microphone permission.
 
 `VOICE-011` `[MUST]` Denial handling reuses the camera patterns and the shared rationale component
 (`CAM-011`…`CAM-014`, `ARCH-101`): after a denial the transcript area shows a microphone icon, the
@@ -1311,28 +1307,29 @@ device), the status line shows `The microphone is unavailable right now.` and th
 ### 3. Recogniser and model
 
 `VOICE-020` `[MUST]` Speech recognition is behind the `SpeechRecognizer` port (`ARCH-095`), fed by the
-`AudioCapture` port (`ARCH-094`, 16 kHz mono PCM). The model is the sherpa-onnx **streaming
-Paraformer bilingual** model (Mandarin and English) in its int8 form; the runtime is
-sherpa-onnx with onnxruntime, included in the mobile builds only (`ARCH-014`).
+`AudioCapture` port (`ARCH-094`, 16 kHz mono PCM). Android uses the int8 Mandarin–English
+streaming Paraformer with sherpa-onnx. iOS uses the on-device `SpeechAnalyzer` with
+`SpeechTranscriber`, falling back to `DictationTranscriber` for unsupported devices or locales.
 
 `VOICE-021` `[MUST]` The model is the **only asset delivered after install** on mobile; every other
 asset is installed with the app (`PROD-070`). Delivery per build: an on-demand Play Asset Delivery
-pack on Google Play, inside the APK for direct downloads, and an Apple-hosted Background Assets pack
-on iOS (`VOICE-095`). The download is performed by Google Play or by the system; the app itself
+pack on Google Play, inside the APK for direct downloads, and system-managed Speech assets on iOS
+(`VOICE-095`). The download is performed by Google Play or by the system; the app itself
 makes no network request for it, and recognition never uses the network. Size: `PERF-073`.
 
 `VOICE-095` `[MUST]` **Voice model download state.**
-- **Google Play build:** the pack is requested through Play Asset Delivery when the user **first
-  opens** the Voice destination — never at install or app start. The download panel states the
-  download size (`Voice transcription needs a one-time download of {size}.`, with the size reported
+- **Google Play build:** Voice checks the pack state on entry. It requests the pack through Play
+  Asset Delivery after the user taps `Download model`. The download panel states the download size (`Voice transcription needs a one-time download of {size}.`, with the size reported
   by Play) and shows progress (`Downloading voice model… 45%`). When Play holds the download on
   mobile data (packs over 200 MB wait for Wi-Fi), the panel shows `Waiting for Wi-Fi` with
   `Download now`, which opens Play's own confirmation dialog; the app never bypasses it. Play's
   foreground-service permissions are allowed for this flavour only (`ARCH-107`); no `INTERNET`
   permission is added.
-- **iOS:** the pack is an Apple-hosted Background Assets pack, requested when the user first opens
-  the destination, with the same panel (size, progress, error). Background Assets packs need iOS 26,
-  which is the iOS minimum (`PROD-025`; decided: `Q-116`).
+- **iOS:** use Speech `AssetInventory` to check the chosen locale on entry or on language change.
+  A missing asset offers `Download model`. Apple’s Speech API reports progress without a documented
+  byte count, so Voice shows a percentage when available. Each approved locale has its own request.
+  Switching languages or leaving Voice leaves all requests running. On re-entry, Voice can observe
+  a system download already underway. iOS schedules, stores, and shares the assets.
 - **Direct APK:** the model is inside the APK; there is no download state.
 - A failed or cancelled download shows `Could not download the voice model.` with `Retry`
   (`GLB-034`). Leaving the destination does not cancel a download in progress; returning shows its
@@ -1347,31 +1344,34 @@ before loading completes, the status shows `Preparing…`; captured audio is buf
 recognised once the model is ready. Budgets: `PERF-057`.
 
 `VOICE-023` `[MUST]` A missing or corrupt model in the direct APK, or a missing or corrupt pack in
-the Play or iOS build configuration, is a **build error** (CI checks it). On Play and iOS a pack
-that is not yet on the device is the download state of `VOICE-095`, not an error. If loading an
+the Play build configuration, is a **build error** (CI checks it). On Play and iOS assets that
+need downloading use the state in `VOICE-095`. If loading an
 installed model nevertheless fails at runtime, the destination shows
 `Voice transcription is unavailable.` and the rest of the app is unaffected (`ARCH-122`).
 
-`VOICE-024` `[MUST]` Decoding uses **greedy search** only, so recognition within an utterance is
-append-only: tokens are appended and never revised, and the character offsets of displayed text
-never move.
+`VOICE-024` `[MUST]` Android uses greedy search and appends live text within an utterance. Apple
+Speech can revise live text before it commits, so invalidate the affected live analysis and
+selection when the underlying text changes.
 
-`VOICE-025` `[MUST]` **Endpointing** commits the live utterance after about 1.2 s of trailing silence
-following speech, or when it reaches 20 s; a longer silence with nothing decoded resets without
-committing. Stopping commits a non-empty live utterance. These values are configuration constants.
+`VOICE-025` `[MUST]` Android commits after about 1.2 s of trailing silence or 20 s of speech.
+iOS commits at Apple Speech’s final result boundaries. Stopping runs the recognizer to the end
+of the captured audio and commits any final text.
 
-`VOICE-026` `[MUST]` Spoken language is detected automatically and may switch within an utterance;
-there is no language selector. Analysis always uses the active dictionary mode's dataset.
+`VOICE-026` `[MUST]` Android keeps automatic Mandarin–English recognition. iOS offers Mandarin,
+Cantonese, and English, defaulting to Mandarin on first launch. A change to dictionary mode in
+Settings sets the recognition language to match once. A subsequent Voice choice is saved until
+the next change. During recording, changing language finalises the current segment and resumes
+when the selected language is ready. Analysis uses the active dictionary dataset.
 
 ---
 
 ### 4. Transcript
 
 `VOICE-030` `[MUST]` The transcript is an ordered list of **committed utterances** plus at most one
-**live utterance**. Each utterance is one line; no punctuation is inserted in v1.
+**live utterance**. Each utterance is one line. iOS may include punctuation returned by Apple Speech.
 
-`VOICE-031` `[MUST]` Because committed utterances are frozen and the live utterance is append-only, a
-(utterance, offset) position that has been displayed stays valid until the transcript is cleared.
+`VOICE-031` `[MUST]` Positions within committed utterances stay valid until the transcript is
+cleared. Positions within iOS live text may be invalidated when the recognizer revises it.
 
 `VOICE-032` `[MUST]` A committed utterance is analysed **once** (`TXT-010`, `HANZI` run mode) when it
 is committed, and its analysis is frozen. It is re-analysed only when the dictionary mode, script,
@@ -1384,9 +1384,7 @@ interlinear readings — no muted or tentative styling — updating as new token
 latest-only (`GLB-040`); while a newer analysis is pending, the previous one stays applied to its
 prefix and newly appended characters render unmatched until it arrives (`GLB-030`).
 
-`VOICE-034` `[MUST]` **Script.** The recogniser outputs simplified characters plus Cantonese
-colloquial characters (to be confirmed against the model's actual output at integration). The
-transcript keeps this recognised text as its original. What is displayed is either the original or
+`VOICE-034` `[MUST]` **Script.** The transcript keeps the recognizer’s output as its original. What is displayed is either the original or
 its script conversion (`VOICE-096`), and analysis (segmentation, readings, tone colours, boundaries,
 taps) always runs on the **displayed** text (`GLB-009`), so display offsets equal analysis offsets.
 There is no separate per-segment or per-character display conversion. `Copy` uses the displayed
@@ -1432,15 +1430,24 @@ word-candidate sheet (`TXT-040`) anchored by (utterance, offset).
 `VOICE-041` `[MUST]` The sheet **stays open** while the transcript changes (exception in `TXT-045`):
 when the live utterance holding the selection is re-segmented, the sheet keeps the selected
 character and refreshes its candidates in place (`TXT-042`); committing that utterance keeps it as
-well. The sheet closes on `Clear` and on the general triggers of `TXT-045`.
+well. When the recogniser revises the selected character itself, or a length-changing conversion
+moves it, the selection moves to the character now in the same place: the old and new text are
+aligned on their shared start and end; a character there keeps its place, and one inside the
+rewritten span takes the same relative position in the replacement (the character before the span
+when it was deleted), stepping to the nearest word character when that is a space or punctuation.
+The sheet closes only when the utterance holding the selection disappears or has no word
+character left, on `Clear`, and on the general triggers of `TXT-045`.
 
 `VOICE-042` `[MUST]` Stepping (`GLB-058`, `TXT-033`) crosses utterances in transcript order and skips
 uncovered characters; the live utterance's coverage is recomputed with each analysis, so a direction
 may become enabled as speech arrives.
 
 `VOICE-043` `[MUST]` While listening, the transcript keeps the live line in view, unless the user has
-scrolled away from the end or the word sheet is open — then nothing moves under the user, and a
-`Jump to latest` control appears.
+scrolled toward the start or has opened the word sheet — then nothing moves under the user, and a
+`Jump to latest` control appears. Following resumes, with the sheet open or closed, when the user's
+own scroll moves toward the end or comes to rest within about one line (48 dp) of the end, on
+`Jump to latest`, and on every start of listening. Only the user's scrolling changes this, never
+the transcript's own scrolling to the end.
 
 ---
 
@@ -1517,5 +1524,5 @@ utterance's start.
 |---------|---------|-----|-----|
 | Destination | Required | Required | **Absent** |
 | Audio capture | `AudioRecord` | `AVAudioEngine` | n/a |
-| Model delivery | on-demand Play Asset Delivery pack, fetched on first open (Play) / inside APK (direct) | Apple-hosted Background Assets pack, fetched on first open | n/a |
+| Model delivery | on-demand Play Asset Delivery pack, fetched on first open (Play) / inside APK (direct) | Speech framework assets prepared for the selected language through `AssetInventory` | n/a |
 | Permission | `RECORD_AUDIO` | `NSMicrophoneUsageDescription` | n/a |

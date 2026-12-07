@@ -215,8 +215,9 @@ rendering, and never removes the entry's core content.
 
 Three cases have a **download or loading state** instead:
 - **Voice model on mobile** (`VOICE-095`). Play builds receive it as an on-demand Play Asset Delivery
-  pack and iOS as an Apple-hosted Background Assets pack; the direct APK bundles it. While the pack is
-  missing, the Voice destination shows its download state (size, progress, retry) in place of the
+  pack; the direct APK bundles it; iOS uses the system's on-device speech models, which iOS downloads
+  per language through Speech `AssetInventory`. While the model is missing, the Voice destination
+  shows its download state (size where the platform reports it, progress, retry) in place of the
   transcript; every other destination works normally.
 - **Web OCR model** (`ARCH-197`, `DATA-196`). The browser uses the same PP-OCR ONNX models as Android and iOS
   with ONNX Runtime Web (~31 MB combined, uncompressed). The model and runtime set is downloaded from `szdict.com` on the **first use of OCR**, then
@@ -337,9 +338,9 @@ pronunciation, and example sentences enters native text selection and must **not
 link/tap behaviour of the pressed span. A normal tap on a link still follows it.
 
 `GLB-057` `[MUST]` **Word disambiguation.** A character selection opens non-modal word choices in
-a resizable bottom sheet for touch or a draggable floating window for mouse clicks. Mouse hover
-previews the ranked candidates alongside the pinned choices. A second tap on the same character
-closes the bottom sheet, with repeat taps at OCR overlaps advancing through the matches (`CAM-065`).
+a resizable bottom sheet below 760 dp or a draggable floating window from 760 dp for all input methods.
+Mouse hover previews the ranked candidates alongside the pinned choices. A second tap on the same
+character closes the choices, with repeat taps at OCR overlaps advancing through the matches (`CAM-065`).
 Opening word choices hides the handwriting sheet and dismissing them restores it (`HW-001`).
 See `TXT-040`…`TXT-047`.
 
@@ -420,6 +421,11 @@ weakened on any of these surfaces; each setting switches its effect everywhere a
 wide viewports; in two-pane layouts the limit applies per pane (`GLB-125`). The word-candidate sheet
 caps at ~720 dp.
 
+Use multiples of 4 dp for fixed layout spacing. Use 4 dp within tightly related content, 8 dp
+between cards and controls, 12 dp for compact insets, 16 dp for standard pane and card insets,
+and 24 or 32 dp between larger groups. Count a shared component's outer padding toward the visible
+gap. Borders, dividers, and system insets use their own measurements.
+
 ---
 
 ## 8. Edge-to-edge and system UI
@@ -498,8 +504,8 @@ queries, OCR text, clipboard content, images, audio, transcripts or handwriting.
   telemetry cannot leave the device either. In Play builds the voice pack is downloaded by the Play
   Store (Play Asset Delivery), not by the app; the Play flavour carries only the foreground-service
   permissions that delivery library merges (`ARCH-107`). The direct APK bundles the voice model.
-- **iOS:** the app makes no network request of its own; the voice pack is a Background Assets pack that
-  the operating system downloads from Apple's servers (`VOICE-095`).
+- **iOS:** the app makes no network request of its own; the speech models Voice uses are system assets
+  that the operating system downloads from Apple's servers when the user asks (`VOICE-095`).
 - **Web:** the app fetches from exactly two hosts: `szdict.com` — the app shell, the dataset manifest
   and changesets (`ARCH-145`), the OCR model manifest and the OCR model (`GLB-035`, `ARCH-197`), and
   assets fetched when needed (`GLB-035`) — and the **third-party font
@@ -725,5 +731,5 @@ the long edge of a modern phone in landscape) Search, HSK and Reading use a two-
 passage on one side, the top entry-detail route on the other. Below 760 the layout is single-pane and
 entry detail is pushed full screen. Window width is used, not screen width, so split screen and
 resized browser windows switch accordingly. The panes share the area evenly up to 600 dp each and
-stay centred on wider windows. The word-candidate sheet anchors to the pane holding the tapped text. `PROD-054`, `ENT-015`,
+stay centred on wider windows. Word choices follow the same width breakpoint (`TXT-040`). `PROD-054`, `ENT-015`,
 `ENT-019`, `SRCH-096` and `ARCH-051` reference this rule.

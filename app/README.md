@@ -6,10 +6,10 @@ Kotlin Multiplatform + Compose Multiplatform. Targets: Android, iOS (iPhone and 
 |--------|----------|
 | `core` | shared engine: store, search, segmentation, lattice decoder, domain facade (`com.szdict.core.api`) |
 | `composeApp` | UI, state holders, Android platform layer (widget, shortcuts, share targets), iOS platform layer (`iosMain`), Web platform layer (`wasmJsMain`) |
-| `iosApp` | Xcode project hosting the `composeApp` framework: Swift entry point, Info.plist, icon, entitlements |
-| `speech` | iOS only: sherpa-onnx through its C API |
+| `iosApp` | Xcode project hosting the `composeApp` framework: Swift entry point, Info.plist, icon, entitlements, the HSK widget extension |
+| `speech` | standalone iOS sherpa-onnx benchmark (not in the app: iOS Voice uses the system's on-device `SpeechAnalyzer`) |
 | `recognition` | OCR with per-character alternatives and handwriting. OCR on Android and iOS: PP-OCRv4 detector, orientation classifier and PP-OCRv6 Small recogniser on ONNX Runtime (`ocr2`); OCR on Web: the extracted graphs on the TFLite Web runtime in a worker (`ocr`). Handwriting: LiteRT on Android, TensorFlow Lite C on iOS, the TFLite Web runtime on Web |
-| `voice` | sherpa-onnx streaming Paraformer wrapper |
+| `voice` | sherpa-onnx streaming Paraformer wrapper (Android Voice) |
 
 ## One-time setup (large files are not in git)
 
@@ -19,7 +19,7 @@ app/tools/publish-animator.sh        # stroke-order library (Android, JVM, Wasm,
 (cd app && ./gradlew :recognition:fetchModels)   # handwriting model (Google ML Kit's download) and the TFLite Web runtime
 (cd app && ./gradlew :recognition:fetchOcr2Models)   # shared OCR models (16 MB; downloads 31 MB from ModelScope, needs uv)
 sh app/recognition/tools/fetch_ort_web.sh   # ONNX Runtime Web for OCR (~15 MB)
-app/tools/fetch-voice-model.sh       # sherpa-onnx library + voice model (~280 MB)
+app/tools/fetch-voice-model.sh       # Android Voice: sherpa-onnx library + voice model (~280 MB)
 (cd app && uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)   # iOS/Android interface font with rare characters (below)
 ```
 
@@ -38,12 +38,24 @@ cd app
   (pinned URLs and SHA-256; the recogniser is repacked with float16 weight storage, byte-identical
   to the evaluated file). Android packages them as assets and runs them with
   `com.microsoft.onnxruntime:onnxruntime-android` 1.23.2 (19 MB of native code, arm64); iOS gets them
-  through `stageIosAssets` and runs them on the onnxruntime xcframework that `speech` links. The
+  through `stageIosAssets` and runs them on the statically linked onnxruntime xcframework. The
   Web build serves the same models with ONNX Runtime Web. The browser downloads them on first
   use of OCR. Without the models the mobile apps build with a warning and OCR fails
   with an error. `RECOGNITION_OCR2_IMAGES=<dir of png> RECOGNITION_OCR2_OUT=<dir> ./gradlew
   :recognition:testDebugUnitTest --tests '*Ocr2BenchmarkRun*'` runs the pipeline on the host and
   writes results that `ocr-baseline/tools/score.py` scores.
+- **Reduced ONNX Runtime.** The mobile apps can link an ONNX Runtime built with only the kernels
+  their models use. `uv run recognition/tools/ort_ops_config.py` (from `app/`, on Apple silicon)
+  writes `recognition/ort/ios.config` (the OCR models) and `recognition/ort/android.config` (OCR
+  and the speech model), from the graphs as shipped and as ONNX Runtime optimises them; rerun it
+  whenever a model changes (the workflow checks it). `.github/workflows/onnxruntime.yml` builds the
+  runtimes from those configs with `ci/build-onnxruntime.sh` — a static xcframework without the
+  CoreML and XNNPACK providers for iOS, and for Android the Java AAR (CPU and XNNPACK) plus
+  sherpa-onnx's JNI library linked against it, so the APK carries one runtime instead of two — and
+  publishes them to the `onnxruntime-reduced` release. Pinning the assets in `ci/onnxruntime.lock`
+  switches the builds over: `fetch_ios_frameworks.sh` restores the reduced xcframework and
+  `recognition/tools/fetch_ort_android.sh` (after `fetch-voice-model.sh`) the AAR and sherpa
+  libraries. With the lock empty, the full upstream runtimes are used.
 - **Rare characters on Android.** Android's system CJK font (AOSP's Noto Sans CJK) has no glyph for
   2,435 of the 25,451 characters in the datasets, packs and interface text (the same set as the Web
   rare tier; `gen3` → 𫖱), and the system fallback never reaches a font the app brings, so — as on
@@ -160,9 +172,25 @@ Every push to `main` runs `.github/workflows/release.yml`:
    - Caddy (`/etc/caddy/Caddyfile`) serves the hosting rules above, with HTTPS from Let's Encrypt and no
      access log. It speaks HTTP/1.1 and HTTP/2 only (global option `servers { protocols h1 h2 }`): over
      HTTP/3 (QUIC) browsers in mainland China fetched the site at ~15 KB/s against ~8 MB/s over TCP.
+   - The distribution carries `/.well-known/assetlinks.json` (App Links: `engineering.carr.szdict`
+     with the SHA-256 of the Play app-signing certificate, classical and post-quantum, and of the upload
+     certificate that signs the direct APK) and
+     `/.well-known/apple-app-site-association` (Universal Links: `9HCAA7296L.com.szdict.app`), both
+     from `composeApp/src/wasmJsMain/resources/.well-known/` (`GLB-111`). The association file has no
+     extension, so the Caddyfile sets its `Content-Type: application/json` (`@aasa`).
    - `ci/verify-site.sh` then checks the live site against the upload.
 5. **Release.** Only after a successful deploy: the annotated tag and a GitHub Release with
    `szdict-<version>.apk`, `szdict-web-<version>.tar.gz` and `SHA256SUMS`.
+6. **Stores.** In parallel, after the tests pass:
+   - **Google Play:** the signed AAB goes to the production track (`ci/play-upload.py`, secret
+     `PLAY_SERVICE_ACCOUNT_JSON`; the service account needs "Release to production" in Play Console).
+   - **App Store:** a macOS runner archives the app with automatic signing (the App Store Connect API
+     key creates the certificates and profiles), uploads it, then `ci/appstore-submit.py` waits for
+     processing and submits it for review, released automatically once approved (secrets
+     `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`; the key needs the Admin or App Manager role).
+   - **Release notes** for the GitHub Release, Play and the App Store are written by
+     `ci/release-notes.py` from the commit subjects since the previous release, so write subjects as
+     user-facing sentences. Each store gets only the commits that touch what it ships.
 
 **Roll back** by reactivating an earlier release with the deploy key:
 `ssh -i <deploy key> szdict-deploy@45.115.38.102 activate <version>-<sha>`.
@@ -172,11 +200,10 @@ Alternatively, as root, run `ln -sfn releases/<name> /var/www/szdict/current.tmp
 
 Needs Xcode 26 or later with an iOS simulator runtime (licence accepted: `sudo xcodebuild -license`),
 and the one-time setup above — `publish-animator.sh` publishes the iOS variants of the stroke
-library, `fetch-voice-model.sh` fetches the voice model and the sherpa-onnx / onnxruntime
-xcframeworks into `speech/ios-frameworks/` (OCR runs on that onnxruntime too, so the iOS build
-needs it: `VOICE_TARGETS=ios app/tools/fetch-voice-model.sh`), and `./gradlew
-:recognition:fetchIosFrameworks` the TensorFlow Lite C runtime into `recognition/ios-frameworks/`.
-No CocoaPods, no Swift packages.
+library, and `./gradlew :recognition:fetchIosFrameworks` restores the TensorFlow Lite C runtime
+(handwriting) and the ONNX Runtime xcframework (OCR) into `recognition/ios-frameworks/` (the iOS
+cinterop tasks run it too). Voice needs no download at build time: iOS downloads its speech models
+per language when the user asks (`VOICE-095`). No CocoaPods, no Swift packages.
 
 ```bash
 cd app
@@ -197,15 +224,14 @@ a device needs a signing team, and the Associated Domains entitlement for Univer
   builds the static `ComposeApp` framework and stages the bundle assets. Identity, version and
   linker settings are in `iosApp/Config.xcconfig`; `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`
   mirror `appVersionName` in `composeApp/build.gradle.kts`.
-- **Native libraries.** The Kotlin code reaches TensorFlow Lite, sherpa-onnx and onnxruntime through
-  cinterop; they are static xcframeworks that the app target links. The build phase lists every
-  `*.xcframework` under `recognition/ios-frameworks/` and `speech/ios-frameworks/` into a linker
-  response file, so adding one needs no project change (a system framework it depends on goes into
-  `OTHER_LDFLAGS` in `Config.xcconfig`).
+- **Native libraries.** Kotlin calls TensorFlow Lite and ONNX Runtime through cinterop. The app
+  links those static XCFrameworks for handwriting and OCR. Voice uses Apple’s `SpeechAnalyzer`
+  through `iosApp/SZDict/SystemSpeech.swift`. Users approve each missing language in Voice.
+  iOS installs the model through `AssetInventory`. Changing languages or leaving Voice keeps the
+  other downloads running.
 - **Assets.** `:composeApp:stageIosAssets` copies the datasets, packs and recorded audio, the
-  OpenCC dictionaries, the stroke data, the recognition models and — when fetched — the voice model
-  into `composeApp/build/ios/assets` (about 440 MB); Xcode copies that folder into the app as
-  `assets/`. Everything is opened in place and read-only (`IosBundle.kt`); nothing is copied at
+  OpenCC dictionaries, the stroke data and the recognition models into `composeApp/build/ios/assets`.
+  Xcode copies that folder into the app as `assets/`. Everything is opened in place and read-only (`IosBundle.kt`); nothing is copied at
   first launch. AVAudioPlayer does not play the pack's Ogg container, so each clip's Opus packets are rewrapped as CAF in memory when it is played (`OggOpusCaf.kt`; nothing is transcoded).
 - **Fonts.** Hanzi come from the system cascade (PingFang), which has no glyph for 2,301 of the
   25,451 characters in the datasets and packs (rare ideographs of CJK Extensions B–J and the like;
@@ -224,9 +250,14 @@ a device needs a signing team, and the Associated Domains entitlement for Univer
   points the iOS 26 cascade draws); after an iOS update, re-record it in a simulator with
   `tools/ios-font-probe.swift` (commands in the file). Characters missing from the recording are
   added, so new dataset characters are never left without a glyph.
-- **Icon.** `./gradlew :composeApp:generateIosAppIcon` redraws
-  `iosApp/SZDict/Assets.xcassets/AppIcon.appiconset/icon-1024.png` from the Android launcher
-  vectors; run it when they change (the PNG is committed). Likewise
+- **Icon.** The app and App Store icon is the Icon Composer document `iosApp/SZDict/AppIcon.icon`
+  (Liquid Glass; Default, Dark, Clear and Tinted). `./gradlew :composeApp:generateIosAppIcon`
+  redraws its layers (`Assets/*.svg`, one per part of each card) from the Android launcher vectors;
+  run it when they change (the layers are committed). Its `icon.json` (the two card groups, their
+  glass, translucency, blur and shadow, and the Dark colours) is edited in Icon Composer (inside
+  Xcode) and left alone by the task, which only checks that every layer it names is drawn. Preview
+  any appearance without Xcode's UI with Icon Composer's `ictool` (`--export-image --rendition
+  Default|Dark|ClearLight|ClearDark|TintedLight|TintedDark`). Likewise
   `./gradlew :composeApp:generateAppLogo` redraws the shared UI's logo (`ui/kit/AppLogo.kt`, an
   `ImageVector` of the two cards shown in the expanded rail header).
 - **Name.** "SZ Dict" where space is tight (home screen), "Shenzhen Dictionary" where there is room;
@@ -235,3 +266,10 @@ a device needs a signing team, and the Associated Domains entitlement for Univer
 - **Entry points.** `MainViewController.kt` builds the session and exposes what the Swift host
   (`iosApp/SZDict/SZDictApp.swift`) forwards: incoming URLs (`szdict:` scheme and Universal Links,
   through `IncomingRouter`), Home Screen quick actions, and Apple's translation sheet.
+- **Widget.** `iosApp/SZDictWidget` is the HSK word-of-the-day WidgetKit extension (SET-060…068),
+  built from `iosApp/Widget.xcconfig` and embedded in the app. It does not link `ComposeApp`: it
+  reads the staged `<mode>-widget.json` from the app bundle and runs a Swift port of the daily pick.
+  The app (`IosWidget.kt`) publishes mode, script, tone colours, theme, palettes and strings to the
+  App Group `group.com.szdict.app` and reloads the timelines when they change. The speaker button
+  (`iosApp/Shared/PlayWordIntent.swift`, in both targets) is an audio-playback intent the app's
+  process performs, hence the `audio` background mode.

@@ -92,9 +92,11 @@ within a session (`GLB-050`) but is not persisted across launches (`HSK-070`).
 
 ### 3. Grid and cards
 
-`HSK-020` `[MUST]` A staggered (masonry) vertical grid: 1 column below 600 dp, 2 columns at 600-839
-dp, 3 columns at 840 dp and above. Level headers span the full line; word cards occupy a single lane.
-Horizontal spacing 10 dp; cards carry their own 4 dp vertical padding.
+`HSK-020` `[MUST]` A staggered (masonry) vertical grid in the list-detail layout (`GLB-125`).
+Use one column in single-pane layouts and two columns when the list pane is at least 580 dp wide.
+The threshold leaves two 270 dp cards, an 8 dp horizontal gap and 16 dp margins on each side.
+Level headers span the grid. Cards contribute 4 dp of vertical padding above and below for an
+8 dp gap between successive cards.
 
 `HSK-021` `[MUST]` A level header renders the level badge with its syllabus membership count: `HSK 3 (507)`.
 
@@ -552,9 +554,9 @@ Models, recognition and conversion engines (mobile only unless stated):
 
 | Component | Role | Licence |
 |-----------|------|---------|
-| sherpa-onnx | voice recognition runtime (`VOICE-001`…) | Apache-2.0 |
-| onnxruntime | inference runtime used by sherpa-onnx | MIT |
-| Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | voice recognition model; the only separately downloaded asset (`VOICE-095`) | Apache-2.0 |
+| sherpa-onnx | voice recognition runtime of the Android app (`VOICE-001`…); not listed on iOS or Web | Apache-2.0 |
+| onnxruntime | text recognition on Android and iOS; also inside sherpa-onnx on Android | MIT |
+| Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
 | ML Kit Text Recognition (Chinese) | OCR destination on Android (`CAM-006`…); iOS uses the system's Vision framework | Google ML Kit terms |
 | Web OCR model (ML Kit Text Recognition model repackaged for the browser) | OCR destination on Web (`CAM-130`…, `ARCH-197`, `DATA-196`); Web only | Google ML Kit terms |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
@@ -623,15 +625,16 @@ system text-selection menu (read-only: the app never returns replacement text). 
 
 ---
 
-### 7. Android home-screen widget (HSK word of the day)
+### 7. Home-screen widget (HSK word of the day)
 
-`SET-060` `[MUST]` An Android app widget shows one HSK word per day. Responsive across three size
-buckets (about 180x120, 250x150, 320x210 dp) showing progressively more content (headword and reading,
-then definitions, then more definitions/notes).
+`SET-060` `[MUST]` A home-screen widget on Android and iOS shows one HSK word per day. Responsive
+across three sizes — Android about 180x120, 250x150, 320x210 dp; iOS small, medium, large — showing
+progressively more content (headword and reading, then definitions, then more definitions/notes).
 
 `SET-061` `[MUST]` Each widget **instance** has its own persisted level mask (a 7-bit set of HSK
-levels), chosen in a configuration activity when the widget is placed. With no levels selected the
-widget shows `Choose HSK levels`.
+levels), chosen in a configuration activity when the widget is placed (Android) or in the widget's
+Edit Widget sheet (iOS; a new widget starts with HSK 1). With no levels selected the widget shows
+`Choose HSK levels`.
 
 `SET-062` `[MUST]` The widget follows the app's dictionary mode (Jyutping and Cantonese-first
 definitions in Cantonese mode, `HSK-092`, `HSK-096`), script, tone-colour and theme settings, and
@@ -680,9 +683,13 @@ must render with a bounded, small memory and time cost inside the widget host's 
 
 `SET-067` `[MUST]` The widget refreshes on date change, time set and timezone change.
 
-`SET-068` `[MUST]` v1 ships the **Android** widget only. The daily pick (`SET-063`) and the projection
-reader (`DATA-130`) live in shared, platform-neutral code, so an iOS WidgetKit widget can follow
-post-v1 without new logic. Web has no equivalent. *(Decided: `Q-071`.)*
+`SET-068` `[MUST]` Android ships a Glance widget, iOS a WidgetKit extension. The daily pick
+(`SET-063`) and the projection reader (`DATA-130`) live in shared, platform-neutral Kotlin code; the
+iOS extension does not link the shared framework, so it carries a Swift port of exactly those two
+(checked against the `SET-063` vectors) and receives everything settings-dependent — mode, script,
+tone colours, theme, palettes, interface strings — from the app through the App Group
+`group.com.szdict.app`. The speaker button is an audio-playback intent the app's process performs.
+Web has no equivalent. *(Decided: `Q-071`.)*
 
 ---
 
