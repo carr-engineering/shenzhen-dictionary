@@ -48,6 +48,9 @@ object IosHost {
      * text, source language tag (`zh-CN`, `zh-TW`, `yue`).
      */
     var translate: ((String, String) -> Unit)? = null
+
+    /** Asks WidgetKit to reload every home-screen widget (SET-015); WidgetKit has no Objective-C API. */
+    var reloadWidgets: (() -> Unit)? = null
 }
 
 /**

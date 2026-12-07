@@ -10,12 +10,14 @@ import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.szdict.app.feature.handwriting.HandwritingPlatform
 import com.szdict.app.feature.ocr.IosOcrPlatform
+import com.szdict.app.feature.search.demoEpochDay
 import com.szdict.app.feature.ocr.OcrPlatform
 import com.szdict.app.feature.voice.IosVoice
 import com.szdict.app.feature.voice.AppleSpeechBackend
 import com.szdict.app.feature.voice.VoiceServices
 import com.szdict.app.integration.IosAppLanguage
 import com.szdict.app.integration.IosIntegrations
+import com.szdict.app.integration.IosWidget
 import com.szdict.app.platform.IosAudioPlayer
 import com.szdict.app.platform.IosBundle
 import com.szdict.app.platform.IosClipboard
@@ -80,6 +82,7 @@ internal object IosAppGraph {
 
     private fun install(session: AppSession) {
         IosAppLanguage.attach(session)
+        IosWidget.attach(session, session.env.systemLocaleTag)
         clipboard.refresh()   // the first activation may precede this observer
         val center = NSNotificationCenter.defaultCenter
         // Entering the background is iOS's "stop": settle the settings and silence playback (ARCH-112).
@@ -119,6 +122,27 @@ fun handleShortcut(type: String): Boolean = IosIntegrations.performShortcut(IosA
 fun setTranslationPresenter(presenter: (String, String) -> Unit) {
     IosHost.translate = presenter
 }
+
+/** Installs the Swift SpeechAnalyzer adapter before creating the shared session. */
+fun setAppleSpeechBackend(backend: AppleSpeechBackend) {
+    IosVoice.backend = backend
+}
+
+/**
+ * Store screenshots only: the Debug host passes its `DemoEpochDay` default so the Word of the Day shows
+ * the pick for that day instead of today's. Release builds never call it.
+ */
+fun setDemoEpochDay(day: Long) {
+    demoEpochDay = day
+}
+
+/** Installed by the Swift host: reloads the WidgetKit timelines when the widget's appearance changes (SET-015). */
+fun setWidgetReloader(reload: () -> Unit) {
+    IosHost.reloadWidgets = reload
+}
+
+/** The widget's speaker button (SET-065), run in the app's process by its audio-playback intent. */
+fun playWidgetAudio(mode: String, reading: String, text: String, onDone: () -> Unit) = IosWidget.play(mode, reading, text, onDone)
 
 /** The web hand-off of MED-030, for the Swift host when the sheet does not support the language pair. */
 fun openWebTranslation(text: String, sourceLanguageTag: String) = IosAppGraph.translator.openWeb(text, sourceLanguageTag)

@@ -1,0 +1,7 @@
+// The HSK word-of-the-day widget extension (SZDictWidget): the app's identity and version, but
+// none of the app's linking — the extension does not link the shared Kotlin framework.
+#include "Config.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.szdict.app.widget
+FRAMEWORK_SEARCH_PATHS =
+OTHER_LDFLAGS =

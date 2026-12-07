@@ -90,6 +90,11 @@
 			<string>mic</string>
 		</dict>
 	</array>
+	<!-- SET-065: the widget's speaker button plays through the app, which may be in the background. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

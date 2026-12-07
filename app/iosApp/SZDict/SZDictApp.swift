@@ -2,6 +2,7 @@ import ComposeApp
 import SwiftUI
 import Translation
 import UIKit
+import WidgetKit
 
 /// The iOS entry point: hosts the shared Compose UI and forwards the system callbacks that only
 /// exist on the Swift side — links, Home Screen quick actions and Apple's translation sheet.
@@ -75,7 +76,22 @@ final class TranslationPresenter: ObservableObject {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        #if DEBUG
+        MainViewControllerKt.setAppleSpeechBackend(backend: DemoSpeech.requested ? DemoSpeech() : SystemSpeech())
+        // Store screenshots: `defaults write com.szdict.app DemoEpochDay -int <days since 1970-01-01>`
+        // pins the Word of the Day to that day's pick.
+        if let day = UserDefaults.standard.object(forKey: "DemoEpochDay") as? Int {
+            MainViewControllerKt.setDemoEpochDay(day: Int64(day))
+        }
+        #else
+        MainViewControllerKt.setAppleSpeechBackend(backend: SystemSpeech())
+        #endif
         TranslationPresenter.shared.install()
+        // SET-015 / SET-067: the widget follows appearance settings, the date and the time zone.
+        MainViewControllerKt.setWidgetReloader { WidgetCenter.shared.reloadAllTimelines() }
+        NotificationCenter.default.addObserver(forName: UIApplication.significantTimeChangeNotification, object: nil, queue: .main) { _ in
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         return true
     }
 
