@@ -45,14 +45,11 @@
   .device.foldopen .screen::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(255,255,255,.05)); }
   .device.foldclosed { border-radius: 9% / 4.8%; }
   .device.foldclosed .screen { aspect-ratio: 1080 / 2092; border-radius: 7% / 3.7%; }
-  .device.iphone   { border-radius: 13% / 6%; }
-  .device.iphone .screen   { aspect-ratio: 1206 / 2622; border-radius: 11% / 5.1%; }
-  .device.ipad     { border-radius: 5% / 3.8%; }
-  .device.ipad .screen     { aspect-ratio: 2064 / 2752; border-radius: 3.2% / 2.4%; }
-  .device.duoouter { border-radius: 10% / 6.9%; }
-  .device.duoouter .screen { aspect-ratio: 1398 / 2034; border-radius: 8.3% / 5.7%; }
-  .device.duoinner { border-radius: 6% / 4.2%; }
-  .device.duoinner .screen { aspect-ratio: 2007 / 2853; border-radius: 4.4% / 3.1%; }
+  /* Apple devices wear the Simulator's own frames (tools/frames.swift): the capture sits under a frame image
+     whose screen is cut out in the display's real shape. */
+  .framed { position: absolute; filter: drop-shadow(0 30px 70px var(--shadow)); }
+  .framed .screen { position: absolute; overflow: hidden; background: var(--panel); }
+  .framed .chrome { position: absolute; max-width: none; }
   .device.laptop::after { content: ''; position: absolute; left: -7%; right: -7%; top: 100%; height: 26px; background: var(--bezel); border-radius: 0 0 26px 26px; box-shadow: 0 0 0 2px var(--bezel-edge); }
 
   /* Placeholder shown until the capture file exists. */
@@ -89,11 +86,12 @@
   .feature .caption { left: 56px; top: 50%; transform: translateY(-50%); width: 500px; }
   .feature .brand { font-size: 36px; gap: 14px; margin-left: -10px; }
   .feature .brand img { height: auto; width: 132px; }
-  .feature .title { font-size: 54px; margin: .3em 0 .25em; color: var(--accent); }
+  .feature .title { font-size: 54px; margin: .3em 0 .25em; }
   .feature .sub { font-size: 23px; }
   .feature .ph::before { border-width: 2px; }
 </style>
 <script src="slides.js"></script>
+<script src="frames/frames.js"></script>
 </head>
 <body>
 <div id="stage"></div>
@@ -126,6 +124,8 @@
 
   // A device frame holding the capture, or its placeholder when the file is missing.
   function device(kind, theme, box, file, brief, captureSize) {
+    const fit = window.FRAMES && window.FRAMES[kind];
+    if (fit) return framed(kind, fit, theme, box, file, brief, captureSize);
     const frame = el(`device ${kind} ${theme}`, stage);
     Object.entries(box).forEach(([k, v]) => { frame.style[k] = typeof v === 'number' ? v + 'px' : v; });
     const bezel = Math.round(box.width * BEZEL[kind]);
@@ -143,6 +143,37 @@
     };
     img.src = file;
     screen.appendChild(img);
+    return frame;
+  }
+
+  // A frame image from the Simulator's artwork. `box.width` is the width of the device body.
+  function framed(kind, fit, theme, box, file, brief, captureSize) {
+    const k = box.width / fit.body.w;
+    const frame = el(`framed ${kind} ${theme}`, stage);
+    Object.entries(box).forEach(([key, v]) => { frame.style[key] = typeof v === 'number' ? v + 'px' : v; });
+    frame.style.height = fit.body.h * k + 'px';
+    const at = (node, r) => Object.assign(node.style, {
+      left: (r.x - fit.body.x) * k + 'px', top: (r.y - fit.body.y) * k + 'px', width: r.w * k + 'px', height: r.h * k + 'px' });
+    const screen = el('screen', frame);
+    at(screen, fit.screen);
+    screen.style.borderRadius = fit.corners.map(c => c * k + 'px').join(' ');
+    const img = new Image();
+    img.onerror = () => {
+      img.remove();
+      const ph = el('ph', screen);
+      ph.style.fontSize = Math.max(9, box.width / (kind === 'iphone' ? 21 : 34)) + 'px';
+      el('tag', ph, 'PLACEHOLDER');
+      el('brief', ph, brief);
+      el('meta', ph, `${theme} theme · ${captureSize}`);
+      el('meta', ph, file);
+    };
+    img.src = file;
+    screen.appendChild(img);
+    const chrome = new Image();
+    chrome.className = 'chrome';
+    chrome.src = `frames/${kind}.png`;
+    at(chrome, { x: 0, y: 0, w: fit.canvas.w, h: fit.canvas.h });
+    frame.appendChild(chrome);
     return frame;
   }
 
@@ -165,10 +196,12 @@
                    heroMain: { width: 660, left: 60, top: 700 }, second: { width: 560, left: 470, top: 940 } },
     ipad13:      { main: { width: 880, left: 100, top: 520 },
                    heroMain: { width: 800, left: 60, top: 680 }, second: { width: 330, left: 690, top: 900 } },
-    'duo-outer': { main: { width: 820, left: 130, top: 540 },
-                   heroMain: { width: 720, left: 60, top: 640 }, second: { width: 420, left: 610, top: 880 } },
+    // Landscape, in the 2560 px design width (1760 px tall).
+    // The Duo's hero shows it folded and open, side by side at the same scale (bodies 706 and 697 pt wide).
+    'duo-outer': { main: { width: 1420, left: 1020, top: 378 },
+                   heroMain: { width: 847, left: 1000, top: 900, zIndex: '1' }, second: { width: 836, left: 1600, top: 290 } },
     'duo-inner': { main: { width: 880, left: 100, top: 520 },
-                   heroMain: { width: 800, left: 60, top: 680 }, second: { width: 360, left: 670, top: 900 } },
+                   heroMain: { width: 700, left: 50, top: 640 }, second: { width: 709, left: 360, top: 1010 } },
     desktop:  { main: { width: 1420, left: 1040, top: 290 },
                 heroMain: { width: 1240, left: 1040, top: 300 }, second: { width: 340, left: 2110, top: 540 } },
   };
@@ -214,11 +247,20 @@
     const hero = slide.shots.length > 1;
     const place = LAYOUT[formName];
     slide.shots.forEach((shot, i) => {
+      const box = i === 0 ? (hero ? place.heroMain : place.main) : place.second;
+      // The Duo pairs its two displays: the second device is the other one, showing another feature.
+      if (i > 0 && form.pair) {
+        const other = L.slides.find(s => s.id === form.pair.slide);
+        const pairShot = other.shots[0];
+        device(L.forms[form.pair.form].device, other.theme, box, `captures/${locale}/${form.pair.form}/${other.id}.png`,
+          pairShot.brief, L.forms[form.pair.form].capture);
+        return;
+      }
       // An iOS image takes its second phone from the iPhone captures, not the Android phone.
       const from = shot.from ? (form.phone || shot.from) : formName;
       const folder = shot.from ? (form.phone || shot.from) : group;
       const suffix = i === 0 ? '' : '-b';
-      device(L.forms[from].device, shot.theme, i === 0 ? (hero ? place.heroMain : place.main) : place.second,
+      device(L.forms[from].device, shot.theme, box,
         `captures/${locale}/${folder}/${slide.id}${suffix}.png`, shot.brief, L.forms[from].capture);
     });
     document.title = slide.id;

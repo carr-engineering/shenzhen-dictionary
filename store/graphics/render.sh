@@ -7,6 +7,9 @@ cd "$(dirname "$0")"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 SLIDES=8
 
+# The App Store frames come from the iOS Simulator's artwork on this Mac (Xcode); draw them once.
+[ -f frames/frames.js ] || xcrun swift tools/frames.swift frames
+
 shot() { # width height output query
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
     --allow-file-access-from-files --virtual-time-budget=3000 \
@@ -28,7 +31,7 @@ for locale in "${@:-en-US}"; do
     shot "${size%:*}" "${size#*:}" "$PWD/out/$locale/foldable/$(printf '%02d' "$i").png" "locale=$locale&form=foldable&slide=$i"
   done
   # App Store: iPhone 6.3", iPad 13", iPhone Duo outer and inner displays.
-  for form in iphone:1206:2622 ipad13:2064:2752 duo-outer:1398:2034 duo-inner:2007:2853; do
+  for form in iphone:1206:2622 ipad13:2064:2752 duo-outer:2034:1398 duo-inner:2007:2853; do
     IFS=: read -r name w h <<<"$form"
     mkdir -p "out/$locale/$name"
     for i in $(seq 1 "$SLIDES"); do

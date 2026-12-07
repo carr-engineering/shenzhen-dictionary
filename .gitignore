@@ -21,3 +21,5 @@ app/speech/ios-frameworks/
 .ci/
 # Local design mock-ups and scratch comparisons, not part of the build
 /work/
+# Device frames drawn from the local Xcode install (store/graphics/tools/frames.swift)
+store/graphics/frames/

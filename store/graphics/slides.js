@@ -23,8 +23,11 @@ window.LISTING = {
     // exact pixel size Apple asks for; the hero's second phone is the iPhone capture.
     iphone:      { w: 1206, h: 2622, zoom: 1206 / 1080, device: 'iphone',    phone: 'iphone', capture: '1206 × 2622, iPhone 17 Pro, portrait' },
     ipad13:      { w: 2064, h: 2752, zoom: 2064 / 1080, device: 'ipad',      phone: 'iphone', capture: '2064 × 2752, iPad Pro 13-inch, portrait' },
-    'duo-outer': { w: 1398, h: 2034, zoom: 1398 / 1080, device: 'duoouter',  phone: 'iphone', capture: '1398 × 2034, iPhone Duo outer display' },
-    'duo-inner': { w: 2007, h: 2853, zoom: 2007 / 1080, device: 'duoinner',  phone: 'iphone', capture: '2007 × 2853, iPhone Duo inner display' },
+    // The Duo's outer display is landscape by nature: in portrait iOS keeps a status column down its right edge.
+    // Its image is drawn at the 2560 px design width of the landscape images.
+    // The Duo's first image shows it folded and open: `pair` is the other display's capture.
+    'duo-outer': { w: 2034, h: 1398, zoom: 2034 / 2560, device: 'duoouter',  pair: { form: 'duo-inner', slide: '05-sentence' }, capture: '2034 × 1398, iPhone Duo outer display, landscape' },
+    'duo-inner': { w: 2007, h: 2853, zoom: 2007 / 1080, device: 'duoinner',  pair: { form: 'duo-outer', slide: '03-voice' }, capture: '2007 × 2853, iPhone Duo inner display' },
   },
 
   // Order is the order in the store. `theme` is the image background; each shot names the app theme to capture in.

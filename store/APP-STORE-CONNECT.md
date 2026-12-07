@@ -78,14 +78,21 @@ UTC+8). The time needs the ISO form with fractional seconds. A `+08:00` offset s
 | --- | --- | --- | --- |
 | iPhone 6.3" (Dynamic Island, medium) | 1206 × 2622 | `store/graphics/out/en-US/iphone/NN.png` | done (iPhone 17 simulator) |
 | iPad 13" | 2064 × 2752 | `store/graphics/out/en-US/ipad13/NN.png` | done (iPad Pro 13" simulator) |
-| iPhone Duo, outer display | 1398 × 2034 | `store/graphics/out/en-US/duo-outer/NN.png` | done (iPhone Duo simulator, folded, portrait) |
+| iPhone Duo, outer display | 2034 × 1398 | `store/graphics/out/en-US/duo-outer/NN.png` | done (iPhone Duo simulator, folded, landscape) |
 | iPhone Duo, inner display | 2007 × 2853 | `store/graphics/out/en-US/duo-inner/NN.png` | done (iPhone Duo simulator, open, portrait) |
 
 Every capture is taken at the display's own size, so nothing is cropped. On the iPhone Duo simulator
 `xcrun simctl io <device> screenshot --display=1` captures the outer display and `--display=3` the inner
-one; fold or open the device first, and turn it so the outer display is in portrait. The first
-image of every iOS set also shows the iPhone capture `captures/en-US/iphone/01-hero-b.png` (dark,
-多謝 in Cantonese mode).
+one; fold or open the device first. Take the outer display in landscape (its natural orientation): in portrait
+iOS keeps a status column down its right edge, which cut the app's content off. Take the inner display in
+portrait. The first
+image of the iPhone and iPad sets also shows the iPhone capture `captures/en-US/iphone/01-hero-b.png` (dark,
+多謝 in Cantonese mode); the first iPhone Duo image shows the device folded and open, the other display
+showing the sentence (`duo-inner/05-sentence.png`) or the transcript (`duo-outer/03-voice.png`).
+
+The device frames are the iOS Simulator's own artwork, drawn by `store/graphics/tools/frames.swift` from the
+local Xcode install into `store/graphics/frames/` (not committed); `render.sh` draws them when they are missing.
+Delete that folder to draw them again after an Xcode update.
 
 Rebuild them with `store/graphics/render.sh` after replacing a capture in
 `store/graphics/captures/en-US/<form>/`.
