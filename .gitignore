@@ -23,3 +23,10 @@ app/speech/ios-frameworks/
 /work/
 # Device frames drawn from the local Xcode install (store/graphics/tools/frames.swift)
 store/graphics/frames/
+# iOS: Xcode's device build folder and the icon comparison renders of IconVariants/generate.py
+app/iosApp/build-device/
+app/iosApp/IconVariants/out/
+app/iosApp/IconVariants/comparison.png
+app/iosApp/IconVariants/detail.png
+# Store images rendered by store/graphics/render.sh from store/graphics/captures/
+store/graphics/out/

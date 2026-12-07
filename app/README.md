@@ -230,6 +230,15 @@ If the fallback is a top-level `try_files`, put it inside the same `route` block
 reverse_proxy @wordPreview 127.0.0.1:8765
 ```
 
+The szdict.com Caddyfile has no `route` block: its app-shell fallback is a top-level `rewrite @spa /index.html`,
+which Caddy runs before `reverse_proxy`. There the two lines above sit at the top level, and the `@spa` matcher
+also gets `not path_regexp ^/(zh|yue)/word/[0-9a-f]{16}/?$` so word pages reach the service unrewritten
+(set up so on 2026-12-08; previous file `/etc/caddy/Caddyfile.bak-2026-12-08`).
+
+The release workflow deploys only the static release; the service reads each new release's data through
+`current` by itself. A change to `word-preview.py` or the files it imports is installed by running the loop
+above again and `sudo systemctl restart szdict-word-preview`.
+
 Validate the Caddy configuration and reload it. Check a known word URL for its Open Graph tags
 and a successful PNG response at the advertised image URL. The release key can upload and activate
 static releases. Installing the service and updating the Caddy configuration require host access.

@@ -1,7 +1,8 @@
 # Every push to main is a release (decision of 2026-11-15, see docs/08-engineering.md REL-004):
 # version YYYY.MM.DD-X (REL-001), the Web app deployed to https://szdict.com, the Android bundle on
 # Google Play's production track, the iOS build submitted to App Review (released automatically once
-# approved), and a GitHub Release with the signed direct APK, the Web distribution and SHA256SUMS.
+# approved; skipped unless the repository variable APPSTORE_SUBMIT is "true"), and a GitHub Release
+# with the signed direct APK, the Web distribution and SHA256SUMS.
 # Release notes come from the commits since the previous release (ci/release-notes.py).
 name: Release
 
@@ -259,6 +260,9 @@ jobs:
   ios:
     name: iOS (App Store)
     needs: [prepare, test]
+    # Off until the repository variable APPSTORE_SUBMIT is "true": the first App Store version is
+    # uploaded and submitted by hand (decision of 2026-12-08); set the variable to hand it back to CI.
+    if: vars.APPSTORE_SUBMIT == 'true'
     runs-on: macos-26
     timeout-minutes: 180
     environment:
@@ -266,9 +270,11 @@ jobs:
       url: https://appstoreconnect.apple.com/apps
     steps:
       - uses: actions/checkout@v5
+      # Pinned: SZDictApp.swift needs the iOS 27.1 SDK or later (UIView.directionalEdgeInsets(for: .bar…)).
+      # Keep in step with the Xcode the release is tested with locally.
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27.2'
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
