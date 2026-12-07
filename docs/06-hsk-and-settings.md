@@ -157,10 +157,10 @@ the entry-detail header, in both dictionary modes. Pill text is `HSK n` (or `HSK
 and row the pill shows the level only, never the grammatical class (`HSK-041`). An entry's levels include its direct syllabus levels, its extra bracketed
 levels (`HSK-003`) and levels received through variants (`HSK-097`); all render identically.
 
-`HSK-041` `[MUST]` In the **entry-detail header only**, every level the entry has is shown, each badge
+`HSK-041` `[MUST]` In the **entry-detail header only**, every word level the entry has is shown, each badge
 carrying the grammatical class (part of speech) for that level: `HSK 1 • Measure word`, `HSK 4 •
-Adverb`. A level with no part of speech (`HSK-082`) shows the level alone. HSK character levels are
-never shown there (`HSK-098`).
+Adverb`. A word level with no part of speech (`HSK-082`) shows the level alone. The recognition
+badge (`HSK-098`) precedes those word badges when available.
 
 `HSK-042` `[MUST]` Part of speech is **per level**, not per entry: 点 is 量 (measure word) at level 1
 and 动 (verb) at level 2. Aggregating across levels is a bug.
@@ -376,12 +376,12 @@ inside longer words. *(Decided: `Q-120`.)*
   single-character entry in the active mode's dataset (the pipeline picks one deterministically when
   there are several, most frequent first, and records it), with its reading and definitions as on any
   card, ordered by the `HSK-030` comparator (Jyutping in Cantonese mode, `HSK-093`), precomputed. The
-  card shows **no HSK badge** of any kind. Tapping opens the entry detail (`ENT-010`). The view loads
+  card shows the recognition badge alone. Tapping opens the entry detail (`ENT-010`). The view loads
   on first display and is cached like the word grid (`HSK-060`…`HSK-062`); the build fails if a
   recognition character resolves to no single-character entry.
-- **Never a badge.** The character level is **not** an HSK word level: it is never shown on the entry
-  detail screen or as a badge anywhere, and never feeds `HSK-040` badges, the word grid, propagation
-  (`HSK-097`), the widget or Word of the Day.
+- **Recognition badge.** On entry detail and cards, a recognition badge comes before any word
+  level badges for the same entry. Recognition levels are independent of word-level filtering,
+  grouping, variant propagation (`HSK-097`) and Word of the Day selection.
 - **Writing characters** are kept as data only (the `writing` flag); v1 has no UI for them.
 
 ---

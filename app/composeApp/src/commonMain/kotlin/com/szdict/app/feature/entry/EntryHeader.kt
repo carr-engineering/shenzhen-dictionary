@@ -102,9 +102,10 @@ internal fun EntryHeader(
         }
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (detail.hskBadges.isNotEmpty()) {
+            if (detail.card.hskCharacterLevel != null || detail.hskBadges.isNotEmpty()) {
                 HskBadge(
                     levels = detail.hskBadges.map { it.level },
+                    characterLevel = card.hskCharacterLevel,
                     // ENT-020 item 4: each level carries its own grammatical class.
                     posLabels = detail.hskBadges.mapNotNull { badge ->
                         badge.partOfSpeechText(strings.lang).takeIf { it.isNotBlank() }?.let { badge.level to it }

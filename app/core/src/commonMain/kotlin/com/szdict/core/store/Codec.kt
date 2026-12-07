@@ -256,6 +256,7 @@ internal class EntryRow(
     private val bodyBlob: ByteArray,
     private val bodyDict: ByteArray? = null,
     val ulp: Int = NO_ULP,
+    val hskCharacterLevel: Int? = null,
 ) {
     val body: Body by lazy { Codec.body(bodyBlob, bodyDict) }
     val proj: Proj get() = Proj(id, flags, freqRank, charCount, mergeSimp, mergeTrad, ulp, hskLevelOf(hskJson))

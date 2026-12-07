@@ -85,7 +85,7 @@ fun EntryCardView(
     containerColor: Color = Color.Unspecified,
     audio: CardAudio? = null,
     maxDefinitionLines: Int = DEFAULT_DEFINITION_LINES,
-    showHsk: Boolean = true,
+    showWordHsk: Boolean = true,
     inside: InsideWordsState? = null,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -97,14 +97,14 @@ fun EntryCardView(
             Surface(modifier = cardModifier, shape = MaterialTheme.shapes.medium, color = color, border = border) {
                 Column {
                     Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-                        EntryCardContent(card, compact, audio, maxDefinitionLines, showHsk)
+                        EntryCardContent(card, compact, audio, maxDefinitionLines, showWordHsk)
                     }
                     InsideWordsFooter(card.headword, card.insideCount, inside, maxDefinitionLines)
                 }
             }
         } else {
             Surface(onClick = onClick, modifier = cardModifier, shape = MaterialTheme.shapes.medium, color = color, border = border) {
-                EntryCardContent(card, compact, audio, maxDefinitionLines, showHsk)
+                EntryCardContent(card, compact, audio, maxDefinitionLines, showWordHsk)
             }
         }
     }
@@ -151,7 +151,7 @@ fun EntryCardGroup(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio?, maxDefinitionLines: Int, showHsk: Boolean) {
+private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio?, maxDefinitionLines: Int, showWordHsk: Boolean) {
     val palette = LocalDictionaryPalette.current
     val prefs = LocalDisplayPrefs.current
     val strings = appStrings()
@@ -220,9 +220,13 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                 style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxDefinitionLines, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (showHsk && card.hskLevels.isNotEmpty()) {
+        if (card.hskCharacterLevel != null || (showWordHsk && card.hskLevels.isNotEmpty())) {
             Spacer(Modifier.height(8.dp))
-            HskBadge(levels = card.hskLevels, compact = compact)
+            HskBadge(
+                levels = if (showWordHsk) card.hskLevels else emptyList(),
+                compact = compact,
+                characterLevel = card.hskCharacterLevel,
+            )
         }
     }
 }

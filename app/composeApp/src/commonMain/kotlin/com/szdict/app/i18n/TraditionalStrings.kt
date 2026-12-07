@@ -6,6 +6,7 @@ package com.szdict.app.i18n
  * A key missing here still falls back to zh-Hans, then to English (GLB-101).
  */
 internal val TraditionalChineseStrings: Map<String, String> = mapOf(
+    "{0} · Character" to "{0} · 漢字",
     "Search" to "搜尋",
     "Reading" to "閱讀",
     "Camera" to "相機",

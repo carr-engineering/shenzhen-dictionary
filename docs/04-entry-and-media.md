@@ -94,10 +94,12 @@ drawn, matching the real header.
    `HSK-082`) shows `HSK n` alone. The levels are the entry's direct syllabus levels (one per syllabus
    row level), its extra bracketed levels (`HSK-003`) and the levels it receives through variant
    relations (`HSK-097`, `DATA-193`); all render **identically** — a propagated badge carries the same
-   pill and part of speech and has no marker distinguishing it. Only **word** levels are shown: the
-   entry page **never** shows an HSK character level (recognition or writing list), not even for a
-   single-character entry. This is the only place grammatical classes appear; cards show bare level
-   badges (`ENT-070`).
+   pill and part of speech and has no marker distinguishing it. A single-character headword on the
+   HSK recognition list shows an `HSK n · Character` badge, outlined like the word badges in its level's
+   colour, before any word badges,
+   even when their levels match. The recognition level is keyed by the entry's simplified form and
+   remains the same across display scripts. Only word badges on the detail page show grammatical
+   classes (`ENT-070`).
 5. Optional inline status text (e.g. a failed word-candidate lookup message).
 
 `ENT-021` `[MUST]` Headword, alternate form and pronunciation are inside a text-selection container so
@@ -369,7 +371,8 @@ opens, renders and links exactly like any other entry, in both modes:
   empty in Mandarin mode and shows `No Cantonese reading` in Cantonese mode (`ENT-116`). No reading is
   ever borrowed from the other language.
 - **Rest of the page.** Alternate form per `ENT-020` (the `kSimplifiedVariant` / `kTraditionalVariant`
-  form when one was stored); no HSK badges; the WORDS tab works as for any single character
+  form when one was stored); the recognition badge when the character is on the HSK list;
+  the WORDS tab works as for any single character
   (`ENT-100`); the `STROKES` tab appears only when stroke data exists (`ENT-030`); the play button
   follows `MED-001`/`MED-011` (TTS only; no recording exists); the Parts section applies
   (`ENT-120`).
@@ -519,9 +522,8 @@ the source block whose definition is shown (for the `Unicode (Unihan)` / `HSK pa
 On every card surface — search results, the HSK grid, related and sub-span rows, sheet rows, Word of
 the Day — the HSK input renders **only level badges** (`HSK n` / `HSK 7-9`, `HSK-040`); the card never
 shows a part-of-speech (grammatical class) tag, which belongs to the entry header alone (`ENT-020`
-item 4, `HSK-041`). The card has no input for HSK **character** levels and never shows one; cards in
-the HSK destination's Characters list ([06 — HSK and Settings](06-hsk-and-settings.md)) are passed
-no levels and carry no badge.
+item 4, `HSK-041`). A single-character entry's outlined recognition badge appears before the word
+badges. Cards in the HSK destination's Characters list show the recognition badge alone.
 
 `ENT-071` `[MUST]` Its content derivation (definition concatenation, redirect header suppression,
 embedded-variant stripping, note visibility) is the merge logic of `SRCH-082` and must be implemented

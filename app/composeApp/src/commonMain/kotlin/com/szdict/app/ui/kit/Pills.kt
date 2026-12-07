@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
 /**
@@ -144,34 +145,37 @@ fun HskBadge(
     compact: Boolean = false,
     posLabels: Map<Int, String> = emptyMap(),
     countsByLevel: Map<Int, Int> = emptyMap(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    characterLevel: Int? = null,
 ) {
-    if (levels.isEmpty()) return
+    if (levels.isEmpty() && characterLevel == null) return
     val palette = LocalDictionaryPalette.current
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        // The character's recognition level reads as one more level badge: same outline, its level's colour.
+        if (characterLevel != null) {
+            HskPill(appStrings().text("{0} · Character", hskLevelLabel(characterLevel)), palette.hsk(characterLevel))
+        }
         levels.forEach { level ->
-            val color = palette.hsk(level)
-            Text(
-                text = hskBadgeLabel(
-                    level = level,
-                    posLabel = posLabels[level],
-                    count = countsByLevel[level]
-                ),
-                modifier = Modifier
-                    .border(1.5.dp, color, CircleShape)
-                    .padding(horizontal = if (compact) 8.dp else 8.dp, vertical = 0.dp),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.3.sp,
-                color = color,
-                maxLines = 1
-            )
+            HskPill(hskBadgeLabel(level = level, posLabel = posLabels[level], count = countsByLevel[level]), palette.hsk(level))
         }
     }
+}
+
+@Composable
+private fun HskPill(text: String, color: Color) {
+    Text(
+        text = text,
+        modifier = Modifier.border(1.5.dp, color, CircleShape).padding(horizontal = 8.dp),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.3.sp,
+        color = color,
+        maxLines = 1,
+    )
 }
 
 fun hskLevelLabel(level: Int): String =

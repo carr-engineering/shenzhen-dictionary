@@ -248,8 +248,8 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                             containerColor = palette.hskTint(item.level),
                             // HSK-025/066: the plan is resolved when played; hidden readings never hide the button.
                             audio = CardAudio(playing == card.id) { if (!stale) session.play(card.id, card.audio, mode) },
-                            // HSK-098: a character card never carries an HSK badge.
-                            showHsk = section == HskSection.WORDS,
+                            // HSK-098: character cards show their recognition badge only.
+                            showWordHsk = section == HskSection.WORDS,
                         )
                     }
                 }

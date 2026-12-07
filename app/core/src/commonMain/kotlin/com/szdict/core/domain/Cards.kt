@@ -406,6 +406,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
             hasCantoBlock = cantonese && e.hasCanto, frequencyRank = e.freqRank, hanziCount = head.hanziCount(),
             insideCount = insideCount, memberIds = ordered.map { it.id }, matchedAlt = matchedAlt, mandarinRow = mandarinRow,
             audio = audio.plan(e, script),
+            hskCharacterLevel = e.hskCharacterLevel,
         )
     }
 }

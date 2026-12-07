@@ -147,6 +147,8 @@ data class EntryCard(
     /** Set for a CC-CEDICT row in Cantonese mode (SRCH-077). */
     val mandarinRow: MandarinRow?,
     val audio: AudioPlan,
+    /** HSK recognition level of this single-character headword, independent of its readings and word levels. */
+    val hskCharacterLevel: Int? = null,
 ) {
     /** One-line summary of the definitions. */
     val gloss: String get() = definitions.joinToString("; ")

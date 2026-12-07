@@ -476,6 +476,30 @@ class RealDatasetTest {
     }
 
     @Test
+    fun characterRecognitionLevelsStaySeparateFromWordLevels() {
+        for (mode in DictMode.entries) real(mode) { dict ->
+            suspend fun cards(text: String, script: Script = s) =
+                dict.search(text, script).chinese.sections.flatMap { it.cards + it.groups.flatMap { group -> group.cards } }
+
+            val white = cards("白").first { it.simplified == "白" && 5 in it.hskLevels }
+            assertEquals(1, white.hskCharacterLevel)
+            val detail = dict.entryOverview(white.id, s)
+            assertEquals(1, detail.card.hskCharacterLevel)
+            assertEquals(listOf(5), detail.hskBadges.map { it.level })
+
+            val cup = cards("杯").first { it.simplified == "杯" }
+            assertEquals(1, cup.hskCharacterLevel)
+            assertTrue(cup.hskLevels.isEmpty())
+            assertEquals(null, cards("白天").first { it.simplified == "白天" }.hskCharacterLevel)
+            assertEquals(1, cards("貓", Script.TRADITIONAL).first { it.simplified == "猫" }.hskCharacterLevel)
+
+            val recognitionCard = dict.hskChars(1..1, s).single { it.character == "白" }.card
+            assertEquals(1, recognitionCard.hskCharacterLevel)
+            assertTrue(recognitionCard.hskLevels.isEmpty())
+        }
+    }
+
+    @Test
     fun hskGridIncludesEveryAssignedLevel() {
         for (mode in DictMode.entries) real(mode) { dict ->
             val levels = dict.hskLevels()

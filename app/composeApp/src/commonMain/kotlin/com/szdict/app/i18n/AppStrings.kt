@@ -33,6 +33,7 @@ val LocalStrings = staticCompositionLocalOf { AppStrings(UiLang.EN) }
 fun appStrings(): AppStrings = LocalStrings.current
 
 internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
+    "{0} · Character" to "{0} · 汉字",
     "Search" to "搜索",
     "Reading" to "阅读",
     "Camera" to "相机",

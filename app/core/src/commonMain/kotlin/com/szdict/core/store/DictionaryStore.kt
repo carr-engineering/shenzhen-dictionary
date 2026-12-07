@@ -133,7 +133,9 @@ internal class DictionaryStore private constructor(
     private val v2: Boolean = (meta["schema_version"]?.toIntOrNull() ?: 1) >= 2
     private val PROJ_COLS = "e.id, e.flags, e.freq_rank, e.char_count, e.merge_simp, e.merge_trad, " + (if (v2) "e.ulp" else "NULL") + ", $HSK_LEVEL_SQL"
     private val ENTRY_COLS = "e.id, e.trad, e.simp, e.reading_display, e.reading_canonical, e.reading_source, e.syllables, e.tones, " +
-        "e.flags, e.freq_rank, e.char_count, e.natural_key, e.merge_simp, e.merge_trad, e.hsk, e.hsk_via, e.audio_key, e.body, " + if (v2) "e.ulp" else "NULL"
+        "e.flags, e.freq_rank, e.char_count, e.natural_key, e.merge_simp, e.merge_trad, e.hsk, e.hsk_via, e.audio_key, e.body, " +
+        (if (v2) "e.ulp" else "NULL") + ", " +
+        if ("hsk_char" in tables) "CASE WHEN e.char_count = 1 THEN (SELECT level FROM hsk_char WHERE ch = e.simp) END" else "NULL"
 
     /** Precomputed inside-words rows (`within`, schema version 1); otherwise they are computed on demand. */
     val hasWithinTable: Boolean = "within" in tables
@@ -234,6 +236,7 @@ internal class DictionaryStore private constructor(
             hskJson = st.getText(14), hskViaJson = st.getText(15),
             audioKey = if (st.isNull(16)) null else st.getText(16), bodyBlob = st.getBlob(17), bodyDict = bodyDict,
             ulp = if (st.isNull(18)) NO_ULP else st.getLong(18).toInt(),
+            hskCharacterLevel = if (st.isNull(19)) null else st.getLong(19).toInt(),
         )
     }
 
