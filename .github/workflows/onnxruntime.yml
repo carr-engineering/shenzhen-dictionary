@@ -1,0 +1,106 @@
+# Builds the reduced ONNX Runtime (only the operators the shipped models use) for iOS and Android
+# and publishes it to the `onnxruntime-reduced` release. The run summary lists the lines to put in
+# ci/onnxruntime.lock; the app builds use the full upstream runtime until they are there.
+name: ONNX Runtime (reduced)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, dev]
+    paths:
+      - app/recognition/ort/*.config
+      - ci/build-onnxruntime.sh
+      - .github/workflows/onnxruntime.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: onnxruntime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  config:
+    name: Operator configs are current
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      # The configs come from the models; the models are fetched as in the app builds.
+      - run: sh app/recognition/tools/fetch_ocr2_models.sh
+      - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
+      - uses: astral-sh/setup-uv@v6
+      - run: cd app && uv run recognition/tools/ort_ops_config.py --check
+
+  ios:
+    name: iOS
+    needs: config
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: brew install ninja || true
+      - run: ci/build-onnxruntime.sh ios dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist/*
+
+  android:
+    name: Android
+    needs: config
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ci/build-onnxruntime.sh android dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+
+  publish:
+    name: Publish
+    needs: [ios, android]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload to the onnxruntime-reduced release
+        run: |
+          gh release view onnxruntime-reduced >/dev/null 2>&1 || \
+            gh release create onnxruntime-reduced --prerelease --title "Reduced ONNX Runtime" \
+              --notes "ONNX Runtime built with only the operators of the app's models (ci/build-onnxruntime.sh). Pinned by ci/onnxruntime.lock."
+          gh release upload onnxruntime-reduced dist/* --clobber
+      - name: Lock lines
+        run: |
+          line() { f="$(ls dist/$2 | head -1)"; echo "$1_ASSET=$(basename "$f")"; echo "$1_SHA256=$(sha256sum "$f" | cut -d' ' -f1)"; }
+          {
+            echo '### ci/onnxruntime.lock'
+            echo '```'
+            line ORT_IOS 'onnxruntime-ios-*.zip'
+            line ORT_ANDROID 'onnxruntime-android-*.aar'
+            line SHERPA_ANDROID 'sherpa-onnx-jni-*.tar.gz'
+            echo '```'
+            echo
+            echo '| Asset | Size |'
+            echo '| --- | --- |'
+            for f in dist/*; do echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"; done
+          } | tee -a "$GITHUB_STEP_SUMMARY"

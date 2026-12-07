@@ -1,0 +1,15 @@
+# Reduced ONNX Runtime builds: only the operators of app/recognition/ort/<platform>.config.
+# .github/workflows/onnxruntime.yml builds them with ci/build-onnxruntime.sh and publishes them to
+# the `onnxruntime-reduced` release; copy the asset names and SHA-256 sums from its run summary
+# here. While an asset is empty the build uses the full upstream runtime instead
+# (app/recognition/tools/fetch_ios_frameworks.sh, app/recognition/tools/fetch_ort_android.sh).
+ORT_REDUCED_URL=https://github.com/carr-engineering/shenzhen-dictionary/releases/download/onnxruntime-reduced
+ORT_IOS_VERSION=1.28.2
+ORT_ANDROID_VERSION=1.23.2
+SHERPA_VERSION=2.0.1
+ORT_IOS_ASSET=
+ORT_IOS_SHA256=
+ORT_ANDROID_ASSET=
+ORT_ANDROID_SHA256=
+SHERPA_ANDROID_ASSET=
+SHERPA_ANDROID_SHA256=

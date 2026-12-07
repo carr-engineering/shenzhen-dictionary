@@ -6,7 +6,10 @@ plugins {
 }
 
 val onnxRuntime = "1.23.2"
-val onnxRuntimeFramework = rootProject.file("speech/ios-frameworks/onnxruntime.xcframework")
+val onnxRuntimeFramework = file("ios-frameworks/onnxruntime.xcframework")
+// The reduced Android runtime (ci/onnxruntime.lock, tools/fetch_ort_android.sh): the same Java API
+// with only the kernels of the shipped models. Without it, the full upstream AAR.
+val reducedOnnxRuntime = file("libs/onnxruntime-android.aar")
 
 // On-device text recognition (OCR with per-character alternatives) and handwriting recognition.
 // commonMain holds the platform-neutral contract plus all geometry, image preparation and decoding;
@@ -23,8 +26,8 @@ kotlin {
 
     // iOS: handwriting runs through the TensorFlow Lite C API (iosMain), from the static
     // TensorFlowLiteC.xcframework in ios-frameworks/ (tools/fetch_ios_frameworks.sh); OCR runs through
-    // ONNX Runtime's C API, from the static onnxruntime.xcframework that :speech links
-    // (speech/ios-frameworks/, tools/fetch-voice-model.sh), so the app carries one copy of it.
+    // ONNX Runtime's C API, from the static onnxruntime.xcframework in the same directory (both
+    // restored by tools/fetch_ios_frameworks.sh).
     // The cinterop klibs record `-framework <name> -lc++`; the framework search paths are added here
     // for this module's own binaries (tests). An app linking a static Kotlin framework links the
     // xcframeworks itself.
@@ -52,7 +55,11 @@ kotlin {
             implementation("com.google.ai.edge.litert:litert:1.4.2")
             // OCR graphs (ocr2). 1.23.2 is the last release with a 19 MB arm64 library; later ones
             // are 26 to 36 MB and, from 1.32, carry a telemetry client.
-            implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntime")
+            if (reducedOnnxRuntime.isFile) {
+                implementation(files(reducedOnnxRuntime))
+            } else {
+                implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntime")
+            }
         }
         val androidUnitTest by getting {
             dependencies {
@@ -114,21 +121,13 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
 }
 
-// Restores the TensorFlow Lite C runtime of the iOS build (see tools/fetch_ios_frameworks.sh); a no-op once in place.
+// Restores the TensorFlow Lite and ONNX Runtime libraries of the iOS build (see tools/fetch_ios_frameworks.sh); a no-op once in place.
 val fetchIosFrameworks = tasks.register<Exec>("fetchIosFrameworks") {
     group = "recognition"
-    description = "Restores TensorFlowLiteC.xcframework (pinned URL and SHA-256) into ios-frameworks/."
+    description = "Restores TensorFlowLiteC.xcframework and onnxruntime.xcframework (pinned URLs and SHA-256) into ios-frameworks/."
     commandLine("sh", file("tools/fetch_ios_frameworks.sh").absolutePath)
 }
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>().configureEach {
-    dependsOn(fetchIosFrameworks)
-    val framework = onnxRuntimeFramework
-    doFirst {
-        if (!framework.isDirectory) {
-            throw GradleException("OCR on iOS needs ${framework.name}: run VOICE_TARGETS=ios app/tools/fetch-voice-model.sh")
-        }
-    }
-}
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>().configureEach { dependsOn(fetchIosFrameworks) }
 
 // The iOS simulator tests run the real graphs on the reference images and drawings, read from the
 // project directory (the simulator shares the host file system).

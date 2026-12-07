@@ -4,8 +4,8 @@
 #   tools/fetch_models.sh            download the ink model (too large for git) into assets, and the
 #                                    TFLite Web runtime for the browser build into web-runtime/
 #   tools/fetch_models.sh --all      also regenerate the small OCR graphs and label tables that are
-#                                    committed, from the local workspace $CHINESE_HANDWRITING_DIR
-#                                    (needs Python 3.12 with the workspace's LiteRT deps)
+#                                    committed, from Google's ML Kit artifact on Google Maven
+#                                    (needs Python 3.12 with flatbuffers and ai_edge_litert)
 #
 # The ink model is Google ML Kit Digital Ink Recognition's Chinese LSTM, downloaded from the same URL
 # the ML Kit SDK (com.google.mlkit:digital-ink-recognition 19.0.0) uses for the "zh-Hani-CN" model.
@@ -42,23 +42,38 @@ check "$WEB/tflite_web_api_cc_simd.wasm" 40f49cc2d458ec09bb43db160e9e55f4b3c790a
 echo "web runtime restored"
 
 if [ "${1:-}" = "--all" ]; then
+  # The OCR graphs and label maps are taken from Google's own ML Kit artifact on Google Maven
+  # (com.google.mlkit:text-recognition-chinese), pinned by version and SHA-256. Only the files are
+  # used; the library itself is not a dependency of the app.
   PY="${PYTHON:-/opt/homebrew/bin/python3.12}"
-  for name in detector script-encoder script-decoder hani-encoder latn-encoder; do
-    cp "$SRC/web-ocr/models/$name.tflite" "$DST/ocr/$name.tflite"
-  done
-  # The recogniser decoders are repackaged so their pre-softmax logits are a graph output.
-  for name in hani latn; do
-    PYTHONPATH="$SRC/web-ocr/research/python" "$PY" "$HERE/repack_decoder.py" "$SRC/web-ocr/models/$name-decoder.tflite" "$DST/ocr/$name-decoder.tflite"
+  PYDEPS="${RECOGNITION_PYTHONPATH:-$SRC/web-ocr/research/python}" # flatbuffers, ai_edge_litert
+  MLKIT_VERSION=16.0.1
+  MLKIT_SHA=cb81f8036a6410e036cff88350ee8548e5258ff6f9e2ffbc7455defa7f672dbe
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+  curl -fsSL -o "$TMP/mlkit.aar" \
+    "https://dl.google.com/android/maven2/com/google/mlkit/text-recognition-chinese/$MLKIT_VERSION/text-recognition-chinese-$MLKIT_VERSION.aar"
+  check "$TMP/mlkit.aar" "$MLKIT_SHA"
+  unzip -q "$TMP/mlkit.aar" 'assets/mlkit-google-ocr-models/*' -d "$TMP/aar"
+  M="$TMP/aar/assets/mlkit-google-ocr-models"
+  LINES="$M/gocr/gocr_models/line_recognition_legacy_mobile"
+  cp "$M/taser/detector/rpn_text_detector_mobile_space_to_depth_quantized_mbv2_v1.tflite" "$DST/ocr/detector.tflite"
+  cp "$M/taser/segmenter/tflite_script_detector_0.3.conv_model" "$DST/ocr/script-encoder.tflite"
+  cp "$M/taser/segmenter/tflite_script_detector_0.3.lstm_model" "$DST/ocr/script-decoder.tflite"
+  for pair in hani:Hani latn:Latn; do
+    name="${pair%%:*}"
+    dir="$LINES/${pair##*:}_ctc/optical"
+    cp "$dir/conv_model.fb" "$DST/ocr/$name-encoder.tflite"
+    # The recogniser decoders are repackaged so their pre-softmax logits are a graph output.
+    PYTHONPATH="$PYDEPS" "$PY" "$HERE/repack_decoder.py" "$dir/lstm_model.fb" "$DST/ocr/$name-decoder.tflite"
+    "$PY" "$HERE/label_map.py" "$dir/assets.extra/LabelMap.pb" "$DST/ocr/$name-labels.txt"
   done
   "$PY" - "$SRC" "$DST" <<'PY'
 import json, sys
 src, dst = sys.argv[1:3]
-for source, target in [("web-ocr/models/hani-labels.json", "ocr/hani-labels.txt"),
-                       ("web-ocr/models/latn-labels.json", "ocr/latn-labels.txt"),
-                       ("native-ink/models/labels.json", "ink/labels.txt")]:
-    labels = json.load(open(f"{src}/{source}", encoding="utf-8"))
-    assert not any("\n" in label for label in labels)
-    open(f"{dst}/{target}", "w", encoding="utf-8", newline="").write("\n".join(labels) + "\n")
+labels = json.load(open(f"{src}/native-ink/models/labels.json", encoding="utf-8"))
+assert not any("\n" in label for label in labels)
+open(f"{dst}/ink/labels.txt", "w", encoding="utf-8", newline="").write("\n".join(labels) + "\n")
 PY
-  echo "OCR graphs and label tables regenerated"
+  echo "OCR graphs and label tables regenerated from ML Kit $MLKIT_VERSION (Google Maven)"
 fi
