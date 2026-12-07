@@ -206,11 +206,9 @@ private fun EntryFrame(
         containerColor = palette.bg,
         // Bottom excluded on purpose: pages pad it themselves so content scrolls beneath the
         // transparent navigation bar (ENT-091).
-        // Side pane: its start edge is the divider, never the window edge, so the cutout / rail inset on
-        // the start side is not applied again here (the rail consumed it); the end side still is.
-        contentWindowInsets = WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Top + if (twoPane) WindowInsetsSides.End else WindowInsetsSides.Horizontal,
-        ),
+        // The sides are kept clear by the app shell for every page. Taking them here as well padded them
+        // twice once Scaffold lost track of what the shell had consumed (after a theme change, on iOS).
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
         topBar = {
             val titleContent: @Composable () -> Unit = {
                 AnimatedVisibility(visible = titleVisible && title != null, enter = fadeIn(), exit = fadeOut()) {
@@ -246,11 +244,7 @@ private fun EntryFrame(
                     Modifier
                         .fillMaxWidth()
                         .background(palette.bg)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(
-                                WindowInsetsSides.Top + if (twoPane) WindowInsetsSides.End else WindowInsetsSides.Horizontal,
-                            ),
-                        )
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(if (twoPane) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight)
                         .padding(start = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,

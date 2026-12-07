@@ -238,7 +238,12 @@ fun App(session: AppSession) {
                             NavigationStyle.RAIL -> AppRail(destinations, session.destination, selectDestination)
                             NavigationStyle.EXPANDED_RAIL -> AppExpandedRail(destinations, session.destination, selectDestination)
                         }
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                        // Side insets (a camera column beside a portrait screen, a side navigation bar) are
+                        // kept clear here once for every page: the rail already pads the start side.
+                        val sideInsets = if (navigation == NavigationStyle.BOTTOM_BAR) WindowInsetsSides.Horizontal else WindowInsetsSides.End
+                        BoxWithConstraints(
+                            Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(sideInsets)),
+                        ) {
                             val destinationStates = rememberSaveableStateHolder()
                             val routeStates = rememberSaveableStateHolder()
                             // Only permanently removed visits lose their saved tabs and scroll.
