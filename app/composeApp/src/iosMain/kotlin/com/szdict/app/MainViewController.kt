@@ -44,6 +44,7 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowLevelNormal
 import platform.UIKit.UIWindowScene
 
 /** Process-wide holder of the session: one per process, whatever happens to the scene (GLB-050). */
@@ -124,6 +125,11 @@ fun openWebTranslation(text: String, sourceLanguageTag: String) = IosAppGraph.tr
 /**
  * GLB-070: status-bar contrast, system sheets and the window background follow the theme the app
  * actually shows (the Theme setting may differ from the system's).
+ *
+ * Only the app's own windows (normal level) get the background colour. A scene also holds UIKit's
+ * overlay windows above the app, such as `UITextEffectsWindow`, which covers the whole screen and
+ * exists from the first time the keyboard shows. Painting that one hid the app behind a sheet of
+ * background colour after every theme or system appearance change, until the next launch.
  */
 @Composable
 private fun SystemChromeFollowsTheme(session: AppSession) {
@@ -142,8 +148,9 @@ private fun SystemChromeFollowsTheme(session: AppSession) {
             val windows = (scene as? UIWindowScene)?.windows ?: continue
             for (window in windows) {
                 (window as? UIWindow)?.let {
+                    // The keyboard follows the theme too, so every window takes the style.
                     it.overrideUserInterfaceStyle = style
-                    it.backgroundColor = background
+                    if (it.windowLevel == UIWindowLevelNormal) it.backgroundColor = background
                 }
             }
         }
