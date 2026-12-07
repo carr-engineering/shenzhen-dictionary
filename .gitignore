@@ -19,3 +19,5 @@ app/recognition/ios-frameworks/
 app/speech/ios-frameworks/
 # CI: sibling-library sources and publications (ci/publish-deps.sh)
 .ci/
+# Local design mock-ups and scratch comparisons, not part of the build
+/work/
