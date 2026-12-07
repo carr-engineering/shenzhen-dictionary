@@ -73,15 +73,15 @@ internal fun PassageCard(
         color = palette.panel,
         border = BorderStroke(1.dp, palette.border),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
                 strings.text("Tap a Hanzi to see words at that position"),
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.muted,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             PassageText(passage, selectedOffset, onTap, Modifier.fillMaxWidth(), style = passageTextStyle())
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SentenceActionButtons(passage.text.isNotBlank(), speaking, onSpeak, onTranslate, onCopy)
                 Spacer(Modifier.weight(1f))
@@ -120,8 +120,8 @@ internal fun CombinationCard(
         border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
     ) {
         FlowRow(
-            Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.Top,
         ) {
             combination.slots.forEachIndexed { index, slot ->
@@ -162,7 +162,7 @@ private fun CombinationSlotView(
                         // One announcement per alternative: headword and reading (the texts inside are not read again).
                         .clearAndSetSemantics { contentDescription = said(word) }
                         .heightIn(min = 48.dp)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -200,7 +200,7 @@ private fun SlotSeparator(glyph: String) {
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Light,
         color = palette.muted.copy(alpha = if (glyph == "/") 0.55f else 0.8f),
-        modifier = Modifier.padding(top = 4.dp).padding(horizontal = if (glyph == "/") 0.dp else 2.dp).hiddenFromAccessibility(),
+        modifier = Modifier.padding(top = 4.dp).padding(horizontal = if (glyph == "/") 0.dp else 0.dp).hiddenFromAccessibility(),
     )
 }
 
@@ -214,7 +214,7 @@ internal fun CardPlaceholder(modifier: Modifier = Modifier) {
         color = palette.panel,
         border = BorderStroke(1.dp, palette.border),
     ) {
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(width = 72.dp, height = 22.dp).background(palette.bgSoft, RoundedCornerShape(4.dp)))
             Box(Modifier.size(width = 96.dp, height = 12.dp).background(palette.bgSoft, RoundedCornerShape(4.dp)))
             Box(Modifier.fillMaxWidth().height(12.dp).background(palette.bgSoft, RoundedCornerShape(4.dp)))
@@ -234,7 +234,7 @@ internal fun SettingsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         color = palette.panel,
         border = BorderStroke(1.dp, palette.border),
     ) {
-        Row(Modifier.padding(horizontal = 13.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Settings, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Text(
@@ -253,6 +253,6 @@ internal fun EmptyHeading(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = LocalDictionaryPalette.current.fg,
-        modifier = modifier.padding(top = 10.dp, bottom = 6.dp),
+        modifier = modifier.padding(top = 12.dp, bottom = 8.dp),
     )
 }

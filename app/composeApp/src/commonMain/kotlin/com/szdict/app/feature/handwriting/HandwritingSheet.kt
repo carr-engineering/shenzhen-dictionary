@@ -130,7 +130,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
                             modifier = Modifier.fillMaxSize().scrollUnderControls(edge, edge),
                             state = rememberLazyListState(),
                             contentPadding = PaddingValues(horizontal = edge),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             itemsIndexed(candidates) { index, candidate ->
@@ -144,7 +144,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
                                     border = if (first) null else BorderStroke(1.dp, palette.border),
                                     modifier = Modifier.height(42.dp).widthIn(min = 42.dp).semantics { contentDescription = label },
                                 ) {
-                                    Box(Modifier.padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                                         Text(
                                             candidate,
                                             style = MaterialTheme.typography.titleLarge,
@@ -174,7 +174,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
                 }
             }
             if (state.busy || state.modelDownload is ModelDownload.InProgress) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = palette.accent, trackColor = Color.Transparent)
-            else Spacer(Modifier.height(2.dp))
+            else Spacer(Modifier.height(4.dp))
 
             // Give the pad the remaining height after the candidate and editing controls are measured.
             WritingPad(state, Modifier.weight(1f, fill = false).padding(horizontal = 12.dp).fillMaxWidth())
@@ -205,7 +205,7 @@ private fun PadAction(icon: ImageVector, text: String, description: String, enab
         modifier = Modifier.semantics { contentDescription = description },
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }

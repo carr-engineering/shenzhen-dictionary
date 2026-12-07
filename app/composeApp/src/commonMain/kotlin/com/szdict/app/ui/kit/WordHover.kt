@@ -50,8 +50,11 @@ import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
+import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Script
+import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.SpanCandidates
 import com.szdict.core.api.SpanKind
 import kotlinx.coroutines.CancellationException
@@ -59,6 +62,50 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal data class WordLookup(val passage: AnalysedPassage, val offset: Int)
+
+/**
+ * Everything the word choices at [offset] depend on (Dictionary.spansAt, TXT-020…025): the text
+ * within [REACH] of the character, the segment holding it, and the analysis it came from. Two
+ * passages that agree on these give the same choices, so a passage that only changed further away
+ * needs no new lookup. Stepping is read from the passage itself.
+ */
+internal data class WordLookupKey(
+    val offset: Int,
+    val contextStart: Int,
+    val context: String,
+    val segment: PassageSegment?,
+    val mode: DictMode,
+    val segmentation: SegmentationMode,
+    val generation: Long,
+    val script: Script,
+) {
+    /** The same character at the same place in the same analysis. */
+    fun sameCharacterAs(other: WordLookupKey): Boolean =
+        offset == other.offset && mode == other.mode && generation == other.generation && script == other.script &&
+            characterAt(offset) == other.characterAt(offset)
+
+    private fun characterAt(at: Int): Int? {
+        val i = at - contextStart
+        if (i !in context.indices) return null
+        val c = context[i]
+        return if (c.isHighSurrogate() && i + 1 < context.length) (c.code shl 16) or context[i + 1].code else c.code
+    }
+
+    companion object {
+        /** UTF-16 units on each side: two of the longest headwords (19 code points) as surrogate pairs, plus margin. */
+        private const val REACH = 80
+
+        fun of(passage: AnalysedPassage, offset: Int, mode: DictMode, script: Script): WordLookupKey {
+            val start = (offset - REACH).coerceIn(0, passage.text.length)
+            val end = (offset + REACH).coerceIn(start, passage.text.length)
+            val segment = passage.segmentAt(offset)?.let { it.copy(start = it.start - start) }
+            return WordLookupKey(
+                offset, start, passage.text.substring(start, end), segment, mode,
+                passage.segmentation, passage.generation, script,
+            )
+        }
+    }
+}
 
 internal data class WordHoverPresentation(
     val visit: Int,
@@ -238,7 +285,7 @@ private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
     val definitionLine = MaterialTheme.typography.bodyMedium.lineHeight
     SubcomposeLayout(modifier) { constraints ->
         val loose = Constraints(maxWidth = constraints.maxWidth)
-        val gap = 6.dp.roundToPx()
+        val gap = 8.dp.roundToPx()
         val header = subcompose("header") {
             Text(wordChoicesTitle(strings, shown), style = MaterialTheme.typography.titleSmall, color = palette.fg)
         }.single().measure(loose)

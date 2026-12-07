@@ -63,7 +63,7 @@ fun ExpandableFooter(
                     stateDescription = stateText
                 }
                 .heightIn(min = 40.dp)
-                .padding(start = 13.dp, end = 9.dp),
+                .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

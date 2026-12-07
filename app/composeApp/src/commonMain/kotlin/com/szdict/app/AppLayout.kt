@@ -15,15 +15,14 @@ fun navigationStyle(windowWidth: Dp): NavigationStyle = when {
 /** The window is wide enough for a list and its detail side by side (GLB-125). */
 fun fitsTwoPanes(windowWidth: Dp): Boolean = windowWidth >= TwoPaneMinWidth
 
-/** Voice always uses a detail pane when it fits. OCR splits on demand in landscape. */
+/** Voice always uses a detail pane when it fits. OCR splits for an open entry in landscape. */
 internal fun usesTwoPanes(
     width: Dp,
     height: Dp,
     destination: Destination,
-    wordChoicesOpen: Boolean,
     entryOpen: Boolean,
 ): Boolean = fitsTwoPanes(width) && when (destination) {
-    Destination.OCR -> width > height && (wordChoicesOpen || entryOpen)
+    Destination.OCR -> width > height && entryOpen
     Destination.SEARCH, Destination.READING, Destination.VOICE, Destination.HSK -> true
     Destination.SETTINGS -> false
 }

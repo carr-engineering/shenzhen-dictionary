@@ -173,11 +173,11 @@ private fun ConfigureScreen(
         LazyColumn(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp),
             contentPadding = PaddingValues(top = 20.dp + insets.calculateTopPadding(), bottom = 20.dp + insets.calculateBottomPadding()),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Text(strings.text("HSK word of the day"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = palette.fg)
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(strings.text("Choose one or more levels."), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
             }
             item {
@@ -198,7 +198,7 @@ private fun ConfigureScreen(
                                 Text(
                                     if (level == 7) "HSK 7–9" else "HSK $level",
                                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = color,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 )
                             }
                         }
@@ -218,7 +218,7 @@ private fun ConfigureScreen(
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = onCancel, enabled = !saving, modifier = Modifier.weight(1f)) { Text(strings.text("Cancel")) }
                     Button(
                         onClick = onConfirm,
@@ -238,7 +238,7 @@ private fun PreviewCard(row: WidgetRow, settings: Settings) {
     val traditional = settings.script == Script.TRADITIONAL
     val level = row.levels.minOrNull() ?: 7
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = palette.hskTint(level), border = BorderStroke(1.dp, palette.border)) {
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text((if (traditional) row.trad else row.simp).ifEmpty { row.simp }, style = MaterialTheme.typography.titleLarge, color = palette.fg)
             if (row.reading.isNotBlank()) Text(row.reading, style = MaterialTheme.typography.bodyMedium, color = palette.accent)
             Text(row.gloss, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)

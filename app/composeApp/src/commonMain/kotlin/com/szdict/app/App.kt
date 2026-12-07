@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -171,7 +170,7 @@ fun App(session: AppSession) {
                 }
             }
             BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg).then(watchPress).onPreviewKeyEvent { event ->
-                if (session.wordSheetFloating && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                if (session.wordSheet != null && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                     session.closeWordSheet()
                     true
                 } else false
@@ -180,14 +179,15 @@ fun App(session: AppSession) {
                 val windowHeight = maxHeight
                 val navigation = navigationStyle(windowWidth)
                 val compact = navigation == NavigationStyle.BOTTOM_BAR
-                val floatingRequest = session.wordSheet?.takeIf { session.wordSheetFloating }
-                val bottomSheet = session.wordSheet?.takeUnless { session.wordSheetFloating }
+                val floatingWordChoices = fitsTwoPanes(windowWidth)
+                val floatingRequest = session.wordSheet?.takeIf { floatingWordChoices }
+                val bottomSheet = session.wordSheet?.takeUnless { floatingWordChoices }
                 val wordSheetOpen = bottomSheet != null
                 val topRoute = session.routes.lastOrNull()
-                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, wordSheetOpen, topRoute is DetailRoute.Entry)
+                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, topRoute is DetailRoute.Entry)
                 val sidePaneDestinations = remember(windowWidth, windowHeight) {
                     Destination.entries.filterTo(mutableSetOf()) {
-                        usesTwoPanes(windowWidth, windowHeight, it, wordChoicesOpen = false, entryOpen = true)
+                        usesTwoPanes(windowWidth, windowHeight, it, entryOpen = true)
                     }
                 }
                 val selectDestination: (Destination) -> Unit = { session.selectDestination(it, sidePaneDestinations) }
@@ -265,7 +265,7 @@ fun App(session: AppSession) {
                             ) { destination ->
                                 val active = destination == session.destination
                                 // A departing destination keeps its last layout until the fade ends,
-                                // including OCR's side pane and its open word sheet.
+                                // including its entry detail and any open bottom sheet.
                                 val last = remember { arrayOf(current) }
                                 val layout = if (active) current else last[0]
                                 SideEffect { if (active) last[0] = current }
@@ -306,7 +306,9 @@ fun App(session: AppSession) {
                     }
                 }
                 val handoff = if (floatingRequest != null) {
-                    remember(session) { hover.handoff(floatingRequest, settings.script(floatingRequest.mode)) }
+                    remember(session) {
+                        if (session.wordLookupWithMouse) hover.handoff(floatingRequest, settings.script(floatingRequest.mode)) else null
+                    }
                 } else null
                 val pinnedBounds = if (floatingRequest != null) {
                     var bounds by remember { mutableStateOf<Rect?>(null) }
@@ -357,17 +359,14 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val isOcr = destination == Destination.OCR
     val wordSheetOpen = layout.wordSheet != null
     val topRoute = layout.routes.lastOrNull()
-    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, wordSheetOpen, topRoute is DetailRoute.Entry)
+    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, topRoute is DetailRoute.Entry)
     val fullScreenRoute = topRoute != null && (!twoPane || topRoute !is DetailRoute.Entry)
-    val wordsOnRight = twoPane && !fullScreenRoute
     var wordSheetHeight by remember { mutableStateOf(0.dp) }
     if (!wordSheetOpen) wordSheetHeight = 0.dp
-    val wordInset = wordSheetHeight
-    val destinationInset = maxOf(layout.handwritingHeight, if (wordsOnRight) 0.dp else wordInset)
-    val detailInset = maxOf(layout.handwritingHeight, wordInset)
+    val sheetInset = maxOf(layout.handwritingHeight, wordSheetHeight)
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     val sheetMaxHeight = maxHeight - topInset
-    val imageSheetInset = if (isOcr && wordSheetOpen && !wordsOnRight && !fullScreenRoute) {
+    val imageSheetInset = if (isOcr && wordSheetOpen && !fullScreenRoute) {
         wordSheetPeekHeight(sheetMaxHeight)
     } else 0.dp
     val hidden = Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { }
@@ -378,17 +377,17 @@ private fun BoxWithConstraintsScope.DestinationContent(
     }
 
     Box(Modifier.fillMaxSize().then(outgoing)) {
-        CompositionLocalProvider(LocalSheetInset provides destinationInset) {
+        CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             Row(Modifier.fillMaxSize().then(if (fullScreenRoute) hidden else Modifier)) {
                 Spacer(Modifier.width(if (twoPane) panes.start else 0.dp))
                 Box((if (twoPane) Modifier.width(panes.list) else Modifier.weight(1f)).fillMaxHeight()) {
                     destinationStates.SaveableStateProvider("dest-$destination-${layout.generation}") {
                         when (destination) {
                             Destination.SEARCH -> SearchScreen(session, twoPane)
-                            Destination.OCR -> OcrScreen(session, imageSheetInset = imageSheetInset, detailBesideImage = wordsOnRight)
-                            Destination.VOICE -> VoiceScreen(session)
+                            Destination.OCR -> OcrScreen(session, imageSheetInset = imageSheetInset, detailBesideImage = twoPane && !fullScreenRoute)
+                            Destination.VOICE -> VoiceScreen(session, active = active)
                             Destination.READING -> ReadingScreen(session)
-                            Destination.HSK -> HskScreen(session)
+                            Destination.HSK -> HskScreen(session, twoPane)
                             Destination.SETTINGS -> SettingsScreen(session, onBack = null)
                         }
                     }
@@ -396,13 +395,11 @@ private fun BoxWithConstraintsScope.DestinationContent(
                 if (twoPane) {
                     Box(Modifier.width(PaneDivider).fillMaxHeight().background(palette.border))
                     Box(Modifier.width(panes.detail).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        if (!wordSheetOpen) {
-                            Text(
-                                strings.text("Select an entry to see its detail"),
-                                color = palette.muted,
-                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                        Text(
+                            strings.text("Select an entry to see its detail"),
+                            color = palette.muted,
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                        )
                     }
                 }
             }
@@ -412,7 +409,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         if (topRoute != null) lastTop[0] = topRoute
         val hostRoute = topRoute ?: lastTop[0]
         val sidePane = twoPane && (hostRoute == null || hostRoute is DetailRoute.Entry)
-        CompositionLocalProvider(LocalSheetInset provides detailInset) {
+        CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             DetailHost(
                 session, layout.routes, routeStates, twoPane,
                 if (sidePane) Modifier.align(Alignment.TopStart).offset(x = panes.detailStart).width(panes.detail).fillMaxHeight()
@@ -421,17 +418,12 @@ private fun BoxWithConstraintsScope.DestinationContent(
         }
         StatusBarScrim(Modifier.align(Alignment.TopCenter))
         layout.wordSheet?.let { request ->
-            val sheetModifier = when {
-                wordsOnRight -> Modifier.align(Alignment.BottomStart)
-                    .absoluteOffset(x = panes.detailStart).width(panes.detail)
-                else -> Modifier.align(Alignment.BottomCenter)
-            }
             WordSheet(
                 session = session,
                 request = request,
                 maxHeight = sheetMaxHeight,
                 onVisibleHeight = { wordSheetHeight = it },
-                modifier = sheetModifier,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -639,7 +631,7 @@ private fun AppExpandedRail(destinations: List<Destination>, selected: Destinati
                 icon = { AnimatedDestinationIcon(destination, destination == selected) },
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
-                modifier = Modifier.padding(vertical = 2.dp).height(48.dp),
+                modifier = Modifier.height(48.dp),
                 colors = NavigationDrawerItemDefaults.colors(
                     selectedContainerColor = palette.accentSoft,
                     unselectedContainerColor = Color.Transparent,

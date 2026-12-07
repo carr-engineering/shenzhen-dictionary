@@ -740,8 +740,8 @@ header .app { font-weight: 600; font-size: 1.15rem; color: var(--fg); text-decor
 a { color: var(--accent); }
 article { padding-top: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem; }
 h1 { font-size: 1.6rem; margin: 1rem 0 .25rem; }
-h2 { font-size: 1.1rem; margin: 1.6rem 0 .4rem; }
-p { margin: .6rem 0; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+p { margin: .5rem 0; }
 .updated { color: var(--muted); margin-top: 0; }
 .summary { font-size: 1.05rem; }
 </style>

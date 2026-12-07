@@ -230,7 +230,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentPadding = PaddingValues(
         start = 16.dp, end = 16.dp,
-        top = statusTop + 10.dp + headerHeight + 8.dp,
+        top = statusTop + 12.dp + headerHeight + 8.dp,
         bottom = 24.dp + maxOf(LocalSheetInset.current, imeBottom, navBottom),
     )
 
@@ -324,7 +324,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
                 .zIndex(2f),
         )
@@ -470,7 +470,7 @@ private fun ResultPage(
             when (block) {
                 Block.NoMatches -> item(key = "none", contentType = "message") {
                     // SRCH-113: the error text if any, otherwise `No matches`; nothing about the other page.
-                    Box(Modifier.fillParentMaxWidth().padding(vertical = 42.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillParentMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                         Text(
                             error?.let { errorLine(strings, it) } ?: strings.text("No matches"),
                             style = MaterialTheme.typography.titleMedium, color = palette.muted, textAlign = TextAlign.Center,
@@ -482,7 +482,7 @@ private fun ResultPage(
                     Text(
                         error?.let { errorLine(strings, it) }.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium, color = palette.accent,
-                        modifier = Modifier.padding(vertical = 6.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
                 Block.Passage -> item(key = "passage", contentType = "passage") {
@@ -497,14 +497,14 @@ private fun ResultPage(
                         onTranslate = { session.env.translator.translate(text, translateTag(shown.mode, shown.result.script)) },
                         onCopy = { session.env.clipboard.writeText(text) },
                         trailing = { PronunciationToggle(session) },
-                        modifier = Modifier.padding(bottom = 6.dp),
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 Block.Capped -> item(key = "capped", contentType = "message") {
                     Text(
                         strings.text("Showing the first {0} results", side.result.sections.sumOf { it.refs.size.coerceAtLeast(it.cards.size) }),
                         style = MaterialTheme.typography.bodySmall, color = palette.muted,
-                        modifier = Modifier.padding(vertical = 10.dp),
+                        modifier = Modifier.padding(vertical = 12.dp),
                     )
                 }
                 is Block.Header -> item(key = "h:${block.state.side.ordinal}:${block.state.section.key}", contentType = "header") {
@@ -514,7 +514,7 @@ private fun ResultPage(
                             text = sectionTitle(block, shown),
                             count = if (block.state.section.kind == SectionKind.COMBINATIONS) block.state.section.combinations.size else block.state.section.count,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
                 }
                 is Block.Groups -> {
@@ -531,7 +531,7 @@ private fun ResultPage(
                                 strings.text("Unable to load word choices"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.accent,
-                                modifier = Modifier.padding(vertical = 6.dp),
+                                modifier = Modifier.padding(vertical = 8.dp),
                             )
                         }
                     }
@@ -584,8 +584,8 @@ private fun GroupRow(group: WordGroup, sentence: Boolean, context: CardContext) 
         // SRCH-028: a foreign word answered by the English side — the typed word, labelled, over its cards.
         val palette = LocalDictionaryPalette.current
         Column(Modifier.padding(top = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 0.dp)) {
                 Text(group.text, style = MaterialTheme.typography.titleMedium, color = palette.fg)
                 SectionLabel(text = "English match")
             }
@@ -683,7 +683,7 @@ private fun EmptyStatePage(
             }
         }
         if (!context.session.env.settingsIsDestination) {
-            item(key = "settings", contentType = "settings") { SettingsCard(onSettings, Modifier.padding(top = 6.dp)) }
+            item(key = "settings", contentType = "settings") { SettingsCard(onSettings, Modifier.padding(top = 8.dp)) }
         }
         if (popular.isNotEmpty()) {
             item(key = "popular", contentType = "heading") { EmptyHeading("Popular words") }

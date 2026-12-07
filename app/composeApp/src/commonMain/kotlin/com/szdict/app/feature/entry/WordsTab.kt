@@ -117,7 +117,7 @@ internal fun LazyListScope.wordsTabItems(derived: EntryDerived, actions: EntryAc
         if (index > 0) item(key = "words-gap-$kind") { Spacer(Modifier.height(16.dp)) }
         item(key = "words-label-$kind") {
             SectionLabel(relatedTitle(kind, section.word, strings), count = section.total, modifier = rowPadding)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
         }
         val cards = section.cards.toList()
         items(cards.size, key = { "words-$kind-${cards[it].id}" }) { i -> RelatedRow(cards[i], kind, actions, rowPadding) }

@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalFoundationApi::class)
 internal fun LazyListScope.partsSectionItems(state: PartsState, actions: EntryActions, list: LazyListState) {
     item(key = "parts-label") {
-        SectionLabel("PARTS", modifier = sidePadding.padding(top = 26.dp, bottom = 2.dp))
+        SectionLabel("PARTS", modifier = sidePadding.padding(top = 24.dp))
     }
     stickyHeader(key = "parts-nav") { PartsNav(state, list, actions) }
     state.characters.forEachIndexed { index, character ->
@@ -246,13 +246,13 @@ private fun CharacterHeading(state: PartsState, index: Int, character: String, a
             .semantics(mergeDescendants = true) { heading() }
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (card != null) TonedHanziText(character, card.reading, prefs.toneColors && card.toneColourable, MaterialTheme.typography.displaySmall, color = palette.fg)
         else Text(character, style = MaterialTheme.typography.displaySmall, color = palette.fg)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (word && card != null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically) {
                     if (!card.noReading && !card.reading.isEmpty) TonedReadingText(card.reading, prefs.toneColors, MaterialTheme.typography.bodyLarge, color = palette.accent)
                     // Unihan-only or HSK-patch characters say where the sense comes from (ENT-126).
@@ -267,7 +267,7 @@ private fun CharacterHeading(state: PartsState, index: Int, character: String, a
                 node?.strokeCount?.let { add(strings.text("{0} strokes", it)) }
             }
             if (facts.isNotEmpty() || !node?.radicalName.isNullOrBlank()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically) {
                     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = palette.muted)
                     // A character that is a radical itself carries its curated name (女: woman).
@@ -288,7 +288,7 @@ private fun NameTag(text: String) {
         text,
         style = MaterialTheme.typography.labelSmall,
         color = palette.muted,
-        modifier = Modifier.background(palette.bgSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = Modifier.background(palette.bgSoft, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp),
     )
 }
 
@@ -300,7 +300,7 @@ private fun MadeOf(state: PartsState, character: String, actions: EntryActions) 
     val palette = LocalDictionaryPalette.current
     Column(sidePadding.fillMaxWidth().padding(top = 16.dp)) {
         SectionLabel("Made of")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         when (val load = state.made) {
             PartsLoad.Loading -> repeat(2) { SkeletonCard() }
             PartsLoad.Unavailable -> Note(strings.text("Not available"))
@@ -386,7 +386,7 @@ private fun PartRow(part: PartNode, depth: Int, actions: EntryActions, note: Str
             .then(if (tappable) Modifier.clickable(role = Role.Button) { actions.openEntry(card?.id ?: node.entryIds[0]) } else Modifier)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = 48.dp)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -398,8 +398,8 @@ private fun PartRow(part: PartNode, depth: Int, actions: EntryActions, note: Str
                 else -> Text(node.glyph, style = glyphStyle, color = palette.fg, textAlign = TextAlign.Center)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 if (card != null && !card.noReading && !card.reading.isEmpty) {
                     TonedReadingText(card.reading, prefs.toneColors, MaterialTheme.typography.bodyLarge, color = palette.accent)
@@ -444,7 +444,7 @@ private fun PartTags(part: PartNode) {
         color = if (strong) palette.accent else palette.muted,
         modifier = Modifier
             .background(if (strong) palette.accentSoft else palette.bgSoft, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp),
     )
 }
 
@@ -479,7 +479,7 @@ private fun AppearsIn(state: PartsState, character: String, actions: EntryAction
                     }
                 }
                 if (section.hasMore) {
-                    Box(Modifier.padding(top = 10.dp).alpha(if (section.loadingMore) 0.5f else 1f)) {
+                    Box(Modifier.padding(top = 12.dp).alpha(if (section.loadingMore) 0.5f else 1f)) {
                         ExpanderToggle(
                             label = strings.text("Show {0} more", minOf(section.remaining, PartsState.PAGE_SIZE)),
                             expanded = false,
@@ -506,7 +506,7 @@ private fun AppearsTile(item: AppearsInItem, modifier: Modifier, actions: EntryA
     val shape = RoundedCornerShape(10.dp)
     val border = BorderStroke(1.dp, palette.border)
     val content: @Composable () -> Unit = {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (card != null) TonedHanziText(item.character, card.reading, prefs.toneColors && card.toneColourable, MaterialTheme.typography.headlineSmall, color = palette.fg)
                 else Text(item.character, style = MaterialTheme.typography.headlineSmall, color = palette.muted)
@@ -546,7 +546,7 @@ private fun SkeletonCard() {
     val palette = LocalDictionaryPalette.current
     Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(64.dp), shape = MaterialTheme.shapes.medium, color = palette.panel,
         border = BorderStroke(1.dp, palette.border)) {
-        Row(Modifier.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SkeletonBar(36.dp, 36.dp)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkeletonBar(90.dp, 14.dp)

@@ -3,7 +3,6 @@ package com.szdict.app.feature.hsk
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,40 +33,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
@@ -102,15 +89,21 @@ internal fun hskPhase(loading: Boolean, model: HskGridModel?): HskPhase = when {
  * level-tinted masonry grid of shared entry cards, in the dataset's storage order.
  */
 @Composable
-fun HskScreen(session: AppSession, modifier: Modifier = Modifier) {
+fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifier) {
     val state = remember(session) { HskStates.of(session) }
     val settings by session.settings.collectAsState()
     val mode = state.linkMode ?: settings.dictionaryMode
     val script = settings.script(mode)
-    val section = state.section
+    val pager = rememberPagerState(initialPage = state.section.ordinal) { HskSection.entries.size }
+    LaunchedEffect(state.section) {
+        val page = state.section.ordinal
+        if (pager.currentPage != page) pager.scrollToPage(page)
+    }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { state.section = HskSection.entries[it] }
+    }
+    val section = HskSection.entries[pager.currentPage]
     val generation = session.dataGeneration
-    // HSK-060: the data loads on first navigation here; a cached model is reused as is (HSK-061).
-    LaunchedEffect(section, mode, script, generation) { state.ensure(section, mode, script) }
 
     val slot = state.slot(section)
     val model = slot.model
@@ -130,15 +123,15 @@ fun HskScreen(session: AppSession, modifier: Modifier = Modifier) {
     LaunchedEffect(routeLevel) { state.shownLevel = routeLevel }
 
     // Deep-linked level, or a chip tapped before its level finished loading.
-    val pending = state.pendingLevel
-    LaunchedEffect(pending, model) {
+    val pending = slot.pendingLevel
+    LaunchedEffect(slot, pending, model) {
         val target = pending?.let { model?.headerIndexByLevel?.get(it) }
         if (pending != null && target != null) {
             slot.grid.scrollToItem(target)
-            state.pendingLevel = null
+            slot.pendingLevel = null
             requestedLevel = null
         } else if (pending != null && model?.complete == true) {
-            state.pendingLevel = null
+            slot.pendingLevel = null
             requestedLevel = null
         }
     }
@@ -151,26 +144,18 @@ fun HskScreen(session: AppSession, modifier: Modifier = Modifier) {
     }
 
     Box(modifier.fillMaxSize()) {
-        AnimatedVisibility(phase == HskPhase.LOADING, enter = EnterTransition.None, exit = fadeOut(tween(120))) {
-            HskSkeleton(headerHeight)
-        }
-        AnimatedVisibility(phase != HskPhase.LOADING, enter = fadeIn(tween(200)), exit = ExitTransition.None) {
-            if (phase == HskPhase.CONTENT && model != null) {
-                key(section) { HskGrid(session, slot, model, section, headerHeight) }
-            } else {
-                // HSK-064
-                Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        slot.error?.let { appStrings().text("Unable to load HSK words") } ?: appStrings().text("No HSK data"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LocalDictionaryPalette.current.muted,
-                    )
-                }
-            }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            val pageSection = HskSection.entries[page]
+            val pageSlot = state.slot(pageSection)
+            val pageModel = pageSlot.model
+            // HSK-060/061: start loading when the page enters the pager and reuse its cached grid.
+            LaunchedEffect(pageSection, mode, script, generation) { state.ensure(pageSection, mode, script) }
+            HskPage(session, pageSlot, pageModel, pageSection, headerHeight, twoPane)
         }
         HskHeader(
             section = section,
-            onSection = { state.section = it },
+            sectionPosition = { pager.currentPage + pager.currentPageOffsetFraction },
+            onSection = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
             levels = model?.levels,
             selectedLevel = requestedLevel ?: topLevel,
             linkMode = state.linkMode,
@@ -181,7 +166,7 @@ fun HskScreen(session: AppSession, modifier: Modifier = Modifier) {
                 val request = ++navigationRequest
                 requestedLevel = level
                 if (target == null) {
-                    state.pendingLevel = level
+                    slot.pendingLevel = level
                 } else {
                     scope.launch {
                         try {
@@ -199,7 +184,29 @@ fun HskScreen(session: AppSession, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridModel, section: HskSection, headerHeight: Dp) {
+private fun HskPage(session: AppSession, slot: HskState.Slot, model: HskGridModel?, section: HskSection, headerHeight: Dp, twoPane: Boolean) {
+    val phase = hskPhase(slot.loading || slot.wanted == null, model)
+    AnimatedVisibility(phase == HskPhase.LOADING, enter = EnterTransition.None, exit = fadeOut(tween(120))) {
+        HskSkeleton(headerHeight, twoPane)
+    }
+    AnimatedVisibility(phase != HskPhase.LOADING, enter = fadeIn(tween(200)), exit = ExitTransition.None) {
+        if (phase == HskPhase.CONTENT && model != null) {
+            HskGrid(session, slot, model, section, headerHeight, twoPane)
+        } else {
+            // HSK-064
+            Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    slot.error?.let { appStrings().text("Unable to load HSK words") } ?: appStrings().text("No HSK data"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalDictionaryPalette.current.muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridModel, section: HskSection, headerHeight: Dp, twoPane: Boolean) {
     val palette = LocalDictionaryPalette.current
     val mode = model.identity.mode
     // GLB-030: a superseded grid stays visible but inert until its replacement arrives (HSK-085).
@@ -208,12 +215,12 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
     val selectedId = (session.routes.lastOrNull() as? DetailRoute.Entry)?.takeIf { it.mode == mode }?.entryId
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = hskColumns(maxWidth)
+        val columns = hskColumnCount(maxWidth.value, twoPane)
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(columns),
             state = slot.grid,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalItemSpacing = 0.dp,
             // HSK-014
             contentPadding = PaddingValues(top = headerHeight + 4.dp, bottom = bottomInset + 16.dp + LocalSheetInset.current),
@@ -228,7 +235,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
             ) { index ->
                 when (val item = model.items[index]) {
                     is HskGridItem.LevelHeader -> Column {
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
                         HskBadge(levels = listOf(item.level), countsByLevel = mapOf(item.level to item.count))
                         Spacer(Modifier.height(8.dp))
                     }
@@ -255,6 +262,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
 @Composable
 private fun HskHeader(
     section: HskSection,
+    sectionPosition: () -> Float,
     onSection: (HskSection) -> Unit,
     levels: List<HskLevelCount>?,
     selectedLevel: Int?,
@@ -283,6 +291,7 @@ private fun HskHeader(
                     SegmentedPillRow(
                         options = listOf(strings.text("Words"), strings.text("Characters")),
                         selectedIndex = section.ordinal,
+                        indicatorPosition = sectionPosition,
                         onSelect = { onSection(HskSection.entries[it]) },
                     )
                 }
@@ -294,7 +303,7 @@ private fun HskHeader(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.accent,
-                            modifier = Modifier.background(palette.accentSoft, CircleShape).padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.background(palette.accentSoft, CircleShape).padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -322,22 +331,22 @@ private fun LevelChip(level: HskLevelCount, selected: Boolean, onClick: () -> Un
 
 /** Shape-matched loading placeholder (HSK-063): cards of varied heights, not scrollable. */
 @Composable
-private fun HskSkeleton(headerHeight: Dp) {
+private fun HskSkeleton(headerHeight: Dp, twoPane: Boolean) {
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     val statusTop = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     val top = if (headerHeight > 0.dp) headerHeight else statusTop + 56.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(hskColumns(maxWidth)),
+            columns = StaggeredGridCells.Fixed(hskColumnCount(maxWidth.value, twoPane)),
             userScrollEnabled = false,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalItemSpacing = 0.dp,
             contentPadding = PaddingValues(top = top + 4.dp, bottom = bottomInset + 16.dp),
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Column {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     SkeletonBar(0.18f, 20.dp)
                     Spacer(Modifier.height(8.dp))
                 }
@@ -356,10 +365,10 @@ private fun SkeletonCard(height: Dp) {
         color = palette.panel,
         border = BorderStroke(1.dp, palette.border),
     ) {
-        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SkeletonBar(0.5f, 25.dp)
             SkeletonBar(0.35f, 15.dp)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             SkeletonBar(0.9f, 13.dp)
             SkeletonBar(0.72f, 13.dp)
             Spacer(Modifier.weight(1f))
@@ -371,15 +380,4 @@ private fun SkeletonCard(height: Dp) {
 @Composable
 private fun SkeletonBar(widthFraction: Float, height: Dp) {
     Box(Modifier.fillMaxWidth(widthFraction).height(height).background(LocalDictionaryPalette.current.bgSoft, CircleShape))
-}
-
-/**
- * HSK-020 counts columns by window width. Below the list-detail breakpoint the grid has the whole
- * window beside the navigation rail, so the window decides (two columns from 600 dp); from 840 dp
- * the grid shares the window with the detail pane and its own width decides.
- */
-@Composable
-private fun hskColumns(gridWidth: Dp): Int {
-    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    return hskColumnCount(if (window < 840.dp) window.value else gridWidth.value)
 }

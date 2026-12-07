@@ -492,11 +492,9 @@ class SearchStateHolder(
 
         if (!isCurrent()) return
         val currentSheet = session.wordSheet?.takeIf { it.owner === combinationSheetOwner }
-        val withMouse = session.wordLookupWithMouse
-        val closeOnRetap = !withMouse && !session.wordSheetFloating && currentSheet?.fixedCards?.map { it.id } == choices
-        val replaceFloating = withMouse && session.wordSheetFloating && currentSheet != null && choices.size > 1
+        val closeOnRetap = !session.wordLookupWithMouse && currentSheet?.fixedCards?.map { it.id } == choices
         resetCombinationLookup()
-        if (!replaceFloating) session.closeWordSheetOf(combinationSheetOwner)
+        if (closeOnRetap || choices.size <= 1) session.closeWordSheetOf(combinationSheetOwner)
         if (closeOnRetap) return
 
         leaveField()
@@ -524,7 +522,6 @@ class SearchStateHolder(
                             fixedTitle = title,
                             fixedCards = cards,
                         ),
-                        withMouse = withMouse,
                     )
                 }
             } catch (e: CancellationException) {

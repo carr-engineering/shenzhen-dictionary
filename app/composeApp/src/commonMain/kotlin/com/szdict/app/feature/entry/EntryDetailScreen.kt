@@ -32,6 +32,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -271,7 +274,7 @@ private fun LoadingSkeleton() {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("entry-detail-loading-skeleton")) {
         Spacer(Modifier.height(12.dp))
         SkeletonBar(126.dp, 42.dp)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         SkeletonBar(152.dp, 18.dp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -406,8 +409,11 @@ private fun EntryReady(
     val wordsList = rememberLazyListState()
     val titleVisible by remember { derivedStateOf { headerState.collapseFraction > 0.95f } }
 
+    val headerScroll = rememberScrollableState { headerState.scrollBy(it) }
+    val scrollableHeader = Modifier.scrollable(headerScroll, Orientation.Vertical)
+
     EntryFrame(title = detail.card.headword, frame = frame, titleVisible = titleVisible) {
-        Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(headerState.connection)) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
             Column(Modifier.collapsingHeader(headerState)) {
                 EntryHeader(
                     session = session,
@@ -415,7 +421,7 @@ private fun EntryReady(
                     detail = detail,
                     assetsLoading = strokes == null,
                     status = lookupStatus,
-                    modifier = Modifier.fillMaxWidth().onSizeChanged { headerState.updateHeaderHeight(it.height) },
+                    modifier = Modifier.fillMaxWidth().then(scrollableHeader).onSizeChanged { headerState.updateHeaderHeight(it.height) },
                 )
                 // ENT-035: a pager must never outlive the tab list its item provider was built for.
                 key(tabs) {
@@ -431,6 +437,8 @@ private fun EntryReady(
                     UnderlineTabs(
                         labels = tabs.map { it.label },
                         selectedIndex = pagerState.currentPage.coerceIn(0, tabs.lastIndex),
+                        indicatorPosition = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                        modifier = scrollableHeader,
                         onSelect = { index ->
                             tabs.getOrNull(index)?.let { tab ->
                                 savedTab = tab.name
@@ -445,13 +453,13 @@ private fun EntryReady(
                         verticalAlignment = Alignment.Top,
                     ) { page ->
                         when (tabs.getOrNull(page)) {
-                            EntryTab.DICT -> TabPage(dictList) { dictTabItems(detail, derived, parts, actions, dictList) }
-                            EntryTab.STROKES -> TabPage(strokesList) {
+                            EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList) }
+                            EntryTab.STROKES -> TabPage(strokesList, headerState) {
                                 item(key = "strokes") {
                                     StrokesTab(strokeCharacters.mapNotNull { strokes?.get(it) }, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                                 }
                             }
-                            EntryTab.WORDS -> TabPage(wordsList) { wordsTabItems(derived, actions, strings, wordsList) }
+                            EntryTab.WORDS -> TabPage(wordsList, headerState) { wordsTabItems(derived, actions, strings, wordsList) }
                             null -> Box(Modifier.fillMaxSize())
                         }
                     }
@@ -466,10 +474,10 @@ private fun EntryReady(
 
 /** One tab page: its own lazy list, padded past the navigation bar and any open sheet (ENT-091). */
 @Composable
-private fun TabPage(state: LazyListState, content: LazyListScope.() -> Unit) {
+private fun TabPage(state: LazyListState, header: CollapsingHeaderState, content: LazyListScope.() -> Unit) {
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().nestedScroll(header.connection),
         state = state,
         contentPadding = PaddingValues(bottom = 24.dp + bottomInset + LocalSheetInset.current),
         content = content,
@@ -498,24 +506,18 @@ internal class CollapsingHeaderState(initialCollapse: Float = 0f) {
         restoredPx = 0f
     }
 
-    val connection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            val dy = available.y
-            if (dy >= 0f) return Offset.Zero
-            val room = headerHeightPx - collapsePx
-            if (room <= 0f) return Offset.Zero
-            val used = (-dy).coerceAtMost(room)
-            collapsePx += used
-            return Offset(0f, -used)
-        }
+    fun scrollBy(delta: Float): Float {
+        val previous = collapsePx
+        collapsePx = (previous - delta).coerceIn(0f, headerHeightPx)
+        return previous - collapsePx
+    }
 
-        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            val dy = available.y
-            if (dy <= 0f || collapsePx <= 0f) return Offset.Zero
-            val used = dy.coerceAtMost(collapsePx)
-            collapsePx -= used
-            return Offset(0f, used)
-        }
+    val connection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+            Offset(0f, if (available.y < 0f) scrollBy(available.y) else 0f)
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+            Offset(0f, if (available.y > 0f) scrollBy(available.y) else 0f)
     }
 
     companion object {

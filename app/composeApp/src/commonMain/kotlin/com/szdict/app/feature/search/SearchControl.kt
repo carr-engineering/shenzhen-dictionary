@@ -145,7 +145,7 @@ internal fun SearchControl(
                 interactionSource = interactions,
                 fieldWrapper = { InputMethodGate(it) },
                 leading = {
-                    Box(Modifier.padding(start = 2.dp)) {
+                    Box(Modifier) {
                         val label = strings.text(if (handwriting) "Switch to keyboard" else "Switch to handwriting")
                         ControlIcon(label, onToggleInputMethod) {
                             InputMethodIcon(
@@ -160,7 +160,7 @@ internal fun SearchControl(
                 trailing = {
                     val clear = field.text.isNotEmpty()
                     if (clear || canPaste) {
-                        Box(Modifier.padding(end = 2.dp)) {
+                        Box(Modifier) {
                             val label = strings.text(if (clear) "Clear search" else "Paste clipboard into search")
                             ControlIcon(label, if (clear) onClear else onPaste) {
                                 SearchTrailingIcon(clear, label)
@@ -279,13 +279,13 @@ private fun CategoryChipView(chip: CategoryChip, onClick: () -> Unit) {
     // The pill renders small; its touch area is 40 dp high (GLB-081).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = Modifier.heightIn(min = 40.dp)) {
-            Box(Modifier.padding(horizontal = 3.dp).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(horizontal = 4.dp).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
                 Surface(shape = CircleShape, color = palette.bgSoft, border = BorderStroke(1.dp, palette.border)) {
                     Text(
                         "${strings.text(chip.label)} ${chip.count}",
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.fg,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
             }

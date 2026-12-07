@@ -41,10 +41,10 @@ fun PrivacyScreen(session: AppSession, onBack: () -> Unit, modifier: Modifier = 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp + bottomInset),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item("head") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(policy.lastUpdated, style = MaterialTheme.typography.labelLarge, color = palette.muted)
                         policy.summary.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, color = palette.fg) }
                     }
@@ -56,7 +56,7 @@ fun PrivacyScreen(session: AppSession, onBack: () -> Unit, modifier: Modifier = 
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.fg,
-                            modifier = Modifier.padding(top = 2.dp).semantics { heading() },
+                            modifier = Modifier.semantics { heading() },
                         )
                         section.paragraphs.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = palette.fg) }
                     }

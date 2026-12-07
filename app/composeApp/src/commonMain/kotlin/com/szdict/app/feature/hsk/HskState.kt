@@ -28,7 +28,7 @@ class HskState internal constructor(private val session: AppSession) {
         private set
 
     /** A level to bring to the top once its header exists (deep link, or a chip tapped while loading). */
-    var pendingLevel by mutableStateOf<Int?>(null)
+    val pendingLevel: Int? get() = slot(HskSection.WORDS).pendingLevel
 
     /** The level at the top of the Words grid once it is scrolled — the `{level}` of the route (GLB-110); null at the top. */
     var shownLevel by mutableStateOf<Int?>(null)
@@ -41,6 +41,7 @@ class HskState internal constructor(private val session: AppSession) {
         var error by mutableStateOf<String?>(null)
             internal set
         val grid = LazyStaggeredGridState()
+        internal var pendingLevel by mutableStateOf<Int?>(null)
         internal var wanted: HskIdentity? = null
         internal var job: Job? = null
     }
@@ -57,7 +58,7 @@ class HskState internal constructor(private val session: AppSession) {
     fun openRoute(mode: DictMode, level: Int?) {
         linkMode = mode.takeIf { it != session.mode }
         section = HskSection.WORDS
-        pendingLevel = level
+        slot(HskSection.WORDS).pendingLevel = level
         linkWatch?.cancel()
         linkWatch = if (linkMode == null) null else session.scope.launch {
             snapshotFlow { session.destination to session.mode }.first { (destination, persisted) ->

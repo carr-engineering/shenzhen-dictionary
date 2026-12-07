@@ -156,7 +156,7 @@ class HskWidgetReceiver : GlanceAppWidgetReceiver() {
 @Composable
 private fun HskWidgetContent(row: WidgetRow?, loading: Boolean, levelMask: Int, settings: Settings, strings: AppStrings, appWidgetId: Int) {
     val colors = widgetColors(settings.themeMode, settings.dictionaryMode)
-    Box(GlanceModifier.fillMaxSize().appWidgetBackground().background(colors.border).cornerRadius(10.dp).padding(1.dp)) {
+    Box(GlanceModifier.fillMaxSize().appWidgetBackground().background(colors.border).cornerRadius(10.dp).padding(0.dp)) {
         when {
             row != null -> WordContent(row, settings, colors, strings)
             levelMask and WidgetPick.ALL_LEVELS == 0 -> MessageContent(strings.text("Choose HSK levels"), colors, appWidgetId)   // SET-061
@@ -178,7 +178,7 @@ private fun MessageContent(text: String, colors: WidgetColors, configureWidgetId
         )
     )
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(colors.panel).cornerRadius(9.dp).padding(14.dp).then(action),
+        modifier = GlanceModifier.fillMaxSize().background(colors.panel).cornerRadius(9.dp).padding(16.dp).then(action),
         verticalAlignment = Alignment.Vertical.CenterVertically,
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
     ) {
@@ -203,7 +203,7 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     Column(
         modifier = GlanceModifier.fillMaxSize().background(colors.bg).cornerRadius(9.dp)
-            .padding(if (compact) 11.dp else 14.dp).clickable(actionStartActivity(openEntry)),
+            .padding(if (compact) 12.dp else 16.dp).clickable(actionStartActivity(openEntry)),
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.Top) {
             Column(GlanceModifier.defaultWeight()) {
@@ -241,7 +241,7 @@ private fun SpeakerButton(mode: DictMode, row: WidgetRow, text: String, colors: 
         actionParametersOf(WidgetAudioModeKey to mode.name, WidgetAudioReadingKey to row.reading, WidgetAudioTextKey to text)
     )
     Box(
-        modifier = GlanceModifier.size(44.dp).background(colors.border).cornerRadius(22.dp).padding(1.dp).clickable(action),
+        modifier = GlanceModifier.size(44.dp).background(colors.border).cornerRadius(22.dp).padding(0.dp).clickable(action),
         contentAlignment = Alignment.Center,
     ) {
         Box(GlanceModifier.fillMaxSize().background(colors.bg).cornerRadius(21.dp), contentAlignment = Alignment.Center) {
@@ -276,10 +276,10 @@ private fun LevelBadges(levels: List<Int>, colors: WidgetColors) {
         levels.distinct().sorted().forEachIndexed { index, level ->
             if (index > 0) Spacer(GlanceModifier.width(4.dp))
             val color = colors.hsk.getOrElse(level - 1) { colors.accent }
-            Box(GlanceModifier.wrapContentHeight().background(color).cornerRadius(8.dp).padding(1.dp)) {
+            Box(GlanceModifier.wrapContentHeight().background(color).cornerRadius(8.dp).padding(0.dp)) {
                 Text(
                     hskLevelLabel(level),
-                    modifier = GlanceModifier.wrapContentHeight().background(colors.bg).cornerRadius(7.dp).padding(horizontal = 7.dp, vertical = 2.dp),
+                    modifier = GlanceModifier.wrapContentHeight().background(colors.bg).cornerRadius(7.dp).padding(horizontal = 8.dp, vertical = 0.dp),
                     style = TextStyle(color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )

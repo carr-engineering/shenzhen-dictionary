@@ -61,9 +61,9 @@ fun NavChip(
             },
         ) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
                 if (count != null) Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 1)
@@ -96,8 +96,8 @@ fun FollowSelectedChip(row: LazyListState, selected: Int, leading: Int = 0, chip
 const val CHIP_BAR_ALPHA = 0.88f
 
 /** Padding of a [TranslucentChipBar]'s chip row: vertical around the chips, horizontal at the row's ends. */
-val ChipBarVerticalPadding = 10.dp
-val ChipBarHorizontalPadding = 14.dp
+val ChipBarVerticalPadding = 12.dp
+val ChipBarHorizontalPadding = 16.dp
 
 /**
  * The floating chip bar over scrolling content (HSK-011…016, GLB-074; the HSK selector and the

@@ -129,8 +129,8 @@ private fun StrokePane(order: StrokeOrder, canvasCap: Dp, modifier: Modifier = M
     }
 
     Surface(modifier.padding(top = 4.dp), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(order.character, style = MaterialTheme.typography.headlineSmall, color = palette.fg)
                 Text(strings.text("{0} strokes", order.strokeCount), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
             }
@@ -148,13 +148,13 @@ private fun StrokePane(order: StrokeOrder, canvasCap: Dp, modifier: Modifier = M
                 modifier = Modifier.widthIn(max = canvasCap).fillMaxWidth().aspectRatio(1f).semantics { contentDescription = canvasLabel },
                 style = strokeStyle(),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 strokeFeedback(mode, controller, order, strings),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (controller.isQuizComplete) palette.tone(3) else palette.muted,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 when (mode) {
                     StrokePaneMode.PREVIEW -> Unit

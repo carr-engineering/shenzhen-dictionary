@@ -138,7 +138,7 @@ fun EntryCardGroup(
                     Box(Modifier.fillMaxWidth().clickable { onClick(card) }) {
                         EntryCardContent(card, false, audio(card), DEFAULT_DEFINITION_LINES, true)
                     }
-                    if (index < cards.lastIndex) HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 13.dp))
+                    if (index < cards.lastIndex) HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
                 }
                 val last = cards.last()
                 if (inside != null && last.insideCount > 0) {
@@ -156,10 +156,10 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
     val prefs = LocalDisplayPrefs.current
     val strings = appStrings()
     val reading = card.mandarinRow?.reading ?: card.reading
-    Column(Modifier.padding(horizontal = 13.dp, vertical = if (compact) 8.dp else 10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+    Column(Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     TonedHanziText(
                         text = card.headword,
                         reading = card.reading,
@@ -177,13 +177,13 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                             card.alternateForms.joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.muted,
-                            modifier = Modifier.align(Alignment.Bottom).padding(bottom = 2.dp),
+                            modifier = Modifier.align(Alignment.Bottom),
                         )
                     }
                 }
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(0.dp))
                 if (card.mandarinRow != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(strings.text("Mandarin"), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                         TonedReadingText(reading, prefs.toneColors, MaterialTheme.typography.bodyMedium,
                             color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -196,7 +196,7 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                         color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 card.matchedAlt?.let { alt ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(alt.label.text(strings.lang), style = MaterialTheme.typography.bodySmall, color = palette.muted)
                         TonedReadingText(alt.reading, prefs.toneColors, MaterialTheme.typography.bodySmall,
                             color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -205,12 +205,12 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
             }
             if (audio != null) PlayButton(enabled = true, playing = audio.playing, onClick = audio.onPlay)
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         card.redirectHeaders.forEach { note ->
-            Text(note, style = MaterialTheme.typography.bodyMedium, color = palette.muted, modifier = Modifier.padding(bottom = 5.dp))
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = palette.muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         card.provenance?.let {
-            Text(it.text(strings.lang), style = MaterialTheme.typography.labelSmall, color = palette.muted, modifier = Modifier.padding(bottom = 3.dp))
+            Text(it.text(strings.lang), style = MaterialTheme.typography.labelSmall, color = palette.muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         val definitions = card.mandarinRow?.definitions ?: card.definitions
         NumberedDefinitions(definitions, maxDefinitionLines)
@@ -272,11 +272,11 @@ fun InertRow(text: String, modifier: Modifier = Modifier) {
     val palette = LocalDictionaryPalette.current
     Surface(modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.medium, color = palette.bgSoft,
         border = BorderStroke(1.dp, palette.border)) {
-        Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text, style = MaterialTheme.typography.titleMedium, color = palette.muted)
             Text(strings.text("NO MATCH"), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.8.sp, color = palette.muted,
-                modifier = Modifier.padding(bottom = 3.dp))
+                modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }
@@ -288,7 +288,7 @@ fun PunctuationRow(text: String, modifier: Modifier = Modifier) {
     Surface(modifier.padding(vertical = 4.dp), shape = MaterialTheme.shapes.medium, color = palette.bgSoft,
         border = BorderStroke(1.dp, palette.border)) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = palette.muted,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp))
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 

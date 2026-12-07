@@ -80,12 +80,12 @@ class HskGridModelTest {
     }
 
     @Test
-    fun columnCountFollowsWidth() {
-        assertEquals(1, hskColumnCount(360f))
-        assertEquals(1, hskColumnCount(599f))
-        assertEquals(2, hskColumnCount(600f))
-        assertEquals(2, hskColumnCount(839f))
-        assertEquals(3, hskColumnCount(840f))
+    fun secondColumnNeedsA580DpListPaneInSplitLayout() {
+        assertEquals(1, hskColumnCount(759f, twoPane = false))
+        assertEquals(1, hskColumnCount(339f, twoPane = true))
+        assertEquals(1, hskColumnCount(579.9f, twoPane = true))
+        assertEquals(2, hskColumnCount(580f, twoPane = true))
+        assertEquals(2, hskColumnCount(600f, twoPane = true))
         assertEquals(listOf(138, 164, 124, 178, 146, 156, 132, 172), HskSkeletonHeights)
     }
 

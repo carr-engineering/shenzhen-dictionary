@@ -58,7 +58,7 @@ internal fun EntryHeader(
         Spacer(Modifier.height(4.dp))
         // ENT-021: headword and alternate forms are selectable; buttons stay outside the container.
         SelectionContainer {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TonedHanziText(
                     text = card.headword,
                     reading = card.reading,
@@ -79,8 +79,8 @@ internal fun EntryHeader(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayButton(
                 enabled = card.audio.hasRecording || card.audio.ttsText.isNotBlank(),   // MED-001
                 playing = playing == card.id,
@@ -100,8 +100,8 @@ internal fun EntryHeader(
             Spacer(Modifier.height(4.dp))
             AltReadingsLine(detail)
         }
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (detail.hskBadges.isNotEmpty()) {
                 HskBadge(
                     levels = detail.hskBadges.map { it.level },
@@ -115,7 +115,7 @@ internal fun EntryHeader(
                 SkeletonBar(58.dp, 12.dp, Modifier.align(Alignment.CenterVertically).testTag("entry-assets-loading-placeholder"))   // ENT-024
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         status?.let {
             Text(it, style = MaterialTheme.typography.labelMedium, color = palette.muted, modifier = Modifier.padding(bottom = 8.dp))
         }

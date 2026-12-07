@@ -162,7 +162,7 @@ class DetailStackTest {
     }
 
     @Test
-    fun mouseLookupKeepsOneFloatingWindowUntilDismissed() = runTest {
+    fun mouseRetapKeepsTheLookupOpenAndTouchRetapClosesIt() = runTest {
         val session = session()
         val passage = AnalysedPassage.empty("你好", DictMode.MANDARIN, SegmentationMode.HANZI, 0L)
         val request = WordSheetRequest("list", passage, 0, DictMode.MANDARIN)
@@ -170,17 +170,14 @@ class DetailStackTest {
         session.wordLookupWithMouse = true
         session.toggleWordSheet(request)
         session.toggleWordSheet(request)
-        assertTrue(session.wordSheetFloating)
         assertEquals(0, session.wordSheet?.offset)
 
         session.wordLookupWithMouse = false
         session.toggleWordSheet(request.copy(offset = 1))
-        assertTrue(session.wordSheetFloating)
         assertEquals(1, session.wordSheet?.offset)
 
         session.closeWordSheet()
         session.toggleWordSheet(request)
-        assertFalse(session.wordSheetFloating)
         session.toggleWordSheet(request)
         assertNull(session.wordSheet)
     }
@@ -255,18 +252,17 @@ class DetailStackTest {
     }
     @Test
     fun voiceOffersASecondPaneBeforeAnEntryIsSelected() {
-        assertFalse(usesTwoPanes(440.dp, 820.dp, Destination.VOICE, wordChoicesOpen = false, entryOpen = false))
-        assertTrue(usesTwoPanes(900.dp, 560.dp, Destination.VOICE, wordChoicesOpen = false, entryOpen = false))
-        assertTrue(usesTwoPanes(820.dp, 1050.dp, Destination.VOICE, wordChoicesOpen = true, entryOpen = false))
+        assertFalse(usesTwoPanes(440.dp, 820.dp, Destination.VOICE, entryOpen = false))
+        assertTrue(usesTwoPanes(900.dp, 560.dp, Destination.VOICE, entryOpen = false))
+        assertTrue(usesTwoPanes(820.dp, 1050.dp, Destination.VOICE, entryOpen = false))
     }
 
     @Test
-    fun ocrSplitsOnlyForChoicesOrAnEntryInWideLandscape() {
-        assertFalse(usesTwoPanes(940.dp, 600.dp, Destination.OCR, wordChoicesOpen = false, entryOpen = false))
-        assertTrue(usesTwoPanes(940.dp, 600.dp, Destination.OCR, wordChoicesOpen = true, entryOpen = false))
-        assertTrue(usesTwoPanes(940.dp, 600.dp, Destination.OCR, wordChoicesOpen = false, entryOpen = true))
-        assertFalse(usesTwoPanes(740.dp, 480.dp, Destination.OCR, wordChoicesOpen = true, entryOpen = false))
-        assertFalse(usesTwoPanes(820.dp, 1050.dp, Destination.OCR, wordChoicesOpen = true, entryOpen = false))
+    fun ocrSplitsOnlyForAnEntryInWideLandscape() {
+        assertFalse(usesTwoPanes(940.dp, 600.dp, Destination.OCR, entryOpen = false))
+        assertTrue(usesTwoPanes(940.dp, 600.dp, Destination.OCR, entryOpen = true))
+        assertFalse(usesTwoPanes(740.dp, 480.dp, Destination.OCR, entryOpen = true))
+        assertFalse(usesTwoPanes(820.dp, 1050.dp, Destination.OCR, entryOpen = true))
     }
 
     @Test

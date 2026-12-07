@@ -98,22 +98,31 @@ fun WordSheet(
 
     var shown by remember { mutableStateOf(initialChoices) }
     var loading by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     var showBar by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val script = session.settings.value.script(request.mode)
-    val lookup = WordLookup(request.passage, request.offset) to script
+    // A new passage whose text around the selected character is unchanged (a Voice transcript
+    // growing elsewhere) needs no new lookup: the choices stay exactly as they are (VOICE-041).
+    val lookup = remember(request.passage, request.offset, request.mode, script) {
+        WordLookupKey.of(request.passage, request.offset, request.mode, script)
+    }
     var resolvedLookup by remember { mutableStateOf(lookup.takeIf { initialChoices != null }) }
-    LaunchedEffect(request.passage, request.offset, request.mode, script, request.fixedCards) {
+    LaunchedEffect(lookup, request.fixedCards) {
         if (request.fixedCards != null) {
             loading = false
+            refreshing = false
             showBar = false
             error = null
             return@LaunchedEffect
         }
         if (resolvedLookup == lookup) return@LaunchedEffect
-        loading = true
+        // The same character with new text near it: refresh in place, without dimming the list.
+        val inPlace = shown != null && error == null && resolvedLookup?.sameCharacterAs(lookup) == true
+        loading = !inPlace
+        refreshing = inPlace
         error = null
-        val barJob = launch { delay(150); showBar = true }  // GLB-033
+        val barJob = if (inPlace) null else launch { delay(150); showBar = true }  // GLB-033
         try {
             val result = session.dictionary(request.mode).spansAt(request.passage, request.offset, script)
             shown = result
@@ -123,8 +132,9 @@ fun WordSheet(
         } catch (e: Exception) {
             error = strings.text("Unable to load word choices") + (e.message?.let { ": $it" } ?: "")
         } finally {
-            barJob.cancel()
+            barJob?.cancel()
             loading = false
+            refreshing = false
             if (showBar) { delay(300); showBar = false }
         }
     }
@@ -187,28 +197,28 @@ fun WordSheet(
         border = BorderStroke(1.dp, palette.border),
         shadowElevation = 6.dp,
     ) {
-        Column {
+        Column(dragModifier) {
             Column(
-                Modifier.fillMaxWidth().then(dragModifier),
+                Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (!asDialog) {
                     Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(palette.border, RoundedCornerShape(2.dp)))
                 }
-                val current = shown.takeIf { resolvedLookup == lookup }
                 val title = request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).then(floatingTitle ?: Modifier),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (asDialog) Icon(Icons.Rounded.DragIndicator, contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
                         Text(title, style = MaterialTheme.typography.titleMedium, color = palette.fg)
                     }
                     if (request.fixedCards == null) {
-                        val prev = current?.previousCovered ?: request.passage.previousCovered(request.offset)
-                        val next = current?.nextCovered ?: request.passage.nextCovered(request.offset)
+                        // From the current passage, so stepping reaches text added after the lookup.
+                        val prev = request.passage.previousCovered(request.offset)
+                        val next = request.passage.nextCovered(request.offset)
                         WithTooltip(strings.text("Previous character")) {
                             IconButton(onClick = { prev?.let(session::moveWordSheet) }, enabled = prev != null) {
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, strings.text("Previous character"))
@@ -225,12 +235,12 @@ fun WordSheet(
                     }
                 }
                 if (showBar) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = palette.accent, trackColor = palette.border)
-                else Spacer(Modifier.height(2.dp))
+                else Spacer(Modifier.height(4.dp))
                 request.headerExtra?.invoke()
             }
             val cards = request.fixedCards ?: shown?.candidates?.map { it.card }
             val playing by session.playing.collectAsStateCompat()
-            val scrollModifier = if (asDialog) Modifier else Modifier.nestedScroll(listConnection)
+            val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection)
             LazyColumn(
                 Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
@@ -244,7 +254,7 @@ fun WordSheet(
                     EntryCardView(
                         card = card,
                         onClick = {
-                            if (request.fixedCards != null || (!loading && resolvedLookup == lookup)) {
+                            if (request.fixedCards != null || (!loading && (refreshing || resolvedLookup == lookup))) {
                                 session.openWordSheetEntry(request, card.id)
                             }
                         },

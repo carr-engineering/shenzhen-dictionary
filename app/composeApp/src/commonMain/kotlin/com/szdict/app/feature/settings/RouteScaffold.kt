@@ -43,7 +43,7 @@ internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modif
     Column(modifier.fillMaxSize().background(palette.bg)) {
         Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Row(
-                Modifier.widthIn(max = ReadableWidth).fillMaxWidth().height(56.dp).padding(start = 6.dp, end = 20.dp),
+                Modifier.widthIn(max = ReadableWidth).fillMaxWidth().height(56.dp).padding(start = 8.dp, end = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) WithTooltip(strings.text("Back")) {
@@ -58,7 +58,7 @@ internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modif
                     color = palette.fg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = if (onBack != null) 4.dp else 14.dp).semantics { heading() },
+                    modifier = Modifier.padding(start = if (onBack != null) 4.dp else 16.dp).semantics { heading() },
                 )
             }
         }

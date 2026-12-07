@@ -302,7 +302,6 @@ class SearchStateHolderTest {
         f.holder.openCombinationWord(shown, word, choices, "好") {}
         runCurrent()
         val touchSheet = assertNotNull(f.session.wordSheet)
-        assertFalse(f.session.wordSheetFloating)
         assertEquals(choices, touchSheet.fixedCards?.map { it.id })
         f.session.openWordSheetEntry(touchSheet, 3)
         assertNull(f.session.wordSheet)
@@ -319,7 +318,6 @@ class SearchStateHolderTest {
         f.holder.openCombinationWord(shown, word, choices, "好") {}
         f.session.wordLookupWithMouse = false
         advanceTimeBy(40)
-        assertTrue(f.session.wordSheetFloating)
         f.session.openWordSheetEntry(assertNotNull(f.session.wordSheet), 4)
         assertEquals(4, (f.session.routes.single() as DetailRoute.Entry).entryId)
         assertNull(f.session.wordSheet)

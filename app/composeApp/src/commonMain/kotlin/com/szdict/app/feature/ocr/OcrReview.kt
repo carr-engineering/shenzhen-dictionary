@@ -142,7 +142,7 @@ internal fun ReviewPhase(
     val focus = holder.focusRequest
     LaunchedEffect(focus, holder.viewMode) {
         if (focus != null && holder.viewMode == OcrViewMode.TEXT && holder.takeFocus(focus)) {
-            listState.animateScrollToItem(focus.line + if (hasAllTextCard) 1 else 0, -headerHeightPx)
+            listState.animateScrollToItem(focus.line + if (hasAllTextCard) 1 else 0)
         }
     }
 
@@ -198,7 +198,7 @@ internal fun ReviewPhase(
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.fg,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -240,7 +240,7 @@ private fun ReviewHeader(holder: OcrStateHolder, pickImage: () -> Unit, onHeight
             if (labelled) {
                 TextButton(onClick = onClick) {
                     Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(label, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
@@ -294,7 +294,7 @@ private fun ModelDownloadPanel(download: ModelDownload, onRetry: () -> Unit) {
         border = BorderStroke(1.dp, palette.border),
         shadowElevation = 3.dp,
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when (download) {
                 is ModelDownload.InProgress -> {
                     val fraction = (download.fraction ?: 0f).coerceIn(0f, 1f)
@@ -305,7 +305,7 @@ private fun ModelDownloadPanel(download: ModelDownload, onRetry: () -> Unit) {
                         textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = palette.accent, trackColor = palette.border)
                     Spacer(Modifier.height(8.dp))
                     Text(megabytes(download.totalBytes), style = MaterialTheme.typography.bodySmall, color = palette.muted)
@@ -319,7 +319,7 @@ private fun ModelDownloadPanel(download: ModelDownload, onRetry: () -> Unit) {
                         color = palette.fg,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = onRetry) { Text(strings.text("Retry"), color = palette.accent) }
                 }
             }
@@ -407,9 +407,15 @@ private fun OcrImageViewer(
         if (!holder.takeFocus(focus)) return@LaunchedEffect
         cycle.reset()
         hovered = null
-        val start = holder.translation
-        val target = viewport.centreOn(Offset(quad.center.x, quad.center.y), holder.zoom)
-        animate(0f, 1f, animationSpec = tween(220)) { progress, _ -> holder.translation = start + (target - start) * progress }
+        val centre = Offset(quad.center.x, quad.center.y)
+        if (focus.zoomIn) {
+            holder.zoom = maxOf(holder.zoom, 2f)
+            holder.translation = viewport.centreOn(centre, holder.zoom)
+        } else {
+            val start = holder.translation
+            val target = viewport.centreOn(centre, holder.zoom)
+            animate(0f, 1f, animationSpec = tween(220)) { progress, _ -> holder.translation = start + (target - start) * progress }
+        }
     }
 
     Box(
@@ -628,7 +634,7 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
         if (hasText) {
             item(key = "all-text") {
                 Card {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(strings.text("All text"), style = MaterialTheme.typography.labelMedium, color = palette.muted)
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -638,7 +644,7 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -663,14 +669,14 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = palette.accent, trackColor = Color.Transparent)
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         itemsIndexed(lines, key = { index, _ -> index }) { index, line ->
             val text = review?.texts?.getOrNull(index) ?: line.text
             val passage = review?.linePassages?.getOrNull(index)?.takeIf { it.text == text }
             Card {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     if (passage != null) {
                         PassageText(
                             passage = passage,
@@ -683,11 +689,11 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
                         // CAM-055: a line that could not be analysed is plain muted text.
                         Text(text, style = passageTextStyle(), color = palette.muted, modifier = Modifier.fillMaxWidth())
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     SentenceActions(holder, line = index, playing = playing != null && playing == holder.playbackKey(index))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -747,7 +753,7 @@ internal fun AlternativesRow(holder: OcrStateHolder) {
             state = rowState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, top = 4.dp, bottom = 8.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The label scrolls away with the chips.

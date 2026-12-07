@@ -80,12 +80,9 @@ fun buildHskGrid(
     return HskGridModel(identity, shown, items, headers, complete = levels.all { it.level in loaded })
 }
 
-/** HSK-020: 1 column below 600 dp, 2 at 600–839 dp, 3 from 840 dp. */
-fun hskColumnCount(widthDp: Float): Int = when {
-    widthDp >= 840f -> 3
-    widthDp >= 600f -> 2
-    else -> 1
-}
+/** HSK-020: two 270 dp cards, an 8 dp gap, and two 16 dp margins. */
+internal fun hskColumnCount(paneWidthDp: Float, twoPane: Boolean): Int =
+    if (twoPane && paneWidthDp >= 580f) 2 else 1
 
 /** Placeholder card heights of the loading skeleton (HSK-063). */
 val HskSkeletonHeights: List<Int> = listOf(138, 164, 124, 178, 146, 156, 132, 172)

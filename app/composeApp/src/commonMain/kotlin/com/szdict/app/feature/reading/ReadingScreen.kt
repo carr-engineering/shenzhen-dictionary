@@ -144,7 +144,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                 .widthIn(max = 900.dp)   // GLB-067
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = topInset + 14.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
+                .padding(start = 16.dp, end = 16.dp, top = topInset + 16.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
         ) {
             ReadingField(
                 holder = holder,
@@ -162,7 +162,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                         }
                     },
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -252,7 +252,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                             passage = passage,
                             selectedOffset = holder.selectedOffset,
                             onTap = holder::onPassageTap,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                         InPlaceProgress(
                             active = conversion.busy,
@@ -260,7 +260,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 val text = passage.text
                 SentenceActionButtons(
                     enabled = text.isNotBlank(),

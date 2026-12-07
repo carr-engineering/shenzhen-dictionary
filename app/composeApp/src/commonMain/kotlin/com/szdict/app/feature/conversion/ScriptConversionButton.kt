@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.appStrings
@@ -77,6 +79,7 @@ fun ScriptConversionButton(
     onMainAction: () -> Unit,
     onConvert: (source: ScriptVariant, target: ScriptVariant) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
@@ -87,17 +90,27 @@ fun ScriptConversionButton(
     val content = if (enabled) palette.accent else palette.accent.copy(alpha = 0.38f)
     val border = BorderStroke(1.dp, if (enabled) palette.border else palette.border.copy(alpha = 0.6f))
 
-    Row(modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val actionLabel = strings.text(action.label)
         SplitSegment(
             onClick = onMainAction,
             enabled = enabled,
             shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
             border = border,
             contentColor = content,
-            contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
+            contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 16.dp, end = 12.dp),
         ) {
-            // The visible text is the accessibility label: it names what a tap does (GLB-080).
-            Text(strings.text(action.label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (compact) {
+                WithTooltip(actionLabel) {
+                    Text(
+                        "简繁",
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = actionLabel },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            } else {
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
         }
         WithTooltip(strings.text("Conversion options")) {
             SplitSegment(
@@ -106,7 +119,7 @@ fun ScriptConversionButton(
                 shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
                 border = border,
                 contentColor = content,
-                contentPadding = PaddingValues(start = 8.dp, end = 10.dp),
+                contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 8.dp, end = 12.dp),
             ) {
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = strings.text("Conversion options"), modifier = Modifier.size(22.dp))
             }
@@ -218,7 +231,7 @@ private fun GroupLabel(text: String) {
         text,
         style = MaterialTheme.typography.labelLarge,
         color = LocalDictionaryPalette.current.muted,
-        modifier = Modifier.padding(bottom = 2.dp),
+        modifier = Modifier,
     )
 }
 

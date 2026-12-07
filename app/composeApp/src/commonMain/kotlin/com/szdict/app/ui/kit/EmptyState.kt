@@ -16,7 +16,7 @@ fun EmptyState(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 42.dp),
+            .padding(vertical = 40.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

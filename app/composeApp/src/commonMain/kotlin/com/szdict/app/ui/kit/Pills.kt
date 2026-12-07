@@ -16,9 +16,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,7 +55,7 @@ fun NavPill(
         ) {
             Text(
                 text = label,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1
@@ -67,6 +78,8 @@ fun SegmentedPillRow(
     equalWidth: Boolean = false,
     /** Minimum height of every segment, the tap target. */
     minHeight: Dp = 0.dp,
+    /** Fractional selection for a pager-backed control. */
+    indicatorPosition: (() -> Float)? = null,
 ) {
     val palette = LocalDictionaryPalette.current
     Surface(
@@ -76,20 +89,37 @@ fun SegmentedPillRow(
         border = BorderStroke(1.dp, palette.border)
     ) {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-            Row {
+            val widths = remember(options) { mutableStateMapOf<Int, Int>() }
+            val indicator = if (indicatorPosition == null) Modifier else Modifier.drawBehind {
+                if (options.isEmpty() || widths.size != options.size) return@drawBehind
+                val position = indicatorPosition().coerceIn(0f, options.lastIndex.toFloat())
+                val index = position.toInt()
+                val fraction = position - index
+                val start = (0 until index).sumOf { widths.getValue(it) }.toFloat()
+                val currentWidth = widths.getValue(index).toFloat()
+                val nextWidth = widths[index + 1]?.toFloat() ?: currentWidth
+                val width = lerp(currentWidth, nextWidth, fraction)
+                val offset = start + currentWidth * fraction
+                val left = if (layoutDirection == LayoutDirection.Ltr) offset else size.width - offset - width
+                drawRoundRect(palette.accent, Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2f))
+            }
+            Row(indicator) {
                 options.forEachIndexed { index, label ->
                     val selected = index == selectedIndex
                     Surface(
                         onClick = { onSelect(index) },
-                        modifier = (if (equalWidth) Modifier.weight(1f) else Modifier).heightIn(min = minHeight),
+                        modifier = (if (equalWidth) Modifier.weight(1f) else Modifier)
+                            .heightIn(min = minHeight)
+                            .semantics { this.selected = selected }
+                            .then(if (indicatorPosition == null) Modifier else Modifier.onSizeChanged { widths[index] = it.width }),
                         shape = CircleShape,
-                        color = if (selected) palette.accent else Color.Transparent,
+                        color = if (selected && indicatorPosition == null) palette.accent else Color.Transparent,
                         contentColor = if (selected) palette.onAccent else palette.muted
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
@@ -133,7 +163,7 @@ fun HskBadge(
                 ),
                 modifier = Modifier
                     .border(1.5.dp, color, CircleShape)
-                    .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 2.dp),
+                    .padding(horizontal = if (compact) 8.dp else 8.dp, vertical = 0.dp),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.3.sp,
@@ -169,7 +199,7 @@ fun CountChip(count: Int) {
     ) {
         Text(
             text = "$count",
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             style = MaterialTheme.typography.labelSmall
         )
     }

@@ -7,6 +7,7 @@ import com.szdict.recognition.OcrChar
 import com.szdict.recognition.OcrLine
 import com.szdict.recognition.Point
 import com.szdict.recognition.Quad
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
@@ -17,7 +18,7 @@ import kotlin.test.assertTrue
 
 class OcrGeometryTest {
     private fun rotate(q: Quad, degrees: Double, cx: Float, cy: Float): Quad {
-        val r = Math.toRadians(degrees)
+        val r = degrees * PI / 180.0
         fun p(point: Point): Point {
             val dx = point.x - cx
             val dy = point.y - cy
@@ -121,7 +122,7 @@ class OcrGeometryTest {
                 assertEquals(CharRef(0, index), hitTestChar(lines, c.x, c.y, 0f), "centre of glyph $index at $degrees°")
             }
             // The axis-aligned position of the unrotated glyph no longer hits (except by slop).
-            val r = Math.toRadians(degrees)
+            val r = degrees * PI / 180.0
             val far = Point((45 * cos(r) - 30 * sin(r)).toFloat(), (45 * sin(r) + 30 * cos(r)).toFloat())
             assertNull(hitTestChar(lines, far.x, far.y, 0f))
         }

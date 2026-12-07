@@ -106,7 +106,7 @@ private fun MemberSections(detail: EntryDetail, actions: EntryActions) {
             if (detail.merged && member.alternateForm != null) {
                 // The label names the member's alternate-script form: `Traditional: 髮` (ENT-042).
                 val scriptName = if (detail.script == Script.SIMPLIFIED) strings.text("Traditional") else strings.text("Simplified")
-                SectionLabel("$scriptName: ${member.alternateForm}", modifier = Modifier.padding(top = if (memberIndex > 0) 6.dp else 0.dp))
+                SectionLabel("$scriptName: ${member.alternateForm}", modifier = Modifier.padding(top = if (memberIndex > 0) 8.dp else 0.dp))
             }
             member.redirect?.let { redirect ->
                 val prose = remember(redirect) { redirectProse(redirect.segments, redirect.text) }
@@ -140,7 +140,7 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
     val palette = LocalDictionaryPalette.current
     val prefs = LocalDisplayPrefs.current
     val singleGroup = block.readingGroups.singleOrNull()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (block.showLabel) {
             val stateText = if (open) strings.text("Expanded") else strings.text("Collapsed")
             val rowModifier = if (block.collapsible) {
@@ -169,11 +169,11 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
         }
         // Collapsed senses leave the composition, so they are not focusable (ENT-111).
         AnimatedVisibility(open, enter = expandVertically(tween(180)) + fadeIn(tween(180)), exit = shrinkVertically(tween(180)) + fadeOut(tween(120))) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (block.readingGroups.size > 1) {
                     // Several Mandarin entries: each introduced by its own Pinyin (ENT-112, ENT-113).
                     block.readingGroups.forEach { group ->
-                        TonedReadingText(group.reading, prefs.toneColors, MaterialTheme.typography.titleSmall, color = palette.accent, modifier = Modifier.padding(top = 2.dp))
+                        TonedReadingText(group.reading, prefs.toneColors, MaterialTheme.typography.titleSmall, color = palette.accent, modifier = Modifier)
                         SenseList(group.senses, actions)
                     }
                 } else {
@@ -188,7 +188,7 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
 @Composable
 private fun SenseList(senses: List<Sense>, actions: EntryActions) {
     val lang = appStrings().lang
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         senses.forEach { sense ->
             val prose = remember(sense, lang) { senseProse(sense.number, sense.tags.map { it.text(lang) }, sense.segments, sense.text) }
             ProseText(prose, onRef = actions.onRef)
@@ -217,7 +217,7 @@ private fun ExamplesSection(detail: EntryDetail, derived: EntryDerived, actions:
     // MED-045: remembered per (headword, example count) while the route lives.
     var showAll by rememberSaveable(detail.card.headword, examples.size) { mutableStateOf(false) }
     val visible = if (showAll) examples else examples.take(5)
-    Column(modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(strings.text("Examples"), count = examples.size)
         visible.forEach { example -> ExampleRow(example, derived, actions) }
         if (examples.size > visible.size) {
@@ -273,7 +273,7 @@ private fun ExampleRow(example: Example, derived: EntryDerived, actions: EntryAc
             )
         }
         SelectionContainer { Text(example.translation, style = MaterialTheme.typography.bodyMedium, color = palette.muted) }
-        SentenceActionsRow(example.text, key = "entry-example-${actions.route.key}-${example.id}", actions = actions, modifier = Modifier.padding(top = 6.dp))
+        SentenceActionsRow(example.text, key = "entry-example-${actions.route.key}-${example.id}", actions = actions, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

@@ -270,8 +270,16 @@ class OcrStateHolderTest {
         // The same passage serves the Text view: switching keeps the selection.
         f.holder.changeViewMode(OcrViewMode.TEXT)
         assertEquals(0, f.holder.selectedOffsetIn(2))
+        val textFocus = assertNotNull(f.holder.focusRequest)
+        assertEquals(2, textFocus.line)
+        assertTrue(f.holder.takeFocus(textFocus))
         f.holder.tapText(0, 0)
         assertEquals(CharRef(0, 0), f.holder.selected)
+        f.holder.changeViewMode(OcrViewMode.IMAGE)
+        val imageFocus = assertNotNull(f.holder.focusRequest)
+        assertEquals(CharRef(0, 0), imageFocus.ref)
+        assertTrue(imageFocus.zoomIn)
+        assertTrue(f.holder.takeFocus(imageFocus))
     }
 
     @Test

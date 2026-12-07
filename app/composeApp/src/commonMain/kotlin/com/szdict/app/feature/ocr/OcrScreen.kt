@@ -157,7 +157,7 @@ fun OcrScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.fg,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -191,12 +191,12 @@ private fun DecodePhase(holder: OcrStateHolder, pickImage: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = pickImage) {
                     Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(strings.text("Choose another image"), color = palette.accent)
                 }
                 TextButton(onClick = { holder.backToInput() }) {
                     Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(strings.text("Camera"), color = palette.accent)
                 }
             }
@@ -287,7 +287,7 @@ private fun CapturePhase(holder: OcrStateHolder, pickImage: () -> Unit, cameraAc
                 if (live) {
                     Row(
                         Modifier.align(Alignment.TopStart).padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (effect in CaptureEffect.entries) {
                             if (effect !in handle.supportedEffects) continue
@@ -405,7 +405,7 @@ private fun CaptureEffectButton(label: String, active: Boolean, enabled: Boolean
                 label,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.toggleable(active, enabled = enabled, role = Role.Switch, onValueChange = { onClick() })
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             )
         }
     }

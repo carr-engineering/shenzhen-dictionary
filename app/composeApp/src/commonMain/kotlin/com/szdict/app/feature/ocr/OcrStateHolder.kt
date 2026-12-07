@@ -60,7 +60,7 @@ data class AltChoice(
 )
 
 /** Asks the views to bring a character into view after stepping (CAM-067, CAM-070). */
-data class OcrFocusRequest(val id: Int, val line: Int, val ref: CharRef?)
+data class OcrFocusRequest(val id: Int, val line: Int, val ref: CharRef?, val zoomIn: Boolean = false)
 
 /**
  * State of the OCR destination (CAM-001…CAM-135). It outlives the screen's composable, so the
@@ -597,6 +597,12 @@ class OcrStateHolder(
     fun changeViewMode(mode: OcrViewMode) {
         if (mode == viewMode) return
         // CAM-135: switching views while converted clears the selection (the passages differ).
+        val ref = selected
+        focusRequest = when {
+            ref == null -> null
+            mode == OcrViewMode.TEXT -> OcrFocusRequest(++focusId, ref.line, null)
+            else -> OcrFocusRequest(++focusId, ref.line, ref, zoomIn = true)
+        }
         if (showingConverted) session.closeWordSheetOf(this)
         viewMode = mode
     }
