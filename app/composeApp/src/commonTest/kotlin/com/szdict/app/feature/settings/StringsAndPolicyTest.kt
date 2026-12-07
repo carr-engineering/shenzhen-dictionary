@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.AppPlatform
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.SimplifiedChineseStrings
 import com.szdict.app.i18n.TraditionalChineseStrings
@@ -12,7 +13,7 @@ import kotlin.test.assertTrue
 
 class StringsAndPolicyTest {
     private val placeholder = Regex("\\{(\\d+)\\}")
-    private fun placeholders(text: String) = placeholder.findAll(text).map { it.value }.toSortedSet()
+    private fun placeholders(text: String) = placeholder.findAll(text).map { it.value }.toSet()
 
     @Test
     fun everySimplifiedKeyHasATraditionalEntry() {
@@ -114,6 +115,14 @@ class StringsAndPolicyTest {
         assertEquals(DataSourceCredits.size + 1, resolved.size)
         assertTrue(DataSourceCredits.all { it.licence.isNotBlank() && it.links.isNotEmpty() })
         assertEquals(DataSourceCredits.size, DataSourceCredits.map { it.name }.toSet().size)
-        assertEquals(LibraryCredits.size, LibraryCredits.map { it.name }.toSet().size)
+        // One card per name on each platform's attribution page (the lists are keyed by name).
+        for (platform in AppPlatform.entries) {
+            val libraries = LibraryCredits.filter { platform in it.platforms }.map { it.name }
+            val models = ModelCredits.filter { platform in it.platforms }.map { it.name }
+            assertEquals(libraries.size, libraries.toSet().size, "$platform libraries")
+            assertEquals(models.size, models.toSet().size, "$platform models")
+        }
+        // iOS transcribes with the system's speech models and ships no sherpa-onnx or Paraformer.
+        assertTrue(ModelCredits.none { AppPlatform.IOS in it.platforms && ("sherpa" in it.name || "Paraformer" in it.name) })
     }
 }

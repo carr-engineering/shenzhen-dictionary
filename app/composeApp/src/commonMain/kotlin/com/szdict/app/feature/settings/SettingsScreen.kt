@@ -90,7 +90,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item("dictionary") {
                 SettingBlock(strings.text("Dictionary")) {
@@ -102,7 +102,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                         selectedIndex = if (mode == DictMode.MANDARIN) 0 else 1,
                         onSelect = { index ->
                             val target = if (index == 0) DictMode.MANDARIN else DictMode.CANTONESE
-                            session.updateSettings { it.copy(dictionaryMode = target) }
+                            session.updateSettings { it.withDictionaryModePreference(target) }
                         },
                     )
                 }
@@ -175,6 +175,13 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     }
                 }
             }
+            if (session.env.voiceAvailable) {
+                item("voice-auto-start") {
+                    SettingToggle(strings.text("Start listening when Voice opens"), settings.voiceAutoStart) { on ->
+                        session.updateSettings { it.copy(voiceAutoStart = on) }
+                    }
+                }
+            }
             item("privacy") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
             item("divider") { HorizontalDivider(color = palette.border) }
             item("about") {
@@ -205,7 +212,10 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
             item("privacy-about") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
         }
     }
-    if (showLicences) LibraryLicencesDialog(onDismiss = { showLicences = false }, onOpen = session.env.links::open)
+    if (showLicences) {
+        val platform = session.env.appPlatform
+        LibraryLicencesDialog(remember(platform) { LibraryCredits.filter { platform in it.platforms } }, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
+    }
 }
 
 /** Option labels of the App language selector (GLB-102): only `System` is translated. */
@@ -234,7 +244,7 @@ private fun SettingToggle(label: String, checked: Boolean, description: String? 
     Row(
         Modifier.bleedHorizontally(RowInset).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
             .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = RowInset, vertical = if (description != null) 6.dp else 0.dp),
+            .padding(horizontal = RowInset, vertical = if (description != null) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

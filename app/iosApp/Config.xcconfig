@@ -12,7 +12,7 @@ FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/../composeApp/build/xcode-frame
 // them. Nothing is listed here: the "Build Kotlin framework" phase (build-kotlin.sh) writes one
 // `-F<slice> -framework <name>` line per framework found in the directories below into the
 // response file passed to the linker, so adding a library is dropping its .xcframework there.
-SZDICT_XCFRAMEWORK_DIRS = $(SRCROOT)/../recognition/ios-frameworks $(SRCROOT)/../speech/ios-frameworks
+SZDICT_XCFRAMEWORK_DIRS = $(SRCROOT)/../recognition/ios-frameworks
 SZDICT_LINK_ARGS = $(DERIVED_FILE_DIR)/szdict-xcframeworks.txt
 // System frameworks those libraries need: CoreML (onnxruntime's CoreML provider references MLModel).
 OTHER_LDFLAGS = $(inherited) -framework ComposeApp -lc++ -framework CoreML @$(SZDICT_LINK_ARGS)

@@ -4,14 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform")
 }
 
-// Speech recognition engine for the Voice destination on iOS (ARCH-095): sherpa-onnx through its C
-// API (cinterop over the static xcframework) and the streaming Paraformer bilingual model. The
-// xcframeworks are large binaries fetched by tools/fetch-voice-model.sh, never committed. Without
-// them the module compiles a stub engine, `Speech.AVAILABLE` is false and Voice reports itself
-// unavailable; the rest of the app is unaffected (ARCH-122).
+// Standalone iOS benchmark of sherpa-onnx (through its C API, cinterop over the static xcframework)
+// with the streaming Paraformer bilingual model. Not part of the app: iOS Voice uses the system's
+// SpeechAnalyzer (VOICE-020). sherpa-onnx comes from `VOICE_TARGETS=ios-legacy
+// tools/fetch-voice-model.sh`, ONNX Runtime from :recognition:fetchIosFrameworks; without them the
+// module compiles a stub engine and `Speech.AVAILABLE` is false.
 val frameworks = file("ios-frameworks")
 val sherpaFramework = frameworks.resolve("sherpa-onnx.xcframework")
-val ortFramework = frameworks.resolve("onnxruntime.xcframework")
+val ortFramework = rootProject.file("recognition/ios-frameworks/onnxruntime.xcframework")
 val slices = mapOf("iosArm64" to "ios-arm64", "iosSimulatorArm64" to "ios-arm64_x86_64-simulator")
 // -Pspeech.stub builds the stub even when the frameworks are there.
 val hasSherpa = !providers.gradleProperty("speech.stub").isPresent && slices.values.all {

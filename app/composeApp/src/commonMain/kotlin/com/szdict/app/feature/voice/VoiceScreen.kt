@@ -1,9 +1,14 @@
 package com.szdict.app.feature.voice
 
 import com.szdict.app.ui.kit.WithTooltip
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +24,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,21 +36,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconToggleButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,14 +62,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,6 +85,7 @@ import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.ChipBarVerticalPadding
 import com.szdict.app.ui.kit.PronunciationToggle
+import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.TranslucentChipBar
 import com.szdict.app.ui.kit.CopyActionButton
 import com.szdict.app.ui.kit.OutlinedActionButton
@@ -89,21 +93,23 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.Route
 import com.szdict.core.api.SegmentationMode
+import com.szdict.core.api.VoiceLanguage
 import kotlinx.coroutines.launch
 
 /** The Voice destination (VOICE-001, VOICE-002). The signature is the contract with the app shell. */
 @Composable
-fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
+fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Boolean = true) {
     val holder = remember(session) { VoiceStateHolder.of(session) }
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val settings by session.settings.collectAsState()
 
-    // Opening loads the model and never starts listening (VOICE-003, VOICE-022). The screen is
-    // recomposed from scratch on a dictionary-mode change; only a real switch of destination
-    // leaves Voice (VOICE-061, VOICE-092).
+    // The destination can remain composed during its exit animation or be recreated on a mode change.
+    LaunchedEffect(holder, active, session.settingsLoaded) {
+        if (active && session.settingsLoaded) holder.enter()
+        else if (!active && session.destination != Destination.VOICE) holder.leave()
+    }
     DisposableEffect(holder) {
-        holder.enter()
         onDispose { if (session.destination != Destination.VOICE) holder.leave() }
     }
     // The launcher shortcut and the /voice link only select the destination (SET-050, GLB-110).
@@ -114,8 +120,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
-    // Measured heights of the floating layers: the top bar (with the status-bar inset) and the
-    // bottom stack (status line + start button + insets). The transcript pads by these.
+    // Pad the transcript around the toolbar, language selector and floating status.
     var barHeightPx by remember { mutableIntStateOf(0) }
     var bottomStackPx by remember { mutableIntStateOf(0) }
 
@@ -124,11 +129,8 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
         val bottomInset = if (maxWidth < 600.dp) 0.dp else navInset
         // The controls stay reachable above the word sheet at its peek height (TXT-044).
         val sheetInset = LocalSheetInset.current.coerceAtMost(maxHeight * 0.5f)
-        val idle = holder.phase == VoicePhase.IDLE
         val barHeight = with(density) { barHeightPx.toDp() }.coerceAtLeast(topInset)
-        // While the pill floats under the bar the first lines start below it.
-        val topPad = barHeight + if (idle) 8.dp else PILL_BAND
-        // The last words rest above the start button; with it hidden, just above the edge/sheet.
+        val topPad = barHeight + 8.dp
         val bottomPad = maxOf(with(density) { bottomStackPx.toDp() }, maxOf(bottomInset, sheetInset) + 12.dp)
         Box(Modifier.widthIn(max = 900.dp).fillMaxSize().align(Alignment.TopCenter)) {
             val pack = holder.packState
@@ -136,7 +138,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
             val panelPad = Modifier.padding(top = barHeight, bottom = bottomPad)
             when {
                 !holder.available -> Box(panelPad) { CenteredPanel { PanelText(strings.text(VoiceError.MODEL_UNAVAILABLE.label)) } }
-                pack != VoicePackState.Present -> Box(panelPad) { ModelDownloadPanel(pack, onRequest = holder::requestModel) }
+                holder.isEmpty && pack != VoicePackState.Present -> Box(panelPad) { ModelDownloadPanel(pack, onRequest = holder::requestModel) }
                 permission == MicPermissionStatus.DENIED || permission == MicPermissionStatus.DENIED_PERMANENTLY ->
                     Box(panelPad) {
                         PermissionPanel(
@@ -147,19 +149,14 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
                     }
                 holder.isEmpty -> Box(panelPad) {
                     CenteredPanel {
-                        PanelText(strings.text("Tap the microphone and speak Mandarin or English."))
+                        PanelText(strings.text(when {
+                            holder.showStop -> if (holder.phase == VoicePhase.LISTENING) "Listening…" else "Preparing…"
+                            holder.hasLanguageSelector -> "Tap the microphone to start transcribing."
+                            else -> "Tap the microphone and speak Mandarin or English."
+                        }))
                     }
                 }
                 else -> Transcript(holder, session, listState, topPad, bottomPad)
-            }
-            if (!idle) {
-                RecordPill(
-                    phase = holder.phase,
-                    enabled = holder.canStart || holder.phase == VoicePhase.STARTING,
-                    elapsedSeconds = holder.elapsedSeconds,
-                    onClick = holder::toggleListening,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = barHeight + 8.dp),
-                )
             }
             Column(
                 Modifier
@@ -179,8 +176,8 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-                if (idle) {
-                    ListenButton(enabled = holder.canStart, onClick = holder::toggleListening)
+                if (!holder.isEmpty && pack != VoicePackState.Present) {
+                    ModelDownloadPanel(pack, onRequest = holder::requestModel, inline = true)
                 }
             }
         }
@@ -190,36 +187,47 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier) {
             modifier = Modifier.align(Alignment.TopCenter),
             onBarHeight = { barHeightPx = it },
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                VoiceControls(
-                    session = session,
-                    holder = holder,
-                    modifier = Modifier
-                        .widthIn(max = 900.dp)
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = topInset + ChipBarVerticalPadding, bottom = ChipBarVerticalPadding),
-                )
+            Column(
+                Modifier.widthIn(max = 900.dp).fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = topInset + ChipBarVerticalPadding, bottom = ChipBarVerticalPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    VoiceRecordButton(holder)
+                    VoiceControls(session, holder, Modifier.weight(1f).padding(top = 4.dp))
+                }
+                if (holder.hasLanguageSelector) {
+                    val languages = VoiceLanguage.entries
+                    val selectorLabel = strings.text("Spoken language")
+                    SegmentedPillRow(
+                        options = languages.map { strings.text(it.label) },
+                        selectedIndex = settings.voiceLanguage.ordinal,
+                        onSelect = { holder.selectLanguage(languages[it]) },
+                        equalWidth = true,
+                        minHeight = 44.dp,
+                        modifier = Modifier.widthIn(max = 344.dp).fillMaxWidth().semantics {
+                            contentDescription = selectorLabel
+                        },
+                    )
+                }
             }
         }
     }
 }
 
-/** Space the floating record pill takes under the bar: its 48 dp plus 8 dp above and below. */
-private val PILL_BAND = 64.dp
-
-/** Pronunciation toggle, `Copy`, `Clear`, and the script-conversion split button (VOICE-002). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VoiceControls(
-    session: AppSession,
-    holder: VoiceStateHolder,
-    modifier: Modifier = Modifier,
-) {
+private fun VoiceControls(session: AppSession, holder: VoiceStateHolder, modifier: Modifier = Modifier) {
     val strings = appStrings()
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         PronunciationToggle(session)
@@ -232,6 +240,7 @@ private fun VoiceControls(
             enabled = !holder.isEmpty,
             onMainAction = holder::toggleConversion,
             onConvert = holder::convert,
+            compact = true,
         )
     }
 }
@@ -246,29 +255,69 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
     val lines = if (live == null) holder.utterances else holder.utterances + live
     val sheetOpen = session.wordSheet != null
 
-    // VOICE-043: follow the live line unless the user scrolled away from the end or the sheet is open.
+    // VOICE-043: follow the live line. Only the user's own scrolling (never ours) changes this: a
+    // scroll toward the start stops following; a scroll toward the end, or one that comes to rest,
+    // within FollowSlop of the end resumes it. Opening the word sheet pauses following until the
+    // user scrolls back to the end, taps `Jump to latest` or starts listening again.
     var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }.collect { (scrolling, forward) ->
-            if (!forward) follow = true else if (scrolling) follow = false
+    var sheetPaused by remember { mutableStateOf(false) }
+    var userScrolled by remember { mutableStateOf(false) }
+    val slopPx = with(LocalDensity.current) { FollowSlop.toPx() }
+    fun nearEnd(): Boolean {
+        if (!listState.canScrollForward) return true
+        val info = listState.layoutInfo
+        val last = info.visibleItemsInfo.lastOrNull() ?: return false
+        if (last.index < info.totalItemsCount - 1) return false
+        return last.offset + last.size - (info.viewportEndOffset - info.afterContentPadding) <= slopPx
+    }
+    fun resume() {
+        follow = true
+        sheetPaused = false
+    }
+    val userScroll = remember(listState, slopPx) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                userScrolled = true
+                if (consumed.y > 0f) follow = false
+                else if ((consumed.y < 0f || available.y < 0f) && nearEnd()) resume()
+                return Offset.Zero
+            }
         }
     }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) return@collect
+            // Live text keeps arriving during a drag, so the end may have moved just past the finger.
+            if (userScrolled && nearEnd()) resume()
+            userScrolled = false
+        }
+    }
+    LaunchedEffect(sheetOpen) { sheetPaused = sheetOpen }
     suspend fun scrollToEnd() {
         val last = listState.layoutInfo.totalItemsCount - 1
         if (last >= 0) listState.scrollToItem(last, Int.MAX_VALUE / 4)
     }
-    // The bottom clearance changes as the start button hides and returns: keep the end in view.
+    // Starting to listen always brings the end back into view.
+    LaunchedEffect(holder.listening) {
+        if (holder.listening) {
+            resume()
+            scrollToEnd()
+        }
+    }
+    // The bottom clearance changes as the start button hides and returns and as the word sheet
+    // opens: keep the end in view.
     LaunchedEffect(bottomPad) { if (follow) scrollToEnd() }
-    LaunchedEffect(lines.size, live?.display, holder.listening) {
-        if (holder.listening && follow && !sheetOpen) scrollToEnd()
+    val following = follow && !sheetPaused
+    LaunchedEffect(lines.size, live?.display, holder.listening, following) {
+        if (holder.listening && following) scrollToEnd()
     }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPad, bottom = bottomPad),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(lines, key = { it.id }) { utterance ->
                 // Before its first analysis a line is shown as plain, unmatched text (GLB-030).
@@ -283,109 +332,73 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
             }
         }
         AnimatedVisibility(
-            visible = listState.canScrollForward && holder.listening && (!follow || sheetOpen),
+            visible = listState.canScrollForward && holder.listening && !following,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPad),
         ) {
             Button(
                 onClick = {
-                    follow = true
+                    resume()
                     scope.launch { scrollToEnd() }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = palette.panel, contentColor = palette.accent),
                 border = BorderStroke(1.dp, palette.border),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Icon(Icons.Rounded.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(strings.text("Jump to latest"))
             }
         }
     }
 }
 
-/** The 72 dp start control (VOICE-002, VOICE-003) in a 104 dp box that leaves room for the halo. Shown only while idle. */
+/** How close to the end a user's scroll must come for the transcript to follow the live line again (VOICE-043). */
+private val FollowSlop = 48.dp
+
+/** One stationary target. Only the visual circle and glyph animate, so nearby controls never move. */
 @Composable
-private fun ListenButton(enabled: Boolean, onClick: () -> Unit) {
+private fun VoiceRecordButton(holder: VoiceStateHolder) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val label = strings.text("Start listening")
-    val accent = palette.accent
-    Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-        WithTooltip(label) {
-            Surface(
-                onClick = onClick,
-                enabled = enabled,
-                shape = CircleShape,
-                color = if (enabled) accent else accent.copy(alpha = 0.35f),
-                contentColor = palette.onAccent,
-                shadowElevation = if (enabled) 3.dp else 0.dp,
-                modifier = Modifier.size(72.dp).semantics {
-                    contentDescription = label
-                    role = Role.Button
+    val stop = holder.showStop
+    val enabled = if (stop) holder.canStop else holder.canStart
+    val label = strings.text(if (stop) "Stop listening" else "Start listening")
+    WithTooltip(label) {
+        Surface(
+            onClick = holder::toggleListening,
+            enabled = enabled,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier.size(48.dp).semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+        ) {
+            AnimatedContent(
+                targetState = stop,
+                contentAlignment = Alignment.Center,
+                transitionSpec = {
+                    (fadeIn(tween(150, delayMillis = 35)) + scaleIn(tween(180, delayMillis = 35), initialScale = 0.12f))
+                        .togetherWith(fadeOut(tween(110)) + scaleOut(tween(150), targetScale = 0.12f))
                 },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(imageVector = Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(32.dp))
+                label = "voice-record-button",
+            ) { active ->
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    color = if (active) palette.accent else palette.accentSoft,
+                    contentColor = if (active) palette.onAccent else palette.accent.copy(alpha = if (enabled) 1f else 0.5f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (active) Icons.Rounded.Stop else Icons.Rounded.Mic, null, Modifier.size(22.dp))
+                    }
                 }
             }
         }
     }
-}
-
-/**
- * The compact pill-shaped stop control (VOICE-002, VOICE-003) floating under the control bar while a
- * recording is starting, running or stopping: stop, "Recording" and the elapsed m:ss. At least 48 dp high.
- */
-@Composable
-private fun RecordPill(phase: VoicePhase, enabled: Boolean, elapsedSeconds: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    val listening = phase == VoicePhase.LISTENING
-    val active = listening || phase == VoicePhase.STOPPING || phase == VoicePhase.STARTING
-    val text = when (phase) {
-        VoicePhase.IDLE -> ""
-        VoicePhase.STARTING -> strings.text("Starting…")
-        VoicePhase.LISTENING -> strings.text("Recording")
-        VoicePhase.STOPPING -> strings.text("Stopping…")
-    }
-    val time = if (listening) formatElapsed(elapsedSeconds) else null
-    val description = strings.text(if (active) "Stop listening" else "Start listening") + (time?.let { ", $it" } ?: "")
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(percent = 50),
-        color = if (listening) palette.accent else palette.panel,
-        contentColor = if (listening) palette.onAccent else palette.accent,
-        border = BorderStroke(1.dp, if (listening) palette.accent else palette.border),
-        modifier = modifier.heightIn(min = 48.dp).semantics {
-            contentDescription = description
-            role = Role.Button
-        },
-    ) {
-        Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            if (time != null) Text(time, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
-}
-
-/** `0:07`, `12:05`, `61:00` — minutes are not wrapped into hours. */
-internal fun formatElapsed(seconds: Int): String {
-    val total = seconds.coerceAtLeast(0)
-    val s = total % 60
-    return "${total / 60}:${if (s < 10) "0" else ""}$s"
 }
 
 /** Microphone rationale after a denial (VOICE-011). */
@@ -395,7 +408,7 @@ private fun PermissionPanel(permanent: Boolean, onTryAgain: () -> Unit, onOpenSe
     val palette = LocalDictionaryPalette.current
     CenteredPanel {
         Icon(Icons.Rounded.Mic, contentDescription = null, tint = palette.muted, modifier = Modifier.size(44.dp))
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         PanelText(strings.text("Microphone access is needed to transcribe speech. Audio never leaves your device."))
         Spacer(Modifier.height(16.dp))
         PanelButton(
@@ -407,34 +420,40 @@ private fun PermissionPanel(permanent: Boolean, onTryAgain: () -> Unit, onOpenSe
 
 /** The voice model download state (VOICE-095). Never shown by the direct APK, where the model is bundled. */
 @Composable
-private fun ModelDownloadPanel(state: VoicePackState, onRequest: () -> Unit) {
+private fun ModelDownloadPanel(state: VoicePackState, onRequest: () -> Unit, inline: Boolean = false) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    CenteredPanel {
+    val content: @Composable () -> Unit = {
         when (state) {
             VoicePackState.Present -> Unit
+            VoicePackState.Checking -> PanelText(strings.text("Preparing…"))
             is VoicePackState.Missing -> {
                 val size = state.sizeBytes?.takeIf { it > 0 }
                 PanelText(
                     if (size != null) strings.text("Voice transcription needs a one-time download of {0}.", formatSize(size))
                     else strings.text("Voice transcription needs a one-time download."),
                 )
+                Spacer(Modifier.height(16.dp))
+                PanelButton(strings.text("Download model"), onRequest)
             }
             is VoicePackState.Downloading -> {
-                val percent = (state.progress.coerceIn(0f, 1f) * 100).toInt()
+                val progress = state.progress?.coerceIn(0f, 1f)
                 if (state.waitingForWifi) {
                     PanelText(strings.text("Waiting for Wi-Fi"))
                     Spacer(Modifier.height(16.dp))
                     PanelButton(strings.text("Download now"), onRequest)
                 } else {
-                    PanelText(strings.text("Downloading voice model… {0}%", percent))
-                    Spacer(Modifier.height(14.dp))
-                    LinearProgressIndicator(
-                        progress = { state.progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
-                        color = palette.accent,
-                        trackColor = palette.border,
+                    PanelText(
+                        if (progress != null) strings.text("Downloading voice model… {0}%", (progress * 100).toInt())
+                        else strings.text("Downloading voice model…"),
                     )
+                    Spacer(Modifier.height(16.dp))
+                    val modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth()
+                    if (progress == null) {
+                        LinearProgressIndicator(modifier = modifier, color = palette.accent, trackColor = palette.border)
+                    } else {
+                        LinearProgressIndicator(progress = { progress }, modifier = modifier, color = palette.accent, trackColor = palette.border)
+                    }
                 }
             }
             is VoicePackState.Failed -> {
@@ -448,6 +467,14 @@ private fun ModelDownloadPanel(state: VoicePackState, onRequest: () -> Unit) {
             }
         }
     }
+    if (inline) {
+        Surface(color = palette.panel, shape = MaterialTheme.shapes.large, modifier = Modifier.padding(8.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+        }
+    } else {
+        CenteredPanel(content)
+    }
+
 }
 
 @Composable

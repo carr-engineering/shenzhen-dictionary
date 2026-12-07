@@ -1,5 +1,6 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.core.api.VoiceLanguage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -107,13 +108,23 @@ class ScriptedSpeechRecognizer : SpeechRecognizer {
     }
 }
 
-class FakeVoiceModelPack(initial: VoicePackState = VoicePackState.Present) : VoiceModelPack {
+open class FakeVoiceModelPack(initial: VoicePackState = VoicePackState.Present) : VoiceModelPack {
     val current = MutableStateFlow(initial)
     var requests = 0
     override val state: StateFlow<VoicePackState> = current
     override fun refresh() {}
     override fun request() {
         requests++
+    }
+}
+
+class FakeLanguagePack(initial: VoicePackState) : FakeVoiceModelPack(initial), LanguageVoiceModelPack {
+    private var language = VoiceLanguage.MANDARIN
+
+    override fun selectLanguage(language: VoiceLanguage) {
+        if (this.language == language) return
+        this.language = language
+        current.value = VoicePackState.Missing(null)
     }
 }
 

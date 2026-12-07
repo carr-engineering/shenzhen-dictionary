@@ -20,6 +20,7 @@ import com.szdict.core.api.SettingsKeys
 import com.szdict.core.api.ThemeMode
 import com.szdict.core.api.UiLang
 import com.szdict.core.api.UiLanguageSetting
+import com.szdict.core.api.VoiceLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -110,7 +111,19 @@ class SettingsTest {
         assertEquals(Script.SIMPLIFIED, s.script)
         assertEquals(Script.TRADITIONAL, s.script(DictMode.CANTONESE))
         assertEquals(SearchSide.ENGLISH, s.searchSide)
+        assertTrue(s.voiceAutoStart)
+        assertEquals(VoiceLanguage.MANDARIN, s.voiceLanguage)
         assertTrue(s.toneColors && s.showPronunciation && s.showBoundaries && !s.cameraAutoSave)
+    }
+
+    @Test
+    fun voiceLanguageFollowsDictionaryOnlyWhenItsPreferenceChanges() {
+        val stored = mapOf(SettingsKeys.DICTIONARY_MODE to "cantonese")
+        assertEquals(VoiceLanguage.CANTONESE, SettingsCodec.decode(stored).voiceLanguage)
+        val english = SettingsCodec.decode(stored).copy(voiceLanguage = VoiceLanguage.ENGLISH, voiceAutoStart = false)
+        assertEquals(english, SettingsCodec.decode(SettingsCodec.encode(english)))
+        assertEquals(english, english.withDictionaryModePreference(DictMode.CANTONESE))
+        assertEquals(VoiceLanguage.MANDARIN, english.withDictionaryModePreference(DictMode.MANDARIN).voiceLanguage)
     }
 
     @Test

@@ -29,9 +29,6 @@ object IosBundle {
 
     fun exists(relative: String): Boolean = NSFileManager.defaultManager.fileExistsAtPath(path(relative))
 
-    /** The voice model directory when all its files are bundled, else null (VOICE-095). */
-    fun voiceModelDir(): String? =
-        "voice-model".takeIf { dir -> listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt").all { exists("$dir/$it") } }?.let(::path)
 }
 
 internal fun NSData.toByteArray(): ByteArray {

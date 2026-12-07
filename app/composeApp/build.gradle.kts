@@ -121,10 +121,6 @@ kotlin {
             implementation(npm("@sqlite.org/sqlite-wasm", "3.54.1-build1"))
         }
         iosMain { kotlin.srcDir(generateIosBuild) }
-        iosMain.dependencies {
-            // Voice destination: sherpa-onnx through its C API (ARCH-095).
-            implementation(project(":speech"))
-        }
         androidMain.dependencies {
             // Voice destination: sherpa-onnx engine and the bundled speech model (ARCH-095).
             implementation(project(":voice"))
@@ -261,8 +257,7 @@ tasks.named("preBuild") { dependsOn(stageAndroidFonts) }
 // Everything the iOS app reads in place from its bundle, staged into one directory that the Xcode
 // project copies as the folder `assets/` (never committed): `data/` (datasets, packs, recorded
 // audio), `opencc/`, `strokes/` + `licenses/` (the animator's iOS stroke data), `models/` (OCR and
-// handwriting graphs), when tools/fetch-voice-model.sh was run, `voice-model/`, and, when
-// tools/stage-app-fonts.py was run, `fonts/` (the interface font with the rare characters, IosAppFonts.kt).
+// handwriting graphs), and `fonts/` when tools/stage-app-fonts.py was run. iOS manages speech assets.
 val strokeIosData by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
@@ -284,11 +279,6 @@ val stageIosAssets by tasks.registering(Sync::class) {
     from(project(":recognition").file("src/androidMain/assets/models")) {
         include("ocr2/*.onnx", "ocr2/rec-labels.txt", "ink/*.tflite", "ink/labels.txt", "ink/script-classes.txt")
         into("models")
-    }
-    // The voice model is bundled when present (VOICE-095: without it Voice shows its unavailable state).
-    from(project(":voice").file("src/main/voice-assets/voice-model")) {
-        include("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")
-        into("voice-model")
     }
     // The interface font with the rare characters is bundled when staged; without it they show as boxes.
     from(iosFontsDir) {

@@ -25,6 +25,14 @@ enum class UiLanguageSetting(val stored: String) {
 
 enum class InputMethod(val stored: String) { KEYBOARD("keyboard"), HANDWRITING("handwriting") }
 
+enum class VoiceLanguage(val localeTag: String, val label: String) {
+    MANDARIN("zh-CN", "Mandarin"), CANTONESE("zh-HK", "Cantonese"), ENGLISH("en-US", "English");
+
+    companion object {
+        fun forDictionary(mode: DictMode) = if (mode == DictMode.CANTONESE) CANTONESE else MANDARIN
+    }
+}
+
 /** Persisted settings (SET-010…SET-019) with their defaults. Immutable; copy to change. */
 data class Settings(
     val dictionaryMode: DictMode = DictMode.MANDARIN,
@@ -43,6 +51,8 @@ data class Settings(
     val lastQueryMandarin: String = "",
     val lastQueryCantonese: String = "",
     val cameraAutoSave: Boolean = false,
+    val voiceAutoStart: Boolean = true,
+    val voiceLanguage: VoiceLanguage = VoiceLanguage.forDictionary(dictionaryMode),
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
@@ -55,6 +65,9 @@ data class Settings(
 
     fun withLastQuery(mode: DictMode, query: String): Settings =
         if (mode == DictMode.MANDARIN) copy(lastQueryMandarin = query) else copy(lastQueryCantonese = query)
+
+    fun withDictionaryModePreference(mode: DictMode): Settings =
+        if (mode == dictionaryMode) this else copy(dictionaryMode = mode, voiceLanguage = VoiceLanguage.forDictionary(mode))
 }
 
 /** Storage keys (one string value per key). */
@@ -68,13 +81,15 @@ object SettingsKeys {
     const val INPUT_METHOD = "input_method"
     const val SEARCH_SIDE = "search_side"
     const val CAMERA_AUTO_SAVE = "camera_auto_save"
+    const val VOICE_AUTO_START = "voice_auto_start"
+    const val VOICE_LANGUAGE = "voice_language"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
 
     val all: List<String> = listOf(
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
-        lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE,
+        lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
     )
 }
 
@@ -85,8 +100,9 @@ object SettingsKeys {
 object SettingsCodec {
     fun decode(stored: Map<String, String?>): Settings {
         val d = Settings()
+        val dictionaryMode = mode(stored[SettingsKeys.DICTIONARY_MODE]) ?: d.dictionaryMode
         return Settings(
-            dictionaryMode = mode(stored[SettingsKeys.DICTIONARY_MODE]) ?: d.dictionaryMode,
+            dictionaryMode = dictionaryMode,
             scriptMandarin = script(stored[SettingsKeys.script(DictMode.MANDARIN)]) ?: d.scriptMandarin,
             scriptCantonese = script(stored[SettingsKeys.script(DictMode.CANTONESE)]) ?: d.scriptCantonese,
             uiLanguage = UiLanguageSetting.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.UI_LANGUAGE]?.trim(), true) } ?: d.uiLanguage,
@@ -99,6 +115,9 @@ object SettingsCodec {
             lastQueryMandarin = query(stored[SettingsKeys.lastSearchQuery(DictMode.MANDARIN)]),
             lastQueryCantonese = query(stored[SettingsKeys.lastSearchQuery(DictMode.CANTONESE)]),
             cameraAutoSave = bool(stored[SettingsKeys.CAMERA_AUTO_SAVE]) ?: d.cameraAutoSave,
+            voiceAutoStart = bool(stored[SettingsKeys.VOICE_AUTO_START]) ?: d.voiceAutoStart,
+            voiceLanguage = VoiceLanguage.entries.firstOrNull { it.localeTag.equals(stored[SettingsKeys.VOICE_LANGUAGE]?.trim(), true) }
+                ?: VoiceLanguage.forDictionary(dictionaryMode),
         )
     }
 
@@ -116,6 +135,8 @@ object SettingsCodec {
         SettingsKeys.lastSearchQuery(DictMode.MANDARIN) to s.lastQueryMandarin,
         SettingsKeys.lastSearchQuery(DictMode.CANTONESE) to s.lastQueryCantonese,
         SettingsKeys.CAMERA_AUTO_SAVE to s.cameraAutoSave.toString(),
+        SettingsKeys.VOICE_AUTO_START to s.voiceAutoStart.toString(),
+        SettingsKeys.VOICE_LANGUAGE to s.voiceLanguage.localeTag,
     )
 
     /** Only the entries whose value differs between [old] and [new] — what a store needs to write. */

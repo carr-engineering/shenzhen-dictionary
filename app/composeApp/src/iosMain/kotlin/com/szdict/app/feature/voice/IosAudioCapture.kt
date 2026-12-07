@@ -6,11 +6,13 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.withContext
 import platform.AVFAudio.AVAudioEngine
 import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
 import platform.AVFAudio.AVAudioPCMBuffer
@@ -144,7 +146,20 @@ class IosAudioCapture : AudioCapture {
         }
         if (failure != null) throw failure as? AudioCaptureException ?: AudioCaptureException(cause = failure)
 
-        awaitClose { dispatch_async(queue) { tearDown() } }
+        try {
+            awaitClose()
+        } finally {
+            // A language change can reopen capture immediately. Finish deactivating the old audio
+            // session before the next recognizer tries to activate it.
+            withContext(NonCancellable) {
+                suspendCoroutine { continuation ->
+                    dispatch_async(queue) {
+                        tearDown()
+                        continuation.resume(Unit)
+                    }
+                }
+            }
+        }
     }.buffer(Channel.UNLIMITED)
 
     private companion object {

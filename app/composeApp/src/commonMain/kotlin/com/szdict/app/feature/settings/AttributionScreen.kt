@@ -69,7 +69,9 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
         value = runCatching { session.dictionary(mode).info() }.getOrNull()
     }
     val sources = remember(info) { resolveCredits(DataSourceCredits, info?.sources.orEmpty()) }
-    val models = remember { resolveCredits(ModelCredits, emptyList()) }
+    val platform = session.env.appPlatform
+    val models = remember(platform) { resolveCredits(ModelCredits.filter { platform in it.platforms }, emptyList()) }
+    val libraries = remember(platform) { LibraryCredits.filter { platform in it.platforms } }
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 
     RouteScaffold(strings.text("About & Attribution"), onBack, modifier) {
@@ -79,7 +81,7 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("intro") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(strings.text("Version {0}", session.env.appVersion.ifBlank { "—" }),
                         style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                     Text(strings.text("Dataset {0}", info?.datasetVersion?.ifBlank { null } ?: "—"),
@@ -92,7 +94,7 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
             items(sources, key = { "source-${it.credit.name}" }) { CreditCard(it, session.env.links::open) }
             item("models-heading") { SectionHeading(strings.text("Models and engines")) }
             items(models, key = { "model-${it.credit.name}" }) { CreditCard(it, session.env.links::open) }
-            item("divider") { HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 6.dp)) }
+            item("divider") { HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp)) }
             item("licences") {
                 OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Policy, contentDescription = null)
@@ -103,7 +105,7 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
             item("privacy") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
         }
     }
-    if (showLicences) LibraryLicencesDialog(onDismiss = { showLicences = false }, onOpen = session.env.links::open)
+    if (showLicences) LibraryLicencesDialog(libraries, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
 }
 
 @Composable
@@ -113,7 +115,7 @@ private fun SectionHeading(text: String) {
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = LocalDictionaryPalette.current.fg,
-        modifier = Modifier.padding(top = 10.dp).semantics { heading() },
+        modifier = Modifier.padding(top = 12.dp).semantics { heading() },
     )
 }
 
@@ -123,7 +125,7 @@ private fun CreditCard(resolved: ResolvedCredit, onOpen: (String) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val credit = resolved.credit
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(credit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.fg)
             if (credit.role.isNotBlank()) {
                 Text(strings.text(credit.role), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
@@ -139,7 +141,7 @@ private fun CreditCard(resolved: ResolvedCredit, onOpen: (String) -> Unit) {
             credit.links.forEach { link ->
                 TextButton(onClick = { onOpen(link.url) }, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
                     Text(link.label)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = strings.text("Open {0}", link.label))
                 }
             }
@@ -149,7 +151,7 @@ private fun CreditCard(resolved: ResolvedCredit, onOpen: (String) -> Unit) {
 
 /** SET-043: direct runtime library dependencies with version, role, licence and URL. */
 @Composable
-internal fun LibraryLicencesDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+internal fun LibraryLicencesDialog(libraries: List<LibraryCredit>, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     Dialog(onDismissRequest = onDismiss) {
@@ -160,7 +162,7 @@ internal fun LibraryLicencesDialog(onDismiss: () -> Unit, onOpen: (String) -> Un
             border = BorderStroke(1.dp, palette.border),
         ) {
             Column {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(strings.text("Open-source libraries"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
                         Text(strings.text("Direct runtime dependencies used by this build"), style = MaterialTheme.typography.bodySmall, color = palette.muted)
@@ -172,10 +174,10 @@ internal fun LibraryLicencesDialog(onDismiss: () -> Unit, onOpen: (String) -> Un
                 HorizontalDivider(color = palette.border)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(LibraryCredits, key = { it.name }) { library -> LibraryCard(library) { onOpen(library.url) } }
+                    items(libraries, key = { it.name }) { library -> LibraryCard(library) { onOpen(library.url) } }
                 }
             }
         }
@@ -188,9 +190,9 @@ private fun LibraryCard(library: LibraryCredit, onOpen: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = palette.panel,
         border = BorderStroke(1.dp, palette.border)) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(library.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.fg,
                         modifier = Modifier.weight(1f))

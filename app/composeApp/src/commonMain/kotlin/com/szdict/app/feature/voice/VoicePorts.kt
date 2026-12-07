@@ -1,5 +1,6 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.core.api.VoiceLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,7 +29,7 @@ interface AudioCapture {
 
 /** What a recognition session reports (ARCH-095). Texts are the recogniser's original output. */
 sealed interface SpeechEvent {
-    /** The current utterance so far. Append-only under greedy decoding (VOICE-024). */
+    /** The current utterance so far. The platform may revise provisional text. */
     data class Live(val text: String) : SpeechEvent
 
     /** An utterance closed by an endpoint, or by the end of the audio (VOICE-025). Never blank. */
@@ -58,14 +59,17 @@ interface SpeechRecognizer {
 
 /** Where the voice model is (VOICE-095, ARCH-142). */
 sealed interface VoicePackState {
+    /** Checking and preparing the platform's assets for the selected language. */
+    data object Checking : VoicePackState
+
     /** On the device and loadable. The only state of the direct APK, where the model is bundled. */
     data object Present : VoicePackState
 
     /** Not on the device yet; [sizeBytes] is the download size reported by the platform, or null. */
     data class Missing(val sizeBytes: Long?) : VoicePackState
 
-    /** [progress] in 0…1. [waitingForWifi]: the platform holds the download for Wi-Fi. */
-    data class Downloading(val progress: Float, val waitingForWifi: Boolean = false) : VoicePackState
+    /** Progress in 0…1 when the platform reports it; otherwise the download is indeterminate. */
+    data class Downloading(val progress: Float?, val waitingForWifi: Boolean = false) : VoicePackState
 
     /**
      * The download failed or was cancelled. [retryable] is false when nothing can fetch the model
@@ -76,20 +80,25 @@ sealed interface VoicePackState {
 
 /**
  * Delivery of the voice model (ARCH-141, ARCH-142): bundled in the direct APK, an on-demand pack
- * on Google Play, a Background Assets pack on iOS. The platform performs any download; the app
+ * on Google Play, or system Speech assets on iOS. The platform performs any download; the app
  * makes no network request itself (VOICE-021).
  */
 interface VoiceModelPack {
     val state: StateFlow<VoicePackState>
 
-    /** Re-reads the platform's state (the pack may have been removed, VOICE-095). */
+    /** Re-reads the platform's state without starting a download. */
     fun refresh()
 
     /**
-     * Asks the platform for the pack: on first open, on `Retry`, and on `Download now` (which lets
-     * the platform show its own mobile-data confirmation). No-op when present or downloading.
+     * Asks the platform for the pack after an explicit download or retry action.
+     * A platform waiting for Wi-Fi may show its own mobile-data confirmation.
      */
     fun request()
+}
+
+/** A recognizer whose system-managed assets are selected by spoken language. */
+interface LanguageVoiceModelPack : VoiceModelPack {
+    fun selectLanguage(language: VoiceLanguage)
 }
 
 enum class MicPermissionStatus {

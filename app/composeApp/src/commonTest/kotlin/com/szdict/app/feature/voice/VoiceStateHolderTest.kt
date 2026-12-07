@@ -13,6 +13,7 @@ import com.szdict.app.platform.NoSpeaker
 import com.szdict.app.platform.SettingsStorage
 import com.szdict.app.platform.Translator
 import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.VoiceLanguage
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.FakeDictionary
@@ -66,10 +67,15 @@ class VoiceStateHolderTest {
         override fun flushBlocking(changes: Map<String, String?>) {}
     }
 
-    private class Fixture(private val scope: TestScope, pack: VoicePackState = VoicePackState.Present) {
+    private class Fixture(
+        private val scope: TestScope,
+        pack: VoicePackState = VoicePackState.Present,
+        autoStart: Boolean = false,
+        localized: Boolean = false,
+    ) {
         val capture = FakeAudioCapture()
         val recognizer = ScriptedSpeechRecognizer()
-        val pack = FakeVoiceModelPack(pack)
+        val pack = if (localized) FakeLanguagePack(pack) else FakeVoiceModelPack(pack)
         val permission = FakeMicPermission()
         val foreground = FakeForegroundMonitor()
         val dictionary = GatedDictionary()
@@ -93,6 +99,8 @@ class VoiceStateHolderTest {
 
         init {
             scope.settle()   // stored settings are loaded before the test changes any
+            session.updateSettings { it.copy(voiceAutoStart = autoStart) }
+            scope.settle()
         }
 
         /** Opens the destination and starts listening. */
@@ -128,7 +136,7 @@ class VoiceStateHolderTest {
     // ---- destination, permission, model ----
 
     @Test
-    fun openingLoadsTheModelAndNeverStartsListening() = runTest {
+    fun openingWithAutoStartOffLoadsTheModelAndWaitsForStart() = runTest {
         val f = Fixture(this)
         settle()
         assertEquals(0, f.recognizer.loads)
@@ -137,7 +145,7 @@ class VoiceStateHolderTest {
         assertEquals(VoiceModelState.READY, f.holder.modelState)
         assertEquals(VoicePhase.IDLE, f.holder.phase)
         assertEquals(0, f.capture.opens)
-        assertEquals(0, f.permission.requests)   // VOICE-010: never on merely opening
+        assertEquals(0, f.permission.requests)
         assertTrue(f.holder.isEmpty)
         assertNull(f.holder.status)
     }
@@ -157,32 +165,58 @@ class VoiceStateHolderTest {
     }
 
     @Test
-    fun theElapsedTimeStartsAtZeroOnEveryStart() = runTest {
-        val f = Fixture(this)
+    fun autoStartRunsOncePerVisitAndStopsWhenLeaving() = runTest {
+        val f = Fixture(this, autoStart = true)
         f.holder.enter()
         settle()
-        assertEquals(0, f.holder.elapsedSeconds)
-        f.holder.startListening()
+        assertEquals(VoicePhase.LISTENING, f.holder.phase)
+        f.holder.stopListening()
+        settle()
+        f.holder.enter()
+        settle()
+        assertEquals(VoicePhase.IDLE, f.holder.phase)
+        assertEquals(1, f.capture.opens)
+        f.holder.leave()
+        f.holder.enter()
         settle()
         assertEquals(VoicePhase.LISTENING, f.holder.phase)
-        assertEquals(0, f.holder.elapsedSeconds)
-        f.holder.stopListening()
+        assertEquals(2, f.capture.opens)
+        f.holder.leave()
         settle()
-        f.holder.startListening()
-        settle()
-        assertEquals(0, f.holder.elapsedSeconds)
-        f.holder.stopListening()
-        settle()
+        assertFalse(f.capture.open)
     }
 
     @Test
-    fun elapsedTimeIsFormattedAsMinutesAndSeconds() {
-        assertEquals("0:00", formatElapsed(0))
-        assertEquals("0:07", formatElapsed(7))
-        assertEquals("1:00", formatElapsed(60))
-        assertEquals("12:05", formatElapsed(725))
-        assertEquals("61:01", formatElapsed(3661))
-        assertEquals("0:00", formatElapsed(-3))
+    fun switchingLanguagesCommitsTheCurrentUtteranceAndResumesWhenReady() = runTest {
+        val f = Fixture(this, autoStart = true, localized = true)
+        f.holder.enter()
+        settle()
+        f.say("你好")
+        f.holder.selectLanguage(VoiceLanguage.CANTONESE)
+        settle()
+        assertEquals(VoiceLanguage.CANTONESE, f.session.settings.value.voiceLanguage)
+        assertEquals("你好", f.holder.utterances.single().source)
+        assertFalse(f.capture.open)
+        assertEquals(0, f.pack.requests)
+        f.holder.requestModel()
+        f.pack.current.value = VoicePackState.Downloading(0.2f)
+        settle()
+        assertTrue(f.holder.canStop)
+        f.pack.current.value = VoicePackState.Present
+        settle()
+        assertEquals(VoicePhase.LISTENING, f.holder.phase)
+        assertEquals(2, f.recognizer.sessions)
+
+        f.holder.selectLanguage(VoiceLanguage.ENGLISH)
+        settle()
+        f.holder.requestModel()
+        f.pack.current.value = VoicePackState.Downloading(0.2f)
+        settle()
+        f.holder.stopListening()
+        f.pack.current.value = VoicePackState.Present
+        settle()
+        assertEquals(VoicePhase.IDLE, f.holder.phase)
+        assertEquals(2, f.recognizer.sessions)
     }
 
     @Test
@@ -243,25 +277,27 @@ class VoiceStateHolderTest {
     }
 
     @Test
-    fun aMissingPackDisablesStartAndIsRequestedOnFirstOpen() = runTest {
-        val f = Fixture(this, pack = VoicePackState.Missing(240_000_000))
+    fun aMissingPackWaitsForConsentEvenWhenAutoStartIsOn() = runTest {
+        val f = Fixture(this, pack = VoicePackState.Missing(240_000_000), autoStart = true)
         settle()
         assertEquals(0, f.pack.requests)
         f.holder.enter()
         settle()
-        assertEquals(1, f.pack.requests)
+        assertEquals(0, f.pack.requests)
         assertFalse(f.holder.canStart)
         f.holder.startListening()
         settle()
         assertEquals(VoicePhase.IDLE, f.holder.phase)
         assertEquals(0, f.recognizer.loads)
 
+        f.holder.requestModel()
+        assertEquals(1, f.pack.requests)
         f.pack.current.value = VoicePackState.Downloading(0.45f)
         settle()
         assertEquals(VoicePackState.Downloading(0.45f), f.holder.packState)
         f.pack.current.value = VoicePackState.Present
         settle()
-        assertTrue(f.holder.canStart)
+        assertEquals(VoicePhase.LISTENING, f.holder.phase)
         assertEquals(VoiceModelState.READY, f.holder.modelState)
     }
 
@@ -425,6 +461,38 @@ class VoiceStateHolderTest {
     }
 
     @Test
+    fun aRevisedResultKeepsTheSheetAndFollowsTheSelectedCharacter() = runTest {
+        val f = Fixture(this)
+        f.listen()
+        f.say("中国人很好")
+        f.holder.onTap(f.holder.live!!.id, 1)
+        assertNotNull(f.session.wordSheet)
+
+        // The platform recogniser rewrites the end of its provisional text, then finalises a shorter part.
+        f.recognizer.say("中国人狠")
+        assertEquals('国', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
+        assertNotNull(f.holder.live?.passage)   // the shared part stays analysed
+        settle()
+        f.commit("中国")
+        assertEquals('国', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
+
+        // A revision of the selected character moves the selection to the character now in its place.
+        f.say("我们去北京")
+        f.holder.onTap(f.holder.live!!.id, 3)
+        f.say("我们去南京")
+        val moved = assertNotNull(f.session.wordSheet)
+        assertEquals('南', moved.passage.text[moved.offset])
+        assertEquals(3, f.holder.selectedOffset(f.holder.live!!))
+        // A longer rewrite of the span maps by relative position.
+        f.say("我们去上海市")
+        assertEquals('上', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
+
+        // Only the utterance disappearing closes the sheet.
+        f.say("")
+        assertNull(f.session.wordSheet)
+    }
+
+    @Test
     fun aSelectionInACommittedUtteranceKeepsItsOffset() = runTest {
         val f = Fixture(this)
         f.listen()
@@ -581,7 +649,7 @@ class VoiceStateHolderTest {
     }
 
     @Test
-    fun aLengthChangingConversionClearsAMovedSelection() = runTest {
+    fun aConversionKeepsTheSelectionInPlace() = runTest {
         val f = Fixture(this)
         f.listen()
         f.holder.convert(ScriptVariant.SIMPLIFIED, ScriptVariant.TRADITIONAL_TW_PHRASES)   // nothing to convert yet

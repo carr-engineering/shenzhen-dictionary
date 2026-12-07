@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.AppPlatform
 import com.szdict.core.api.SourceInfo
 
 internal data class CreditLink(val label: String, val url: String)
@@ -17,9 +18,20 @@ internal data class Credit(
     val links: List<CreditLink>,
     val match: List<String> = emptyList(),
     val exclude: List<String> = emptyList(),
+    /** The apps that ship it; the attribution page lists only what the running app contains. */
+    val platforms: Set<AppPlatform> = ALL_PLATFORMS,
 )
 
-internal data class LibraryCredit(val name: String, val version: String, val role: String, val licence: String, val url: String)
+internal data class LibraryCredit(
+    val name: String,
+    val version: String,
+    val role: String,
+    val licence: String,
+    val url: String,
+    val platforms: Set<AppPlatform> = ALL_PLATFORMS,
+)
+
+private val ALL_PLATFORMS: Set<AppPlatform> = AppPlatform.entries.toSet()
 
 /** A credit joined with the version record of the installed dataset, when it has one. */
 internal data class ResolvedCredit(val credit: Credit, val version: String, val date: String)
@@ -123,14 +135,26 @@ internal val DataSourceCredits: List<Credit> = listOf(
 )
 
 internal val ModelCredits: List<Credit> = listOf(
-    Credit("sherpa-onnx", "Voice recognition runtime", "Apache-2.0", listOf(CreditLink("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx"))),
-    Credit("ONNX Runtime", "Inference runtime for voice recognition and text recognition", "MIT", listOf(CreditLink("ONNX Runtime", "https://github.com/microsoft/onnxruntime"))),
+    // iOS transcribes with the system's on-device speech models; only Android ships these.
+    Credit(
+        "sherpa-onnx", "Voice recognition runtime", "Apache-2.0", listOf(CreditLink("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx")),
+        platforms = setOf(AppPlatform.ANDROID),
+    ),
+    Credit(
+        "ONNX Runtime", "Inference runtime for voice recognition and text recognition", "MIT",
+        listOf(CreditLink("ONNX Runtime", "https://github.com/microsoft/onnxruntime")), platforms = setOf(AppPlatform.ANDROID),
+    ),
+    Credit(
+        "ONNX Runtime", "Inference runtime for text recognition", "MIT",
+        listOf(CreditLink("ONNX Runtime", "https://github.com/microsoft/onnxruntime")), platforms = setOf(AppPlatform.IOS, AppPlatform.WEB),
+    ),
     Credit(
         "Streaming Paraformer (Mandarin / English)", "Voice recognition model", "Apache-2.0",
         listOf(
             CreditLink("ONNX model", "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en"),
             CreditLink("ModelScope", "https://modelscope.cn/models/damo/speech_paraformer_asr_nat-zh-cn-16k-common-vocab8404-online"),
         ),
+        platforms = setOf(AppPlatform.ANDROID),
     ),
     Credit(
         "PP-OCR (PaddleOCR)",
@@ -153,8 +177,9 @@ internal val LibraryCredits: List<LibraryCredit> = listOf(
     LibraryCredit("AndroidX DataStore Preferences", "1.2.1", "Persistent app settings", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/datastore"),
     LibraryCredit("AndroidX Glance", "1.1.1", "Home screen widgets", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/glance"),
     LibraryCredit("LiteRT", "1.4.2", "On-device runtime for handwriting recognition", "Apache-2.0", "https://github.com/google-ai-edge/LiteRT"),
-    LibraryCredit("ONNX Runtime", "1.23.2", "Text recognition runtime of the Android app", "MIT", "https://github.com/microsoft/onnxruntime"),
-    LibraryCredit("ONNX Runtime Web", "1.31.1", "Text recognition runtime of the web app", "MIT", "https://github.com/microsoft/onnxruntime"),
+    LibraryCredit("ONNX Runtime", "1.23.2", "Text recognition runtime of the Android app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.ANDROID)),
+    LibraryCredit("ONNX Runtime", "1.28.2", "Text recognition runtime of the iOS app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.IOS)),
+    LibraryCredit("ONNX Runtime Web", "1.31.1", "Text recognition runtime of the web app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.WEB)),
     LibraryCredit("Source Sans 3", "3.052", "Typeface for English, Pinyin and Jyutping (© Adobe; on iOS and Android with rare characters added, renamed)", "SIL OFL 1.1", "https://github.com/adobe-fonts/source-sans"),
     LibraryCredit("Noto Sans CJK", "2.004", "Chinese typeface of the web app", "SIL OFL 1.1", "https://github.com/notofonts/noto-cjk"),
     LibraryCredit("Plangothic", "2.9.5795", "Rare Chinese characters in the web, iOS and Android apps (subset, renamed)", "SIL OFL 1.1", "https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project"),

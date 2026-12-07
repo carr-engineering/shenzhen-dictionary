@@ -3,7 +3,6 @@ package com.szdict.app.feature.voice
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,17 +21,16 @@ import com.szdict.core.api.LatestOnly
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
+import com.szdict.core.api.VoiceLanguage
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.log10
 import kotlin.math.sqrt
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -126,26 +124,26 @@ class VoiceStateHolder(
     var inputLevel: Float by mutableFloatStateOf(0f)
         private set
 
-    /** Whole seconds since the current recording started; 0 outside one (reset on each start). */
-    var elapsedSeconds: Int by mutableIntStateOf(0)
-        private set
-
     val listening: Boolean get() = phase == VoicePhase.LISTENING
 
-    /** The start button is disabled until the model is on the device (VOICE-002). */
-    val canStart: Boolean get() = services != null && packState == VoicePackState.Present && phase != VoicePhase.STOPPING
+    val canStart: Boolean get() = services != null && packState == VoicePackState.Present && phase == VoicePhase.IDLE
+    val canStop: Boolean get() = phase == VoicePhase.STARTING || phase == VoicePhase.LISTENING ||
+        (pendingStart && (phase == VoicePhase.STOPPING || packState is VoicePackState.Downloading))
+    val showStop: Boolean get() = canStop || phase == VoicePhase.STOPPING
+    val hasLanguageSelector: Boolean get() = languagePack != null
 
-    /** English status line text (VOICE-002), or null; plain listening is shown by the record pill. */
+    /** English status line text (VOICE-002), or null. */
     val status: String?
         get() = when {
             error != null -> error?.label
+            phase == VoicePhase.STOPPING -> if (pendingStart) "Preparing…" else "Stopping…"
             phase == VoicePhase.LISTENING && modelState != VoiceModelState.READY -> "Preparing…"
             else -> null
         }
 
     // ---- script conversion (VOICE-096) ----
 
-    /** One selection for the whole transcript; the recogniser's output is Simplified (VOICE-034). */
+    /** One script-conversion selection for the whole transcript (VOICE-034). */
     var selection: ConversionSelection by mutableStateOf(defaultSelection())
         private set
     private var userChose = false
@@ -155,6 +153,9 @@ class VoiceStateHolder(
     private data class Anchor(val id: Long, val offset: Int)
 
     private var anchor: Anchor? by mutableStateOf(null)
+
+    /** The displayed text of the anchor's utterance when the anchor was last placed, to follow revisions (VOICE-041). */
+    private var anchorText: String = ""
 
     // ---- internals ----
 
@@ -167,7 +168,11 @@ class VoiceStateHolder(
     private var nextId = 1L
 
     private var entered = false
-    private var foreground = true
+    private var foreground = services?.foreground?.foreground?.value ?: true
+    private var pendingStart by mutableStateOf(false)
+    private val languagePack = services?.modelPack as? LanguageVoiceModelPack
+    private var configuredLanguage: VoiceLanguage? = null
+    private var releaseAfterListening = false
     private var listenJob: Job? = null
     private var modelJob: Job? = null
     private var stopSignal: CompletableDeferred<Unit>? = null
@@ -175,12 +180,13 @@ class VoiceStateHolder(
     /** The recogniser's current utterance text as reported, and the part of it dropped by `Clear`. */
     private var rawLive = ""
     private var discardPrefix = ""
+    private var discardUntilEndpoint = false
 
     /** The mode and script the transcript was last converted and analysed for. */
     private var analysedFor = session.mode to session.script
 
     private val jobs: List<Job> = listOfNotNull(
-        // A mode or script change re-analyses everything; listening continues (VOICE-092).
+        // A mode or script change re-analyses everything (VOICE-092).
         scope.launch {
             session.settings.map { it.dictionaryMode to it.script }.distinctUntilChanged().collect {
                 if (it == analysedFor) return@collect
@@ -191,15 +197,21 @@ class VoiceStateHolder(
         },
         // Recording and playback are exclusive (VOICE-063, MED-002): playback started elsewhere ends listening.
         scope.launch { session.playing.collect { if (it != null) stopListening() } },
+        languagePack?.let {
+            scope.launch {
+                session.settings.map { it.voiceLanguage }.distinctUntilChanged().collect(::applyLanguage)
+            }
+        },
         services?.let { s ->
             scope.launch {
                 s.modelPack.state.collect { state ->
                     packState = state
                     if (state == VoicePackState.Present) {
-                        if (entered && foreground) ensureModel()
+                        prepareListening()
                     } else {
                         // The platform removed the pack (VOICE-095): back to the download panel.
                         stopOrRelease()
+                        if (state is VoicePackState.Failed && !state.retryable) pendingStart = false
                     }
                 }
             }
@@ -209,11 +221,11 @@ class VoiceStateHolder(
                 s.foreground.foreground.collect { fg ->
                     foreground = fg
                     if (!fg) {
+                        pendingStart = false
                         stopOrRelease()   // VOICE-062: no background recording
                     } else if (entered) {
                         refreshPermission()   // VOICE-011: re-checked on every resume
-                        s.modelPack.refresh()
-                        if (s.modelPack.state.value == VoicePackState.Present) ensureModel()
+                        preparePack(s.modelPack)
                     }
                 }
             }
@@ -222,23 +234,49 @@ class VoiceStateHolder(
 
     // ------------------------------------------------------------------ destination lifecycle
 
-    /** The destination was opened (VOICE-022, VOICE-095). Never starts listening (VOICE-003). */
+    /** Opens Voice once per destination visit, including across dictionary and layout recompositions. */
     fun enter() {
-        entered = true
         val s = services ?: return
+        if (entered) return
+        applyLanguage(session.settings.value.voiceLanguage)
+        entered = true
+        pendingStart = session.settings.value.voiceAutoStart
         refreshPermission()
-        s.modelPack.refresh()
-        when (s.modelPack.state.value) {
-            VoicePackState.Present -> if (foreground) ensureModel()
-            is VoicePackState.Missing -> s.modelPack.request()
-            else -> Unit
-        }
+        if (foreground) preparePack(s.modelPack)
     }
 
     /** The destination was left (VOICE-061): commit, stop the microphone, release the model. */
     fun leave() {
         entered = false
+        pendingStart = false
         stopOrRelease()
+    }
+
+    fun selectLanguage(language: VoiceLanguage) {
+        if (languagePack != null) session.updateSettings { it.copy(voiceLanguage = language) }
+    }
+
+    private fun applyLanguage(language: VoiceLanguage) {
+        val pack = languagePack ?: return
+        if (configuredLanguage == language) return
+        configuredLanguage = language
+        if (phase == VoicePhase.STARTING || phase == VoicePhase.LISTENING) pendingStart = true
+        stopOrRelease()
+        pack.selectLanguage(language)
+        packState = pack.state.value
+        if (entered && foreground) preparePack(pack)
+    }
+
+    private fun preparePack(pack: VoiceModelPack) {
+        pack.refresh()
+        packState = pack.state.value
+        if (packState == VoicePackState.Present) prepareListening()
+    }
+
+    private fun prepareListening() {
+        if (!entered || !foreground || !canStart) return
+        ensureModel()
+        if (pendingStart) startListening()
     }
 
     fun refreshPermission() {
@@ -282,22 +320,25 @@ class VoiceStateHolder(
 
     /** Ends any session (committing the live utterance) and releases the model once it has ended. */
     private fun stopOrRelease() {
-        when (phase) {
-            VoicePhase.IDLE -> releaseModel()
-            else -> stopListening()   // the session's end releases the model
+        if (phase == VoicePhase.IDLE) {
+            releaseModel()
+        } else {
+            releaseAfterListening = true
+            finishListening()
         }
     }
 
     // ------------------------------------------------------------------ listening
 
     fun toggleListening() {
-        if (phase == VoicePhase.IDLE) startListening() else stopListening()
+        if (showStop) stopListening() else startListening()
     }
 
     /** Start (VOICE-003): asks for the microphone at this moment of use (VOICE-010), then listens. */
     fun startListening() {
         val s = services ?: return
-        if (phase != VoicePhase.IDLE || packState != VoicePackState.Present) return
+        if (!canStart || !entered || !foreground) return
+        pendingStart = false
         error = null
         phase = VoicePhase.STARTING
         listenJob = scope.launch {
@@ -315,13 +356,21 @@ class VoiceStateHolder(
                 stopSignal = null
                 rawLive = ""
                 discardPrefix = ""
-                if (!entered || !foreground) releaseModel()
+                discardUntilEndpoint = false
+                if (releaseAfterListening || !entered || !foreground) releaseModel()
+                releaseAfterListening = false
+                if (pendingStart) prepareListening()
             }
         }
     }
 
     /** Stop: ends capture at once; the recogniser then commits a non-empty live utterance (VOICE-025). */
     fun stopListening() {
+        pendingStart = false
+        finishListening()
+    }
+
+    private fun finishListening() {
         when (phase) {
             VoicePhase.STARTING -> listenJob?.cancel()
             VoicePhase.LISTENING -> {
@@ -337,14 +386,6 @@ class VoiceStateHolder(
         val stop = CompletableDeferred<Unit>()
         stopSignal = stop
         phase = VoicePhase.LISTENING
-        elapsedSeconds = 0
-        val startedAt = TimeSource.Monotonic.markNow()
-        val ticker = launch {
-            while (true) {
-                delay(TICK_MS)
-                elapsedSeconds = startedAt.elapsedNow().inWholeSeconds.toInt()
-            }
-        }
         // Audio is buffered in memory until the model is ready (VOICE-022) and never dropped (VOICE-081).
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
         val pump = launch {
@@ -378,7 +419,6 @@ class VoiceStateHolder(
             modelState = VoiceModelState.FAILED   // the next start loads again (ARCH-122)
             error = VoiceError.MODEL_UNAVAILABLE   // VOICE-023
         } finally {
-            ticker.cancel()
             stopper.cancel()
             pump.cancel()
         }
@@ -396,11 +436,13 @@ class VoiceStateHolder(
                 val text = visible(event.text)
                 rawLive = ""
                 discardPrefix = ""
+                discardUntilEndpoint = false
                 onCommitted(text)
             }
             SpeechEvent.Endpoint -> {
                 rawLive = ""
                 discardPrefix = ""
+                discardUntilEndpoint = false
                 dropLive()
             }
         }
@@ -408,10 +450,12 @@ class VoiceStateHolder(
 
     /** The recogniser's text without what `Clear` removed from the current utterance (VOICE-050). */
     private fun visible(raw: String): String {
+        if (discardUntilEndpoint) return ""
         if (discardPrefix.isEmpty()) return raw.trim()
         if (!raw.startsWith(discardPrefix)) {
-            discardPrefix = ""
-            return raw.trim()
+            // A revised provisional result may contain words the user just cleared.
+            discardUntilEndpoint = true
+            return ""
         }
         return raw.substring(discardPrefix.length).trim()
     }
@@ -428,30 +472,47 @@ class VoiceStateHolder(
         // Keep the previous analysis on its prefix; the appended characters stay unmatched until
         // the next analysis arrives (GLB-030).
         val base = current?.takeIf { text.startsWith(it.source) }
-        live = if (base == null) {
-            VoiceUtterance(id, text, text, null, settled = false)
-        } else {
-            val display = base.display + text.substring(base.source.length)
-            VoiceUtterance(id, text, display, base.passage?.copy(text = display), settled = false)
+        live = when {
+            base != null -> {
+                val display = base.display + text.substring(base.source.length)
+                VoiceUtterance(id, text, display, base.passage?.copy(text = display), settled = false)
+            }
+            current != null -> revisedUtterance(current, text)
+            else -> VoiceUtterance(id, text, text, null, settled = false)
         }
         liveRunner.submit(LiveRequest(id, text, selection.applied))
         syncSheet()
+    }
+
+    /**
+     * The platform recogniser revised its provisional text, or finalised a shorter part of it
+     * (SpeechEvent.Live). The analysis is kept on the part both texts share, so the words there
+     * stay matched and selectable until the next analysis arrives (GLB-030, VOICE-041).
+     */
+    private fun revisedUtterance(current: VoiceUtterance, text: String): VoiceUtterance {
+        val passage = current.passage
+        // Source offsets map onto display offsets only for a length-preserving conversion.
+        if (passage == null || current.display.length != current.source.length) {
+            return VoiceUtterance(current.id, text, text, null, settled = false)
+        }
+        val shared = current.source.commonPrefixWith(text).length
+        val display = current.display.substring(0, shared) + text.substring(shared)
+        // A word running past the shared part is no longer certain: it and everything after it are dropped.
+        val cut = passage.segments.firstOrNull { it.start < shared && it.end > shared }?.start ?: shared
+        val kept = passage.copy(
+            text = display,
+            segments = passage.segments.filter { it.end <= cut },
+            coveredOffsets = passage.coveredOffsets.filter { it < cut },
+        )
+        return VoiceUtterance(current.id, text, display, kept, settled = false)
     }
 
     private fun applyLive(request: LiveRequest, result: Result<Rendered>) {
         val rendered = result.getOrNull() ?: return
         val current = live ?: return
         if (current.id != request.id || current.source != rendered.source) return
-        val before = current.display
+        // A length-changing conversion may move the selected character (VOICE-096); syncSheet follows it.
         live = settledUtterance(current, rendered)
-        // A length-changing conversion may move the selected character (VOICE-096): then the
-        // selection is cleared and the sheet closes.
-        val selected = anchor
-        if (selected != null && selected.id == current.id && rendered.display.length != rendered.source.length) {
-            val after = rendered.display
-            val o = selected.offset
-            if (o >= after.length || o >= before.length || codePointAt(before, o) != codePointAt(after, o)) closeSheet()
-        }
         syncSheet()
     }
 
@@ -594,13 +655,14 @@ class VoiceStateHolder(
     /** A character of [utteranceId] was tapped. */
     fun onTap(utteranceId: Long, offset: Int) {
         val target = Anchor(utteranceId, offset)
-        if (anchor == target && session.wordSheet?.owner === this && !session.wordSheetFloating) {
+        if (anchor == target && session.wordSheet?.owner === this && !session.wordLookupWithMouse) {
             anchor = null
             session.closeWordSheet()
             return
         }
         val (passage, base) = transcriptPassage(target) ?: return
         anchor = target
+        anchorText = passage.text.substring(base, base + lineLength(passage.text, base))
         session.openWordSheet(
             WordSheetRequest(
                 owner = this,
@@ -625,6 +687,7 @@ class VoiceStateHolder(
         for (line in lines()) {
             if (offset < base + line.display.length) {
                 anchor = Anchor(line.id, offset - base)
+                anchorText = line.display
                 return
             }
             base += line.display.length + 1
@@ -643,11 +706,26 @@ class VoiceStateHolder(
             anchor = null
             return
         }
-        val selected = anchor ?: return
-        val (passage, base) = transcriptPassage(selected) ?: run {
+        var selected = anchor ?: return
+        // The sheet closes only when the selected utterance is gone. When the recogniser revised it,
+        // the selection follows to the character now in the same place (OffsetRemap).
+        val line = lines().firstOrNull { it.id == selected.id }
+        if (line == null) {
             closeSheet()
             return
         }
+        if (line.display != anchorText) {
+            val moved = OffsetRemap.map(anchorText, line.display, selected.offset)
+            if (moved == null) {
+                closeSheet()
+                return
+            }
+            selected = Anchor(selected.id, moved)
+            anchor = selected
+            anchorText = line.display
+        }
+        // Its line is waiting for an analysis: keep the sheet as it is until the analysis arrives.
+        val (passage, base) = transcriptPassage(selected) ?: return
         val offset = base + selected.offset
         if (offset != sheet.offset || passage != sheet.passage) {
             session.openWordSheet(sheet.copy(passage = passage, offset = offset))
@@ -656,8 +734,11 @@ class VoiceStateHolder(
 
     private fun closeSheet() {
         anchor = null
+        anchorText = ""
         session.closeWordSheetOf(this)
     }
+
+    private fun lineLength(text: String, base: Int): Int = text.indexOf('\n', base).let { if (it < 0) text.length else it } - base
 
     private fun lines(): List<VoiceUtterance> = live?.let { _utterances + it } ?: _utterances
 
@@ -698,7 +779,6 @@ class VoiceStateHolder(
 
     companion object {
         private const val LEVEL_DECAY = 0.82f
-        private const val TICK_MS = 250L
         private var current: VoiceStateHolder? = null
 
         /** The holder of [session], created on first use and kept for the life of the process. */
@@ -715,14 +795,6 @@ class VoiceStateHolder(
             val rms = sqrt(sum / frame.size)
             if (rms <= 1e-6) return 0f
             return ((20 * log10(rms) + 55) / 50).toFloat().coerceIn(0f, 1f)
-        }
-
-        private fun codePointAt(text: String, index: Int): Int {
-            val c = text[index]
-            if (c.isHighSurrogate() && index + 1 < text.length && text[index + 1].isLowSurrogate()) {
-                return ((c.code - 0xD800) shl 10) + (text[index + 1].code - 0xDC00) + 0x10000
-            }
-            return c.code
         }
     }
 }

@@ -12,6 +12,7 @@ import com.szdict.app.feature.handwriting.HandwritingPlatform
 import com.szdict.app.feature.ocr.IosOcrPlatform
 import com.szdict.app.feature.ocr.OcrPlatform
 import com.szdict.app.feature.voice.IosVoice
+import com.szdict.app.feature.voice.AppleSpeechBackend
 import com.szdict.app.feature.voice.VoiceServices
 import com.szdict.app.integration.IosAppLanguage
 import com.szdict.app.integration.IosIntegrations
@@ -54,7 +55,7 @@ internal object IosAppGraph {
     val translator = IosTranslator(links)
 
     val session: AppSession by lazy {
-        val voice = IosVoice.services(IosBundle.voiceModelDir())
+        val voice = IosVoice.services()
         val env = AppEnv(
             // The datasets are opened read-only in place, inside the app bundle (ARCH-141).
             openDictionary = { mode -> DictionaryFactory.open(IosBundle.path("data"), mode) },

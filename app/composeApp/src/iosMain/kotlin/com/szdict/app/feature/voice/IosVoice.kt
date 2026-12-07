@@ -1,7 +1,5 @@
 package com.szdict.app.feature.voice
 
-import com.szdict.speech.Speech
-import com.szdict.speech.SpeechModel
 import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,38 +21,19 @@ import platform.darwin.dispatch_get_main_queue
 
 /** The iOS voice services (registered under [VoiceServices.KEY]). */
 object IosVoice {
-    /**
-     * [modelDir]: absolute path of the directory holding the voice model files, or null when not
-     * bundled. Without the model or the engine the services still exist and the model pack reports
-     * itself unavailable (VOICE-023).
-     */
-    fun services(modelDir: String?): VoiceServices? = VoiceServices(
-        capture = IosAudioCapture(),
-        recognizer = SherpaSpeechRecognizer(modelDir),
-        modelPack = BundledVoiceModelPack(modelDir),
-        permission = IosMicPermission(),
-        foreground = IosForegroundMonitor(),
-    )
-}
+    internal var backend: AppleSpeechBackend? = null
 
-/**
- * The model shipped inside the app bundle: there is no download state (VOICE-095). A build without
- * the model or without the sherpa-onnx library degrades to "unavailable" (VOICE-023). A Background
- * Assets pack (ARCH-142) replaces this.
- */
-class BundledVoiceModelPack(private val modelDir: String?) : VoiceModelPack {
-    private val _state = MutableStateFlow(read())
-    override val state: StateFlow<VoicePackState> = _state
-
-    override fun refresh() {
-        _state.value = read()
+    fun services(): VoiceServices? {
+        val backend = backend ?: return null
+        val pack = appleVoiceAssets(backend)
+        return VoiceServices(
+            capture = IosAudioCapture(),
+            recognizer = AppleSpeechRecognizer(backend, pack),
+            modelPack = pack,
+            permission = IosMicPermission(),
+            foreground = IosForegroundMonitor(),
+        )
     }
-
-    override fun request() = refresh()
-
-    private fun read(): VoicePackState =
-        if (Speech.AVAILABLE && modelDir != null && SpeechModel.isPresent(modelDir)) VoicePackState.Present
-        else VoicePackState.Failed(retryable = false)
 }
 
 /**
