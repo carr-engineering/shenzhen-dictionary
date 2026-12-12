@@ -28,13 +28,30 @@ struct PlayWordIntent: AudioPlaybackIntent {
 
     func perform() async throws -> some IntentResult {
         #if SZDICT_APP
-        // Returns when playback ends, so the process is not suspended mid-word.
+        // Returns when playback ends, so the process is not suspended mid-word, and in any case
+        // after a time limit: a tap that never finished would make the system ignore the next ones.
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let once = Once()
             DispatchQueue.main.async {
-                MainViewControllerKt.playWidgetAudio(mode: mode, reading: reading, text: text) { done.resume() }
+                MainViewControllerKt.playWidgetAudio(mode: mode, reading: reading, text: text) {
+                    if once.claim() { done.resume() }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                if once.claim() { done.resume() }
             }
         }
         #endif
         return .result()
+    }
+}
+
+/// Lets exactly one of several callbacks through. Main thread only.
+private final class Once: @unchecked Sendable {
+    private var claimed = false
+    func claim() -> Bool {
+        if claimed { return false }
+        claimed = true
+        return true
     }
 }

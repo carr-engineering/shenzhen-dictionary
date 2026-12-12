@@ -628,11 +628,19 @@ system text-selection menu (read-only: the app never returns replacement text). 
 
 `SET-060` `[MUST]` A home-screen widget on Android and iOS shows one HSK word per day. Responsive
 across three sizes — Android about 180x120, 250x150, 320x210 dp; iOS small, medium, large — showing
-progressively more content (headword and reading, then definitions, then more definitions/notes).
+progressively more content (headword and reading, then definitions, then more definitions/notes). On
+iOS two Lock Screen-only widgets (iPhone, and iPad in both orientations) show the same word: `HSK
+word card`, a large headword and reading on their own line with the definition below, all centred
+(accessory rectangular), also offered as the headword and reading on one line above the clock
+(accessory inline); and `HSK word block`, the headword as a fixed-size block on the left (one
+large character, two side by side, three or four in a 2×2 grid) with the reading and definition
+beside it (accessory rectangular). Neither has a background box; both use the system's Lock Screen
+tint, not the app's theme or tone colours. Besides the HSK levels, each Lock Screen widget's Edit
+Widget sheet has `Show pronunciation` (on by default), which hides the pinyin or Jyutping.
 
 `SET-061` `[MUST]` Each widget **instance** has its own persisted level mask (a 7-bit set of HSK
 levels), chosen in a configuration activity when the widget is placed (Android) or in the widget's
-Edit Widget sheet (iOS; a new widget starts with HSK 1). With no levels selected the widget shows
+Edit Widget sheet (iOS; a new widget starts with HSK 1, 2 and 3). With no levels selected the widget shows
 `Choose HSK levels`.
 
 `SET-062` `[MUST]` The widget follows the app's dictionary mode (Jyutping and Cantonese-first

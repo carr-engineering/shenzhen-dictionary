@@ -8,6 +8,8 @@ import com.szdict.app.feature.hsk.WidgetProjection
 import com.szdict.app.feature.hsk.WidgetReading
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.platform.IosAudioPlayer
+import com.szdict.app.platform.activatePlaybackSession
+import com.szdict.app.platform.deactivatePlaybackSession
 import com.szdict.app.platform.IosHost
 import com.szdict.app.platform.IosSpeaker
 import com.szdict.app.ui.kit.hskLevelLabel
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -120,6 +123,11 @@ object IosWidget {
      * dictionary database is never opened — or the system voice when no recording is installed
      * (MED-011). [mode] is the projection's route prefix (`zh` / `yue`); [onDone] runs once when
      * playback ends or is replaced.
+     *
+     * A widget tap starts the app in the background, where playing does not switch the audio
+     * session on by itself: it is switched on here and off again afterwards, so other apps' audio
+     * comes back. The system voice gets a time limit, since it may never report the end of an
+     * utterance it could not start, and the tap would then never finish.
      */
     fun play(mode: String, reading: String, text: String, onDone: () -> Unit) {
         val dictMode = if (mode == "yue") DictMode.CANTONESE else DictMode.MANDARIN
@@ -127,13 +135,21 @@ object IosWidget {
         player.stop()
         speaker.stop()
         val next = scope.launch {
+            activatePlaybackSession()
             val clips = resolve(dictMode, reading)
             val played = clips != null && player.play(clips)
-            if (!played && text.isNotBlank()) speaker.speak(text, if (dictMode == DictMode.CANTONESE) "zh-HK" else "zh-CN")
+            if (!played && text.isNotBlank()) {
+                withTimeoutOrNull(SPEECH_LIMIT_MS) {
+                    speaker.speak(text, if (dictMode == DictMode.CANTONESE) "zh-HK" else "zh-CN")
+                }
+            }
+            deactivatePlaybackSession()
         }
         next.invokeOnCompletion { onDone() }
         job = next
     }
+
+    private const val SPEECH_LIMIT_MS = 6_000L
 
     private val extensions = listOf("opus", "m4a", "ogg", "mp3")
 

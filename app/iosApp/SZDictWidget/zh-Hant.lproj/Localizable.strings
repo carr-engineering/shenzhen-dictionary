@@ -4,3 +4,8 @@
 "HSK level" = "HSK 等級";
 "The HSK levels the word is chosen from." = "從這些 HSK 等級中選詞。";
 "Play pronunciation" = "播放發音";
+"HSK word card" = "HSK 詞卡";
+"The word on its own line, with the definition below it." = "詞語單獨一行，釋義在下方。";
+"HSK word block" = "HSK 詞語方塊";
+"The word as a block, with its reading and definition beside it." = "左側以方塊顯示詞語，右側顯示讀音和釋義。";
+"Show pronunciation" = "顯示讀音";

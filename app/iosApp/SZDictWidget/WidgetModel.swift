@@ -164,6 +164,11 @@ struct WidgetAppearance: Decodable {
         return english
     }
 
+    /// The headword in the app's script, falling back to the other script when it is missing.
+    func headword(_ row: WidgetRow) -> String {
+        traditional ? (row.trad.isEmpty ? row.simp : row.trad) : (row.simp.isEmpty ? row.trad : row.simp)
+    }
+
     func levelLabel(_ level: Int) -> String {
         if case .list(let labels)? = strings["levels"], labels.indices.contains(level - 1) { return labels[level - 1] }
         return level == 7 ? "HSK 7–9" : "HSK \(level)"

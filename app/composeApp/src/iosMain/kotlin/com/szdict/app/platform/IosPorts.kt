@@ -6,6 +6,11 @@ import kotlin.concurrent.AtomicReference
 import kotlin.coroutines.resume
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,12 +22,14 @@ import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
 import platform.AVFAudio.AVAudioSessionCategoryPlayAndRecord
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
 import platform.AVFAudio.AVSpeechUtterance
 import platform.AVFAudio.outputVolume
+import platform.AVFAudio.setActive
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
@@ -159,6 +166,21 @@ internal fun preparePlaybackSession() {
     val category = session.category
     if (category == AVAudioSessionCategoryPlayback || category == AVAudioSessionCategoryPlayAndRecord) return
     runCatching { session.setCategory(AVAudioSessionCategoryPlayback, withOptions = AVAudioSessionCategoryOptionMixWithOthers, error = null) }
+}
+
+/** Sets the playback category and switches the session on: null when it is on, else the error. */
+internal fun activatePlaybackSession(): String? = memScoped {
+    preparePlaybackSession()
+    val error = alloc<ObjCObjectVar<NSError?>>()
+    if (AVAudioSession.sharedInstance().setActive(true, error.ptr)) null
+    else error.value?.let { "${it.domain} ${it.code}" } ?: "unknown"
+}
+
+/** Switches the session off, so audio this one interrupted or ducked resumes. */
+internal fun deactivatePlaybackSession() {
+    runCatching {
+        AVAudioSession.sharedInstance().setActive(false, withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, error = null)
+    }
 }
 
 internal fun runOnMain(block: () -> Unit) {
