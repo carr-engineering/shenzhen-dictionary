@@ -1,0 +1,5 @@
+• New HSK word widgets in two styles: tone colours, or your wallpaper's colours (Material You). Several widgets with the same levels now show different words.
+• One-tap widgets and shortcuts: Read clipboard, Scan Chinese, Listen and transcribe, and Random word.
+• Random word opens any entry in the dictionary, for exploring.
+• Stroke animations start playing, with a Practice mode and strokes coloured by component.
+• Faster first launch and smoother entries.

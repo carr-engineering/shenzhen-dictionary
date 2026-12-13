@@ -1,0 +1,8 @@
+• Lock Screen widgets: today's HSK word right on your Lock Screen, stacked or with big characters.
+• Better Home Screen widgets: the HSK level shows whenever there's room, and each widget can show a different word (Word 1–4 in Edit Widget).
+• New one-tap widgets and Control Center buttons: Read clipboard, Scan Chinese, Listen and transcribe, and Random word.
+• Random word: jump to any entry in the dictionary and explore.
+• Stroke animations start playing, with a Practice mode, a script switch and strokes coloured by component.
+• HSK levels for characters and words now show together as one set of badges.
+• Pronunciation from the Lock Screen widget plays reliably.
+• Faster, smoother entries.

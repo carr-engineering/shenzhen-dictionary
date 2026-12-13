@@ -12,6 +12,10 @@ by the files a commit touches:
   App Store notes, iOS-only changes (iosMain, iosApp) out of the Play notes, and Web-only changes
   (wasmJsMain) out of both.
 
+Hand-written store notes replace the generated ones for one release: put them in
+store/release-notes/after-<previous tag>/play-en-US.txt and appstore-en-US.txt. They apply only to the
+release that follows that tag.
+
 Writes:
   <out>/github.md            every commit since the previous release (GitHub Release body)
   <out>/play-en-US.txt       Play "What's new", at most 500 characters
@@ -92,7 +96,12 @@ def main() -> None:
     (out / "github.md").write_text("\n".join(github) + "\n", encoding="utf-8")
     play = bullets([s for s, files in log if ships_to(files, "android")], PLAY_LIMIT)
     appstore = bullets([s for s, files in log if ships_to(files, "ios")], APPSTORE_LIMIT)
-    assert len(play) <= PLAY_LIMIT and len(appstore) <= APPSTORE_LIMIT
+    written = Path(__file__).resolve().parent.parent / "store" / "release-notes" / f"after-{previous}"
+    if previous and (written / "play-en-US.txt").is_file():
+        play = (written / "play-en-US.txt").read_text(encoding="utf-8").strip()
+    if previous and (written / "appstore-en-US.txt").is_file():
+        appstore = (written / "appstore-en-US.txt").read_text(encoding="utf-8").strip()
+    assert len(play) <= PLAY_LIMIT and len(appstore) <= APPSTORE_LIMIT, "store notes too long"
     (out / "play-en-US.txt").write_text(play, encoding="utf-8")
     (out / "appstore-en-US.txt").write_text(appstore, encoding="utf-8")
     for name in ("github.md", "play-en-US.txt", "appstore-en-US.txt"):
