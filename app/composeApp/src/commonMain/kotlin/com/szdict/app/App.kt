@@ -4,7 +4,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.EnterExitState
-import com.szdict.app.ui.kit.cheapFade
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedContent
@@ -274,12 +273,10 @@ fun App(session: AppSession) {
                             )
                             AnimatedContent(
                                 targetState = session.destination,
-                                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                                transitionSpec = { destinationFade() },
                                 modifier = Modifier.fillMaxSize(),
                                 label = "destination",
                             ) { destination ->
-                                // The full layout fades as a unit (GLB-076: no offscreen layer).
-                                val fade = cheapFade(enterFrom = 0f, exitTo = 0f, enterMillis = 90, exitMillis = 60, enterDelay = 60)
                                 val active = destination == session.destination
                                 // A departing destination keeps its last layout until the fade ends,
                                 // including its entry detail and any open bottom sheet.
@@ -288,7 +285,7 @@ fun App(session: AppSession) {
                                 SideEffect { if (active) last[0] = current }
                                 DestinationContent(
                                     session, destination, layout, active, windowWidth, windowHeight,
-                                    destinationStates, routeStates, fade,
+                                    destinationStates, routeStates,
                                 )
                             }
                             // "Switch to keyboard" in the handwriting sheet: the platform input session restarts
@@ -381,7 +378,6 @@ private fun BoxWithConstraintsScope.DestinationContent(
     windowHeight: Dp,
     destinationStates: SaveableStateHolder,
     routeStates: SaveableStateHolder,
-    fade: Modifier,
 ) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
@@ -409,7 +405,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         }
     }
 
-    Box(Modifier.fillMaxSize().then(fade).then(outgoing)) {
+    Box(Modifier.fillMaxSize().then(outgoing)) {
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             Row(
                 Modifier.fillMaxSize().then(if (fullScreenRoute) hidden else Modifier)
@@ -492,35 +488,32 @@ private fun DetailHost(
         transitionSpec = {
             when (motion[0]) {
                 // ENT-016: forward slides in from the trailing edge; back mirrors.
-                // The fades are drawn by cheapFade below (GLB-076), without offscreen layers.
-                RouteMotion.FORWARD -> slideInHorizontally(tween(220)) { it } togetherWith slideOutHorizontally(tween(220)) { -it / 8 }
-                RouteMotion.BACK -> slideInHorizontally(tween(220)) { -it / 8 } togetherWith slideOutHorizontally(tween(220)) { it }
+                RouteMotion.FORWARD ->
+                    (slideInHorizontally(tween(220)) { it } + fadeIn(tween(220), initialAlpha = 0.72f)) togetherWith
+                        (slideOutHorizontally(tween(220)) { -it / 8 } + fadeOut(tween(220), targetAlpha = 0.88f))
+                RouteMotion.BACK ->
+                    (slideInHorizontally(tween(220)) { -it / 8 } + fadeIn(tween(220), initialAlpha = 0.88f)) togetherWith
+                        (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220), targetAlpha = 0.72f))
                 // A selection in the list, or closing it: the side pane changes quietly in place.
-                RouteMotion.FADE -> EnterTransition.None togetherWith ExitTransition.None
+                RouteMotion.FADE -> fadeIn(tween(200)) togetherWith fadeOut(tween(200))
             }
         },
         modifier = modifier,
     ) { route ->
-        val fade = when (motion[0]) {
-            RouteMotion.FORWARD -> cheapFade(enterFrom = 0.72f, exitTo = 0.88f, enterMillis = 220)
-            RouteMotion.BACK -> cheapFade(enterFrom = 0.88f, exitTo = 0.72f, enterMillis = 220)
-            RouteMotion.FADE -> cheapFade(enterFrom = 0f, exitTo = 0f, enterMillis = 200)
-        }
         when (route) {
             // Same size as a route, so the host never animates its size; touches pass through it.
             null -> Box(Modifier.fillMaxSize())
             else -> stateHolder.SaveableStateProvider("route-${route.key}") {
-                // A route covers the screen once it has finished arriving, and while it leaves beneath a
-                // route pushed over it (FORWARD only moves it by an eighth, under the arriving one).
-                val arrived = transition.currentState == EnterExitState.Visible
-                val settled = arrived && (transition.targetState == EnterExitState.Visible || motion[0] == RouteMotion.FORWARD)
+                // A route covers the screen only while it is settled and opaque: not while it arrives or
+                // leaves, when the route transitions fade it and what lies beneath shows through.
+                val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
                 DisposableEffect(settled) {
                     if (settled) onCover(1)
                     onDispose { if (settled) onCover(-1) }
                 }
                 // The route is opaque to touches too: nothing reaches the screen it covers. Over the
                 // whole of a wide window it keeps the readable width, centred (GLB-067).
-                Box(Modifier.fillMaxSize().then(fade).background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
                         val onBack = { session.popRoute(route.key); Unit }
                         when (route) {
@@ -710,3 +703,7 @@ private fun DrawScope.trailingHairline(color: Color) {
     val width = 1.dp.toPx()
     drawRect(color, topLeft = Offset(size.width - width, 0f), size = Size(width, size.height))
 }
+
+/** GLB-062: the new destination fades in just after the old one fades out. */
+private fun destinationFade(): androidx.compose.animation.ContentTransform =
+    fadeIn(tween(90, delayMillis = 60)) togetherWith fadeOut(tween(60))

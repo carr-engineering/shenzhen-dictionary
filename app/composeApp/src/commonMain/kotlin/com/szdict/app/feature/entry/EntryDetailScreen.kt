@@ -3,8 +3,6 @@ package com.szdict.app.feature.entry
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.SideEffect
-import com.szdict.app.ui.kit.cheapFade
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import com.szdict.app.ui.kit.WithTooltip
@@ -183,19 +181,17 @@ fun EntryDetailScreen(
         is EntryLoad.Ready -> 1
         is EntryLoad.Error -> 2
     }
-    val previousKind = remember(route.key) { intArrayOf(stateKind) }
-    val fromBlank = previousKind[0] == 3
-    SideEffect { previousKind[0] = stateKind }
     AnimatedContent(
         targetState = stateKind,
-        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        // ENT-016: a cross-fade, never a slide; none at all into or out of the short blank wait.
+        transitionSpec = {
+            if (initialState == 3 || targetState == 3) EnterTransition.None togetherWith ExitTransition.None
+            else fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+        },
         modifier = modifier.fillMaxSize(),
         label = "entry-content-state",
     ) { kind ->
-        // ENT-016: a cross-fade, never a slide; none at all into or out of the short blank wait.
-        val instant = remember { kind == 3 || fromBlank }
-        val fade = if (instant) Modifier else cheapFade(enterFrom = 0f, exitTo = 0f, enterMillis = 180, exitMillis = 120)
-        Box(fade) {
+        Box {
         when (kind) {
             1 -> lastReady?.let { detail ->
                 EntryReady(session, route, detail, cache.derivedFor(detail), cache, script, refreshing, frame)

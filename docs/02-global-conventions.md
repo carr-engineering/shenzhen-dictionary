@@ -451,13 +451,13 @@ primary navigation hides while it is visible (`HW-001`…).
 translucent (~88% `bg`) with a bottom-only gradient shadow that fades in only when the content behind
 them can scroll up.
 
-`GLB-076` `[MUST]` Screen-sized fades (destination changes, route transitions, an entry's loading to
-ready change) apply their alpha per drawing operation, not through an offscreen layer, which costs a
-full-screen buffer per frame on mid-range GPUs. An entry's loading skeleton appears only when
-loading takes longer than 150 ms; an entry ready sooner appears at once, without a cross-fade.
+`GLB-076` `[MUST]` An entry's loading skeleton appears only when loading takes longer than 150 ms;
+an entry ready sooner appears at once, without a cross-fade. Fades between screens (destination
+changes, route transitions, an entry's loading to ready change) fade each screen as one image, so
+layered pieces (a card on the page, a screen over the one it replaces) never show through each other.
 
-`GLB-077` `[MUST]` A screen fully covered by a route over the whole window is not drawn: once the
-route has arrived, and while it leaves beneath a route pushed over it. It stays composed, so its
+`GLB-077` `[MUST]` A screen fully covered by a route over the whole window is not drawn while the
+route is settled (arrived and not leaving), so the screen looks exactly as it did. It stays composed, so its
 state and scroll are kept. A page shown in the detail host stays opaque, so neither the side pane's
 placeholder nor an entry leaving beneath it ever shows through.
 
