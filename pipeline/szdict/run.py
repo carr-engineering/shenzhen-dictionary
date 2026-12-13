@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import lm as lmmod
 from .config import PIPELINE, REPO, Config, git
-from .core import (SCHEMA_VERSION, MAX_WORD_LEN, Dataset, assign_frequency, audio_word_key, entry_gloss,
+from .core import (SCHEMA_VERSION, MAX_WORD_LEN, Dataset, assign_frequency, audio_word_key, entry_senses,
                    load_english_words, sha256_file,
                    write_main)
 from .enc import cjson
@@ -103,21 +103,27 @@ def finish_dataset(ds: Dataset, lm, cfg: Config, report: dict) -> None:
         "lm_source": cjson(ds.lm_source),
     })
     counts = write_main(ds, out / f"{ds.id}.db")
-    # widget projection (DATA-130)
-    rows = []
-    for r in sorted(ds.hsk_rows, key=lambda r: r["ord"]):
-        e = ds.entries[r["entry_id"]]
-        rows.append({"id": e["id"], "key": e["nkey"],
-                     "levels": sorted({r["level"], *[x["l"] for x in r["extra_levels"]]}),
-                     "simp": e["simp"], "trad": e["trad"], "reading": e["display"], "gloss": entry_gloss(ds, e)})
-    wpath = out / f"{ds.id}-widget.json"
-    wpath.write_text(cjson({"dataset_version": ds.meta["dataset_version"], "rows": rows}), "utf-8")
-    counts["widget_rows"] = len(rows)
+    wpath = write_widget(ds, out)
+    counts["widget_rows"] = len(ds.hsk_rows)
     counts["widget_size"] = wpath.stat().st_size
     ds.report["tables"] = counts
     ds.report["lm"] = lm.report
     ds.report["meta"] = {k: ds.meta[k] for k in ("dataset_version", "pipeline_commit", "input_hash")}
     report[ds.id] = ds.report
+
+
+def write_widget(ds: Dataset, out: Path, dataset_version: str | None = None) -> Path:
+    """The widget projection (DATA-130): one row per HSK row, its senses kept apart."""
+    rows = []
+    for r in sorted(ds.hsk_rows, key=lambda r: r["ord"]):
+        e = ds.entries[r["entry_id"]]
+        rows.append({"id": e["id"], "key": e["nkey"],
+                     "levels": sorted({r["level"], *[x["l"] for x in r["extra_levels"]]}),
+                     "simp": e["simp"], "trad": e["trad"], "reading": e["display"], "senses": entry_senses(ds, e)})
+    wpath = out / f"{ds.id}-widget.json"
+    version = dataset_version or ds.meta["dataset_version"]
+    wpath.write_text(cjson({"dataset_version": version, "rows": rows}), "utf-8")
+    return wpath
 
 
 def main(args) -> int:

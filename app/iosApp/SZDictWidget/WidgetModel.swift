@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// The widget's model, kept to what the shared Kotlin code already defines (SET-068): the
-/// projection reader (`WidgetProjection`, DATA-130), the daily pick (`DailyPick`, SET-063), the
+/// projection reader (`WidgetProjection`, DATA-130), the word pick (`DailyPick`, SET-063), the
 /// reading split used for tone colours (`WidgetReading`) and the entry route (`WidgetPick.url`).
 /// Everything that depends on the settings comes from the app, see `WidgetAppearance`.
 
@@ -14,9 +14,15 @@ struct WidgetRow: Decodable, Hashable {
     let simp: String
     let trad: String
     let reading: String
-    let gloss: String
+    /// The definition, one text per sense (a sense may itself hold `;`-separated glosses).
+    let senses: [String]
+    /// The definition as one string, in projections built before senses were kept apart.
+    private let legacyGloss: String
 
-    private enum CodingKeys: String, CodingKey { case id, key, levels, simp, trad, reading, gloss }
+    /// The whole definition on one line.
+    var gloss: String { senses.isEmpty ? legacyGloss : senses.joined(separator: "; ") }
+
+    private enum CodingKeys: String, CodingKey { case id, key, levels, simp, trad, reading, senses, gloss }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -26,11 +32,13 @@ struct WidgetRow: Decodable, Hashable {
         simp = try c.decodeIfPresent(String.self, forKey: .simp) ?? ""
         trad = try c.decodeIfPresent(String.self, forKey: .trad) ?? ""
         reading = try c.decodeIfPresent(String.self, forKey: .reading) ?? ""
-        gloss = try c.decodeIfPresent(String.self, forKey: .gloss) ?? ""
+        senses = try c.decodeIfPresent([String].self, forKey: .senses) ?? []
+        legacyGloss = try c.decodeIfPresent(String.self, forKey: .gloss) ?? ""
     }
 
-    init(id: Int, key: String, levels: [Int], simp: String, trad: String, reading: String, gloss: String) {
-        self.id = id; self.key = key; self.levels = levels; self.simp = simp; self.trad = trad; self.reading = reading; self.gloss = gloss
+    init(id: Int, key: String, levels: [Int], simp: String, trad: String, reading: String, senses: [String]) {
+        self.id = id; self.key = key; self.levels = levels; self.simp = simp; self.trad = trad; self.reading = reading
+        self.senses = senses; self.legacyGloss = ""
     }
 }
 
@@ -54,27 +62,81 @@ enum WidgetProjection {
 
 enum DailyPick {
     static let allLevels = 0x7F
+    static let dayHours = 24
+    /// The update intervals a widget offers, in hours; each divides a day.
+    static let intervals = [1, 2, 3, 4, 6, 8, 12, 24]
+    private static let golden: UInt64 = 0x9E37_79B9_7F4A_7C15
 
     /// splitmix64, exactly as specified in SET-063 (unsigned 64-bit, wrap-around).
     static func splitmix64(_ x: UInt64) -> UInt64 {
-        var z = x &+ 0x9E37_79B9_7F4A_7C15
+        var z = x &+ golden
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
     }
 
-    /// `epochDay XOR (levelMask << 32)` on 64-bit two's complement.
-    static func seed(epochDay: Int64, levelMask: Int) -> UInt64 {
-        UInt64(bitPattern: epochDay) ^ ((UInt64(truncatingIfNeeded: levelMask) & 0x7F) << 32)
+    /// `cycle XOR (levelMask << 32) XOR (intervalHours << 40)` on 64-bit two's complement.
+    static func seed(cycle: Int64, levelMask: Int, intervalHours: Int = dayHours) -> UInt64 {
+        UInt64(bitPattern: cycle)
+            ^ ((UInt64(truncatingIfNeeded: levelMask) & 0x7F) << 32)
+            ^ ((UInt64(truncatingIfNeeded: intervalHours) & 0xFF) << 40)
     }
 
-    static func index(epochDay: Int64, levelMask: Int, count: Int) -> Int {
-        guard count > 0 else { return -1 }
-        return Int(splitmix64(seed(epochDay: epochDay, levelMask: levelMask)) % UInt64(count))
+    /// SET-063: `floor((epochDay * 24 + hour) / intervalHours)`; the epoch day itself when daily.
+    static func slot(epochDay: Int64, hour: Int, intervalHours: Int = dayHours) -> Int64 {
+        floorDiv(epochDay * Int64(dayHours) + Int64(hour), Int64(min(max(intervalHours, 1), dayHours)))
     }
 
-    /// SET-063: rows in the selected levels, de-duplicated and sorted by entry id.
-    static func pick(_ rows: [WidgetRow], levelMask: Int, epochDay: Int64) -> WidgetRow? {
+    /// Fisher–Yates over `0..<n`; the k-th draw is `splitmix64(seed + k * golden)`.
+    static func deck(cycle: Int64, levelMask: Int, count n: Int, intervalHours: Int = dayHours) -> [Int] {
+        var order = Array(0..<n)
+        let s = seed(cycle: cycle, levelMask: levelMask, intervalHours: intervalHours)
+        var k: UInt64 = 0
+        var i = n - 1
+        while i >= 1 {
+            let j = Int(splitmix64(s &+ k &* golden) % UInt64(i + 1))
+            k += 1
+            order.swapAt(i, j)
+            i -= 1
+        }
+        return order
+    }
+
+    /// SET-063: how far into the deck a widget's [variant] reads: the share 0, ½, ¼, ¾, ⅛, ⅝… of it
+    /// (the base-2 van der Corput sequence), so each new variant falls in the widest gap left.
+    static func offset(variant: Int, count n: Int) -> Int {
+        guard variant > 0, n > 0 else { return 0 }
+        var v = variant
+        var numerator: Int64 = 0
+        var denominator: Int64 = 1
+        while v > 0 {
+            numerator = numerator * 2 + Int64(v & 1)
+            denominator *= 2
+            v >>= 1
+        }
+        return Int(numerator * Int64(n) / denominator)
+    }
+
+    /// Slot `s` is position `s mod n` of cycle `floor(s / n)`'s shuffle, so every candidate appears
+    /// once per cycle; a cycle never opens with the word the previous one ended on. A [variant] reads
+    /// the same deck `offset` places further on, wrapping within the cycle; variant 0 is the plain pick.
+    static func index(slot: Int64, levelMask: Int, count n: Int, intervalHours: Int = dayHours, variant: Int = 0) -> Int {
+        if n <= 0 { return -1 }
+        if n == 1 { return 0 }
+        if n == 2 { return Int(floorMod(slot + Int64(offset(variant: variant, count: 2)), 2)) }
+        let cycle = floorDiv(slot, Int64(n))
+        let position = (Int(floorMod(slot, Int64(n))) + offset(variant: variant, count: n)) % n
+        let order = deck(cycle: cycle, levelMask: levelMask, count: n, intervalHours: intervalHours)
+        if position <= 1 {
+            let previousLast = deck(cycle: cycle - 1, levelMask: levelMask, count: n, intervalHours: intervalHours)[n - 1]
+            if order[0] == previousLast { return order[1 - position] }
+        }
+        return order[position]
+    }
+
+    /// SET-063: rows in the selected levels, de-duplicated and sorted by entry id, dealt for [slot]
+    /// and read at the widget's [variant].
+    static func pick(_ rows: [WidgetRow], levelMask: Int, slot: Int64, intervalHours: Int = dayHours, variant: Int = 0) -> WidgetRow? {
         let mask = levelMask & allLevels
         guard mask != 0 else { return nil }
         var seen = Set<Int>()
@@ -82,7 +144,7 @@ enum DailyPick {
             .filter { row in row.levels.contains { (1...7).contains($0) && mask & (1 << ($0 - 1)) != 0 } }
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.id < $1.id }
-        let i = index(epochDay: epochDay, levelMask: mask, count: candidates.count)
+        let i = index(slot: slot, levelMask: mask, count: candidates.count, intervalHours: intervalHours, variant: variant)
         return i >= 0 ? candidates[i] : nil
     }
 
@@ -93,6 +155,47 @@ enum DailyPick {
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
         let midnight = utc.date(from: day) ?? date
         return Int64((midnight.timeIntervalSince1970 / 86_400).rounded(.down))
+    }
+
+    /// The slot [date] falls in, on the local clock.
+    static func slot(of date: Date, intervalHours: Int, calendar: Calendar = .current) -> Int64 {
+        slot(epochDay: epochDay(of: date, calendar: calendar), hour: calendar.component(.hour, from: date), intervalHours: intervalHours)
+    }
+
+    private static func floorDiv(_ a: Int64, _ b: Int64) -> Int64 {
+        let q = a / b
+        return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q
+    }
+
+    private static func floorMod(_ a: Int64, _ b: Int64) -> Int64 { a - floorDiv(a, b) * b }
+}
+
+/// SET-062: a row's definition as separate meanings for the numbered list; a `;` inside brackets
+/// belongs to its meaning (the Swift copy of `WidgetMeanings` in the shared Kotlin code).
+enum WidgetMeanings {
+    /// The meanings the widget numbers: a row's senses when it has two or more; a single sense is
+    /// split into its `;`-separated glosses instead.
+    static func of(_ row: WidgetRow) -> [String] { row.senses.count >= 2 ? row.senses : split(row.gloss) }
+
+    static func split(_ gloss: String) -> [String] {
+        var out: [String] = []
+        var current = ""
+        var depth = 0
+        func flush() {
+            let t = current.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty { out.append(t) }
+            current = ""
+        }
+        for c in gloss {
+            switch c {
+            case "(", "[": depth += 1; current.append(c)
+            case ")", "]" where depth > 0: depth -= 1; current.append(c)
+            case ";" where depth == 0: flush()
+            default: current.append(c)
+            }
+        }
+        flush()
+        return out
     }
 }
 
@@ -162,6 +265,11 @@ struct WidgetAppearance: Decodable {
     func text(_ english: String) -> String {
         if case .text(let s)? = strings[english] { return s }
         return english
+    }
+
+    /// [text] with `{0}` replaced by [argument].
+    func text(_ english: String, _ argument: Int) -> String {
+        text(english).replacingOccurrences(of: "{0}", with: String(argument))
     }
 
     /// The headword in the app's script, falling back to the other script when it is missing.

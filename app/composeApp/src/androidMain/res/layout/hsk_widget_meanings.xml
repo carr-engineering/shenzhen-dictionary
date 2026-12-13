@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's numbered meanings (SET-062): one TextView, so the numbers can carry their own colour. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hsk_widget_meanings"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:breakStrategy="high_quality"
+    android:ellipsize="end"
+    android:gravity="top|start"
+    android:hyphenationFrequency="none"
+    android:includeFontPadding="true" />

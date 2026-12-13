@@ -25,6 +25,7 @@ object IosIntegrations {
     const val SHORTCUT_READ_CLIPBOARD = "com.szdict.app.read-clipboard"
     const val SHORTCUT_OPEN_CAMERA = "com.szdict.app.open-camera"
     const val SHORTCUT_OPEN_VOICE = "com.szdict.app.open-voice"
+    const val SHORTCUT_RANDOM_WORD = "com.szdict.app.random-word"
 
     private const val SCHEME = "szdict:"
     private var clipboardPending = false
@@ -43,6 +44,7 @@ object IosIntegrations {
         SHORTCUT_READ_CLIPBOARD -> handle(session, IncomingIntentData(action = IncomingRouter.ACTION_READ_CLIPBOARD))
         SHORTCUT_OPEN_CAMERA -> handle(session, IncomingIntentData(action = IncomingRouter.ACTION_VIEW, data = "https://${Routes.HOST}/ocr"))
         SHORTCUT_OPEN_VOICE -> handle(session, IncomingIntentData(action = IncomingRouter.ACTION_VIEW, data = "https://${Routes.HOST}/voice"))
+        SHORTCUT_RANDOM_WORD -> handle(session, IncomingIntentData(action = IncomingRouter.ACTION_RANDOM_WORD))
         else -> false
     }
 

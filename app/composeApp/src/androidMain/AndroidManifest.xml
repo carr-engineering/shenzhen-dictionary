@@ -101,10 +101,11 @@
             </intent-filter>
         </activity>
 
+        <!-- SET-069: one picker entry per style, Big character first; date and time changes reach the first receiver. -->
         <receiver
-            android:name=".integration.widget.HskWidgetReceiver"
+            android:name=".integration.widget.HskBigCharacterWidgetReceiver"
             android:exported="true"
-            android:label="@string/hsk_widget_name">
+            android:label="@string/hsk_widget_big_character_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
@@ -114,7 +115,68 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/hsk_word_widget_info" />
+                android:resource="@xml/hsk_word_widget_big_character_info" />
+        </receiver>
+
+        <receiver
+            android:name=".integration.widget.HskMaterialWidgetReceiver"
+            android:exported="true"
+            android:label="@string/hsk_widget_material_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hsk_word_widget_material_info" />
+        </receiver>
+
+        <!-- SET-070: one-tap widgets for the launcher shortcuts. -->
+        <receiver
+            android:name=".integration.widget.ClipboardWidgetReceiver"
+            android:exported="true"
+            android:label="@string/read_clipboard_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_clipboard_info" />
+        </receiver>
+
+        <receiver
+            android:name=".integration.widget.CameraWidgetReceiver"
+            android:exported="true"
+            android:label="@string/open_camera_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_camera_info" />
+        </receiver>
+
+        <receiver
+            android:name=".integration.widget.VoiceWidgetReceiver"
+            android:exported="true"
+            android:label="@string/open_voice_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_voice_info" />
+        </receiver>
+
+        <receiver
+            android:name=".integration.widget.RandomWordWidgetReceiver"
+            android:exported="true"
+            android:label="@string/random_word_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_random_info" />
         </receiver>
     </application>
 </manifest>

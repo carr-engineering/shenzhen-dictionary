@@ -279,6 +279,18 @@ internal class DictionaryStore private constructor(
 
     suspend fun entry(id: Int): EntryRow? = entries(listOf(id))[id]
 
+    /** SET-071: an entry id drawn uniformly from every entry: a random place in id order. */
+    suspend fun randomEntryId(random: kotlin.random.Random): Int? = read { c ->
+        var count = 0L
+        c.query("SELECT COUNT(*) FROM entry", {}) { count = it.getLong(0) }
+        var id: Int? = null
+        if (count > 0) {
+            val offset = random.nextLong(count)
+            c.query("SELECT id FROM entry ORDER BY id LIMIT 1 OFFSET ?", { it.bindLong(1, offset) }) { id = it.getLong(0).toInt() }
+        }
+        id
+    }
+
     suspend fun idForNaturalKey(key: String): Int? = read { c ->
         var id: Int? = null
         if (v2) {

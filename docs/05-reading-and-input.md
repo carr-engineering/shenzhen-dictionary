@@ -218,6 +218,12 @@ sheet with a 256 dp peek, a 32x4 dp drag handle and a maximum width of 720 dp. A
 above, use a non-modal floating window draggable by its title bar. The breakpoint applies to
 all input methods. The floating window animates from a matching hover preview if available, and
 subsequent lookups replace the contents in place.
+The floating window remembers where it was last moved (by drag or arrow keys): the nearer side
+(left or right) and the nearer end (top or bottom) of the area it may move in, each with its
+distance in dp, stored as one setting (`word_window_place`). It reopens at that place in every
+window size and orientation, pulled inside the area when it would not fit, without changing the
+stored place; a size or orientation change while it is open re-places it by the same rule. Until it
+has been moved once, it opens beside the tapped word.
 Mouse hover previews the same ranked candidates with numbered definitions that fit the available
 space. The preview remains available while word choices are open. It follows the pointer, clears
 when it leaves the character or moves into empty space, and passes input through to the content beneath it.

@@ -41,6 +41,8 @@ class HskState internal constructor(private val session: AppSession) {
         var error by mutableStateOf<String?>(null)
             internal set
         val grid = LazyStaggeredGridState()
+        /** Cards whose "words within" footer is open (ENT-073), by grid key. */
+        val insideExpanded = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
         internal var pendingLevel by mutableStateOf<Int?>(null)
         internal var wanted: HskIdentity? = null
         internal var job: Job? = null

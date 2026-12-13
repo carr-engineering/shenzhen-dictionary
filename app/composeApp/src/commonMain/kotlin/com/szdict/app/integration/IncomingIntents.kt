@@ -61,6 +61,9 @@ sealed interface IncomingAction {
     /** `Read clipboard` shortcut: the clipboard is read only once the window has focus (SET-051). */
     data object ReadClipboard : IncomingAction
 
+    /** `Random word` shortcut and widget: a random entry of the whole dictionary (SET-071). */
+    data object RandomWord : IncomingAction
+
     /** Shared image → OCR destination (SET-054). */
     data class ScanImage(val uri: String) : IncomingAction
 
@@ -84,10 +87,12 @@ object IncomingRouter {
     const val ACTION_VIEW = "android.intent.action.VIEW"
     const val ACTION_PROCESS_TEXT = "android.intent.action.PROCESS_TEXT"
     const val ACTION_READ_CLIPBOARD = "com.szdict.app.action.READ_CLIPBOARD"
+    const val ACTION_RANDOM_WORD = "com.szdict.app.action.RANDOM_WORD"
 
     /** Maps an intent to its action. Anything unrecognised is [IncomingAction.None]. */
     fun classify(intent: IncomingIntentData, voiceAvailable: Boolean = true): IncomingAction = when (intent.action) {
         ACTION_READ_CLIPBOARD -> IncomingAction.ReadClipboard
+        ACTION_RANDOM_WORD -> IncomingAction.RandomWord
         ACTION_PROCESS_TEXT -> IncomingAction.ReadText(intent.processText.orEmpty())
         ACTION_SEND -> when {
             intent.type?.startsWith("image/") == true ->
@@ -135,6 +140,7 @@ object IncomingRouter {
                 IncomingIntents.deliverImage(action.uri)
             }
             is IncomingAction.Open -> open(session, action.route, action.fromWidget)
+            IncomingAction.RandomWord -> openRandomWord(session)
         }
         return false
     }
@@ -192,6 +198,19 @@ object IncomingRouter {
                 id != null -> session.openEntry(id, mode)
                 fromWidget -> session.openEntry(UNKNOWN_ENTRY_ID, mode)
             }
+        }
+    }
+
+    /**
+     * SET-071: switch to Search, clear the stack and push a random entry of the whole dictionary in
+     * the current mode; a new one on every use. Without a dataset, Search alone shows.
+     */
+    private fun openRandomWord(session: AppSession) {
+        show(session, Destination.SEARCH)
+        session.scope.launch {
+            val mode = session.mode
+            val id = runCatching { session.dictionary(mode).randomEntryId() }.getOrNull() ?: return@launch
+            if (session.destination == Destination.SEARCH) session.openEntry(id, mode)
         }
     }
 

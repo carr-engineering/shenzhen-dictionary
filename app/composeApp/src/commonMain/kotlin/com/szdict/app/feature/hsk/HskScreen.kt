@@ -65,6 +65,7 @@ import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EntryCardView
 import com.szdict.app.ui.kit.FollowSelectedChip
 import com.szdict.app.ui.kit.HskBadge
+import com.szdict.app.ui.kit.InsideWordsState
 import com.szdict.app.ui.kit.NavChip
 import com.szdict.app.ui.kit.ChipBarHorizontalPadding
 import com.szdict.app.ui.kit.ChipBarVerticalPadding
@@ -248,8 +249,14 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                             containerColor = palette.hskTint(item.level),
                             // HSK-025/066: the plan is resolved when played; hidden readings never hide the button.
                             audio = CardAudio(playing == card.id) { if (!stale) session.play(card.id, card.audio, mode) },
-                            // HSK-098: character cards show their recognition badge only.
-                            showWordHsk = section == HskSection.WORDS,
+                            // ENT-073: the same "words within" footer as every other card.
+                            inside = InsideWordsState(
+                                expanded = slot.insideExpanded[item.key] == true,
+                                onToggle = { slot.insideExpanded[item.key] = slot.insideExpanded[item.key] != true },
+                                load = { session.dictionary(mode).insideWords(card.id, session.settings.value.script(mode)) },
+                                onOpen = { row -> if (!stale) session.openEntry(row.id, mode) },
+                                audio = { row -> CardAudio(playing == row.id) { if (!stale) session.play(row.id, row.audio, mode) } },
+                            ),
                         )
                     }
                 }

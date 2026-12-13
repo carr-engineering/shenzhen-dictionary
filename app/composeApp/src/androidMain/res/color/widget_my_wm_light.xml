@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material You's big character, a little fainter than one tone off the card (SET-069). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.6" android:color="@color/widget_my_watermark_light" />
+</selector>

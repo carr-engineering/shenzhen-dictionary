@@ -2,13 +2,14 @@
 <resources>
     <string name="app_name">SZ Dict</string>
     <string name="read_clipboard_shortcut">Read clipboard</string>
-    <string name="read_clipboard_shortcut_long">Read the clipboard text</string>
     <string name="open_camera_shortcut">Scan Chinese</string>
-    <string name="open_camera_shortcut_long">Scan Chinese with the camera</string>
-    <string name="open_voice_shortcut">Voice</string>
-    <string name="open_voice_shortcut_long">Listen and transcribe</string>
+    <string name="open_voice_shortcut">Listen and transcribe</string>
     <string name="process_text_label">Look up in Shenzhen Dictionary</string>
-    <string name="hsk_widget_name">HSK word of the day</string>
-    <string name="hsk_widget_description">A daily word from your selected HSK levels</string>
+    <string name="hsk_widget_material_name">HSK word · Wallpaper colours</string>
+    <string name="hsk_widget_material_description">A daily HSK word in your wallpaper’s colours</string>
+    <string name="hsk_widget_big_character_name">HSK word · Tone colours</string>
+    <string name="hsk_widget_big_character_description">A daily HSK word in the dictionary’s colours, each syllable coloured by its tone</string>
+    <string name="hsk_widget_preview_meanings" translatable="false"><b>1.</b> primary school student\n<b>2.</b> schoolchild\n<b>3.</b> beginner</string>
     <string name="hsk_widget_loading">Loading today’s word…</string>
+    <string name="random_word_shortcut">Random word</string>
 </resources>

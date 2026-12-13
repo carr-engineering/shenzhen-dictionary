@@ -64,8 +64,6 @@
 			<string>com.szdict.app.read-clipboard</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>SHORTCUT_READ_CLIPBOARD</string>
-			<key>UIApplicationShortcutItemSubtitle</key>
-			<string>SHORTCUT_READ_CLIPBOARD_SUBTITLE</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>doc.on.clipboard</string>
 		</dict>
@@ -74,8 +72,6 @@
 			<string>com.szdict.app.open-camera</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>SHORTCUT_OPEN_CAMERA</string>
-			<key>UIApplicationShortcutItemSubtitle</key>
-			<string>SHORTCUT_OPEN_CAMERA_SUBTITLE</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>camera</string>
 		</dict>
@@ -84,10 +80,16 @@
 			<string>com.szdict.app.open-voice</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>SHORTCUT_OPEN_VOICE</string>
-			<key>UIApplicationShortcutItemSubtitle</key>
-			<string>SHORTCUT_OPEN_VOICE_SUBTITLE</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
 			<string>mic</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.szdict.app.random-word</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>SHORTCUT_RANDOM_WORD</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>dice</string>
 		</dict>
 	</array>
 	<!-- SET-065: the widget's speaker button plays through the app, which may be in the background. -->

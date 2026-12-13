@@ -56,6 +56,7 @@ class IncomingRouterTest {
     @Test
     fun shortcutsAndLinksResolveThroughTheRouteTable() {
         assertEquals(IncomingAction.ReadClipboard, IncomingRouter.classify(IncomingIntentData(IncomingRouter.ACTION_READ_CLIPBOARD)))
+        assertEquals(IncomingAction.RandomWord, IncomingRouter.classify(IncomingIntentData(IncomingRouter.ACTION_RANDOM_WORD)))
         assertEquals(IncomingAction.Open(Route.Ocr), IncomingRouter.classify(view("https://szdict.com/ocr")))
         assertEquals(IncomingAction.Open(Route.Voice), IncomingRouter.classify(view("https://szdict.com/voice")))
         assertEquals(IncomingAction.Open(Route.Home(null)), IncomingRouter.classify(view("https://szdict.com/voice"), voiceAvailable = false))

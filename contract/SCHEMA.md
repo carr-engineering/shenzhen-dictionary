@@ -190,9 +190,13 @@ CREATE TABLE trigram(key INTEGER PRIMARY KEY, block BLOB);
 
 ```jsonc
 { "dataset_version": "…", "rows": [ { "id": 1, "key": "natural_key", "levels": [1],
-    "simp": "爱", "trad": "愛", "reading": "ài", "gloss": "to love; …" } ] }
+    "simp": "爱", "trad": "愛", "reading": "ài", "senses": ["to love", "affection"] } ] }
 ```
-Rows are in `hsk_row.ord` order, one per HSK row (`DATA-130`).
+Rows are in `hsk_row.ord` order, one per HSK row (`DATA-130`). `senses` holds one text per sense of the
+entry, in order, as many as fit a 240-character `; `-joined summary (a first sense longer than that is
+cut with `…`); a sense may itself contain `;`. A redirect gives its own text and then its resolved
+target's senses (200 characters); an entry with only notes, one text of its notes. Readers also accept
+the earlier single `gloss` string, read as one sense.
 
 ## Packs
 

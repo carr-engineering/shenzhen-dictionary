@@ -150,6 +150,9 @@ fun setWidgetReloader(reload: () -> Unit) {
 /** The widget's speaker button (SET-065), run in the app's process by its audio-playback intent. */
 fun playWidgetAudio(mode: String, reading: String, text: String, onDone: () -> Unit) = IosWidget.play(mode, reading, text, onDone)
 
+/** A line in the widget speaker trace (SET-065), from the Swift side. */
+fun widgetAudioLog(text: String) = com.szdict.app.platform.WidgetAudioLog.line(text)
+
 /** The web hand-off of MED-030, for the Swift host when the sheet does not support the language pair. */
 fun openWebTranslation(text: String, sourceLanguageTag: String) = IosAppGraph.translator.openWeb(text, sourceLanguageTag)
 

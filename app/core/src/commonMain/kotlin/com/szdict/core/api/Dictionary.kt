@@ -105,6 +105,12 @@ interface Dictionary {
      */
     suspend fun wordOfTheDay(epochDay: Long, script: Script, levelMask: Int = 0x7F): EntryCard?
 
+    /**
+     * SET-071: the id of an entry drawn uniformly at random from the whole dictionary, for the
+     * `Random word` shortcut and widget. Null when the dictionary is empty.
+     */
+    suspend fun randomEntryId(random: kotlin.random.Random = kotlin.random.Random.Default): Int?
+
     // ---- Entry detail (docs/04) ----
 
     suspend fun entryDetail(id: Int, script: Script): EntryDetail

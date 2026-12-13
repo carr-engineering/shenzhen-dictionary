@@ -391,6 +391,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         id?.let { cards.build(listOf(RowRef(it)), script, merge = false).firstOrNull() }
     }
 
+    override suspend fun randomEntryId(random: kotlin.random.Random): Int? = guard { store.randomEntryId(random) }
+
     // ------------------------------------------------------------------ entry detail
 
     private suspend fun entryOrThrow(id: Int): EntryRow = store.entry(id) ?: throw DictException(DictError.RecordMissing("entry $id"))
@@ -787,7 +789,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         val keys = order.keys.toList()
         // Hydrate in chunks so a full-syllabus request never builds one giant batch.
         for (chunk in keys.chunked(500)) {
-            val built = cards.build(chunk.map { RowRef(entryOf[it]!!) }.distinct(), script, merge = false, exactInside = false).associateBy { it.id }
+            // HSK-020: the exact inside count, so the card's "words within" footer matches its rows (ENT-073).
+            val built = cards.build(chunk.map { RowRef(entryOf[it]!!) }.distinct(), script, merge = false).associateBy { it.id }
             for (k in chunk) {
                 val card = built[entryOf[k]!!] ?: continue // ARCH-124: a missing record degrades that one row
                 val rowIds = order[k]!!
@@ -806,7 +809,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             val built = cards.build(chunk.filter { it.entryId >= 0 }.map { RowRef(it.entryId) }.distinct(), script, merge = false, exactInside = false).associateBy { it.id }
             for (r in chunk) {
                 val card = built[r.entryId] ?: continue
-                out.add(HskCharCard(r.ch, r.level, r.writing, card.copy(hskLevels = emptyList())))
+                out.add(HskCharCard(r.ch, r.level, r.writing, card))
             }
         }
         out

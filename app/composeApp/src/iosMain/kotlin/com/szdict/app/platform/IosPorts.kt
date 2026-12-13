@@ -116,6 +116,7 @@ class IosAudioPlayer(private val root: String = IosBundle.path("data/packs/audio
             null
         }
         if (player == null) {
+            WidgetAudioLog.line("player: could not open $clip")
             cont.resume(false)
             return@suspendCancellableCoroutine
         }
@@ -128,13 +129,19 @@ class IosAudioPlayer(private val root: String = IosBundle.path("data/packs/audio
         }
         val delegate = object : NSObject(), AVAudioPlayerDelegateProtocol {
             override fun audioPlayerDidFinishPlaying(player: AVAudioPlayer, successfully: Boolean) = finish(successfully)
-            override fun audioPlayerDecodeErrorDidOccur(player: AVAudioPlayer, error: NSError?) = finish(false)
+            override fun audioPlayerDecodeErrorDidOccur(player: AVAudioPlayer, error: NSError?) {
+                WidgetAudioLog.line("player: decode error ${error?.domain} ${error?.code}")
+                finish(false)
+            }
         }
         player.delegate = delegate
         current = player
         currentDelegate = delegate   // the player holds its delegate weakly
         preparePlaybackSession()
-        if (!player.prepareToPlay() || !player.play()) finish(false)
+        val prepared = player.prepareToPlay()
+        val started = prepared && player.play()
+        if (!started) WidgetAudioLog.line("player: prepared=$prepared started=false")
+        if (!started) finish(false)
         cont.invokeOnCancellation {
             runOnMain {
                 player.delegate = null

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material You widget style (SET-069): wallpaper colours on Android 12+, the app palette before. -->
+<resources>
+    <color name="widget_my_bg_light">#FFFAF7F1</color>
+    <color name="widget_my_bg_dark">#FF17140F</color>
+    <color name="widget_my_bg">#FFFAF7F1</color>
+    <color name="widget_my_fg_light">#FF221F1A</color>
+    <color name="widget_my_fg_dark">#FFEAE4D8</color>
+    <color name="widget_my_fg">#FF221F1A</color>
+    <color name="widget_my_gloss_light">#FF221F1A</color>
+    <color name="widget_my_gloss_dark">#FFEAE4D8</color>
+    <color name="widget_my_gloss">#FF221F1A</color>
+    <color name="widget_my_reading_light">#FFA53A2B</color>
+    <color name="widget_my_reading_dark">#FFD46A58</color>
+    <color name="widget_my_reading">#FFA53A2B</color>
+    <color name="widget_my_chip_light">#FFDDD6C8</color>
+    <color name="widget_my_chip_dark">#FF3C362B</color>
+    <color name="widget_my_chip">#FFDDD6C8</color>
+    <color name="widget_my_on_chip_light">#FF221F1A</color>
+    <color name="widget_my_on_chip_dark">#FFEAE4D8</color>
+    <color name="widget_my_on_chip">#FF221F1A</color>
+    <color name="widget_my_watermark_light">#FFF1E9DF</color>
+    <color name="widget_my_watermark_dark">#FF221D16</color>
+    <color name="widget_my_watermark">#FFF1E9DF</color>
+</resources>

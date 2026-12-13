@@ -16,6 +16,7 @@ import com.szdict.core.api.SectionKind
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.Settings
 import com.szdict.core.api.SettingsCodec
+import com.szdict.core.api.WordWindowPlace
 import com.szdict.core.api.SettingsKeys
 import com.szdict.core.api.ThemeMode
 import com.szdict.core.api.UiLang
@@ -83,22 +84,85 @@ class DailyPickTest {
     @Test
     fun specVectors() {
         assertEquals(0xE220A8397B1DCDAFuL, DailyPick.splitmix64(0uL))
-        assertEquals(0x0000007F00005100uL, DailyPick.seed(20736, 0x7F))
-        assertEquals(0x67C657EB0895804CuL, DailyPick.splitmix64(DailyPick.seed(20736, 0x7F)))
-        assertEquals(0xFFFFFFFEFFFFFFFFuL, DailyPick.seed(-1, 0x01))
-        assertEquals(0x19BA2418AFBBFAE1uL, DailyPick.splitmix64(DailyPick.seed(-1, 0x01)))
+        assertEquals(0x67C657EB0895804CuL, DailyPick.splitmix64(0x0000007F00005100uL))
+        assertEquals(0x19BA2418AFBBFAE1uL, DailyPick.splitmix64(0xFFFFFFFEFFFFFFFFuL))
+        assertEquals(0x0000187F00005100uL, DailyPick.seed(20736, 0x7F))
+        assertEquals(0xFFFFE7FEFFFFFFFFuL, DailyPick.seed(-1, 0x01))
+        assertEquals(listOf(7, 9, 8, 3, 6, 4, 5, 1, 0, 2), DailyPick.deck(0, 0x7F, 10).toList())
+        assertEquals(listOf(8, 3, 6, 2, 1, 7, 4, 0, 9, 5), DailyPick.deck(-1, 0x01, 10).toList())
+        assertEquals(5411, DailyPick.index(20736, 0x7F, 11000))
+        assertEquals(497677L, DailyPick.slot(20736, 13, 1))
+        assertEquals(202, DailyPick.index(497677, 0x07, 1010, 1))
+        assertEquals(4, DailyPick.index(-3, 0x7F, 7))
+    }
+
+    @Test
+    fun slotsLineUpWithLocalMidnight() {
+        assertEquals(20736L, DailyPick.slot(20736, 0))
+        assertEquals(20736L, DailyPick.slot(20736, 23))
+        assertEquals(20736L * 2 + 1, DailyPick.slot(20736, 12, 12))
+        assertEquals(-1L, DailyPick.slot(-1, 23, 24))
+        assertEquals(-3L, DailyPick.slot(-1, 0, 8))
+        assertEquals(DailyPick.DAY_HOURS, DailyPick.INTERVALS.last())
+        assertTrue(DailyPick.INTERVALS.all { DailyPick.DAY_HOURS % it == 0 })
+    }
+
+    @Test
+    fun everyWordOncePerCycle() {
+        for (n in listOf(3, 7, 50, 1010)) for (cycle in -2L..2L) {
+            val picks = (0 until n).map { DailyPick.index(cycle * n + it, 0x07, n) }
+            assertEquals((0 until n).toSet(), picks.toSet(), "n=$n cycle=$cycle")
+        }
+    }
+
+    @Test
+    fun noRepeatAcrossCycles() {
+        for (n in listOf(2, 3, 4, 5, 10)) for (interval in listOf(1, 24)) for (cycle in -40L..40L) {
+            val last = DailyPick.index(cycle * n - 1, 0x7F, n, interval)
+            val first = DailyPick.index(cycle * n, 0x7F, n, interval)
+            assertTrue(last != first, "n=$n interval=$interval cycle=$cycle")
+        }
+    }
+
+    @Test
+    fun variantsSpreadAcrossTheDeck() {
+        assertEquals(listOf(0, 50, 25, 75, 12, 62, 37, 87), (0..7).map { DailyPick.offset(it, 100) })
+        assertEquals(0, DailyPick.offset(-1, 100))
+        assertEquals(0, DailyPick.offset(3, 0))
+    }
+
+    @Test
+    fun variantsNeverShareAWord() {
+        for (n in listOf(4, 7, 50, 1010)) for (slot in -30L..30L) {
+            val picks = (0 until 4).map { DailyPick.index(slot, 0x07, n, variant = it) }
+            assertEquals(4, picks.toSet().size, "n=$n slot=$slot")
+        }
+        for (slot in -5L..5L) assertTrue(DailyPick.index(slot, 0x7F, 2) != DailyPick.index(slot, 0x7F, 2, variant = 1))
+    }
+
+    @Test
+    fun everyVariantShowsEveryWordOncePerCycle() {
+        for (n in listOf(3, 7, 50)) for (variant in 0..5) {
+            val picks = (0 until n).map { DailyPick.index(n.toLong() + it, 0x07, n, variant = variant) }
+            assertEquals((0 until n).toSet(), picks.toSet(), "n=$n variant=$variant")
+        }
+    }
+
+    @Test
+    fun variantZeroIsThePlainPick() {
+        for (slot in -5L..5L) assertEquals(DailyPick.index(slot, 0x7F, 1000), DailyPick.index(slot, 0x7F, 1000, variant = 0))
     }
 
     @Test
     fun indexIsStableAndBounded() {
         assertEquals(-1, DailyPick.index(1, 0x7F, 0))
+        assertEquals(0, DailyPick.index(-9, 0x7F, 1))
         val n = 11000
-        val a = DailyPick.index(20736, 0x7F, n)
-        assertEquals(a, DailyPick.index(20736, 0x7F, n))
-        assertEquals((0x67C657EB0895804CuL % n.toULong()).toInt(), a)
+        assertEquals(DailyPick.index(20736, 0x7F, n), DailyPick.index(20736, 0x7F, n))
         assertTrue((-5L..5L).all { DailyPick.index(it, 0x7F, n) in 0 until n })
-        // Changing the mask changes the sequence.
+        // Changing the mask or the interval changes the sequence.
         assertTrue((0L..20L).any { DailyPick.index(it, 0x7F, n) != DailyPick.index(it, 0x01, n) })
+        assertTrue((0L..20L).any { DailyPick.index(it, 0x7F, n, 24) != DailyPick.index(it, 0x7F, n, 12) })
     }
 }
 
@@ -135,6 +199,17 @@ class SettingsTest {
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
         assertEquals(SettingsKeys.all.toSet(), SettingsCodec.encode(s).keys)
         assertEquals(mapOf(SettingsKeys.TONE_COLORS to "true"), SettingsCodec.diff(s, s.copy(toneColors = true)))
+    }
+
+    @Test
+    fun wordWindowPlaceRoundTripsAndRejectsCorruptValues() {
+        val place = WordWindowPlace(fromRight = true, x = 12.5f, fromBottom = false, y = 80f)
+        val s = Settings(wordWindowPlace = place)
+        assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
+        assertEquals(null, SettingsCodec.decode(SettingsCodec.encode(Settings())).wordWindowPlace)
+        for (bad in listOf("", "right,12", "up,1,top,2", "left,-3,top,2", "left,NaN,top,2", "left,1,middle,2")) {
+            assertEquals(null, WordWindowPlace.decode(bad), bad)
+        }
     }
 
     @Test

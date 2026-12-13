@@ -18,6 +18,7 @@
 		5A0000000000000000000108 /* SZDictWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000808 /* SZDictWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A0000000000000000000901 /* SZDictWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000801 /* SZDictWidget.swift */; };
 		5A0000000000000000000902 /* WidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000802 /* WidgetModel.swift */; };
+		5A00000000000000000009F1 /* ShortcutWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A00000000000000000008F1 /* ShortcutWidgets.swift */; };
 		5A0000000000000000000903 /* PlayWordIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000806 /* PlayWordIntent.swift */; };
 		5A0000000000000000000904 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000805 /* Localizable.strings */; };
 /* End PBXBuildFile section */
@@ -63,6 +64,7 @@
 		5A0000000000000000000013 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		5A0000000000000000000801 /* SZDictWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SZDictWidget.swift; sourceTree = "<group>"; };
 		5A0000000000000000000802 /* WidgetModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetModel.swift; sourceTree = "<group>"; };
+		5A00000000000000000008F1 /* ShortcutWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutWidgets.swift; sourceTree = "<group>"; };
 		5A0000000000000000000803 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5A0000000000000000000804 /* SZDictWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SZDictWidget.entitlements; sourceTree = "<group>"; };
 		5A0000000000000000000806 /* PlayWordIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayWordIntent.swift; sourceTree = "<group>"; };
@@ -134,6 +136,7 @@
 			children = (
 				5A0000000000000000000801 /* SZDictWidget.swift */,
 				5A0000000000000000000802 /* WidgetModel.swift */,
+				5A00000000000000000008F1 /* ShortcutWidgets.swift */,
 				5A0000000000000000000805 /* Localizable.strings */,
 				5A0000000000000000000803 /* Info.plist */,
 				5A0000000000000000000804 /* SZDictWidget.entitlements */,
@@ -291,6 +294,7 @@
 			files = (
 				5A0000000000000000000901 /* SZDictWidget.swift in Sources */,
 				5A0000000000000000000902 /* WidgetModel.swift in Sources */,
+				5A00000000000000000009F1 /* ShortcutWidgets.swift in Sources */,
 				5A0000000000000000000903 /* PlayWordIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

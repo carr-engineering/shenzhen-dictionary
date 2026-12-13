@@ -13,7 +13,7 @@ from pathlib import Path
 from .enc import cjson, delta_list, derive_reading_tokens, plain_list, varint, zjson
 from .norm import en_tokens, fold, is_hanzi, matching_key
 from .roman import key_syllables, key_tones, reading_key
-from .senses import VARIANT_KINDS, labels, plain_text, summarise
+from .senses import VARIANT_KINDS, labels, plain_text, summarise_list
 
 SCHEMA_VERSION = 2
 UNRANKED = 1_000_000
@@ -464,17 +464,22 @@ def note_text(note: dict, script: str) -> str:
     return f"{lab} [{note['reading']}]" + (f", {note['extra']}" if note.get("extra") else "")
 
 
-def entry_gloss(ds: Dataset, e: dict) -> str:
+def entry_senses(ds: Dataset, e: dict) -> list[str]:
+    """The widget's senses (DATA-130): one text per sense, as many as a 240-character summary holds;
+    a redirect gives its own text and then its target's senses; an entry with only notes, their text."""
     if e["senses"]:
-        return summarise(e["senses"])
+        return summarise_list(e["senses"])
     r = e["redirect"]
     if r:
         if r["resolved"]:
-            t = ds.entries[r["target"]]
-            tail = summarise(t["senses"], 200)
-            return r["text"] + ("; " + tail if tail else "")
-        return r["text"]
-    return "; ".join(note_text(n, ds.script) for n in e["notes"])[:240]
+            return [r["text"]] + summarise_list(ds.entries[r["target"]]["senses"], 200)
+        return [r["text"]]
+    notes = "; ".join(note_text(n, ds.script) for n in e["notes"])[:240]
+    return [notes] if notes else []
+
+
+def entry_gloss(ds: Dataset, e: dict) -> str:
+    return "; ".join(entry_senses(ds, e))
 
 
 def entry_body(e: dict) -> dict:

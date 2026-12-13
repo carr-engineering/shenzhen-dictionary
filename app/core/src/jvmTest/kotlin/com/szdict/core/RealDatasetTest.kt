@@ -495,7 +495,8 @@ class RealDatasetTest {
 
             val recognitionCard = dict.hskChars(1..1, s).single { it.character == "白" }.card
             assertEquals(1, recognitionCard.hskCharacterLevel)
-            assertTrue(recognitionCard.hskLevels.isEmpty())
+            // HSK-041: the Characters view card carries the word levels too, like every other card.
+            assertTrue(5 in recognitionCard.hskLevels)
         }
     }
 

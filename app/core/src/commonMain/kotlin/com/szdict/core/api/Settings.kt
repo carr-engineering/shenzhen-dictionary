@@ -53,6 +53,8 @@ data class Settings(
     val cameraAutoSave: Boolean = false,
     val voiceAutoStart: Boolean = true,
     val voiceLanguage: VoiceLanguage = VoiceLanguage.forDictionary(dictionaryMode),
+    /** Where the person last dragged the floating word window (ENT-150); null until they do. */
+    val wordWindowPlace: WordWindowPlace? = null,
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
@@ -70,6 +72,26 @@ data class Settings(
         if (mode == dictionaryMode) this else copy(dictionaryMode = mode, voiceLanguage = VoiceLanguage.forDictionary(mode))
 }
 
+/**
+ * ENT-150: the floating word window's place, kept as its distance in dp from the nearer side
+ * (left or right) and the nearer end (top or bottom) of the area it may move in, so one value fits
+ * every window size and orientation: a window parked top-right comes back top-right.
+ */
+data class WordWindowPlace(val fromRight: Boolean, val x: Float, val fromBottom: Boolean, val y: Float) {
+    fun encode(): String = "${if (fromRight) "right" else "left"},$x,${if (fromBottom) "bottom" else "top"},$y"
+
+    companion object {
+        fun decode(v: String?): WordWindowPlace? {
+            val parts = v?.trim()?.split(',')?.takeIf { it.size == 4 } ?: return null
+            val fromRight = when (parts[0]) { "right" -> true; "left" -> false; else -> return null }
+            val fromBottom = when (parts[2]) { "bottom" -> true; "top" -> false; else -> return null }
+            val x = parts[1].toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f } ?: return null
+            val y = parts[3].toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f } ?: return null
+            return WordWindowPlace(fromRight, x, fromBottom, y)
+        }
+    }
+}
+
 /** Storage keys (one string value per key). */
 object SettingsKeys {
     const val DICTIONARY_MODE = "dictionary_mode"
@@ -83,6 +105,7 @@ object SettingsKeys {
     const val CAMERA_AUTO_SAVE = "camera_auto_save"
     const val VOICE_AUTO_START = "voice_auto_start"
     const val VOICE_LANGUAGE = "voice_language"
+    const val WORD_WINDOW_PLACE = "word_window_place"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
 
@@ -90,6 +113,7 @@ object SettingsKeys {
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
+        WORD_WINDOW_PLACE,
     )
 }
 
@@ -118,6 +142,7 @@ object SettingsCodec {
             voiceAutoStart = bool(stored[SettingsKeys.VOICE_AUTO_START]) ?: d.voiceAutoStart,
             voiceLanguage = VoiceLanguage.entries.firstOrNull { it.localeTag.equals(stored[SettingsKeys.VOICE_LANGUAGE]?.trim(), true) }
                 ?: VoiceLanguage.forDictionary(dictionaryMode),
+            wordWindowPlace = WordWindowPlace.decode(stored[SettingsKeys.WORD_WINDOW_PLACE]),
         )
     }
 
@@ -137,6 +162,7 @@ object SettingsCodec {
         SettingsKeys.CAMERA_AUTO_SAVE to s.cameraAutoSave.toString(),
         SettingsKeys.VOICE_AUTO_START to s.voiceAutoStart.toString(),
         SettingsKeys.VOICE_LANGUAGE to s.voiceLanguage.localeTag,
+        SettingsKeys.WORD_WINDOW_PLACE to (s.wordWindowPlace?.encode() ?: ""),
     )
 
     /** Only the entries whose value differs between [old] and [new] — what a store needs to write. */

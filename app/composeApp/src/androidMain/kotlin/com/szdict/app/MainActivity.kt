@@ -2,6 +2,7 @@ package com.szdict.app
 
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
+        noNavigationScrim()
         super.onCreate(savedInstanceState)
         session = AppGraph.session(this)
         // Shortcuts, share targets, App Links and the widget link (SET-050…064), each consumed once.
@@ -101,9 +103,19 @@ class MainActivity : ComponentActivity() {
                 statusBarStyle = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent),
                 navigationBarStyle = SystemBarStyle.auto(transparent, transparent) { dark },
             )
+            noNavigationScrim()
             val background = if (dark) DarkDictionaryPalette.bg else LightDictionaryPalette.bg
             window.setBackgroundDrawable(ColorDrawable(background.toArgb()))
         }
+    }
+
+    /**
+     * GLB-070: `SystemBarStyle.auto` leaves the system's navigation-bar contrast on, and some systems
+     * (HyperOS among them) then draw a translucent scrim behind the three-button bar, in light mode
+     * only. The app's content already keeps the bar readable, so the scrim is switched off.
+     */
+    private fun noNavigationScrim() {
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
     override fun onNewIntent(intent: Intent) {

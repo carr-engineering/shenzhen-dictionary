@@ -12,6 +12,7 @@ import com.szdict.app.platform.activatePlaybackSession
 import com.szdict.app.platform.deactivatePlaybackSession
 import com.szdict.app.platform.IosHost
 import com.szdict.app.platform.IosSpeaker
+import com.szdict.app.platform.WidgetAudioLog
 import com.szdict.app.ui.kit.hskLevelLabel
 import com.szdict.app.ui.theme.DarkDictionaryPalette
 import com.szdict.app.ui.theme.DictionaryPalette
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -109,13 +111,14 @@ object IosWidget {
         "Word unavailable",
         "No Cantonese reading",
         "Play pronunciation",
+        "+{0} more",
     )
 
     // --- SET-065: the speaker button --------------------------------------------------------
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val player by lazy { IosAudioPlayer() }
-    private val speaker by lazy { IosSpeaker() }
+    private var speaker = IosSpeaker()
     private var job: Job? = null
 
     /**
@@ -126,29 +129,63 @@ object IosWidget {
      *
      * A widget tap starts the app in the background, where playing does not switch the audio
      * session on by itself: it is switched on here and off again afterwards, so other apps' audio
-     * comes back. The system voice gets a time limit, since it may never report the end of an
-     * utterance it could not start, and the tap would then never finish.
+     * comes back. A tap on the Lock Screen that asks for Face ID runs at the very moment of the
+     * unlock, when iOS still refuses to start audio (`!pla`, observed on iPadOS 26): switching the
+     * session on is retried for a moment, and a clip that would not start is tried once more. When
+     * the session never comes on, the tap ends at once: the system voice would fail the same way,
+     * and a tap that never ends makes the system ignore the next ones. A system voice that never
+     * reports the end of its utterance gets a time limit and is replaced for the next tap.
+     * Every step goes to [WidgetAudioLog].
      */
     fun play(mode: String, reading: String, text: String, onDone: () -> Unit) {
         val dictMode = if (mode == "yue") DictMode.CANTONESE else DictMode.MANDARIN
+        WidgetAudioLog.line("play start mode=$mode reading=$reading previousActive=${job?.isActive}")
         job?.cancel()
         player.stop()
         speaker.stop()
         val next = scope.launch {
-            activatePlaybackSession()
-            val clips = resolve(dictMode, reading)
-            val played = clips != null && player.play(clips)
-            if (!played && text.isNotBlank()) {
-                withTimeoutOrNull(SPEECH_LIMIT_MS) {
-                    speaker.speak(text, if (dictMode == DictMode.CANTONESE) "zh-HK" else "zh-CN")
+            try {
+                if (!switchSessionOn()) return@launch
+                val clips = resolve(dictMode, reading)
+                WidgetAudioLog.line("clips ${clips?.size ?: "none"}")
+                var played = clips != null && player.play(clips)
+                if (clips != null && !played) {
+                    delay(RETRY_MS)
+                    played = switchSessionOn() && player.play(clips)
                 }
+                WidgetAudioLog.line("clips played=$played")
+                if (!played && text.isNotBlank()) {
+                    val spoke = withTimeoutOrNull(SPEECH_LIMIT_MS) {
+                        speaker.speak(text, if (dictMode == DictMode.CANTONESE) "zh-HK" else "zh-CN")
+                    }
+                    if (spoke == null) {
+                        speaker.stop()
+                        speaker = IosSpeaker()
+                    }
+                    WidgetAudioLog.line("speech ${spoke ?: "timed out"}")
+                }
+            } finally {
+                player.stop()
+                deactivatePlaybackSession()
             }
-            deactivatePlaybackSession()
         }
-        next.invokeOnCompletion { onDone() }
+        next.invokeOnCompletion { WidgetAudioLog.line("play end ${it?.let { e -> "cancelled: ${e::class.simpleName}" } ?: "ok"}"); onDone() }
         job = next
     }
 
+    /** Switches the playback session on, retrying while iOS still refuses it; false when it never came on. */
+    private suspend fun switchSessionOn(): Boolean {
+        repeat(SESSION_TRIES) { attempt ->
+            val error = activatePlaybackSession()
+            WidgetAudioLog.line("session activate ${error ?: "ok"} attempt=${attempt + 1}")
+            if (error == null) return true
+            delay(RETRY_MS)
+        }
+        return false
+    }
+
+    private const val SESSION_TRIES = 8
+    private const val RETRY_MS = 250L
     private const val SPEECH_LIMIT_MS = 6_000L
 
     private val extensions = listOf("opus", "m4a", "ogg", "mp3")

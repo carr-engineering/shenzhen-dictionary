@@ -2,13 +2,13 @@
 <resources>
     <string name="app_name">深圳詞典</string>
     <string name="read_clipboard_shortcut">閱讀剪貼簿</string>
-    <string name="read_clipboard_shortcut_long">閱讀剪貼簿中的文字</string>
     <string name="open_camera_shortcut">掃描中文</string>
-    <string name="open_camera_shortcut_long">用相機掃描中文</string>
-    <string name="open_voice_shortcut">語音</string>
-    <string name="open_voice_shortcut_long">聽寫語音</string>
+    <string name="open_voice_shortcut">聽寫語音</string>
     <string name="process_text_label">在深圳詞典中查詢</string>
-    <string name="hsk_widget_name">HSK 每日一詞</string>
-    <string name="hsk_widget_description">每天從所選 HSK 等級中學習一個詞語</string>
+    <string name="hsk_widget_material_name">HSK 每日一詞 · 桌布配色</string>
+    <string name="hsk_widget_material_description">以桌布的顏色顯示每日 HSK 詞語</string>
+    <string name="hsk_widget_big_character_name">HSK 每日一詞 · 聲調配色</string>
+    <string name="hsk_widget_big_character_description">每日 HSK 詞語，按聲調為每個音節上色</string>
     <string name="hsk_widget_loading">正在載入今日詞語…</string>
+    <string name="random_word_shortcut">隨機詞語</string>
 </resources>

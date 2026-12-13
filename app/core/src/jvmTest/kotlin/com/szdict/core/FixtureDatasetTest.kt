@@ -627,13 +627,20 @@ class FixtureDatasetTest {
         assertEquals(cards.size, cards.map { it.key }.toSet().size)
         assertEquals(2, cards.first { it.card.headword == "喜欢" }.rowIds.size)
         assertEquals(5, dict.hsk(1..7, s).size)
-        assertTrue(dict.hskChars(1..7, s).all { it.card.hskLevels.isEmpty() })
+        // HSK-041: a character card carries its entry's word levels, like that entry's card anywhere else.
+        val wordLevels = dict.hsk(1..7, s).associate { it.card.id to it.card.hskLevels }
+        assertTrue(dict.hskChars(1..7, s).all { c -> wordLevels[c.card.id]?.let { it == c.card.hskLevels } ?: true })
         assertEquals(listOf("我们", "喜欢", "中国"), dict.popular(s).take(3).map { it.headword })
         // SET-063: de-duplicated candidates sorted by entry id.
         val candidates = dict.hsk(1..7, s).map { it.card.id }.distinct().sorted()
         for (day in listOf(-3L, 0L, 20736L)) assertEquals(candidates[DailyPick.index(day, 0x7F, candidates.size)], dict.wordOfTheDay(day, s)!!.id)
         assertEquals("研究生", dict.wordOfTheDay(5, s, levelMask = 1 shl 3)!!.headword)
         assertNull(dict.wordOfTheDay(5, s, levelMask = 1 shl 6))
+        // SET-071: a random entry is a real entry, and the draw reaches beyond the HSK words.
+        val drawn = (0 until 200).mapNotNull { dict.randomEntryId(kotlin.random.Random(it)) }.toSet()
+        assertEquals(200, (0 until 200).count { dict.randomEntryId(kotlin.random.Random(it)) != null })
+        assertTrue(drawn.all { runCatching { dict.entryDetail(it, s) }.isSuccess })
+        assertTrue(drawn.any { it !in candidates })
     }
 
     @Test

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SET-070: the shortcut widget's tile, in Material You's card colour. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/widget_my_bg" />
+    <corners android:radius="24dp" />
+</shape>

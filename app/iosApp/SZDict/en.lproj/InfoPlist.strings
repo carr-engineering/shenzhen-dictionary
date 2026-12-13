@@ -4,8 +4,6 @@
 "NSMicrophoneUsageDescription" = "Microphone access is needed to transcribe speech. Audio never leaves your device.";
 "NSPhotoLibraryAddUsageDescription" = "SZ Dict saves the photos you take for text recognition to your photo library when you ask it to.";
 "SHORTCUT_READ_CLIPBOARD" = "Read clipboard";
-"SHORTCUT_READ_CLIPBOARD_SUBTITLE" = "Read the clipboard text";
 "SHORTCUT_OPEN_CAMERA" = "Scan Chinese";
-"SHORTCUT_OPEN_CAMERA_SUBTITLE" = "Scan Chinese with the camera";
-"SHORTCUT_OPEN_VOICE" = "Voice";
-"SHORTCUT_OPEN_VOICE_SUBTITLE" = "Listen and transcribe";
+"SHORTCUT_OPEN_VOICE" = "Listen and transcribe";
+"SHORTCUT_RANDOM_WORD" = "Random word";

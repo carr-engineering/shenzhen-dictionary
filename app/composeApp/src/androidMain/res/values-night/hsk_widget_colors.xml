@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material You widget style (SET-069): wallpaper colours on Android 12+, the app palette before. -->
+<resources>
+    <color name="widget_my_bg">#FF17140F</color>
+    <color name="widget_my_fg">#FFEAE4D8</color>
+    <color name="widget_my_gloss">#FFEAE4D8</color>
+    <color name="widget_my_reading">#FFD46A58</color>
+    <color name="widget_my_chip">#FF3C362B</color>
+    <color name="widget_my_on_chip">#FFEAE4D8</color>
+    <color name="widget_my_watermark">#FF221D16</color>
+</resources>

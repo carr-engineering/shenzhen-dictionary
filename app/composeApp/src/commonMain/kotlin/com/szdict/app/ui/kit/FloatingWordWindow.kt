@@ -17,6 +17,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,6 +46,7 @@ import androidx.compose.ui.util.lerp
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.i18n.appStrings
+import com.szdict.core.api.WordWindowPlace
 import kotlin.math.roundToInt
 
 /** One non-modal window per open lookup. The request changes independently of the window position. */
@@ -68,14 +70,44 @@ internal fun FloatingWordWindow(
         val widthPx = with(density) { width.toPx() }
         val maxX = (constraints.maxWidth - widthPx - margin).coerceAtLeast(margin)
         val maxY = (constraints.maxHeight - with(density) { 180.dp.toPx() } - margin).coerceAtLeast(top)
-        var position by remember {
+        // ENT-150: until the person moves it, the window opens beside the tapped word; after that it
+        // opens where they last left it, kept as a distance from the nearer side and end, so one
+        // remembered place fits every window size and orientation.
+        val automatic = remember {
             val x = if ((press?.x ?: 0f) < constraints.maxWidth / 2f) maxX else margin
             val y = if (press != null && press.x in x..(x + widthPx) && press.y + gap <= maxY) press.y + gap else top
-            mutableStateOf(Offset(x, y))
+            Offset(x, y)
         }
-        val placed = Offset(position.x.coerceIn(margin, maxX), position.y.coerceIn(top, maxY))
+        var place by remember { mutableStateOf(session.settings.value.wordWindowPlace) }
+        val placed = place?.let { p ->
+            val dx = with(density) { p.x.dp.toPx() }
+            val dy = with(density) { p.y.dp.toPx() }
+            Offset(
+                (if (p.fromRight) maxX - dx else margin + dx).coerceIn(margin, maxX),
+                (if (p.fromBottom) maxY - dy else top + dy).coerceIn(top, maxY),
+            )
+        } ?: Offset(automatic.x.coerceIn(margin, maxX), automatic.y.coerceIn(top, maxY))
+        fun placeAt(at: Offset): WordWindowPlace {
+            val x = at.x.coerceIn(margin, maxX)
+            val y = at.y.coerceIn(top, maxY)
+            val fromRight = maxX - x < x - margin
+            val fromBottom = maxY - y < y - top
+            return with(density) {
+                WordWindowPlace(
+                    fromRight = fromRight,
+                    x = (if (fromRight) maxX - x else x - margin).toDp().value,
+                    fromBottom = fromBottom,
+                    y = (if (fromBottom) maxY - y else y - top).toDp().value,
+                )
+            }
+        }
+        fun keep(p: WordWindowPlace?) {
+            if (p != null) session.updateSettings { it.copy(wordWindowPlace = p) }
+        }
+        val currentPlaced by rememberUpdatedState(placed)
         fun move(by: Offset) {
-            position = Offset((placed.x + by.x).coerceIn(margin, maxX), (placed.y + by.y).coerceIn(top, maxY))
+            place = placeAt(placed + by)
+            keep(place)
         }
         val height = with(density) { (constraints.maxHeight - placed.y - margin).coerceAtLeast(0f).toDp() }
         val motion = remember { Animatable(if (handoff == null) 1f else 0f) }
@@ -107,11 +139,15 @@ internal fun FloatingWordWindow(
             .focusable()
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(maxX, maxY, top) {
-                detectDragGestures { change, delta ->
+                var at = Offset.Zero
+                detectDragGestures(
+                    onDragStart = { at = currentPlaced },
+                    onDragEnd = { keep(place) },
+                    onDragCancel = { keep(place) },
+                ) { change, delta ->
                     change.consume()
-                    val x = position.x.coerceIn(margin, maxX) + delta.x
-                    val y = position.y.coerceIn(top, maxY) + delta.y
-                    position = Offset(x.coerceIn(margin, maxX), y.coerceIn(top, maxY))
+                    at = Offset((at.x + delta.x).coerceIn(margin, maxX), (at.y + delta.y).coerceIn(top, maxY))
+                    place = placeAt(at)
                 }
             }
         WordSheet(

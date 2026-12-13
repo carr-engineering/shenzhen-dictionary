@@ -105,8 +105,11 @@ Level headers span the grid. Cards contribute 4 dp of vertical padding above and
   pronunciation-visibility setting (`GLB-120`);
 - container colour = the level's paper tint (`GLB-065`);
 - merge grouping **not** applied (each syllabus row is its own card);
-- an HSK badge footer showing the levels the entry belongs to — level badges only, never the
-  grammatical class (`HSK-041`).
+- an HSK badge footer showing the levels the entry belongs to, its character level included —
+  level badges only, never the grammatical class (`HSK-041`);
+- the "+ N more words within" footer of every card with words inside its headword (`ENT-073`),
+  with the exact count, opening the rows inside the card.
+Character cards (`HSK-098`) have the same structure.
 
 `HSK-024` `[MUST]` Tapping a card opens its linked entry's detail (`ENT-010`).
 
@@ -159,8 +162,11 @@ levels (`HSK-003`) and levels received through variants (`HSK-097`); all render 
 
 `HSK-041` `[MUST]` In the **entry-detail header only**, every word level the entry has is shown, each badge
 carrying the grammatical class (part of speech) for that level: `HSK 1 • Measure word`, `HSK 4 •
-Adverb`. A word level with no part of speech (`HSK-082`) shows the level alone. The recognition
-badge (`HSK-098`) precedes those word badges when available.
+Adverb`. A word level with no part of speech (`HSK-082`) shows the level alone. The character level
+(`HSK-098`) joins the word levels: badges are in ascending level order, and a character level adds
+`Character` as one more class of that level (`HSK 1 • Measure word, Character`), or reads `HSK 1 •
+Character` when the word has no level 1. On cards and rows the character level is one more plain
+`HSK n` badge, merged with a word level of the same number (白: `HSK 1`, `HSK 5`).
 
 `HSK-042` `[MUST]` Part of speech is **per level**, not per entry: 点 is 量 (measure word) at level 1
 and 动 (verb) at level 2. Aggregating across levels is a bug.
@@ -376,11 +382,11 @@ inside longer words. *(Decided: `Q-120`.)*
   single-character entry in the active mode's dataset (the pipeline picks one deterministically when
   there are several, most frequent first, and records it), with its reading and definitions as on any
   card, ordered by the `HSK-030` comparator (Jyutping in Cantonese mode, `HSK-093`), precomputed. The
-  card shows the recognition badge alone. Tapping opens the entry detail (`ENT-010`). The view loads
+  card shows its merged levels (`HSK-041`). Tapping opens the entry detail (`ENT-010`). The view loads
   on first display and is cached like the word grid (`HSK-060`…`HSK-062`); the build fails if a
   recognition character resolves to no single-character entry.
-- **Recognition badge.** On entry detail and cards, a recognition badge comes before any word
-  level badges for the same entry. Recognition levels are independent of word-level filtering,
+- **Character level.** On entry detail and cards the character level is shown among the word
+  levels, as `HSK-041` describes, never as a separate badge first. Character levels are independent of word-level filtering,
   grouping, variant propagation (`HSK-097`) and Word of the Day selection.
 - **Writing characters** are kept as data only (the `writing` flag); v1 has no UI for them.
 
@@ -511,7 +517,7 @@ mode, script and content; changing it keeps navigation and screen state (`GLB-05
 `SET-021` `[MUST]` The theme applies to the widget as well (`SET-062`).
 
 `SET-022` `[SHOULD]` The design is a fixed brand palette; platform dynamic colour is deliberately not
-adopted.
+adopted. The exceptions are the Android widgets' `Wallpaper colours` style (`SET-069`) and shortcut tiles (`SET-070`).
 
 ---
 
@@ -585,9 +591,13 @@ licence and URL, generated from the same attribution source as `SET-040`.
 ### 5. Launcher shortcuts / quick actions
 
 `SET-050` `[MUST]` Static shortcuts:
-- `Read clipboard` — opens the Reading destination and pastes (`TXT-057`);
-- `Open camera` — opens the OCR destination with its live camera feed (`CAM-006`);
-- `[SHOULD]` `Voice` — opens the Voice destination (`VOICE-001`…); Android and iOS.
+- `Read clipboard` (阅读剪贴板) — opens the Reading destination and pastes (`TXT-057`);
+- `Scan Chinese` (扫描中文) — opens the OCR destination with its live camera feed (`CAM-006`);
+- `[SHOULD]` `Listen and transcribe` (听写语音) — opens the Voice destination (`VOICE-001`…); Android and iOS;
+- `Random word` (随机词语) — opens a random entry of the whole dictionary (`SET-071`); Android and iOS.
+
+Each shortcut has its title only, the same on Android and iOS: no subtitle on iOS, and on Android
+the long label is the title. The matching widgets (`SET-070`) take the same title, with no description.
 
 `SET-051` `[MUST]` The clipboard shortcut must defer its clipboard read until the window actually has
 focus (`TXT-053`), so it works when launched cold.
@@ -626,35 +636,96 @@ system text-selection menu (read-only: the app never returns replacement text). 
 
 ### 7. Home-screen widget (HSK word of the day)
 
-`SET-060` `[MUST]` A home-screen widget on Android and iOS shows one HSK word per day. Responsive
+`SET-060` `[MUST]` A home-screen widget on Android and iOS shows one HSK word per day, or more
+often (`SET-061`). Responsive
 across three sizes — Android about 180x120, 250x150, 320x210 dp; iOS small, medium, large — showing
 progressively more content (headword and reading, then definitions, then more definitions/notes). On
 iOS two Lock Screen-only widgets (iPhone, and iPad in both orientations) show the same word: `HSK
-word card`, a large headword and reading on their own line with the definition below, all centred
-(accessory rectangular), also offered as the headword and reading on one line above the clock
-(accessory inline); and `HSK word block`, the headword as a fixed-size block on the left (one
+word · Stacked`, a large headword and reading on their own line with the definition below, all
+centred horizontally and vertically (accessory rectangular), also offered as the headword and reading on one line above the clock
+(accessory inline); and `HSK word · Big characters`, the headword as a fixed-size block on the left (one
 large character, two side by side, three or four in a 2×2 grid) with the reading and definition
 beside it (accessory rectangular). Neither has a background box; both use the system's Lock Screen
 tint, not the app's theme or tone colours. Besides the HSK levels, each Lock Screen widget's Edit
 Widget sheet has `Show pronunciation` (on by default), which hides the pinyin or Jyutping.
 
 `SET-061` `[MUST]` Each widget **instance** has its own persisted level mask (a 7-bit set of HSK
-levels), chosen in a configuration activity when the widget is placed (Android) or in the widget's
-Edit Widget sheet (iOS; a new widget starts with HSK 1, 2 and 3). With no levels selected the widget shows
+levels) and **update interval**, chosen in a configuration activity when the widget is placed
+(Android) or in the widget's Edit Widget sheet (iOS); on both a new widget starts with HSK 1, 2 and 3. The
+interval is one of `Every hour`, `Every 2 hours`, `Every 3 hours`, `Every 4 hours`, `Every 6 hours`,
+`Every 8 hours`, `Every 12 hours` or `Every day` (the default); each divides a day, so the word
+changes on the hour, counted from local midnight. With no levels selected the widget shows
 `Choose HSK levels`.
 
 `SET-062` `[MUST]` The widget follows the app's dictionary mode (Jyutping and Cantonese-first
 definitions in Cantonese mode, `HSK-092`, `HSK-096`), script, tone-colour and theme settings, and
-refreshes when any of them changes. It always shows the reading: `show_pronunciation` (`SET-017`)
-does not apply to the widget. *(Decided: `Q-114`.)*
+refreshes when any of them changes. The global `show_pronunciation` (`SET-017`) does not apply to
+widgets; instead each widget instance has its own `Show pronunciation` switch (on by default), in its
+configuration activity (Android) or Edit Widget sheet (iOS), which hides the pinyin or Jyutping.
+*(Decided: `Q-114`.)*
 
-`SET-063` `[MUST]` The word is derived **deterministically** from the device-local date and the level
-mask: filter to words in the selected levels (every row is linked, `HSK-050`), de-duplicate by
-entry id, sort by entry id, then take
-index `splitmix64(epochDay XOR (levelMask << 32)) mod n`, where `n` is the candidate count. All
-arithmetic is on unsigned 64-bit integers with wrap-around; `epochDay` is the signed day count since
-1970-01-01 in 64-bit two's complement; `>>` is a logical shift; the modulo is taken on the unsigned
-result. `splitmix64` is exactly:
+The definition is shown as **numbered meanings**: the projection's senses (`DATA-130`) when the
+entry has two or more; a single sense is split into its glosses on `;` outside brackets instead. When
+every meaning fits, they are a list, one per line, the numbers right-aligned in a column as wide as
+the widest and wrapped lines indented under the meaning. Otherwise they run on one after another
+(`1. idea  2. opinion  3. meaning`): all of them when they fit that way, else as many whole meanings
+as fit, followed by `+N more` in the muted colour for the rest. On iOS, when that would leave a line
+or more empty, the running text fills the space instead and ends in `…`. The badges sit at the
+bottom of the widget. At the smallest size (Android compact, below 200 × 130 dp; iOS small) the
+definition comes before the level badges: they are shown when every meaning fits with them, and left
+out, giving their room to the meanings, when not. Larger sizes (Android medium and large, iOS medium
+and large) always show the badges, the meanings fitting the space above them. The numbers read `1.` in bold, in the text's own colour, as the app
+numbers senses; a single meaning has no number. The fit is measured against the widget's size
+(Android: a grid of 16 responsive sizes, the launcher showing the largest that fits, with the text
+measured as a TextView lays it out; iOS a layout that measures each form against the space). The headword grows with the widget (Android
+24 / 29 / 34 sp for compact, medium and large; iOS 24 / 29 / 36 pt for small, medium and large). No
+size leaves out the definition.
+
+On iOS the home screen widget carries the headword's first character huge and faint behind the text,
+running off the bottom-right corner: the accent at about 6 % opacity (10 % in dark) in full colour,
+a white etching at about 5 % when the system renders the widget tinted or clear.
+
+`SET-063` `[MUST]` The word is derived **deterministically** from the device-local time slot and
+the level mask, and **no word repeats until every candidate has been shown**:
+
+1. **Candidates:** the words in the selected levels (every row is linked, `HSK-050`), de-duplicated
+   by entry id, sorted by entry id; `n` is their count.
+2. **Slot:** `slot = floor((epochDay × 24 + hour) / interval)`, where `epochDay` is the signed
+   day count since 1970-01-01 of the local date, `hour` the local hour (0–23) and `interval` the
+   widget's update interval in hours (`SET-061`). For a daily widget the slot is the epoch day.
+3. **Cycle and position:** `cycle = floor(slot / n)`, `position = slot mod n` (floor division and a
+   non-negative modulo, so negative slots work).
+4. **Deck:** the cycle's order is a Fisher–Yates shuffle of `0 … n−1`: for `i` from `n−1` down to 1,
+   swap places `i` and `j = r_k mod (i + 1)`, where `r_k = splitmix64(seed + k × 0x9E3779B97F4A7C15)`
+   is the k-th draw (k = 0, 1, …) and
+   `seed = cycle XOR (levelMask << 32) XOR (interval << 40)`.
+5. **Pick:** the candidate at `deck[position]`. Where a cycle's deck starts with the word the
+   previous cycle's deck ended on, its first two places are swapped, so no word shows twice in a
+   row across cycles. With `n = 1` the one word always shows; with `n = 2` the words alternate
+   (`slot mod 2`).
+
+6. **Variant:** a widget reads the deck at its **variant** `v` (0 for the in-app Word of the Day):
+   `position = (slot mod n + offset(v)) mod n` in the same cycle's deck, where `offset(v)` is
+   `floor(n × b(v))` and `b(v)` is the base-2 van der Corput sequence (`b(0..7)` = 0, ½, ¼, ¾, ⅛, ⅝,
+   ⅜, ⅞: `v`'s binary digits mirrored after the point). Widgets of the same levels and interval with
+   different variants therefore never show the same word at once (while `n` allows), each still
+   shows every word once per cycle, and adding a variant never moves the others. With `n = 2` the
+   variant shifts the alternation by `offset(v)`.
+   - **Android:** a widget gets its variant at configuration: the one it has, if no other placed,
+     configured widget with the same levels and interval uses it, else the lowest such variant free.
+     Widgets are told apart by their system widget id; a widget keeps its variant when others are
+     added or removed. The configuration preview shows the word at the variant the widget would get.
+   - **iOS:** WidgetKit gives a widget nothing that tells it apart from an identical one, so each
+     widget's Edit Widget sheet has `Word` (`Word 1`…`Word 4`, default `Word 1`), and each size and
+     Lock Screen widget has its own four variants: `v = (word − 1) + 4 × place`, where `place` is 0
+     small, 1 medium, 2 large, 3 Lock Screen stacked, 4 inline, 5 big characters. So widgets of
+     different sizes differ on their own, and two of one size differ once one is set to `Word 2`.
+
+So each word shows exactly once per cycle of `n` slots, in an order that changes every cycle, and
+nothing is stored but a widget's variant: the slot and variant alone decide the word. All arithmetic is on unsigned 64-bit integers
+with wrap-around; `epochDay`, `slot` and `cycle` are signed 64-bit, converted to unsigned by two's
+complement; `>>` is a logical shift; every modulo is taken on the unsigned result. `splitmix64` is
+exactly:
 
 ```
 z = x + 0x9E3779B97F4A7C15
@@ -664,13 +735,15 @@ return z XOR (z >> 31)
 ```
 
 Every platform, including Web, uses this function (one shared Kotlin implementation, or `BigInt` in
-any JavaScript path) so the same date and mask always produce the same word. Test vectors:
-`splitmix64(0)` = `0xE220A8397B1DCDAF`; epoch day 20736 (2026-10-10) with mask `0x7F` → input
-`0x0000007F00005100` → `0x67C657EB0895804C`; epoch day −1 with mask `0x01` → input
-`0xFFFFFFFEFFFFFFFF` → `0x19BA2418AFBBFAE1`. Negative epoch days must work; changing the mask must
-change the sequence. The pick is stable within one dataset version. The same function and candidate
-rule drive the in-app Word of the Day card (`SRCH-115`), so a widget and the card with the same mask
-show the same word on the same day.
+any JavaScript path) so the same slot, mask and interval always produce the same word. Test
+vectors: `splitmix64(0)` = `0xE220A8397B1DCDAF`; seed for cycle 20736, mask `0x7F`, interval 24 =
+`0x0000187F00005100`; seed for cycle −1, mask `0x01`, interval 24 = `0xFFFFE7FEFFFFFFFF`; the deck
+of cycle 0, mask `0x7F`, interval 24, `n = 10` is `7 9 8 3 6 4 5 1 0 2`; slot 20736, mask `0x7F`,
+`n = 11000`, daily → index 5411; local 2026-10-10 13:00 hourly → slot 497677, and with mask `0x07`
+and `n = 1010` → index 202. Changing the mask or the interval must change the order. The pick is
+stable within one dataset version; a new dataset version may change `n` and so the order. The same
+function and candidate rule, with the daily interval, drive the in-app Word of the Day card
+(`SRCH-115`), so a daily widget and the card with the same mask show the same word on the same day.
 
 `SET-064` `[MUST]` Tapping the widget opens **that exact entry's** detail in the app via the entry
 route of the widget's dictionary mode — `/zh/word/{natural-key}` or `/yue/word/{natural-key}`
@@ -682,13 +755,25 @@ route — and routes pushed from it — only (`GLB-110`): it does **not** change
 
 `SET-065` `[MUST]` The widget has a speaker button that plays the word's pronunciation from the audio
 installed with the app (on mobile all audio is installed up front, `MED-010`) **without opening the
-dictionary database**.
+dictionary database**. On iOS a Lock Screen tap that asks for Face ID runs at the moment of the
+unlock, when the system may still refuse to start audio: switching the audio session on is retried
+for up to 2 s, and a clip that did not start is tried once more. Every tap ends (a tap that never
+ends makes the system ignore the next ones): at once when the session never comes on, and the
+system voice within 6 s, after which it is replaced. The app keeps a short trace of the last taps
+on the device (`Documents/widget-audio.log`, 400 lines, never sent anywhere).
 
 `SET-066` `[MUST]` The widget reads a small dedicated projection asset (`DATA-130`) — entry id, natural
 key, levels, both scripts, readings, header notes, definitions, notes — never the full dictionary. It
 must render with a bounded, small memory and time cost inside the widget host's limits.
 
-`SET-067` `[MUST]` The widget refreshes on date change, time set and timezone change.
+`SET-067` `[MUST]` The widget refreshes at the start of each of its slots (`SET-063`), and on date
+change, time set and timezone change. Android schedules one inexact alarm, a few seconds after the
+next slot of the shortest interval among the placed widgets; iOS lays out one timeline entry per
+slot for the coming day. On Android a refresh (the alarm, the system's own update, a settings save)
+draws every placed widget and hands it to the launcher within the same broadcast, finding the widgets
+through the system's widget list, since some systems pause a background app within a second or two;
+each widget keeps the word it picked for its current slot, so a redraw within the slot shows it
+without reading the projection, and a widget never shows `Loading` over a word it already had.
 
 `SET-068` `[MUST]` Android ships a Glance widget, iOS a WidgetKit extension. The daily pick
 (`SET-063`) and the projection reader (`DATA-130`) live in shared, platform-neutral Kotlin code; the
@@ -697,6 +782,38 @@ iOS extension does not link the shared framework, so it carries a Swift port of 
 tone colours, theme, palettes, interface strings — from the app through the App Group
 `group.com.szdict.app`. The speaker button is an audio-playback intent the app's process performs.
 Web has no equivalent. *(Decided: `Q-071`.)*
+
+`SET-069` `[MUST]` On Android each widget **style** is its own entry in the widget picker, with its
+own name, description and preview: a layout that shows a sample word (小学生 xiǎo xué shēng, whose
+three syllables carry three different tones, with three numbered meanings, HSK 1) in that style's
+colours (`Wallpaper colours` in its dark theme), and a rendered image of it for launchers before
+Android 12. The style is fixed by the entry;
+the configuration activity (`SET-061`) has no style choice and starts a new widget at HSK 1–3. There
+are two styles, listed in this order:
+
+- `Tone colours` (`HSK word · Tone colours`): the app's palette with a thin border, the same large corners as `Wallpaper colours`
+  (24 dp), outlined play button and level badges in each level's colour, and tone colours as set.
+  The headword's first character is drawn huge and faint (the accent colour at about 8 % opacity,
+  13 % in dark) behind the text, running off the bottom-right corner.
+- `Wallpaper colours` (`HSK word · Wallpaper colours`), Material You: no border, 24 dp corners, and colours from the system's wallpaper palette
+  (Android 12 and later; the app's palette before), resolved by the launcher so they follow a
+  wallpaper change. The play button and level badges are filled tonal chips. The app's theme setting
+  still picks light or dark; tone colours are not applied, since they would clash with the
+  wallpaper colours. The headword's first character sits behind the text as in `Tone colours`, in
+  the colour one tone off the card at about 60 % opacity.
+
+`SET-070` `[MUST]` The launcher shortcuts (`SET-050`…`053`: read the clipboard, scan with the camera,
+voice, random word) are also offered as one-tap widgets, one per action, each doing what its shortcut does. On
+Android each is a 1 × 1 Material You tile (the card colour from the wallpaper, following light and
+dark) with the shortcut's icon in a filled tonal circle; its layout is also its picker preview. On iOS
+each is a small Home Screen widget (the icon in a tinted circle of the app's accent, with the action's
+name), a Lock Screen circular widget, and a Control Center control; they open
+`szdict://shortcut/<action>`, which the app runs as the quick action of the same name.
+
+`SET-071` `[MUST]` `Random word` (shortcut `SET-050`, widget `SET-070`) switches to Search, clears the
+detail stack and opens an entry drawn uniformly at random from **every** entry of the current
+dictionary mode, not only HSK words, a new one on every use; the persisted mode is unchanged. The
+icon is a die.
 
 ---
 

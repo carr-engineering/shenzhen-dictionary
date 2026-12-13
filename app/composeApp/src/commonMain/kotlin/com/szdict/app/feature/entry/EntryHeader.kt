@@ -106,10 +106,12 @@ internal fun EntryHeader(
                 HskBadge(
                     levels = detail.hskBadges.map { it.level },
                     characterLevel = card.hskCharacterLevel,
-                    // ENT-020 item 4: each level carries its own grammatical class.
+                    // ENT-020 item 4: each level carries its own grammatical class; a character
+                    // level adds "Character" to its level's classes (HSK-041).
                     posLabels = detail.hskBadges.mapNotNull { badge ->
                         badge.partOfSpeechText(strings.lang).takeIf { it.isNotBlank() }?.let { badge.level to it }
                     }.toMap(),
+                    characterClasses = true,
                 )
             }
             if (assetsLoading) {

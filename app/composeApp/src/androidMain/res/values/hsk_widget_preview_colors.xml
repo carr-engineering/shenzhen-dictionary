@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker previews (SET-069): the app palette. -->
+<resources>
+    <color name="widget_pv_bg">#FFFAF7F1</color>
+    <color name="widget_pv_border">#FFDDD6C8</color>
+    <color name="widget_pv_fg">#FF221F1A</color>
+    <color name="widget_pv_tone1">#FFB3382C</color>
+    <color name="widget_pv_tone2">#FFB07514</color>
+    <color name="widget_pv_tone3">#FF33803F</color>
+    <color name="widget_pv_accent">#FFA53A2B</color>
+    <color name="widget_pv_hsk1">#FF33803F</color>
+    <color name="widget_pv_wm">#14A53A2B</color>
+</resources>

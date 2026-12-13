@@ -101,10 +101,10 @@ class HskGridModelTest {
     // ---- widget projection and daily pick (SET-063, SET-066) ----
 
     private val rows = listOf(
-        WidgetRow(30, "00000000000000aa", listOf(1), "爱", "愛", "ài", "to love"),
-        WidgetRow(10, "00000000000000bb", listOf(2, 4), "半", "半", "bàn", "half"),
-        WidgetRow(30, "00000000000000aa", listOf(1), "爱", "愛", "ài", "to love"),
-        WidgetRow(20, "00000000000000cc", listOf(7), "女儿", "女兒", "nǚ ér", "daughter"),
+        WidgetRow(30, "00000000000000aa", listOf(1), "爱", "愛", "ài", listOf("to love")),
+        WidgetRow(10, "00000000000000bb", listOf(2, 4), "半", "半", "bàn", listOf("half")),
+        WidgetRow(30, "00000000000000aa", listOf(1), "爱", "愛", "ài", listOf("to love")),
+        WidgetRow(20, "00000000000000cc", listOf(7), "女儿", "女兒", "nǚ ér", listOf("daughter")),
     )
 
     @Test
@@ -127,10 +127,15 @@ class HskGridModelTest {
 
     @Test
     fun projectionParsesTheContractFormat() {
-        val json = """{"dataset_version":"2026.11","rows":[{"id":1,"key":"0123456789abcdef","levels":[1],"simp":"爱","trad":"愛","reading":"ài","gloss":"to love; affection","future":true}]}"""
+        val json = """{"dataset_version":"2026.11","rows":[{"id":1,"key":"0123456789abcdef","levels":[1],"simp":"爱","trad":"愛","reading":"ài","senses":["to love; affection","love"],"future":true}]}"""
         val projection = assertNotNull(WidgetProjection.parse(json))
         assertEquals("2026.11", projection.datasetVersion)
-        assertEquals(WidgetRow(1, "0123456789abcdef", listOf(1), "爱", "愛", "ài", "to love; affection"), projection.rows.single())
+        assertEquals(WidgetRow(1, "0123456789abcdef", listOf(1), "爱", "愛", "ài", listOf("to love; affection", "love")), projection.rows.single())
+        assertEquals("to love; affection; love", projection.rows.single().gloss)
+        // A projection from before senses were kept apart still reads, as one sense.
+        val legacy = assertNotNull(WidgetProjection.parse("""{"rows":[{"id":1,"gloss":"to love; affection"}]}""")).rows.single()
+        assertEquals("to love; affection", legacy.gloss)
+        assertEquals(listOf("to love", "affection"), WidgetMeanings.of(legacy))
         assertNull(WidgetProjection.parse("not json"))
         assertEquals("mandarin-widget.json", WidgetProjection.assetName(DictMode.MANDARIN))
         assertEquals("cantonese-widget.json", WidgetProjection.assetName(DictMode.CANTONESE))
@@ -149,5 +154,22 @@ class HskGridModelTest {
         assertEquals(listOf(5, 2), jyutping.map { it.tone })
         assertEquals(listOf(listOf("yue-syl/nei5", "yue-syl/hou2")), WidgetReading.clipCandidates(DictMode.CANTONESE, "nei5 hou2"))
         assertTrue(WidgetReading.clipCandidates(DictMode.MANDARIN, "").isEmpty())
+    }
+
+    @Test
+    fun widgetMeaningsSplitOnSemicolonsOutsideBrackets() {
+        assertEquals(listOf("idea", "opinion", "token of appreciation, affection etc"), WidgetMeanings.split("idea; opinion; token of appreciation, affection etc"))
+        assertEquals(listOf("to treat (sb; a certain way)", "to face"), WidgetMeanings.split("to treat (sb; a certain way); to face"))
+        assertEquals(listOf("hello"), WidgetMeanings.split(" hello ;; "))
+        assertEquals(emptyList(), WidgetMeanings.split(""))
+    }
+
+    @Test
+    fun widgetMeaningsNumberSensesAndSplitOnlyASingleOne() {
+        val two = WidgetRow(1, senses = listOf("to create; to produce; to write", "a creative work; a creation"))
+        assertEquals(two.senses, WidgetMeanings.of(two))
+        val one = WidgetRow(2, senses = listOf("to choke; to stifle; to suffocate"))
+        assertEquals(listOf("to choke", "to stifle", "to suffocate"), WidgetMeanings.of(one))
+        assertEquals(emptyList(), WidgetMeanings.of(WidgetRow(3)))
     }
 }

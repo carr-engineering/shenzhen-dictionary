@@ -38,8 +38,14 @@ data class WidgetRow(
     val trad: String = "",
     /** Display reading: marked Pinyin (`péng you`) or Jyutping (`pang4 jau5`); empty when none. */
     val reading: String = "",
-    val gloss: String = "",
-)
+    /** The definition, one text per sense (a sense may itself hold `;`-separated glosses). */
+    val senses: List<String> = emptyList(),
+    /** The definition as one string, in projections built before senses were kept apart. */
+    @SerialName("gloss") val legacyGloss: String = "",
+) {
+    /** The whole definition on one line. */
+    val gloss: String get() = if (senses.isEmpty()) legacyGloss else senses.joinToString("; ")
+}
 
 object WidgetPick {
     const val ALL_LEVELS: Int = DailyPick.ALL_LEVELS
@@ -49,10 +55,12 @@ object WidgetPick {
     fun toggle(mask: Int, level: Int): Int = if (level in 1..7) mask xor (1 shl (level - 1)) else mask
 
     /**
-     * SET-063: rows in the selected levels, de-duplicated by entry id, sorted by entry id, indexed
-     * by the shared [DailyPick]. Null when the mask is empty or no row matches (SET-061, SET-082).
+     * SET-063: rows in the selected levels, de-duplicated by entry id, sorted by entry id, dealt
+     * by the shared [DailyPick] for time slot [slot] of [intervalHours] (the epoch day for a daily
+     * widget), read at the widget's [variant] (SET-063). Null when the mask is empty or no row
+     * matches (SET-061, SET-082).
      */
-    fun pick(rows: List<WidgetRow>, levelMask: Int, epochDay: Long): WidgetRow? {
+    fun pick(rows: List<WidgetRow>, levelMask: Int, slot: Long, intervalHours: Int = DailyPick.DAY_HOURS, variant: Int = 0): WidgetRow? {
         val mask = levelMask and ALL_LEVELS
         if (mask == 0) return null
         val candidates = rows.asSequence()
@@ -60,12 +68,40 @@ object WidgetPick {
             .distinctBy { it.id }
             .sortedBy { it.id }
             .toList()
-        val index = DailyPick.index(epochDay, mask, candidates.size)
+        val index = DailyPick.index(slot, mask, candidates.size, intervalHours, variant)
         return candidates.getOrNull(index)
     }
 
     /** The entry route the widget opens (SET-064): natural key, in the widget's dictionary mode. */
     fun url(mode: DictMode, row: WidgetRow): String = Routes.url(Route.Word(mode, row.key))
+}
+
+/**
+ * SET-062: a row's definition as separate meanings, for the widget's numbered list. The projection
+ * joins meanings with `; `; a `;` inside brackets belongs to its meaning and does not split it.
+ */
+object WidgetMeanings {
+    /**
+     * The meanings the widget numbers: a row's senses when it has two or more; a single sense is
+     * split into its `;`-separated glosses instead.
+     */
+    fun of(row: WidgetRow): List<String> = if (row.senses.size >= 2) row.senses else split(row.gloss)
+
+    fun split(gloss: String): List<String> {
+        val out = ArrayList<String>()
+        val current = StringBuilder()
+        var depth = 0
+        for (c in gloss) {
+            when {
+                c == '(' || c == '[' -> { depth++; current.append(c) }
+                (c == ')' || c == ']') && depth > 0 -> { depth--; current.append(c) }
+                c == ';' && depth == 0 -> { current.toString().trim().takeIf { it.isNotEmpty() }?.let(out::add); current.clear() }
+                else -> current.append(c)
+            }
+        }
+        current.toString().trim().takeIf { it.isNotEmpty() }?.let(out::add)
+        return out
+    }
 }
 
 /**

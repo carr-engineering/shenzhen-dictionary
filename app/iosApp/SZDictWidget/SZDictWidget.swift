@@ -9,6 +9,7 @@ struct SZDictWidgets: WidgetBundle {
         HskWordWidget()
         HskLockCardWidget()
         HskLockBlockWidget()
+        ShortcutWidgets().body
     }
 }
 
@@ -34,7 +35,7 @@ struct HskLockCardWidget: Widget {
         AppIntentConfiguration(kind: Self.kind, intent: HskLockScreenIntent.self, provider: HskWordProvider<HskLockScreenIntent>()) { entry in
             LockScreenContent(entry: entry, style: .card)
         }
-        .configurationDisplayName("HSK word card")
+        .configurationDisplayName("HSK word · Stacked")
         .description("The word on its own line, with the definition below it.")
         .supportedFamilies([.accessoryRectangular, .accessoryInline])
     }
@@ -47,10 +48,10 @@ struct HskLockBlockWidget: Widget {
     static let kind = "HskWordLockBlock"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: HskLockScreenIntent.self, provider: HskWordProvider<HskLockScreenIntent>()) { entry in
+        AppIntentConfiguration(kind: Self.kind, intent: HskLockScreenIntent.self, provider: HskWordProvider<HskLockScreenIntent>(block: true)) { entry in
             LockScreenContent(entry: entry, style: .block)
         }
-        .configurationDisplayName("HSK word block")
+        .configurationDisplayName("HSK word · Big characters")
         .description("The word as a block, with its reading and definition beside it.")
         .supportedFamilies([.accessoryRectangular])
     }
@@ -67,17 +68,43 @@ enum HskLevel: Int, AppEnum, CaseIterable {
     ]
 }
 
+/// How often the word changes (SET-063). Every interval divides a day, so changes fall on the hour from local midnight.
+enum UpdateInterval: Int, AppEnum, CaseIterable {
+    case hour1 = 1, hours2 = 2, hours3 = 3, hours4 = 4, hours6 = 6, hours8 = 8, hours12 = 12, day = 24
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Update frequency"
+    static var caseDisplayRepresentations: [UpdateInterval: DisplayRepresentation] = [
+        .hour1: "Every hour", .hours2: "Every 2 hours", .hours3: "Every 3 hours", .hours4: "Every 4 hours",
+        .hours6: "Every 6 hours", .hours8: "Every 8 hours", .hours12: "Every 12 hours", .day: "Every day",
+    ]
+}
+
+/// SET-063: which word of the levels a widget shows, so two widgets of one size with the same
+/// levels can show different words. WidgetKit tells a widget nothing that sets it apart from an
+/// identical one, so the person picks: Word 1 is the in-app Word of the Day's pick.
+enum WordVariant: Int, AppEnum, CaseIterable {
+    case word1 = 1, word2, word3, word4
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Word"
+    static var caseDisplayRepresentations: [WordVariant: DisplayRepresentation] = [
+        .word1: "Word 1", .word2: "Word 2", .word3: "Word 3", .word4: "Word 4",
+    ]
+}
+
 /// What every widget's configuration gives the timeline.
 protocol HskWidgetIntent: WidgetConfigurationIntent {
     var levels: [HskLevel] { get }
     var showReading: Bool { get }
+    var interval: UpdateInterval { get }
+    var word: WordVariant { get }
 }
 
 extension HskWidgetIntent {
     var levelMask: Int { levels.reduce(0) { $0 | (1 << ($1.rawValue - 1)) } }
 }
 
-/// The home screen widget: the HSK levels only (it always shows the reading, SET-062).
+/// The home screen widget: the HSK levels, how often the word changes, and whether to show the
+/// pinyin (Jyutping in Cantonese mode, SET-062).
 struct HskLevelsIntent: HskWidgetIntent {
     static var title: LocalizedStringResource = "HSK levels"
     static var description = IntentDescription("The HSK levels the word is chosen from.")
@@ -85,7 +112,16 @@ struct HskLevelsIntent: HskWidgetIntent {
     @Parameter(title: "HSK levels", default: [.hsk1, .hsk2, .hsk3])
     var levels: [HskLevel]
 
-    var showReading: Bool { true }
+    @Parameter(title: "Update frequency", default: .day)
+    var interval: UpdateInterval
+
+    @Parameter(title: "Show pronunciation", default: true)
+    var showPronunciation: Bool
+
+    @Parameter(title: "Word", description: "Pick another word for a second widget with the same levels.", default: .word1)
+    var word: WordVariant
+
+    var showReading: Bool { showPronunciation }
 }
 
 /// The Lock Screen widgets: the HSK levels, and whether to show the pinyin (Jyutping in Cantonese mode).
@@ -96,8 +132,14 @@ struct HskLockScreenIntent: HskWidgetIntent {
     @Parameter(title: "HSK levels", default: [.hsk1, .hsk2, .hsk3])
     var levels: [HskLevel]
 
+    @Parameter(title: "Update frequency", default: .day)
+    var interval: UpdateInterval
+
     @Parameter(title: "Show pronunciation", default: true)
     var showPronunciation: Bool
+
+    @Parameter(title: "Word", description: "Pick another word for a second widget with the same levels.", default: .word1)
+    var word: WordVariant
 
     var showReading: Bool { showPronunciation }
 }
@@ -114,34 +156,67 @@ struct HskWordEntry: TimelineEntry {
 }
 
 struct HskWordProvider<Intent: HskWidgetIntent>: AppIntentTimelineProvider {
+    /// The Lock Screen block widget, told apart from the card, which has the same family.
+    var block = false
+
+    /// SET-063: the deck variant. The person's Word choice moves first, so Word 1–4 of one size
+    /// read the deck ½ apart, then ¼…; each size and Lock Screen widget then has its own set of four,
+    /// so the same levels at different sizes show different words too.
+    private func variant(_ configuration: Intent, _ family: WidgetFamily) -> Int {
+        let place: Int
+        switch family {
+        case .systemSmall: place = 0
+        case .systemMedium: place = 1
+        case .systemLarge: place = 2
+        case .accessoryInline: place = 4
+        default: place = block ? 5 : 3
+        }
+        return (configuration.word.rawValue - 1) + 4 * place
+    }
+
     func placeholder(in context: Context) -> HskWordEntry {
         HskWordEntry(
             date: .now,
-            row: WidgetRow(id: 0, key: "", levels: [1], simp: "你好", trad: "你好", reading: "nǐ hǎo", gloss: "hello; hi"),
+            row: WidgetRow(id: 0, key: "", levels: [1], simp: "你好", trad: "你好", reading: "nǐ hǎo", senses: ["hello; hi"]),
             levelMask: 1, loaded: true, appearance: .fallback
         )
     }
 
     func snapshot(for configuration: Intent, in context: Context) async -> HskWordEntry {
-        entry(for: configuration, at: .now)
+        entries(for: configuration, family: context.family, at: [.now])[0]
     }
 
-    /// Today's word, then tomorrow's from local midnight; WidgetKit asks again after that. Time and
-    /// time-zone changes while the app runs also reload the widget (SZDictApp.swift).
+    /// The current word, then one entry at the start of every slot over the next day (24 for an
+    /// hourly widget, one at midnight for a daily one); WidgetKit asks again after the last. Time
+    /// and time-zone changes while the app runs also reload the widget (SZDictApp.swift).
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<HskWordEntry> {
         let now = Date.now
-        let midnight = Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime) ?? now.addingTimeInterval(86_400)
-        return Timeline(entries: [entry(for: configuration, at: now), entry(for: configuration, at: midnight)], policy: .atEnd)
+        let calendar = Calendar.current
+        let hours = configuration.interval.rawValue
+        var dates = [now]
+        var next = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        while dates.count <= DailyPick.dayHours / hours {
+            next = calendar.date(byAdding: .hour, value: 1, to: next) ?? next.addingTimeInterval(3_600)
+            if calendar.component(.hour, from: next) % hours == 0 { dates.append(next) }
+        }
+        return Timeline(entries: entries(for: configuration, family: context.family, at: dates), policy: .atEnd)
     }
 
-    private func entry(for configuration: Intent, at date: Date) -> HskWordEntry {
+    /// The projection is read once for all the dates, so a long timeline costs one parse.
+    private func entries(for configuration: Intent, family: WidgetFamily, at dates: [Date]) -> [HskWordEntry] {
+        let variant = variant(configuration, family)
         let appearance = WidgetAppearance.current()
         let mask = configuration.levelMask
         let show = configuration.showReading
-        guard mask != 0 else { return HskWordEntry(date: date, row: nil, levelMask: 0, loaded: true, appearance: appearance, showReading: show) }
+        let hours = configuration.interval.rawValue
+        guard mask != 0 else {
+            return dates.map { HskWordEntry(date: $0, row: nil, levelMask: 0, loaded: true, appearance: appearance, showReading: show) }
+        }
         let rows = WidgetProjection.rows(named: appearance.projection)
-        let row = rows.flatMap { DailyPick.pick($0, levelMask: mask, epochDay: DailyPick.epochDay(of: date)) }
-        return HskWordEntry(date: date, row: row, levelMask: mask, loaded: rows != nil, appearance: appearance, showReading: show)
+        return dates.map { date in
+            let row = rows.flatMap { DailyPick.pick($0, levelMask: mask, slot: DailyPick.slot(of: date, intervalHours: hours), intervalHours: hours, variant: variant) }
+            return HskWordEntry(date: date, row: row, levelMask: mask, loaded: rows != nil, appearance: appearance, showReading: show)
+        }
     }
 }
 
@@ -165,7 +240,7 @@ struct HskWordView: View {
         let colors = WidgetColors(dark ? entry.appearance.dark : entry.appearance.light)
         Group {
             if let row = entry.row {
-                WordContent(row: row, appearance: entry.appearance, colors: colors, family: family)
+                WordContent(row: row, appearance: entry.appearance, colors: colors, family: family, showReading: entry.showReading, dark: dark)
             } else {
                 Text(entry.message)
                     .font(.system(size: 17, weight: .medium))
@@ -236,7 +311,7 @@ private struct LockScreenContent: View {
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     private func block(word: String, reading: String, gloss: String) -> some View {
@@ -290,9 +365,18 @@ private struct WordContent: View {
     let appearance: WidgetAppearance
     let colors: WidgetColors
     let family: WidgetFamily
+    let showReading: Bool
+    let dark: Bool
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
-    private var compact: Bool { family == .systemSmall }
-    private var glossLines: Int { family == .systemLarge ? 8 : compact ? 2 : 3 }
+    /// SET-062: sizes per family. Medium and large always show the level badges; the small widget
+    /// shows them only while every meaning still fits.
+    private var small: Bool { family == .systemSmall }
+    private var large: Bool { family == .systemLarge }
+    private var headSize: CGFloat { large ? 36 : small ? 24 : 29 }
+    private var readingSize: CGFloat { large ? 18 : small ? 14 : 16 }
+    private var meaningSize: CGFloat { large ? 16 : small ? 13 : 14 }
+    private var speakerSize: CGFloat { small ? 34 : 40 }
 
     var body: some View {
         let primary = appearance.headword(row)
@@ -304,15 +388,16 @@ private struct WordContent: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     toned(characters, tones: headTones, fallback: colors.fg, separator: "")
-                        .font(.system(size: compact ? 24 : 29, weight: .medium))
-                    if syllables.isEmpty {
-                        if !appearance.mandarin {
-                            Text(appearance.text("No Cantonese reading")).font(.system(size: compact ? 13 : 15)).foregroundStyle(colors.muted)
+                        .font(.system(size: headSize, weight: .medium))
+                    if showReading {
+                        if syllables.isEmpty {
+                            if !appearance.mandarin {
+                                Text(appearance.text("No Cantonese reading")).font(.system(size: readingSize)).foregroundStyle(colors.muted)
+                            }
+                        } else {
+                            toned(syllables.map(\.text), tones: appearance.toneColors ? syllables.map(\.tone) : nil, fallback: colors.accent, separator: " ")
+                                .font(.system(size: readingSize))
                         }
-                    } else {
-                        // SET-062: the widget always shows the reading; show_pronunciation does not apply.
-                        toned(syllables.map(\.text), tones: appearance.toneColors ? syllables.map(\.tone) : nil, fallback: colors.accent, separator: " ")
-                            .font(.system(size: compact ? 14 : 16))
                     }
                 }
                 .lineLimit(1)
@@ -321,35 +406,56 @@ private struct WordContent: View {
                 // SET-065: the recording installed with the app, played by the app's process.
                 Button(intent: PlayWordIntent(mode: appearance.mandarin ? "zh" : "yue", reading: row.reading, text: primary)) {
                     Image(systemName: "speaker.wave.2")
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.system(size: small ? 15 : 17, weight: .medium))
                         .foregroundStyle(colors.accent)
-                        .frame(width: 40, height: 40)
+                        .frame(width: speakerSize, height: speakerSize)
                         .background(Circle().strokeBorder(colors.border, lineWidth: 1))
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(appearance.text("Play pronunciation"))
             }
-            Text(row.gloss)
-                .font(.system(size: compact ? 13 : 15))
-                .foregroundStyle(colors.fg)
-                .lineLimit(glossLines)
-                .padding(.top, compact ? 5 : 7)
-            Spacer(minLength: compact ? 4 : 8)
-            HStack(spacing: 4) {
-                ForEach(Array(Set(row.levels)).sorted(), id: \.self) { level in
-                    Text(appearance.levelLabel(level))
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(colors.level(level))
-                        .lineLimit(1)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 1)
-                        .overlay(Capsule().strokeBorder(colors.level(level), lineWidth: 1))
-                }
-            }
+            MeaningsView(
+                meanings: WidgetMeanings.of(row), size: meaningSize, colors: colors,
+                more: { appearance.text("+{0} more", $0) },
+                badges: AnyView(badges(row)), alwaysBadges: !small
+            )
+            .padding(.top, small ? 4 : 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .bottomTrailing) { watermark(primary) }
         .widgetURL(appearance.url(for: row))   // SET-064
+    }
+
+    private func badges(_ row: WidgetRow) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Array(Set(row.levels)).sorted(), id: \.self) { level in
+                Text(appearance.levelLabel(level))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(colors.level(level))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 1)
+                    .overlay(Capsule().strokeBorder(colors.level(level), lineWidth: 1))
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    /// The headword's first character, huge and faint, running off the bottom-right corner: the
+    /// accent at low strength in full colour, a faint white etching on tinted and clear glass.
+    private func watermark(_ word: String) -> some View {
+        let glyph = word.first.map(String.init) ?? ""
+        let side: CGFloat = large ? 260 : 150
+        let color: Color = renderingMode == .fullColor ? colors.accent.opacity(dark ? 0.10 : 0.06) : Color.white.opacity(0.05)
+        return Text(glyph)
+            .font(.system(size: side, weight: .bold))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+            .offset(x: side * 0.2, y: side * 0.22)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// One run per character or syllable so each carries its tone colour (GLB-066).
@@ -361,6 +467,159 @@ private struct WordContent: View {
         for (i, part) in parts.enumerated() {
             if i > 0 && !separator.isEmpty { text = text + Text(separator) }
             text = text + Text(part).foregroundStyle(colors.tone(tones[i]))
+        }
+        return text
+    }
+}
+
+/// SET-062: the meanings, numbered `1.` in bold in the text colour, as the app numbers senses. One
+/// per line when they all fit; then all of them running on one after another; then as many as fit,
+/// followed by `+N more`. Medium and large widgets always keep the level badges under them; in the
+/// small widget the definition comes first, and the badges are shown only while every meaning is.
+/**
+ * Shows the first of its views whose full height fits, laid out over the whole space; the others are
+ * placed out of sight. When the one that fits is a `+N more` form (`partial`, by index) that leaves at
+ * least a line empty, the last view (the running text cut to fit) is shown instead, so the space
+ * is filled.
+ */
+private struct MeaningsFit: Layout {
+    let lineHeight: CGFloat
+    let partial: Range<Int>
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let last = subviews.count - 1
+        var chosen = last
+        for index in subviews.indices.dropLast() {
+            let height = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            if height <= bounds.height {
+                chosen = partial.contains(index) && bounds.height - height >= lineHeight ? last : index
+                break
+            }
+        }
+        for index in subviews.indices {
+            if index == chosen {
+                subviews[index].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+            } else {
+                subviews[index].place(at: CGPoint(x: bounds.maxX + 10_000, y: bounds.maxY + 10_000), proposal: .zero)
+            }
+        }
+    }
+}
+
+private struct MeaningsView: View {
+    let meanings: [String]
+    let size: CGFloat
+    let colors: WidgetColors
+    let more: (Int) -> String
+    let badges: AnyView
+    /// Keep the badges whatever the meanings' length (medium and large); otherwise drop them as soon
+    /// as not every meaning fits with them.
+    let alwaysBadges: Bool
+
+    var body: some View {
+        Group {
+            if meanings.count <= 1 {
+                let only = Text(meanings.first ?? "").foregroundStyle(colors.fg)
+                MeaningsFit(lineHeight: size * 1.25, partial: 1..<1) {
+                    withBadges(only)
+                    if !alwaysBadges { only.fixedSize(horizontal: false, vertical: true) }
+                    last(only)
+                }
+            } else {
+                // List, then all inline (both with the badges); in the small widget the same two
+                // without them; then `+N more` with fewer, then as much of the running text as fits,
+                // ending in `…`.
+                let first = alwaysBadges ? 2 : 4
+                MeaningsFit(lineHeight: size * 1.25, partial: first..<(first + meanings.count - 1)) {
+                    withBadges(list)
+                    withBadges(Text(inline(meanings.count)))
+                    if !alwaysBadges {
+                        list.fixedSize(horizontal: false, vertical: true)
+                        Text(inline(meanings.count)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(Array(stride(from: meanings.count - 1, through: 1, by: -1)), id: \.self) { count in
+                        if alwaysBadges {
+                            withBadges(Text(inline(count)))
+                        } else {
+                            Text(inline(count)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    last(Text(inline(meanings.count)))
+                }
+            }
+        }
+        .font(.system(size: size))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Text that takes the whole space and ends in `…` where it runs out.
+    private func filled(_ text: Text) -> some View {
+        text.truncationMode(.tail).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// [content] at its full height, with the badges under it.
+    private func withBadges(_ content: some View) -> some View {
+        // The badges sit at the bottom of the widget, whatever the definition's length.
+        VStack(alignment: .leading, spacing: 0) {
+            content.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            badges
+        }
+    }
+
+    /// The last resort: [text] cut to the space left, above the badges when the widget keeps them.
+    @ViewBuilder
+    private func last(_ text: Text) -> some View {
+        if alwaysBadges {
+            VStack(alignment: .leading, spacing: 0) {
+                filled(text)
+                badges
+            }
+        } else {
+            filled(text)
+        }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(meanings.indices, id: \.self) { i in
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    // Right-aligned in a column as wide as the widest number, so the meanings line up.
+                    ZStack(alignment: .trailing) {
+                        Text("\(meanings.count).").hidden()
+                        Text("\(i + 1).")
+                    }
+                    .fontWeight(.bold)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.fg)
+                    Text(meanings[i]).foregroundStyle(colors.fg)
+                }
+            }
+        }
+    }
+
+    /// The first [count] meanings on running lines, then `+N more` for the rest.
+    private func inline(_ count: Int) -> AttributedString {
+        var text = AttributedString()
+        for i in 0..<min(count, meanings.count) {
+            if i > 0 { text += AttributedString("  ") }
+            var number = AttributedString("\(i + 1).\u{00A0}")
+            number.foregroundColor = colors.fg
+            number.inlinePresentationIntent = .stronglyEmphasized
+            text += number
+            var meaning = AttributedString(meanings[i])
+            meaning.foregroundColor = colors.fg
+            text += meaning
+        }
+        let left = meanings.count - count
+        if left > 0 {
+            var rest = AttributedString("  " + more(left).replacingOccurrences(of: " ", with: "\u{00A0}"))
+            rest.foregroundColor = colors.muted
+            text += rest
         }
         return text
     }

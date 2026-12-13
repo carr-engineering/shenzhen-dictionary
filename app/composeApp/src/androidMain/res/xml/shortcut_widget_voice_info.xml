@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/shortcut_widget_voice"
+    android:minHeight="40dp"
+    android:minWidth="40dp"
+    android:previewImage="@drawable/shortcut_widget_voice_preview"
+    android:previewLayout="@layout/shortcut_widget_voice"
+    android:resizeMode="none"
+    android:targetCellHeight="1"
+    android:targetCellWidth="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

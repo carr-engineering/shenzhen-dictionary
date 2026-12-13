@@ -285,14 +285,22 @@ def _tok_text(segs: list[dict]) -> str:
     return " ".join(s["t"] for s in segs if s["k"] == "t")
 
 
-def summarise(senses: list[dict], limit: int = 240) -> str:
-    out = ""
+def summarise_list(senses: list[dict], limit: int = 240) -> list[str]:
+    """The leading sense texts whose `; `-joined summary stays within [limit] characters; a first
+    sense longer than that is cut with `…`."""
+    out: list[str] = []
+    used = 0
     for s in senses:
         t = s["t"]
-        cand = t if not out else out + "; " + t
-        if len(cand) > limit:
+        cand = used + (2 if out else 0) + len(t)
+        if cand > limit:
             if not out:
-                out = t[: limit - 1].rstrip() + "…"
+                out.append(t[: limit - 1].rstrip() + "…")
             break
-        out = cand
+        out.append(t)
+        used = cand
     return out
+
+
+def summarise(senses: list[dict], limit: int = 240) -> str:
+    return "; ".join(summarise_list(senses, limit))

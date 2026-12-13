@@ -147,20 +147,26 @@ fun HskBadge(
     countsByLevel: Map<Int, Int> = emptyMap(),
     modifier: Modifier = Modifier,
     characterLevel: Int? = null,
+    /** The entry-detail header: a character level adds "Character" to that level's classes. */
+    characterClasses: Boolean = false,
 ) {
     if (levels.isEmpty() && characterLevel == null) return
     val palette = LocalDictionaryPalette.current
+    // HSK-041, HSK-098: the character's level is one more level among the word's, in ascending
+    // order and merged into the word badge of the same level. Only where the badges carry parts of
+    // speech (the entry-detail header) does "Character" appear, as one more class of that level.
+    val merged = (levels + listOfNotNull(characterLevel)).distinct().sorted()
+    val characterClass = appStrings().text("Character")
+    val labels = if (!characterClasses) posLabels else merged.associateWith { level ->
+        listOfNotNull(posLabels[level], characterClass.takeIf { level == characterLevel }).joinToString(", ").ifEmpty { null }
+    }.filterValues { it != null }.mapValues { it.value!! }
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // The character's recognition level reads as one more level badge: same outline, its level's colour.
-        if (characterLevel != null) {
-            HskPill(appStrings().text("{0} · Character", hskLevelLabel(characterLevel)), palette.hsk(characterLevel))
-        }
-        levels.forEach { level ->
-            HskPill(hskBadgeLabel(level = level, posLabel = posLabels[level], count = countsByLevel[level]), palette.hsk(level))
+        merged.forEach { level ->
+            HskPill(hskBadgeLabel(level = level, posLabel = labels[level], count = countsByLevel[level]), palette.hsk(level))
         }
     }
 }

@@ -7,10 +7,10 @@
         android:enabled="true"
         android:icon="@drawable/ic_read_clipboard"
         android:shortcutShortLabel="@string/read_clipboard_shortcut"
-        android:shortcutLongLabel="@string/read_clipboard_shortcut_long">
+        android:shortcutLongLabel="@string/read_clipboard_shortcut">
         <intent
             android:action="com.szdict.app.action.READ_CLIPBOARD"
-            android:targetPackage="com.szdict.app"
+            android:targetPackage="engineering.carr.szdict"
             android:targetClass="com.szdict.app.MainActivity" />
     </shortcut>
     <shortcut
@@ -18,11 +18,11 @@
         android:enabled="true"
         android:icon="@drawable/ic_open_camera"
         android:shortcutShortLabel="@string/open_camera_shortcut"
-        android:shortcutLongLabel="@string/open_camera_shortcut_long">
+        android:shortcutLongLabel="@string/open_camera_shortcut">
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://szdict.com/ocr"
-            android:targetPackage="com.szdict.app"
+            android:targetPackage="engineering.carr.szdict"
             android:targetClass="com.szdict.app.MainActivity" />
     </shortcut>
     <shortcut
@@ -30,11 +30,22 @@
         android:enabled="true"
         android:icon="@drawable/ic_open_voice"
         android:shortcutShortLabel="@string/open_voice_shortcut"
-        android:shortcutLongLabel="@string/open_voice_shortcut_long">
+        android:shortcutLongLabel="@string/open_voice_shortcut">
         <intent
             android:action="android.intent.action.VIEW"
             android:data="https://szdict.com/voice"
-            android:targetPackage="com.szdict.app"
+            android:targetPackage="engineering.carr.szdict"
+            android:targetClass="com.szdict.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="random_word"
+        android:enabled="true"
+        android:icon="@drawable/ic_random_word"
+        android:shortcutShortLabel="@string/random_word_shortcut"
+        android:shortcutLongLabel="@string/random_word_shortcut">
+        <intent
+            android:action="com.szdict.app.action.RANDOM_WORD"
+            android:targetPackage="engineering.carr.szdict"
             android:targetClass="com.szdict.app.MainActivity" />
     </shortcut>
 </shortcuts>

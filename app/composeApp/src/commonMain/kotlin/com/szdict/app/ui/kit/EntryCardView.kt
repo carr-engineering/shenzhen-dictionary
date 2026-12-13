@@ -85,7 +85,6 @@ fun EntryCardView(
     containerColor: Color = Color.Unspecified,
     audio: CardAudio? = null,
     maxDefinitionLines: Int = DEFAULT_DEFINITION_LINES,
-    showWordHsk: Boolean = true,
     inside: InsideWordsState? = null,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -97,14 +96,14 @@ fun EntryCardView(
             Surface(modifier = cardModifier, shape = MaterialTheme.shapes.medium, color = color, border = border) {
                 Column {
                     Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-                        EntryCardContent(card, compact, audio, maxDefinitionLines, showWordHsk)
+                        EntryCardContent(card, compact, audio, maxDefinitionLines)
                     }
                     InsideWordsFooter(card.headword, card.insideCount, inside, maxDefinitionLines)
                 }
             }
         } else {
             Surface(onClick = onClick, modifier = cardModifier, shape = MaterialTheme.shapes.medium, color = color, border = border) {
-                EntryCardContent(card, compact, audio, maxDefinitionLines, showWordHsk)
+                EntryCardContent(card, compact, audio, maxDefinitionLines)
             }
         }
     }
@@ -136,7 +135,7 @@ fun EntryCardGroup(
             Column {
                 cards.forEachIndexed { index, card ->
                     Box(Modifier.fillMaxWidth().clickable { onClick(card) }) {
-                        EntryCardContent(card, false, audio(card), DEFAULT_DEFINITION_LINES, true)
+                        EntryCardContent(card, false, audio(card), DEFAULT_DEFINITION_LINES)
                     }
                     if (index < cards.lastIndex) HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
                 }
@@ -151,7 +150,7 @@ fun EntryCardGroup(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio?, maxDefinitionLines: Int, showWordHsk: Boolean) {
+private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio?, maxDefinitionLines: Int) {
     val palette = LocalDictionaryPalette.current
     val prefs = LocalDisplayPrefs.current
     val strings = appStrings()
@@ -220,10 +219,10 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                 style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxDefinitionLines, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (card.hskCharacterLevel != null || (showWordHsk && card.hskLevels.isNotEmpty())) {
+        if (card.hskCharacterLevel != null || card.hskLevels.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             HskBadge(
-                levels = if (showWordHsk) card.hskLevels else emptyList(),
+                levels = card.hskLevels,
                 compact = compact,
                 characterLevel = card.hskCharacterLevel,
             )
@@ -328,7 +327,7 @@ private fun InsideWordsFooter(word: String, count: Int, state: InsideWordsState,
         rows.orEmpty().forEach { row ->
             HorizontalDivider(color = palette.border)
             Box(Modifier.fillMaxWidth().clickable { state.onOpen(row.card) }) {
-                EntryCardContent(row.card, true, state.audio(row.card), maxDefinitionLines, true)
+                EntryCardContent(row.card, true, state.audio(row.card), maxDefinitionLines)
             }
         }
     }

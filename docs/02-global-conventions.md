@@ -431,7 +431,9 @@ gap. Borders, dividers, and system insets use their own measurements.
 ## 8. Edge-to-edge and system UI
 
 `GLB-070` `[MUST]` The app draws edge-to-edge. System bars are transparent; their icon contrast
-follows the resolved theme.
+follows the resolved theme. On Android the system's navigation-bar contrast is switched off
+(`isNavigationBarContrastEnforced = false`), so no translucent scrim is drawn behind the
+three-button bar, which some systems otherwise add in light mode only.
 
 `GLB-071` `[MUST]` Content scrolls **beneath** the status bar; a top-aligned vertical gradient scrim
 from `bg` to transparent (status-bar height + 12 dp) keeps it legible. No opaque top strip.

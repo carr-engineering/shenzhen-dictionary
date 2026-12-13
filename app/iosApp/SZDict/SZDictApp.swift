@@ -1,3 +1,4 @@
+import AVFAudio
 import ComposeApp
 import SwiftUI
 import Translation
@@ -13,8 +14,15 @@ struct SZDictApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // Universal Links (https://szdict.com/…) and the szdict: scheme (GLB-111).
-                .onOpenURL { url in _ = MainViewControllerKt.handleIncomingUrl(url: url.absoluteString) }
+                // Universal Links (https://szdict.com/…) and the szdict: scheme (GLB-111). The shortcut
+                // widgets and controls (SET-070) open `szdict://shortcut/<action>`, run as the quick action.
+                .onOpenURL { url in
+                    if url.scheme == "szdict", url.host == "shortcut" {
+                        _ = MainViewControllerKt.handleShortcut(type: "com.szdict.app" + "." + url.lastPathComponent)
+                    } else {
+                        _ = MainViewControllerKt.handleIncomingUrl(url: url.absoluteString)
+                    }
+                }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { _ = MainViewControllerKt.handleIncomingUrl(url: url.absoluteString) }
                 }
@@ -92,6 +100,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         MainViewControllerKt.setEdgeBars(bars: EdgeBarRegions.shared)
         // SET-015 / SET-067: the widget follows appearance settings, the date and the time zone.
         MainViewControllerKt.setWidgetReloader { WidgetCenter.shared.reloadAllTimelines() }
+        // SET-065: the widget speaker trace — when the process starts, locks, unlocks and is interrupted.
+        MainViewControllerKt.widgetAudioLog(text: "launch state=\(application.applicationState.rawValue) protectedData=\(application.isProtectedDataAvailable)")
+        let traced: [(Notification.Name, String)] = [
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, "device locking"),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, "device unlocked"),
+            (UIApplication.didEnterBackgroundNotification, "app background"),
+            (UIApplication.willEnterForegroundNotification, "app foreground"),
+            (AVAudioSession.mediaServicesWereResetNotification, "media services reset"),
+        ]
+        for (name, label) in traced {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainViewControllerKt.widgetAudioLog(text: label)
+            }
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+            MainViewControllerKt.widgetAudioLog(text: "audio interruption \(type == .began ? "began" : "ended")")
+        }
         NotificationCenter.default.addObserver(forName: UIApplication.significantTimeChangeNotification, object: nil, queue: .main) { _ in
             WidgetCenter.shared.reloadAllTimelines()
         }

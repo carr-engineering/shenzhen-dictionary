@@ -146,7 +146,8 @@ def test_lm_file(built):
     assert not {r[0] for r in ylm.execute("SELECT name FROM sqlite_master")} & {"unigram2", "bigram2", "trigram"}
     assert dict(db(built / "cantonese.db").execute("SELECT key, value FROM meta"))["has_trigram_model"] == "0"
     widget = json.loads((OUT / "mandarin-widget.json").read_text("utf-8"))
-    assert widget["rows"] and set(widget["rows"][0]) == {"id", "key", "levels", "simp", "trad", "reading", "gloss"}
+    assert widget["rows"] and set(widget["rows"][0]) == {"id", "key", "levels", "simp", "trad", "reading", "senses"}
+    assert all(isinstance(r["senses"], list) for r in widget["rows"])
 
 
 def test_quality_pass_data(built):

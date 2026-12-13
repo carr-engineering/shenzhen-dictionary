@@ -158,6 +158,8 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
         return if (i < 0) null else card(c[i], script)
     }
 
+    override suspend fun randomEntryId(random: kotlin.random.Random): Int? = entries.takeIf { it.isNotEmpty() }?.random(random)?.id
+
     private fun get(id: Int) = byId[id] ?: throw DictException(DictError.RecordMissing("entry $id"))
 
     override suspend fun entryDetail(id: Int, script: Script): EntryDetail {
