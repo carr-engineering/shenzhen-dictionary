@@ -541,6 +541,11 @@ and, in Cantonese mode, within each source group (`SRCH-076`):
    generally first, by level, while a more frequent non-HSK word keeps its place. Every other
    ordering in this specification by "frequency rank" (sub-spans, related words, word candidates)
    uses the same effective rank. Language-model scoring and handwriting re-ranking use their own ranking.
+   Only HSK **word** levels (`entry.hsk`) take part: the HSK character recognition levels (`hsk_char`,
+   `HSK-098`) are a badge only and never move an entry up or down, here or in the choice of a
+   headword's primary reading (`DATA-076` reading rank). A character level reaches every reading of
+   the character, surname readings included, so letting it rank would promote readings that are not
+   the syllabus word.
 6. Headword length ascending (in code points).
 7. Common reading before proper-noun reading, only when all earlier keys are equal (`GLB-013`).
 8. Entry id ascending (final, stable tiebreak).

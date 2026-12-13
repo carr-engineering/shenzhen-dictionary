@@ -222,7 +222,10 @@ internal class Proj(
     val mergeTrad: Int,
     /** Unigram log-probability × 100 of the entry's word (`entry.ulp`, schema version 2), or [NO_ULP]. */
     val ulp: Int = NO_ULP,
-    /** The entry's lowest HSK level (the first level of `entry.hsk`; 7 = band 7–9), 0 = none. */
+    /**
+     * The entry's lowest HSK **word** level (the first level of `entry.hsk`; 7 = band 7–9), 0 = none.
+     * Never the character recognition level (`hsk_char`): that one is a badge only and must not rank (SRCH-070).
+     */
     val hskLevel: Int = 0,
 ) {
     val isProper get() = flags and FLAG_PROPER != 0

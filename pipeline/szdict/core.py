@@ -583,7 +583,8 @@ def unihan_reading_order(fields: dict[str, str] | None, mandarin: bool) -> list[
 def assign_reading_ranks(ds: Dataset, unihan: dict[str, dict[str, str]]) -> None:
     """Primary-reading rank (`flags` bits 4-7, SCHEMA note 18): position of the entry among the entries
     sharing its headword — simplified form in the Mandarin dataset, traditional in the Cantonese one.
-    Order: (a non-syllabic suffix reading last) → own HSK level (lowest first) → for a single character
+    Order: (a non-syllabic suffix reading last) → own HSK word level (lowest first; never the character
+    recognition level of `ds.hsk_chars`, which is a badge only, SRCH-070) → for a single character
     the Unihan reading order → common before proper noun → entries with senses → more senses → id.
     0 = the primary reading."""
     mand = ds.id == "mandarin"
