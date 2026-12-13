@@ -277,13 +277,14 @@ jobs:
     # Off until the repository variable APPSTORE_SUBMIT is "true": the first App Store version is
     # uploaded and submitted by hand (decision of 2026-12-08); set the variable to hand it back to CI.
     if: vars.APPSTORE_SUBMIT == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 180
     environment:
       name: production
       url: https://appstoreconnect.apple.com/apps
     steps:
       - uses: actions/checkout@v5
+      # The xcode-27 image carries Xcode 27.x (macos-26 stops at 26.6).
       # Pinned: SZDictApp.swift needs the iOS 27.1 SDK or later (UIView.directionalEdgeInsets(for: .bar…)).
       # Keep in step with the Xcode the release is tested with locally.
       - uses: maxim-lobanov/setup-xcode@v1
