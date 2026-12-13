@@ -257,8 +257,8 @@ curl -sI http://127.0.0.1:8766/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3   # 20
 
 Then replace the site's routing in `/etc/caddy/Caddyfile` (the `@spa` rewrite, the word preview
 rules and the `try_files`/`file_server` lines) with one `route` block, which runs in the order
-written. Keep the global options, `encode`, the `@aasa` content type and the existing
-`Cache-Control` headers:
+written. Keep the global options, `encode`, the `@aasa` content type and the existing headers
+(`Cache-Control: no-cache` for every response; the word page service sets its own):
 
 ```caddyfile
 route {
@@ -285,15 +285,17 @@ route {
 	@wordImage path_regexp ^/share/word/(zh|yue)/[0-9a-f]{16}[.]png$
 	reverse_proxy @wordImage 127.0.0.1:8765
 
-	# Routes with no page of their own.
-	@appOnly path_regexp ^/((zh|yue)/search|settings|voice)/?$
-	rewrite @appOnly /index.html
 	rewrite /privacy /privacy.html
-
 	rewrite / /pages/index.html
 	try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}
-	@pageHtml path /pages/*.html
-	header @pageHtml Cache-Control no-cache
+
+	# Every other path without an extension (/zh/search, /settings, /yue/hsk/3, unknown routes) is the
+	# app shell, which falls back itself (GLB-112). Missing files with an extension stay 404.
+	@spa {
+		not path *.*
+		not file
+	}
+	rewrite @spa /index.html
 	file_server {
 		precompressed br gzip
 	}

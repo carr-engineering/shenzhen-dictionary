@@ -39,8 +39,10 @@ import generate
 
 WORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/?$")
 LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
-# App routes that have no page of their own: the app shell serves them (GLB-110).
-APP_ONLY = re.compile(r"^/((zh|yue)/search|settings|voice)/?$")
+# Any other path without an extension is an app route without a page of its own (/zh/search, /settings,
+# /yue/hsk/3) or an unknown one: the app shell serves it and falls back itself (GLB-110, GLB-112).
+# Paths with an extension stay 404, so the service worker never caches HTML as an asset.
+APP_ONLY = re.compile(r"^/[^.]*$")
 # App routes that also have a page: with ?app the app shell serves them (the handover, GLB-113).
 APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy)/?$")
 WATCH_SECONDS = 5
