@@ -111,15 +111,24 @@ class PartsStateTest {
         // DICT list: senses 0, examples 1, `PARTS` label 2, sticky chip row 3, then per character
         // heading / made of / appears in.
         assertEquals(listOf(0, 1, 2, 3), listOf(PartsLayout.SENSES_INDEX, PartsLayout.EXAMPLES_INDEX, PartsLayout.LABEL_INDEX, PartsLayout.NAV_INDEX))
-        assertEquals(4, PartsLayout.itemIndex(0, PartsSection.HEAD))
-        assertEquals(5, PartsLayout.itemIndex(0, PartsSection.MADE_OF))
-        assertEquals(9, PartsLayout.itemIndex(1, PartsSection.APPEARS_IN))
+        // No tiles: each character's blocks end with one item (its "Show more" and divider).
+        val plain = listOf(1, 1)
+        assertEquals(4, PartsLayout.itemIndex(0, PartsSection.HEAD, plain))
+        assertEquals(5, PartsLayout.itemIndex(0, PartsSection.MADE_OF, plain))
+        assertEquals(10, PartsLayout.itemIndex(1, PartsSection.APPEARS_IN, plain))
         // Above the blocks (senses, examples, label, the row itself) the first block is current.
-        for (i in 0..4) assertEquals(0 to PartsSection.HEAD, PartsLayout.at(i, 2))
-        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(6, 2))
-        assertEquals(1 to PartsSection.HEAD, PartsLayout.at(7, 2))
-        assertEquals(1 to PartsSection.APPEARS_IN, PartsLayout.at(99, 2))
-        for (c in 0..2) for (sec in PartsSection.entries) assertEquals(c to sec, PartsLayout.at(PartsLayout.itemIndex(c, sec), 3))
+        for (i in 0..4) assertEquals(0 to PartsSection.HEAD, PartsLayout.at(i, plain))
+        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(6, plain))
+        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(7, plain))
+        assertEquals(1 to PartsSection.HEAD, PartsLayout.at(8, plain))
+        assertEquals(1 to PartsSection.APPEARS_IN, PartsLayout.at(99, plain))
+        // Tile rows are items of their own, counted as their character's "Appears in" (PERF-063).
+        assertEquals(4, PartsLayout.extraItems(tiles = 5, columns = 2))
+        assertEquals(1, PartsLayout.extraItems(tiles = 0, columns = 2))
+        val tiled = listOf(PartsLayout.extraItems(5, 2), 1, PartsLayout.extraItems(30, 3))
+        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(PartsLayout.itemIndex(0, PartsSection.APPEARS_IN, tiled) + 4, tiled))
+        assertEquals(1 to PartsSection.HEAD, PartsLayout.at(PartsLayout.itemIndex(0, PartsSection.APPEARS_IN, tiled) + 5, tiled))
+        for (c in 0..2) for (sec in PartsSection.entries) assertEquals(c to sec, PartsLayout.at(PartsLayout.itemIndex(c, sec, tiled), tiled))
         assertEquals("parts-made_of-1", PartsLayout.key(1, PartsSection.MADE_OF))
     }
 
@@ -132,8 +141,8 @@ class PartsStateTest {
         assertFalse(PartsLayout.isStuck(PartsLayout.NAV_INDEX, 0))
         // Stuck as soon as its own place scrolls under the top, for the rest of the list.
         assertTrue(PartsLayout.isStuck(PartsLayout.NAV_INDEX, 1))
-        assertTrue(PartsLayout.isStuck(PartsLayout.itemIndex(0, PartsSection.HEAD), 0))
-        assertTrue(PartsLayout.isStuck(PartsLayout.itemIndex(4, PartsSection.APPEARS_IN), 200))
+        assertTrue(PartsLayout.isStuck(PartsLayout.itemIndex(0, PartsSection.HEAD, listOf(1)), 0))
+        assertTrue(PartsLayout.isStuck(PartsLayout.itemIndex(4, PartsSection.APPEARS_IN, List(5) { 1 }), 200))
     }
 
     @Test
@@ -153,17 +162,18 @@ class PartsStateTest {
         assertEquals(2, PartsLayout.selectedChip(both, 1 to PartsSection.HEAD))
         assertEquals(3, PartsLayout.selectedChip(both, 1 to a))
         // Before the row sticks (senses at the top) the first chip is selected.
-        assertEquals(0, PartsLayout.selectedChip(both, PartsLayout.at(PartsLayout.SENSES_INDEX, 2)))
+        assertEquals(0, PartsLayout.selectedChip(both, PartsLayout.at(PartsLayout.SENSES_INDEX, listOf(1, 1))))
         // Without a chip of its own the block keeps the one before it (or the first).
         val sparse = listOf(PartsChip(0, a), PartsChip(1, a))
         assertEquals(0, PartsLayout.selectedChip(sparse, 0 to m))
         assertEquals(0, PartsLayout.selectedChip(sparse, 1 to m))
         assertEquals(1, PartsLayout.selectedChip(sparse, 1 to a))
         // Targets are DICT list items: "Made of" jumps to the character's heading, "Appears in" to its section.
-        assertEquals(7, PartsLayout.chipTarget(PartsChip(1, m)))
-        assertEquals(PartsLayout.itemIndex(1, PartsSection.HEAD), PartsLayout.chipTarget(PartsChip(1, m)))
-        assertEquals(PartsLayout.itemIndex(1, a), PartsLayout.chipTarget(PartsChip(1, a)))
-        assertTrue(both.all { PartsLayout.chipTarget(it) > PartsLayout.NAV_INDEX }, "every target lies below the sticky row")
+        val extras = listOf(PartsLayout.extraItems(tiles = 3, columns = 2), 1)
+        assertEquals(10, PartsLayout.chipTarget(PartsChip(1, m), extras))
+        assertEquals(PartsLayout.itemIndex(1, PartsSection.HEAD, extras), PartsLayout.chipTarget(PartsChip(1, m), extras))
+        assertEquals(PartsLayout.itemIndex(1, a, extras), PartsLayout.chipTarget(PartsChip(1, a), extras))
+        assertTrue(both.all { PartsLayout.chipTarget(it, extras) > PartsLayout.NAV_INDEX }, "every target lies below the sticky row")
     }
 
     @Test

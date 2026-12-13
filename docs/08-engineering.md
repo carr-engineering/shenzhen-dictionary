@@ -1176,6 +1176,12 @@ at once and never the widget projection or the audio clips. Each copy keeps the 
 CRC; an app update copies only files whose entry changed. A copy is written under a temporary name
 and renamed, so an interrupted launch leaves no partial database.
 
+`PERF-063` `[MUST]` **Entry layout.** A list section that can grow long (the "Appears in" tiles, 30
+per page) is one lazy item per row, so opening an entry composes and measures only the rows on
+screen. Equal-height rows (intrinsic measurement) are acceptable only inside such a row item.
+Observed on a Helio G96 phone: the whole grid as one item took about a third of the entry's layout
+time; split into rows, the 90th-percentile frame while opening entries went from 73 ms to about 50 ms.
+
 ---
 
 ### 8. Size

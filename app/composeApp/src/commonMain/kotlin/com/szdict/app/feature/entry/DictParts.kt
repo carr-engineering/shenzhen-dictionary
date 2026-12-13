@@ -97,17 +97,25 @@ import kotlinx.coroutines.launch
  * the top of the list — which the section ends — while the blocks scroll beneath it.
  */
 @OptIn(ExperimentalFoundationApi::class)
-internal fun LazyListScope.partsSectionItems(state: PartsState, actions: EntryActions, list: LazyListState) {
+internal fun LazyListScope.partsSectionItems(state: PartsState, actions: EntryActions, list: LazyListState, columns: Int) {
     item(key = "parts-label") {
         SectionLabel("PARTS", modifier = sidePadding.padding(top = 24.dp))
     }
-    stickyHeader(key = "parts-nav") { PartsNav(state, list, actions) }
+    stickyHeader(key = "parts-nav") { PartsNav(state, list, actions, columns) }
     state.characters.forEachIndexed { index, character ->
         item(key = PartsLayout.key(index, PartsSection.HEAD)) { CharacterHeading(state, index, character, actions) }
         item(key = PartsLayout.key(index, PartsSection.MADE_OF)) { MadeOf(state, character, actions) }
-        item(key = PartsLayout.key(index, PartsSection.APPEARS_IN)) {
+        item(key = PartsLayout.key(index, PartsSection.APPEARS_IN)) { AppearsIn(state, character, actions) }
+        // PERF-063: one item per row of tiles, so only the rows on screen are composed and measured.
+        val rows = state.appearsTiles(character).chunked(columns)
+        rows.forEachIndexed { r, row ->
+            item(key = "${PartsLayout.key(index, PartsSection.APPEARS_IN)}-row-$r", contentType = "appears-row") {
+                AppearsRow(row, columns, actions, Modifier.padding(top = if (r == 0) 0.dp else APPEARS_GAP))
+            }
+        }
+        item(key = "${PartsLayout.key(index, PartsSection.APPEARS_IN)}-end") {
             Column {
-                AppearsIn(state, character, actions)
+                AppearsMore(state, character, actions)
                 // Edge to edge between two characters' blocks, the same space above and below.
                 if (index < state.characters.lastIndex) {
                     HorizontalDivider(Modifier.padding(top = BLOCK_GAP), thickness = Dp.Hairline, color = LocalDictionaryPalette.current.border)
@@ -116,6 +124,20 @@ internal fun LazyListScope.partsSectionItems(state: PartsState, actions: EntryAc
         }
     }
 }
+
+/** The tiles a character's "Appears in" shows: none while loading, unavailable or empty. */
+private fun PartsState.appearsTiles(character: String): List<AppearsInItem> {
+    val section = appears[character] ?: return emptyList()
+    return if (section.loaded && !section.unavailable && section.total > 0) section.items else emptyList()
+}
+
+/** [PartsLayout.extraItems] for every character, as [partsSectionItems] lays them out. */
+private fun PartsState.extraItems(columns: Int): List<Int> =
+    characters.map { PartsLayout.extraItems(appearsTiles(it).size, columns) }
+
+/** "Appears in" tiles across a pane of [widthDp]: two on a phone, more as the pane widens. */
+internal fun appearsColumns(widthDp: Float): Int =
+    maxOf(2, ((widthDp - 32f + APPEARS_GAP.value) / (APPEARS_TILE_MIN.value + APPEARS_GAP.value)).toInt())
 
 /** Space on each side of the divider between two characters' blocks. */
 private val BLOCK_GAP = 28.dp
@@ -128,7 +150,7 @@ private fun PartsState.partsOf(character: String): CharacterParts? =
 // ---- Chip navigation (sticky and translucent: the HSK selector's bar and chips) ----
 
 @Composable
-private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActions) {
+private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActions, columns: Int) {
     val strings = appStrings()
     // Which sections are worth a chip needs every character's parts and "Appears in" total.
     // Reads run in the session scope: an item composed in passing (prefetch, a fling) and disposed
@@ -161,11 +183,11 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
     // The block under the chip row decides the selected chip (the first one until the row sticks);
     // a tapped chip stays selected while the list scrolls to it.
     var requested by remember { mutableStateOf<Int?>(null) }
-    val shown by remember(state, chips) {
+    val shown by remember(state, chips, columns) {
         derivedStateOf {
             val first = list.layoutInfo.visibleItemsInfo
                 .firstOrNull { it.index > PartsLayout.NAV_INDEX && it.offset + it.size > navHeight + 1 }?.index ?: 0
-            PartsLayout.selectedChip(chips, PartsLayout.at(first, state.characters.size))
+            PartsLayout.selectedChip(chips, PartsLayout.at(first, state.extraItems(columns)))
         }
     }
     val selected = (requested ?: shown).coerceIn(0, chips.lastIndex)
@@ -199,7 +221,7 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
                     scope.launch {
                         try {
                             // The target lands just under the row, which sticks at the top.
-                            list.animateScrollToItem(PartsLayout.chipTarget(chip), -navHeight)
+                            list.animateScrollToItem(PartsLayout.chipTarget(chip, state.extraItems(columns)), -navHeight)
                         } finally {
                             if (request == token) jumping = false
                         }
@@ -459,7 +481,6 @@ private fun PartTags(part: PartNode) {
 
 // ---- Appears in ----
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearsIn(state: PartsState, character: String, actions: EntryActions) {
     val strings = appStrings()
@@ -472,34 +493,35 @@ private fun AppearsIn(state: PartsState, character: String, actions: EntryAction
             section.unavailable -> Note(strings.text("Not available"))
             !section.loaded -> SkeletonCard()
             section.total == 0 -> Note(strings.text("Not a part of any other character"))
-            else -> {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    // Two columns on a phone, more as the pane widens; glosses wrap in full and the
-                    // tiles of a row share its height.
-                    val gap = 8.dp
-                    val columns = maxOf(2, ((maxWidth + gap) / (APPEARS_TILE_MIN + gap)).toInt())
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        section.items.chunked(columns).forEach { row ->
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                                row.forEach { AppearsTile(it, Modifier.weight(1f).fillMaxHeight(), actions) }
-                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
-                if (section.hasMore) {
-                    Box(Modifier.padding(top = 12.dp).alpha(if (section.loadingMore) 0.5f else 1f)) {
-                        ExpanderToggle(
-                            label = strings.text("Show {0} more", minOf(section.remaining, PartsState.PAGE_SIZE)),
-                            expanded = false,
-                            onToggle = { actions.session.scope.launch { state.loadMore(character) } },
-                        )
-                    }
-                }
-            }
         }
     }
 }
+
+/** One row of "Appears in" tiles; glosses wrap in full and the tiles of a row share its height. */
+@Composable
+private fun AppearsRow(row: List<AppearsInItem>, columns: Int, actions: EntryActions, modifier: Modifier) {
+    Row(sidePadding.then(modifier).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(APPEARS_GAP)) {
+        row.forEach { AppearsTile(it, Modifier.weight(1f).fillMaxHeight(), actions) }
+        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** The "Show more" toggle under a character's tiles, while more pages remain. */
+@Composable
+private fun AppearsMore(state: PartsState, character: String, actions: EntryActions) {
+    val strings = appStrings()
+    val section = state.appears[character] ?: return
+    if (!section.hasMore) return
+    Box(sidePadding.padding(top = 12.dp).alpha(if (section.loadingMore) 0.5f else 1f)) {
+        ExpanderToggle(
+            label = strings.text("Show {0} more", minOf(section.remaining, PartsState.PAGE_SIZE)),
+            expanded = false,
+            onToggle = { actions.session.scope.launch { state.loadMore(character) } },
+        )
+    }
+}
+
+private val APPEARS_GAP = 8.dp
 
 private val APPEARS_TILE_MIN = 168.dp
 

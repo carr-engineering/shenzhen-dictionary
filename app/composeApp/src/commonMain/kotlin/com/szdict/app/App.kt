@@ -1,5 +1,9 @@
 package com.szdict.app
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.EnterExitState
 import com.szdict.app.ui.kit.cheapFade
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
@@ -390,6 +394,8 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val fullScreenRoute = topRoute != null && (!twoPane || topRoute !is DetailRoute.Entry)
     var wordSheetHeight by remember { mutableStateOf(0.dp) }
     if (!wordSheetOpen) wordSheetHeight = 0.dp
+    // GLB-077: routes settled over the whole screen; the screen beneath them is then not drawn.
+    var coveringRoutes by remember { mutableIntStateOf(0) }
     val sheetInset = maxOf(layout.handwritingHeight, wordSheetHeight)
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     val sheetMaxHeight = maxHeight - topInset
@@ -405,7 +411,10 @@ private fun BoxWithConstraintsScope.DestinationContent(
 
     Box(Modifier.fillMaxSize().then(fade).then(outgoing)) {
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
-            Row(Modifier.fillMaxSize().then(if (fullScreenRoute) hidden else Modifier)) {
+            Row(
+                Modifier.fillMaxSize().then(if (fullScreenRoute) hidden else Modifier)
+                    .drawWithContent { if (!(fullScreenRoute && coveringRoutes > 0)) drawContent() },
+            ) {
                 Spacer(Modifier.width(if (twoPane) panes.start else 0.dp))
                 Box((if (twoPane) Modifier.width(panes.list) else Modifier.weight(1f)).fillMaxHeight()) {
                     destinationStates.SaveableStateProvider("dest-$destination-${layout.generation}") {
@@ -438,7 +447,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         val sidePane = twoPane && (hostRoute == null || hostRoute is DetailRoute.Entry)
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             DetailHost(
-                session, layout.routes, routeStates, twoPane,
+                session, layout.routes, routeStates, twoPane, onCover = { coveringRoutes += it },
                 (if (sidePane) Modifier.align(Alignment.TopStart).offset(x = panes.detailStart).width(panes.detail).fillMaxHeight()
                 else Modifier.fillMaxSize()),
             )
@@ -466,6 +475,7 @@ private fun DetailHost(
     routes: List<DetailRoute>,
     stateHolder: SaveableStateHolder,
     twoPane: Boolean,
+    onCover: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -500,6 +510,14 @@ private fun DetailHost(
             // Same size as a route, so the host never animates its size; touches pass through it.
             null -> Box(Modifier.fillMaxSize())
             else -> stateHolder.SaveableStateProvider("route-${route.key}") {
+                // A route covers the screen once it has finished arriving, and while it leaves beneath a
+                // route pushed over it (FORWARD only moves it by an eighth, under the arriving one).
+                val arrived = transition.currentState == EnterExitState.Visible
+                val settled = arrived && (transition.targetState == EnterExitState.Visible || motion[0] == RouteMotion.FORWARD)
+                DisposableEffect(settled) {
+                    if (settled) onCover(1)
+                    onDispose { if (settled) onCover(-1) }
+                }
                 // The route is opaque to touches too: nothing reaches the screen it covers. Over the
                 // whole of a wide window it keeps the readable width, centred (GLB-067).
                 Box(Modifier.fillMaxSize().then(fade).background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {

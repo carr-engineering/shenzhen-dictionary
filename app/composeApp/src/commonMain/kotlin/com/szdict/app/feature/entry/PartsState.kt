@@ -160,14 +160,40 @@ internal object PartsLayout {
     /** The chip row's item (a sticky header, a hairline when there is no row). */
     const val NAV_INDEX = 3
 
-    fun itemIndex(characterIndex: Int, section: PartsSection): Int =
-        NAV_INDEX + 1 + characterIndex * PartsSection.entries.size + section.ordinal
+    /**
+     * Items each character adds after its "Appears in" block: one per row of tiles, then its end
+     * (the "Show more" toggle and the divider). Rows are separate items so only the visible ones
+     * are composed and measured (PERF-063).
+     */
+    fun extraItems(tiles: Int, columns: Int): Int = (tiles + columns - 1) / columns + 1
 
-    /** The (character index, section) shown under the chip row for the first item below it; above the blocks, the first. */
-    fun at(firstVisible: Int, characters: Int): Pair<Int, PartsSection> {
-        val i = (firstVisible - NAV_INDEX - 1).coerceAtLeast(0)
-        val per = PartsSection.entries.size
-        return (i / per).coerceIn(0, (characters - 1).coerceAtLeast(0)) to PartsSection.entries[i % per]
+    private fun startOf(characterIndex: Int, extras: List<Int>): Int {
+        var index = NAV_INDEX + 1
+        for (c in 0 until characterIndex) index += PartsSection.entries.size + extras.getOrElse(c) { 1 }
+        return index
+    }
+
+    /** List index of a character's section; [extras] holds [extraItems] per character. */
+    fun itemIndex(characterIndex: Int, section: PartsSection, extras: List<Int>): Int =
+        startOf(characterIndex, extras) + section.ordinal
+
+    /**
+     * The (character index, section) shown under the chip row for the first item below it; above
+     * the blocks, the first. A character's tile rows and end belong to its "Appears in".
+     */
+    fun at(firstVisible: Int, extras: List<Int>): Pair<Int, PartsSection> {
+        val characters = extras.size
+        if (characters == 0 || firstVisible <= NAV_INDEX) return 0 to PartsSection.HEAD
+        var start = NAV_INDEX + 1
+        for (c in 0 until characters) {
+            val end = start + PartsSection.entries.size + extras[c]
+            if (firstVisible < end) {
+                val offset = firstVisible - start
+                return c to PartsSection.entries[offset.coerceAtMost(PartsSection.entries.lastIndex)]
+            }
+            start = end
+        }
+        return characters - 1 to PartsSection.APPEARS_IN
     }
 
     /** The chip row is stuck at the top of the list (content passes beneath it) once its own place has scrolled under. */
@@ -196,8 +222,8 @@ internal object PartsLayout {
     }
 
     /** DICT list item a chip scrolls to (just under the stuck row): a "Made of" chip brings its character's heading. */
-    fun chipTarget(chip: PartsChip): Int =
-        itemIndex(chip.character, if (chip.section == PartsSection.APPEARS_IN) PartsSection.APPEARS_IN else PartsSection.HEAD)
+    fun chipTarget(chip: PartsChip, extras: List<Int>): Int =
+        itemIndex(chip.character, if (chip.section == PartsSection.APPEARS_IN) PartsSection.APPEARS_IN else PartsSection.HEAD, extras)
 }
 
 /** One chip of the Parts chip row ([PartsLayout.chips]). */

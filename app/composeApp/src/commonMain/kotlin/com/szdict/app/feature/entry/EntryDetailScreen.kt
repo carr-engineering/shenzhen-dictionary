@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.SideEffect
 import com.szdict.app.ui.kit.cheapFade
 import androidx.compose.animation.ExitTransition
@@ -235,6 +238,7 @@ private fun EntryFrame(
     val palette = LocalDictionaryPalette.current
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        // Opaque: the side pane's placeholder and the entry leaving beneath must never show through.
         containerColor = palette.bg,
         // Bottom excluded on purpose: pages pad it themselves so content scrolls beneath the
         // transparent navigation bar (ENT-091).
@@ -446,6 +450,10 @@ private fun EntryReady(
     val strokesList = rememberLazyListState()
     val wordsList = rememberLazyListState()
     val titleVisible by remember { derivedStateOf { headerState.collapseFraction > 0.95f } }
+    // Columns of the "Appears in" grid follow the page width (two until it is known: a phone).
+    var pageWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val appearsColumns = if (pageWidthPx == 0) 2 else appearsColumns(with(density) { pageWidthPx.toDp().value })
 
     val headerScroll = rememberScrollableState { headerState.scrollBy(it) }
     val scrollableHeader = Modifier.scrollable(headerScroll, Orientation.Vertical)
@@ -493,12 +501,12 @@ private fun EntryReady(
                     )
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { pageWidthPx = it.width },
                         key = { tabKey(tabs, it) },
                         verticalAlignment = Alignment.Top,
                     ) { page ->
                         when (tabs.getOrNull(page)) {
-                            EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList) }
+                            EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList, appearsColumns) }
                             EntryTab.STROKES -> TabPage(strokesList, headerState) {
                                 item(key = "strokes") {
                                     StrokesTab(strokeCards, strokes.orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))

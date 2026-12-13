@@ -456,6 +456,11 @@ ready change) apply their alpha per drawing operation, not through an offscreen 
 full-screen buffer per frame on mid-range GPUs. An entry's loading skeleton appears only when
 loading takes longer than 150 ms; an entry ready sooner appears at once, without a cross-fade.
 
+`GLB-077` `[MUST]` A screen fully covered by a route over the whole window is not drawn: once the
+route has arrived, and while it leaves beneath a route pushed over it. It stays composed, so its
+state and scroll are kept. A page shown in the detail host stays opaque, so neither the side pane's
+placeholder nor an entry leaving beneath it ever shows through.
+
 ---
 
 ## 9. Accessibility
