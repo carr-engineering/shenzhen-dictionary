@@ -355,21 +355,26 @@ private fun EntryReady(
 
     // ---- optional assets: stroke graphics of the displayed headword (ENT-030, ENT-108) ----
     val provider = rememberStrokeProvider()
-    var strokes by remember(route.key) { mutableStateOf(cache.strokes.takeIf { cache.strokesFor == detail.characters }) }
-    LaunchedEffect(detail.characters) {
-        if (cache.strokesFor == detail.characters && cache.strokes != null) {
+    // Each character with its other-script form, so a STROKES card can switch script (MED-062).
+    val strokePairs = remember(detail.characters, detail.card.simplified, detail.card.traditional, detail.script) {
+        strokeCharacters(detail.characters, detail.card.simplified, detail.card.traditional, detail.script == Script.SIMPLIFIED)
+    }
+    val strokeKeys = remember(strokePairs) { strokePairs.flatMap { listOfNotNull(it.character, it.alternate) }.distinct() }
+    var strokes by remember(route.key) { mutableStateOf(cache.strokes.takeIf { cache.strokesFor == strokeKeys }) }
+    LaunchedEffect(strokeKeys) {
+        if (cache.strokesFor == strokeKeys && cache.strokes != null) {
             strokes = cache.strokes
             return@LaunchedEffect
         }
-        val loaded = loadStrokeOrders(provider, detail.characters)
+        val loaded = loadStrokeOrders(provider, strokeKeys)
         cache.strokes = loaded
-        cache.strokesFor = detail.characters
+        cache.strokesFor = strokeKeys
         strokes = loaded
     }
-    val strokeCharacters = remember(strokes, detail.characters) {
-        detail.characters.filter { (strokes?.get(it)?.strokeCount ?: 0) > 0 }
+    val strokeCards = remember(strokes, strokePairs) {
+        strokePairs.filter { (strokes?.get(it.character)?.strokeCount ?: 0) > 0 }
     }
-    val tabs = remember(strokeCharacters.isNotEmpty()) { entryTabs(strokeCharacters.isNotEmpty()) }
+    val tabs = remember(strokeCards.isNotEmpty()) { entryTabs(strokeCards.isNotEmpty()) }
     // The DICT tab's Parts section: none for a headword without Hanzi (Latin-only entries).
     val parts = if (!hasPartsSection(detail.characters)) null else PartsStates.of(derived) {
         PartsState(
@@ -496,7 +501,7 @@ private fun EntryReady(
                             EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList) }
                             EntryTab.STROKES -> TabPage(strokesList, headerState) {
                                 item(key = "strokes") {
-                                    StrokesTab(strokeCharacters.mapNotNull { strokes?.get(it) }, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                                    StrokesTab(strokeCards, strokes.orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                                 }
                             }
                             EntryTab.WORDS -> TabPage(wordsList, headerState) { wordsTabItems(derived, actions, strings, wordsList) }

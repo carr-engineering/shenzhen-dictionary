@@ -848,11 +848,23 @@ index list. Coordinates arrive in a y-up 1024-unit space with a standard offset;
 them into a centred y-down viewport via `y' = 900 - y`. Outlines, medians, touch input, hints and
 completed strokes must all share that one transform.
 
-`MED-062` `[MUST]` Three modes per pane: **Preview** (static outline), **Animation**, **Practice**.
+`MED-062` `[MUST]` Two modes per card: **Animation** and **Practice**. Every card starts animating as
+soon as the tab is shown, all at once; there is no static preview mode. Animation shows **Replay** and,
+when the character supports practice (`MED-070`), a labelled **Practice** button; Practice shows hint,
+reset, outline and a **Watch** button that returns to the animation and replays it. When the character
+differs between scripts (the other-script headword's character at the same position), the card's
+header line (character, stroke count) ends with a compact text switch, `Trad. 聽` / `Simp. 听`, that
+swaps the card to the other form; its end is aligned with the card's content edge rather than adding
+the button's own end padding to the card padding.
 
 `MED-063` `[MUST]` Animation reveals each stroke's real filled outline progressively by masking it with
 its median, in stroke order, with a configurable inter-stroke delay (default 120 ms) and a per-stroke
-duration derived from the median's length. Replay restarts from the first stroke.
+duration derived from the median's length. Replay restarts from the first stroke, also while an
+animation is still playing. In both modes each stroke
+takes the colour of the component it belongs to, in component-tree order, from the Defined forest &
+bronze palette (light: `#283D32 #3F6D50 #9E7338 #625C3D #718861 #AE8B57`; dark: `#D0DBCD #9FC39F
+#D3AE6C #ACA77E #7FAA84 #C2A078`). Unmapped strokes stay in ink; a character with no component mapping
+keeps radical colouring.
 
 `MED-064` `[MUST]` Practice is a **touch-first guided quiz**: the user traces the expected stroke; the
 attempt is accepted or rejected; accepted strokes stay drawn; the expected index advances; completing
@@ -885,7 +897,8 @@ expected median (about 520 ms). Mistake count and hint reset when the stroke is 
 practice. Outline visibility is independently toggleable per character.
 
 `MED-069` `[MUST]` Intentional boundaries: one difficulty level, no saved history, no scores, no
-component shortcuts (the stroke-to-part matches of `DATA-197` are not used for practice).
+component shortcuts (the stroke-to-part matches of `DATA-197` are not used to judge practice; they only colour
+strokes per `MED-063`).
 
 `MED-070` `[MUST]` Malformed medians must not drop the stroke outlines: a stroke with an unusable
 median still renders and is skipped for practice. A record with no stroke paths at all is rejected and
