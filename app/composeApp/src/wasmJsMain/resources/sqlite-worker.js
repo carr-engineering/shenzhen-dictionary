@@ -31,6 +31,12 @@
 //   { evt: "download", file, loaded, total, done, error?, background }   progress of a fetch
 //   { evt: "storage", persistent }                                      whether OPFS is in use
 //   { evt: "updated", version }                                         a newer dataset is installed for the next visit
+//   { evt: "installed", file, persistent, error? }                      answer to an `install` message (below)
+//
+// szdict.com's static pages (GLB-113) store the datasets ahead of the app: they post
+// { install: [file, …] }, and each file is downloaded, verified and installed in OPFS as the app's
+// own open would do, without opening it. Where OPFS cannot be used nothing is downloaded (a copy in
+// memory would end with the page), and the answer says `persistent: false`: the app downloads then.
 // and tells the other tabs about an installed update on the BroadcastChannel "szdict-datasets".
 const POOL_DIRECTORY = '.szdict-sqlite';
 const MANIFEST_URL = 'data/manifest.json';
@@ -854,9 +860,25 @@ function close({ statementId, databaseId }) {
   }
 }
 
+/** Installs `name` for a static page without opening it, and says when it is there. */
+function installForPage(name) {
+  ready.then(async () => {
+    if (!pool || memoryOnly.has(name)) {
+      notify({ evt: 'installed', file: name, persistent: false });
+      return;
+    }
+    await ensurePooled(name);
+    notify({ evt: 'installed', file: name, persistent: true });
+  }).catch((e) => notify({ evt: 'installed', file: name, persistent: !!pool, error: String((e && e.message) || e) }));
+}
+
 // Queries run in arrival order; an open's download does not hold them up.
 let chain = ready;
 self.onmessage = (event) => {
+  if (event.data && Array.isArray(event.data.install)) {
+    for (const name of event.data.install) installForPage(name);
+    return;
+  }
   if (event.data && event.data.warm) {
     // The start page names the dataset the app is about to open: fetched or found ahead of the request.
     warmDataset(event.data.warm);

@@ -4,8 +4,10 @@
 #   ci/verify-site.sh <base-url> <dist-dir>
 #
 # The live version.json and sw.js must be the uploaded ones, and the hosting rules of app/README
-# ("Web") must hold: app routes serve index.html, /privacy serves privacy.html, WebAssembly is
-# served as application/wasm with Brotli, the service worker and dataset manifest are never cached.
+# ("Web", "Static pages") must hold: app-only routes serve index.html, pages serve the release's
+# pages/ folder and word pages come from the word page service, /privacy serves privacy.html,
+# WebAssembly is served as application/wasm with Brotli, the service worker and dataset manifest are
+# never cached.
 set -eu
 BASE="$1"
 DIST="$2"
@@ -25,9 +27,36 @@ done
 [ "$(curl -fsS "$BASE/sw.js" | sha)" = "$(sha < "$DIST/sw.js")" ] || fail "sw.js is not the deployed one"
 
 index="$(sha < "$DIST/index.html")"
-for route in / /zh/search /yue /reading /settings; do
+for route in /zh/search /yue/search /settings; do
   [ "$(curl -fsS "$BASE$route" | sha)" = "$index" ] || fail "$route does not serve index.html"
 done
+status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+
+# Static pages (GLB-113). The host's rules change once, after the first release that has pages is live
+# (app/README.md, "Static pages"); until then "/" is still the app shell, and these checks only warn.
+if [ "$(curl -fsS "$BASE/" | sha)" = "$index" ]; then
+  echo "::warning::szdict.com does not serve the static pages yet: apply app/README.md, \"Static pages\", on the host"
+else
+  [ "$(curl -fsS "$BASE/" | sha)" = "$(sha < "$DIST/pages/index.html")" ] || fail "/ does not serve pages/index.html"
+  for route in /zh /yue /reading /ocr /credits /zh/hsk /zh/hsk/3; do
+    [ "$(curl -fsS "$BASE$route" | sha)" = "$(sha < "$DIST/pages$route.html")" ] || fail "$route does not serve pages$route.html"
+  done
+  for path in /assets/site.css /zh/hsk/words.json /robots.txt /sitemap.xml; do
+    [ "$(curl -fsS "$BASE$path" | sha)" = "$(sha < "$DIST/pages$path")" ] || fail "$path is not pages$path"
+  done
+  # The handover: an app route with ?app is the app shell.
+  for route in "/?app=1" "/reading?app=1" "/zh/hsk/3?app=1"; do
+    [ "$(curl -fsS "$BASE$route" | sha)" = "$index" ] || fail "$route does not serve index.html"
+  done
+  word="/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3"
+  curl -fsS "$BASE$word" | grep -qF "<link rel=\"canonical\" href=\"https://szdict.com$word\">" || fail "$word is not the word page of 电脑"
+  [ "$(curl -fsS "$BASE$word?app=1" | sha)" = "$index" ] || fail "$word?app=1 does not serve index.html"
+  [ "$(status "$BASE/zh-hans/word/%E7%94%B5%E8%84%91/dian4")" = 404 ] || fail "an unknown word URL did not return 404"
+  [ "$(status "$BASE/zh/word/ffffffffffffffff")" = 404 ] || fail "an unknown natural key did not return 404"
+  for path in /pages/index.html /pages/_renderer/generate.py /_renderer/server.py; do
+    [ "$(status "$BASE$path")" = 404 ] || fail "$path is served"
+  done
+fi
 [ "$(curl -fsS "$BASE/privacy" | sha)" = "$(sha < "$DIST/privacy.html")" ] || fail "/privacy does not serve privacy.html"
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/missing-file-$$.js")"
 [ "$code" = 404 ] || fail "a missing asset returned $code, expected 404"

@@ -18,6 +18,12 @@
 // content-hashed WebAssembly, which the server no longer has. It is deleted once a page starts on
 // this build.
 //
+// Static pages (GLB-113): szdict.com answers navigations with indexable HTML pages, which store the
+// dataset ahead of the app and then hand over to it. A navigation to an app route gets the app shell
+// only once the route's dataset is stored (the store worker's pointer file in OPFS names it) or when
+// the page hands over explicitly (`?app`); otherwise it goes to the network, which serves the static
+// page. Routes outside the route table without a file extension (/credits) are always the network's.
+//
 // The distribution task replaces the next line with this build's version and shell file list.
 // Left as it is (the development server), the worker caches nothing and only passes requests on.
 const BUILD = null;
@@ -31,6 +37,46 @@ const FONT_HOSTS = ['cdn.jsdelivr.net'];
 // here so the first offline start finds which clips are recorded. The font index is in the shell.
 const START_FILES = ['data/packs/audio/catalog.json'];
 const scope = new URL(self.registration.scope);
+// The routes of the route table (GLB-110), relative to the scope.
+const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+\/[^/]+|reading|ocr|voice|settings|privacy)\/?$/;
+const POINTER_FILE = 'szdict-datasets.json';
+
+/** The dataset files the store worker has installed (sqlite-worker.js), or none when OPFS cannot say. */
+async function storedDatasets() {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const file = await (await root.getFileHandle(POINTER_FILE)).getFile();
+    const pointers = JSON.parse(await file.text());
+    return new Set(Object.keys(pointers || {}).filter((name) => pointers[name]));
+  } catch (e) {
+    return new Set();
+  }
+}
+
+/** Whether a navigation to an app route opens the app: its mode's dataset is stored, or the page hands over. */
+async function opensApp(url, path) {
+  if (url.searchParams.has('app')) return true;
+  const stored = await storedDatasets();
+  const mode = path.split('/')[0];
+  if (mode === 'zh') return stored.has('data/mandarin.db');
+  if (mode === 'yue') return stored.has('data/cantonese.db');
+  return stored.has('data/mandarin.db') || stored.has('data/cantonese.db');
+}
+
+/** The app shell, or the static page from the network (the shell when offline). */
+async function appOrPage(event, url, path) {
+  const shell = new URL('index.html', scope).href;
+  if (await opensApp(url, path)) {
+    // A page starts on this build: no page needs an earlier build's shell any more.
+    event.waitUntil(deleteOlderShells().catch(() => {}));
+    return fromShell(event.request, shell);
+  }
+  try {
+    return await fetch(event.request);
+  } catch (e) {
+    return fromShell(event.request, shell);
+  }
+}
 
 self.addEventListener('install', (event) => {
   if (!BUILD) return;
@@ -141,12 +187,11 @@ self.addEventListener('fetch', (event) => {
   const path = url.pathname.slice(scope.pathname.length);
 
   if (request.mode === 'navigate') {
-    // Every route of the route table is the app (GLB-110, GLB-112); a navigation to a file is that file.
+    // A route of the route table is the app or its static page (GLB-110, GLB-113); a navigation to
+    // a file is that file.
     const file = /\.[a-z0-9]+$/i.test(path);
     if (!file) {
-      event.respondWith(fromShell(request, new URL('index.html', scope).href));
-      // A page starts on this build: no page needs an earlier build's shell any more.
-      event.waitUntil(deleteOlderShells().catch(() => {}));
+      if (APP_ROUTE.test(path)) event.respondWith(appOrPage(event, url, path));
     } else if (BUILD.shell.includes(path)) event.respondWith(fromShell(request));
     return;
   }

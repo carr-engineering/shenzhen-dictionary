@@ -43,6 +43,10 @@ class RoutesTest {
         assertEquals(Route.Search(DictMode.MANDARIN, "你好 nh", SearchSide.CHINESE), Routes.parse("/zh/search?q=%E4%BD%A0%E5%A5%BD+nh&side=zh"))
         assertEquals(Route.Search(DictMode.CANTONESE, "walk", null), Routes.parse("https://szdict.com/yue/search?q=walk&side=bogus#frag"))
         assertEquals(Route.Word(DictMode.MANDARIN, "528f8af3bfdae027"), Routes.parse("https://szdict.com/zh/word/528f8af3bfdae027"))
+        assertEquals(Route.WordRef(DictMode.MANDARIN, Script.SIMPLIFIED, "电脑", "dian4-nao3"),
+            Routes.parse("https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3"))
+        assertEquals(Route.WordRef(DictMode.CANTONESE, Script.TRADITIONAL, "唔該", "m4-goi1"), Routes.parse("/yue-hant/word/唔該/m4-goi1"))
+        assertEquals(Route.WordRef(DictMode.MANDARIN, Script.TRADITIONAL, "乾", "gan1"), Routes.parse("/zh-hant/word/乾/gan1/"))
         assertEquals(Route.Hsk(DictMode.MANDARIN, null), Routes.parse("/zh/hsk"))
         assertEquals(Route.Hsk(DictMode.CANTONESE, 7), Routes.parse("/yue/hsk/7"))
         assertEquals(Route.Reading, Routes.parse("/reading"))
@@ -61,6 +65,9 @@ class RoutesTest {
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search?q=%20"))
         assertEquals(Route.Home(null), Routes.parse("/fr/word/528f8af3bfdae027"))
+        assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh-hans/word/电脑"))
+        assertEquals(Route.Home(DictMode.CANTONESE), Routes.parse("/yue-hans"))
+        assertEquals(Route.Home(null), Routes.parse("/zh-latn/word/电脑/dian4-nao3"))
         assertEquals(Route.Home(null), Routes.parse("/reading/extra"))
         assertEquals(Route.Home(null), Routes.parse("/voice", voiceAvailable = false))
         assertEquals(Route.Home(null), Routes.parse(""))
@@ -72,11 +79,20 @@ class RoutesTest {
         val routes = listOf(
             Route.Home(null), Route.Home(DictMode.CANTONESE), Route.Search(DictMode.MANDARIN, "你好 & nǐ=hǎo?", SearchSide.ENGLISH),
             Route.Search(DictMode.CANTONESE, "nei5 hou2"), Route.Word(DictMode.CANTONESE, "0123456789abcdef"),
+            Route.WordRef(DictMode.MANDARIN, Script.TRADITIONAL, "電腦", "dian4-nao3"),
+            Route.WordRef(DictMode.CANTONESE, Script.SIMPLIFIED, "一系...一系", "jat1-hai6-jat1-hai6"),
             Route.Hsk(DictMode.MANDARIN), Route.Hsk(DictMode.MANDARIN, 3), Route.Reading, Route.Ocr, Route.Voice, Route.Settings, Route.Privacy,
         )
         for (r in routes) assertEquals(r, Routes.parse(Routes.build(r)), Routes.build(r))
         assertEquals("/zh/search?q=%E4%BD%A0%E5%A5%BD&side=zh", Routes.build(Route.Search(DictMode.MANDARIN, "你好", SearchSide.CHINESE)))
         assertEquals("https://szdict.com/yue/word/0123456789abcdef", Routes.url(Route.Word(DictMode.CANTONESE, "0123456789abcdef")))
+        assertEquals("/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3",
+            Routes.build(Routes.word(DictMode.MANDARIN, Script.SIMPLIFIED, "电脑", "電腦", "dian4 nao3")))
+        assertEquals("nv3-ren2", Routes.readingSlug("nü3 ren2"))
+        assertEquals("lv4", Routes.readingSlug("lu:4"))
+        assertEquals("yi1-shi4-yi1-er4-shi4-er4", Routes.readingSlug("yi1 shi4 yi1 , er4 shi4 er4"))
+        assertEquals("Wang2", Routes.readingSlug("Wang2"))
+        assertEquals("_", Routes.readingSlug(""))
     }
 }
 

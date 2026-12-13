@@ -9,6 +9,10 @@
 // file is kept in Cache Storage under its content hash, with the manifest of its set beside it, so
 // later loads never need the network; a changed manifest is downloaded in the background and takes
 // effect the next time the set is loaded.
+//
+// { id, op: 'fetch', kind } only downloads, verifies and stores a set, without starting a runtime:
+// szdict.com's static pages (GLB-113) use it to have OCR ready before the app opens. It answers with
+// the same progress messages as 'load', then { id, done: true }.
 'use strict';
 
 const BASE = new URL('models/', self.location.href).href;
@@ -364,15 +368,19 @@ async function inferOcr2(model, data, shape) {
   }
 }
 
-async function load(id, kind, check) {
+function progressReporter(id) {
   let reported = -1;
-  const progress = (loaded, total) => {
+  return (loaded, total) => {
     // One message per percent is plenty for a progress bar.
     const step = Math.floor(loaded * 100 / Math.max(1, total));
     if (step === reported) return;
     reported = step;
     postMessage({ id, progress: true, loaded, total });
   };
+}
+
+async function load(id, kind, check) {
+  const progress = progressReporter(id);
   let got = await obtain(kind, check, progress);
   postMessage({ id, progress: true, loaded: -1, total: 0 });   // downloaded: now loading
   const build = async (files) => {
@@ -406,6 +414,11 @@ self.onmessage = (event) => {
         case 'ocr2': {
           const out = await inferOcr2(message.model, message.data, message.shape);
           postMessage({ id: message.id, ...out }, [out.data.buffer]);
+          break;
+        }
+        case 'fetch': {
+          await obtain(message.kind, false, progressReporter(message.id));
+          postMessage({ id: message.id, done: true });
           break;
         }
         case 'load': {

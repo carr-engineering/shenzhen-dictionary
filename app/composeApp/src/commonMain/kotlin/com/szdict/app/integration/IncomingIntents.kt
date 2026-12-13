@@ -158,6 +158,7 @@ object IncomingRouter {
                 show(session, Destination.SEARCH)
                 IncomingIntents.deliverRoute(route)
             }
+            is Route.WordRef -> openWordRef(session, route)
             is Route.Word -> openWord(session, route.mode, route.naturalKey, fromWidget)
             is Route.Hsk -> {
                 show(session, Destination.HSK)
@@ -198,6 +199,23 @@ object IncomingRouter {
                 id != null -> session.openEntry(id, mode)
                 fromWidget -> session.openEntry(UNKNOWN_ENTRY_ID, mode)
             }
+        }
+    }
+
+    /**
+     * GLB-110: a word route (headword in one script plus reading) opens its entry in the link's mode
+     * when it names exactly one, whatever the viewer's script; when several entries share it, or
+     * none does, Search shows the headword so the viewer picks the word.
+     */
+    private fun openWordRef(session: AppSession, route: Route.WordRef) {
+        show(session, Destination.SEARCH)
+        session.scope.launch {
+            val ids = runCatching {
+                session.dictionary(route.mode).idsForWord(route.headword, route.script, route.reading)
+            }.getOrDefault(emptyList())
+            if (session.destination != Destination.SEARCH) return@launch
+            if (ids.size == 1) session.openEntry(ids[0], route.mode)
+            else IncomingIntents.deliverRoute(Route.Search(route.mode, route.headword))
         }
     }
 

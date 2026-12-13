@@ -8,7 +8,14 @@ sealed interface Route {
     /** `/{mode}/search?q=…&side=en|zh`. */
     data class Search(val mode: DictMode, val query: String, val side: SearchSide? = null) : Route
 
-    /** `/{mode}/word/{natural-key}`. */
+    /**
+     * `/{mode}-{script}/word/{headword}/{reading}`: a word is its headword in one script plus its
+     * reading ([Routes.readingSlug]). It opens the one entry it names, or Search for the headword
+     * when several entries share it (GLB-110).
+     */
+    data class WordRef(val mode: DictMode, val script: Script, val headword: String, val reading: String) : Route
+
+    /** `/{mode}/word/{natural-key}`: the earlier form, still opened (widgets, older links, DATA-212). */
     data class Word(val mode: DictMode, val naturalKey: String) : Route
 
     /** `/{mode}/hsk` or `/{mode}/hsk/{level}` (1–7). */
@@ -47,6 +54,11 @@ object Routes {
         val query = if ('?' in s) s.substringAfter('?') else ""
         val segs = path.split('/').filter { it.isNotEmpty() }.map { decode(it, false) }
         if (segs.isEmpty()) return Route.Home(null)
+        scriptSegment(segs[0])?.let { (mode, script) ->
+            return if (segs.size == 4 && segs[1] == "word" && segs[2].isNotEmpty() && segs[3].isNotEmpty()) {
+                Route.WordRef(mode, script, segs[2], segs[3])
+            } else Route.Home(mode)
+        }
         val mode = DictMode.entries.firstOrNull { it.routeSegment == segs[0] }
         if (mode == null) {
             if (segs.size != 1) return Route.Home(null)
@@ -90,6 +102,7 @@ object Routes {
             append('/').append(route.mode.routeSegment).append("/search?q=").append(encode(route.query))
             if (route.side != null) append("&side=").append(if (route.side == SearchSide.ENGLISH) "en" else "zh")
         }
+        is Route.WordRef -> "/${scriptSegment(route.mode, route.script)}/word/${encode(route.headword)}/${encode(route.reading)}"
         is Route.Word -> "/${route.mode.routeSegment}/word/${route.naturalKey}"
         is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { "/$it" } ?: "")
         Route.Reading -> "/reading"
@@ -101,6 +114,38 @@ object Routes {
 
     /** Absolute `https://szdict.com/...` URL for sharing and deep links. */
     fun url(route: Route): String = "https://$HOST" + build(route)
+
+    /** The word route of an entry shown in [script]: its headword in that script and its reading. */
+    fun word(mode: DictMode, script: Script, simplified: String, traditional: String, canonicalReading: String): Route.WordRef =
+        Route.WordRef(mode, script, if (script == Script.SIMPLIFIED) simplified else traditional, readingSlug(canonicalReading))
+
+    /**
+     * The reading as a path segment: the canonical reading's syllables joined with `-`, tone numbers
+     * kept, `ü` written `v`, punctuation dropped (`dian4-nao3`, `nv3-ren2`, `nei5-hou2`); `_` when
+     * there is none. Case is kept, so a proper noun (`Wang2`) and a common word (`wang2`) differ.
+     * site/generate.py writes the same segments.
+     */
+    fun readingSlug(canonical: String): String {
+        val syllables = canonical.split(' ', '\t').mapNotNull { token ->
+            val plain = token.replace("u:", "v").replace("U:", "V").replace('ü', 'v').replace('Ü', 'V')
+                .filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+            plain.ifEmpty { null }
+        }
+        return if (syllables.isEmpty()) "_" else syllables.joinToString("-")
+    }
+
+    /** `zh-hans`, `zh-hant`, `yue-hant`, `yue-hans`: the mode and the script of a word route. */
+    fun scriptSegment(mode: DictMode, script: Script): String =
+        mode.routeSegment + if (script == Script.SIMPLIFIED) "-hans" else "-hant"
+
+    private fun scriptSegment(segment: String): Pair<DictMode, Script>? {
+        val mode = DictMode.entries.firstOrNull { segment.startsWith(it.routeSegment + "-") } ?: return null
+        return when (segment.substring(mode.routeSegment.length)) {
+            "-hans" -> mode to Script.SIMPLIFIED
+            "-hant" -> mode to Script.TRADITIONAL
+            else -> null
+        }
+    }
 
     /** Natural keys are 16 lowercase hex characters (DATA-014). */
     fun isNaturalKey(s: String): Boolean = s.length == 16 && s.all { it in '0'..'9' || it in 'a'..'f' }

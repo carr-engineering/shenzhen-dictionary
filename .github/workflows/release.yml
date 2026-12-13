@@ -136,6 +136,13 @@ jobs:
           ./gradlew :composeApp:wasmJsBrowserDistribution
           -PappVersionName=${{ needs.prepare.outputs.version }}
           -Popencc.repository="$OPENCC_REPOSITORY"
+      - name: Static pages
+        # The fixed pages, sitemaps and the word page renderer, in the release's pages/ folder (GLB-113,
+        # ARCH-146). Word pages themselves are rendered on the server from the release's datasets.
+        run: |
+          dist=app/composeApp/build/dist/wasmJs/productionExecutable
+          python3 site/generate.py --data "$dist/data" --out "$dist/pages"
+          SZDICT_DATA="$dist/data" python3 -m unittest discover -s site
       - name: Package
         env:
           VERSION: ${{ needs.prepare.outputs.version }}

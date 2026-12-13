@@ -61,7 +61,8 @@ class WebHistory(private val session: AppSession) {
     private var fromBrowser = false
     /** The URL to write once the browser has gone back to the entry a new selection replaces. */
     private var landing: String? = null
-    private val naturalKeys = mutableStateMapOf<String, String>()
+    /** Word URLs of the entries on the stack, by mode, entry and script (GLB-110). */
+    private val wordUrls = mutableStateMapOf<String, String>()
     private val resolving = HashSet<String>()
 
     fun start() {
@@ -78,13 +79,14 @@ class WebHistory(private val session: AppSession) {
 
     private fun state(): State = State(Shape(session.destination, session.routes.map { it.key }), url())
 
-    /** The canonical URL of what is on screen, or null while an entry's natural key is being looked up. */
+    /** The canonical URL of what is on screen, or null while an entry's word URL is being looked up. */
     private fun url(): String? = when (val top = session.routes.lastOrNull()) {
         is DetailRoute.Entry -> {
-            val id = "${top.mode.routeSegment}:${top.entryId}"
-            val key = naturalKeys[id]
-            if (key == null) resolve(id, top)
-            key?.let { Routes.build(Route.Word(top.mode, it)) }
+            val script = session.settings.value.script(top.mode)
+            val id = "${top.mode.routeSegment}:${top.entryId}:$script"
+            val url = wordUrls[id]
+            if (url == null) resolve(id, top, script)
+            url
         }
         is DetailRoute.Privacy -> Routes.build(Route.Privacy)
         is DetailRoute.SettingsRoute, is DetailRoute.Attribution -> Routes.build(Route.Settings)
@@ -110,14 +112,16 @@ class WebHistory(private val session: AppSession) {
         }
     }
 
-    private fun resolve(id: String, route: DetailRoute.Entry) {
+    private fun resolve(id: String, route: DetailRoute.Entry, script: Script) {
         if (!resolving.add(id)) return
         session.scope.launch {
-            val key = runCatching {
-                session.dictionary(route.mode).entryCards(listOf(route.entryId), Script.SIMPLIFIED).firstOrNull()?.naturalKey
+            val url = runCatching {
+                session.dictionary(route.mode).entryCards(listOf(route.entryId), script).firstOrNull()?.let { card ->
+                    Routes.build(Routes.word(route.mode, script, card.simplified, card.traditional, card.reading.canonical))
+                }
             }.getOrNull()
             resolving.remove(id)
-            if (key != null) naturalKeys[id] = key
+            if (url != null) wordUrls[id] = url
         }
     }
 

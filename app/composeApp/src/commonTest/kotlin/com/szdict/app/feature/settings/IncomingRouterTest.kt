@@ -19,6 +19,7 @@ import com.szdict.app.platform.Translator
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.Route
+import com.szdict.core.api.Script
 import com.szdict.core.api.SearchSide
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -151,6 +152,24 @@ class IncomingRouterTest {
         assertTrue(session.routes.isEmpty())
         IncomingRouter.dispatch(session, IncomingAction.Open(Route.Word(DictMode.MANDARIN, "ffffffffffffffff"), fromWidget = true))
         assertEquals(IncomingRouter.UNKNOWN_ENTRY_ID, (session.routes.single() as DetailRoute.Entry).entryId)
+    }
+
+    @Test
+    fun wordUrlOpensItsOnlyEntryWhateverTheScriptElseSearchesTheHeadword() = runTest {
+        drain()
+        val session = session()
+        // GLB-110: a Traditional link opens the entry for a Simplified reader when it names exactly one.
+        IncomingRouter.dispatch(session, IncomingAction.Open(Route.WordRef(DictMode.MANDARIN, Script.TRADITIONAL, "學生", "xue2-sheng5")))
+        assertEquals(Destination.SEARCH, session.destination)
+        val route = session.routes.single() as DetailRoute.Entry
+        assertEquals(DictMode.MANDARIN, route.mode)
+        assertEquals("学生", FakeDictionary().entryCards(listOf(route.entryId), Script.SIMPLIFIED).single().simplified)
+
+        // No entry, or several, with that headword and reading: Search shows the headword to choose from.
+        session.routes.clear()
+        IncomingRouter.dispatch(session, IncomingAction.Open(Route.WordRef(DictMode.MANDARIN, Script.SIMPLIFIED, "发", "fa3")))
+        assertTrue(session.routes.isEmpty())
+        assertEquals(Route.Search(DictMode.MANDARIN, "发"), IncomingIntents.consumeRoute())
     }
 
     @Test

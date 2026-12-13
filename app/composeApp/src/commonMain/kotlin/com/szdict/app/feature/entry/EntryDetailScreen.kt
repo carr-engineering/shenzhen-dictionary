@@ -454,8 +454,11 @@ private fun EntryReady(
     val headerScroll = rememberScrollableState { headerState.scrollBy(it) }
     val scrollableHeader = Modifier.scrollable(headerScroll, Orientation.Vertical)
 
-    // Every natural key is 16 lowercase hex digits (the pipeline's hash), so every entry has a word URL.
-    val shareUrl = remember(route.mode, detail.card.naturalKey) { Routes.url(Route.Word(route.mode, detail.card.naturalKey)) }
+    // The word URL in the viewer's script (GLB-110): a reader of the other script who opens it gets
+    // the same entry when it is the only one, or Search for the headword when several share it.
+    val shareUrl = remember(route.mode, detail.script, detail.card.id) {
+        Routes.url(Routes.word(route.mode, detail.script, detail.card.simplified, detail.card.traditional, detail.card.reading.canonical))
+    }
     EntryFrame(
         title = detail.card.headword,
         frame = frame,

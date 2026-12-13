@@ -63,7 +63,7 @@ fallback font of `PERF-070` (`Q-109`).
 ```
 app-<platform>        entry point, DI wiring, platform integrations (widget, shortcuts; Android:
                       share and process-text intents, ARCH-090)
-web-edge              Worker rendering the SEO word pages (ARCH-146); not part of the app bundle
+site/                 static pages generator and word page service (ARCH-146); not part of the app bundle
   feature-search      search UI + its state reducer
   feature-entry       entry detail UI + route stack, incl. the Parts decomposition section of
                       the DICT tab and its glyph-highlight component (ENT-120…, ARCH-200)
@@ -302,7 +302,7 @@ from a link (App Links / Universal Links, Web URLs, the widget) carries the link
 routes pushed from it — without changing the persisted dictionary mode (`GLB-110`, `PROD-043`,
 `PROD-057`). Leaving that stack returns to the user's mode; only a real mode change by the user writes
 the preference and clears the stack. URLs carry the **natural key** (`DATA-014`), never `entry_id`, and never passage, OCR,
-voice or handwriting content (`GLB-112`). The edge-rendered word pages (`ARCH-146`, `GLB-113`) use
+voice or handwriting content (`GLB-112`). The word pages (`ARCH-146`, `GLB-113`) use
 exactly the in-app word URLs, so one link serves search engines, the Web app and the installed apps.
 
 `ARCH-054` `[MUST]` Saveable per-route state keyed by route key, released on pop
@@ -743,25 +743,27 @@ new directory adds.
   Parts section (the old copies stay in use until then); unchanged files are kept. If the browser
   evicts them, the next Parts section repeats the first fetch.
 
-`ARCH-146` `[MUST]` **Edge-rendered SEO word pages** (`GLB-113`):
-- A Cloudflare Worker on szdict.com answers `/zh/word/{natural-key}` and `/yue/word/{natural-key}` —
-  exactly the in-app word routes (`GLB-110`) — with a server-rendered HTML page: headword in both
-  scripts, readings, short definitions, HSK level, `lang` set to `zh-Hans`, `zh-Hant` or `yue`, a
-  canonical URL per entry and mode, schema.org `DefinedTerm` markup, and a link that loads the Web
-  app at the same URL. On a device with the app installed, App Links / Universal Links open the app
-  instead (`GLB-111`); in a browser where the PWA is installed, its service worker answers the
-  navigation with the app shell.
-- `[REC]` The Worker reads a per-release **page table** produced by the pipeline (one row per entry and
-  mode with the already-decoded fields the page shows) from D1, or from sharded files in static
-  assets / R2; it does not run the dictionary engine.
-- Responses carry a long `Cache-Control` for the edge and browsers, keyed to the dataset version so a
-  release replaces them. Unknown keys return 404 with `noindex` and a link to Search; search result
-  pages and every other route are not indexed. A **sitemap index** (at most 50,000 URLs per sitemap)
-  lists every word page per mode.
-- Pages set no cookies, carry no analytics and log nothing beyond the platform's defaults (`GLB-090`).
-- Static pre-rendered files were rejected: with about 250,000 pages, hosting file-count limits rule
-  them out (Cloudflare Pages / Workers static assets 20,000 files on the free plan and 100,000 on paid;
-  Netlify about 25,000; GitHub Pages a 1 GB site limit).
+`ARCH-146` `[MUST]` **Static pages, word pages rendered on request** (`GLB-113`; decided 2026-12-13):
+- **No page files in git**, and no file per word anywhere. `site/generate.py` (Python standard library
+  only) runs in the release workflow on the built distribution: it writes the fixed pages (home,
+  Reading, OCR, HSK overview and levels, credits, 404), the HSK search list, `robots.txt` and the
+  gzipped sitemaps into the release's `pages/` folder (about 13 MB), and copies itself and
+  `site/server.py` into `pages/_renderer/`. The pages ship and roll back with the release (`REL-040`).
+- **Word pages** are rendered by `site/server.py`, a small HTTP service on the web host behind Caddy
+  (`ci/szdict-pages.service`), from the live release's datasets: indexes of every word in memory
+  (about 500 MB for both modes), entry bodies read from SQLite on demand, about 1–2 ms a page. It runs
+  the renderer copy of the live release and restarts itself when `current` moves, so pages and data
+  always come from one release; Caddy holds requests over the restart. Responses carry
+  `Cache-Control: public, max-age=3600` and an ETag of the release. It logs nothing (`GLB-090`).
+- **One URL rule in two places.** The reading slug and word URL of `GLB-110` are written by
+  `Routes.word` in `core` and by `generate.py`; `RoutesTest` and `site/test_site.py` hold the same cases.
+- **Handover.** The pages' script (`site/assets/site.js`) drives the app's own workers to store the
+  dataset (the store worker's install request, the recognition worker's model fetch), registers the
+  service worker, and navigates to the same URL with `?app=1` when the visitor's action needs the app
+  and what it needs is stored.
+- **Rejected.** Pre-rendering every word page (about 460,000 files, about 9 GB) for the disk and the
+  upload it costs on every release; an edge Worker with a page table, because the host already runs
+  Python services (`word-preview`) and the page needs the dataset's own indexes.
 
 ---
 

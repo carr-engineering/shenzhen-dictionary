@@ -181,6 +181,11 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
 
     override suspend fun idForKey(naturalKey: String) = entries.firstOrNull { it.key == naturalKey }?.id
 
+    override suspend fun idsForWord(headword: String, script: Script, reading: String): List<Int> =
+        entries.filter { (if (script == Script.SIMPLIFIED) it.simp else it.trad) == headword }
+            .filter { Routes.readingSlug(entryCards(listOf(it.id), script).first().reading.canonical) == reading }
+            .map { it.id }.sorted()
+
     override suspend fun related(id: Int, kind: RelatedKind, script: Script, offset: Int, limit: Int): RelatedPage {
         val e = get(id)
         val w = e.simp

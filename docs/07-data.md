@@ -1970,10 +1970,10 @@ refresh can change ranking.
 ### 10. Publication
 
 `PIPE-150` `[MUST]` Artefacts per build: one dataset file per mode, one language-model companion file
-per mode, one file per asset pack, the Web changesets and changeset manifests (`PIPE-167`), the
-word-page data for the edge-rendered SEO pages (`PIPE-167`), a machine-readable build report
+per mode, one file per asset pack, the Web changesets and changeset manifests (`PIPE-167`), a machine-readable build report
 (`DATA-201`), and a manifest listing every artefact with its size, SHA-256 and target
-`dataset_version`. The manifest also lists the non-dataset assets (`DATA-170`) with their own versions
+`dataset_version`. The Web word pages need no artefact of their own: they are rendered from the
+dataset files (`ARCH-146`). The manifest also lists the non-dataset assets (`DATA-170`) with their own versions
 and SHA-256 from the lock file (the OpenCC dictionaries with the library version, `DATA-195`). The Web
 OCR model and its manifest (`DATA-196`) are published with the Web deployment, model files first and
 the manifest last, and change only when the repackaged model's version changes.

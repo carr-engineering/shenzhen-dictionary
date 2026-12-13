@@ -1,0 +1,197 @@
+"""Renders szdict.com's word pages on request (GLB-113, ARCH-146).
+
+A word page exists for every headword and reading in each script of each mode, about 580,000 of
+them. They are never written to disk: this service renders each one from the live release's datasets
+with that release's templates (generate.py beside this file), in well under a millisecond.
+
+    python3 server.py --release /var/www/szdict/current                 # behind Caddy (port 8766)
+    python3 server.py --release <dist> --preview --port 8090            # the whole site, locally
+
+Routes (everything else is Caddy's, see app/README.md, "Static pages"):
+  /{zh|yue}-{hans|hant}/word/{headword}/{reading}   the word's page; 404 page when no entry matches
+  /{zh|yue}/word/{natural-key}                      301 to the word URL (links of the earlier form)
+  either of them with ?app                          the app shell (index.html), for the handover
+
+It runs from the live release (current/pages/_renderer/) and follows `current`: when that link moves to
+another release it restarts itself, so the new release's code and data are loaded. Caddy holds requests
+while it starts (a few seconds). No requests are logged.
+
+--preview also serves what Caddy serves on szdict.com (the distribution, the fixed pages, the app
+shell for app routes), so the site can be tried locally exactly as deployed.
+"""
+from __future__ import annotations
+
+import argparse
+from email.utils import formatdate
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import mimetypes
+import os
+from pathlib import Path
+import re
+import sys
+import threading
+import time
+import traceback
+import unicodedata
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+import generate
+
+WORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/?$")
+LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
+# App routes that have no page of their own: the app shell serves them (GLB-110).
+APP_ONLY = re.compile(r"^/((zh|yue)/search|settings|voice)/?$")
+# App routes that also have a page: with ?app the app shell serves them (the handover, GLB-113).
+APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy)/?$")
+WATCH_SECONDS = 5
+TYPES = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+         ".webmanifest": "application/manifest+json", ".ogg": "audio/ogg", ".otf": "font/otf", ".svg": "image/svg+xml",
+         ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+         ".xml": "application/xml", ".gz": "application/gzip", ".db": "application/octet-stream"}
+
+
+class Release:
+    """One release's datasets and fixed pages, read once at start."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.name = root.name
+        generate.Assets.compute(root / "pages" / "assets")
+        self.datasets = {code: generate.Dataset(root / "data", generate.MODES[code]) for code in ("zh", "yue")}
+        self.not_found = (root / "pages" / "404.html").read_bytes()
+        self.etag = f'"{self.name}-{generate.Assets.version}"'
+
+    def word(self, mode: str, script: str, head: str, slug: str) -> bytes | None:
+        html = generate.render_word(self.datasets[mode], script, head, slug)
+        return html.encode("utf-8") if html is not None else None
+
+    def legacy(self, mode: str, key: str) -> str | None:
+        e = self.datasets[mode].by_key(key)
+        return quote(e.url, safe="/-._~") if e else None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "szdict-pages"
+    release: Release
+    preview = False
+
+    def do_GET(self):
+        self.respond(body=True)
+
+    def do_HEAD(self):
+        self.respond(body=False)
+
+    def log_message(self, *args):  # no request log (GLB-112)
+        pass
+
+    def respond(self, body: bool) -> None:
+        try:
+            parts = urlsplit(self.path)
+            path = unquote(parts.path)
+            query = parse_qs(parts.query, keep_blank_values=True)
+            word, legacy = WORD.match(path), LEGACY.match(path)
+            if (word or legacy) and "app" in query:
+                return self.file(self.release.root / "index.html", body, cache="no-cache")
+            if word:
+                mode, script, head, slug = word.groups()
+                html = self.release.word(mode, script, unicodedata.normalize("NFC", head), slug)
+                if html is None:
+                    return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+                if self.headers.get("If-None-Match") == self.release.etag:
+                    return self.send(304, b"", None, False, cache="public, max-age=3600", etag=self.release.etag)
+                return self.send(200, html, "text/html; charset=utf-8", body, cache="public, max-age=3600",
+                                 etag=self.release.etag)
+            if legacy:
+                target = self.release.legacy(*legacy.groups())
+                if target is None:
+                    return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+                return self.send(301, b"", None, False, cache="public, max-age=86400",
+                                 extra={"Location": target + ("?" + parts.query if parts.query else "")})
+            if self.preview:
+                return self.static(path, body)
+            return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        except BrokenPipeError:
+            pass
+        except Exception:
+            traceback.print_exc()
+            self.send(500, b"Internal error", "text/plain; charset=utf-8", body, cache="no-cache")
+
+    # --preview: Caddy's part (app/README.md, "Static pages"), without compression or long caching.
+    def static(self, path: str, body: bool) -> None:
+        root, pages = self.release.root, self.release.root / "pages"
+        if "app" in parse_qs(urlsplit(self.path).query, keep_blank_values=True) and APP_ROUTE.match(path):
+            return self.file(root / "index.html", body)
+        if path.startswith(("/pages/", "/_renderer")) or ".." in path:
+            return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        clean = path.strip("/")
+        # Caddy: "/" → /pages/index.html; else try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}.
+        # The release's own files come first: /index.html is the app shell, never the home page.
+        if clean == "":
+            candidates = [pages / "index.html"]
+        else:
+            candidates = [root / clean, pages / f"{clean}.html", pages / clean / "index.html", pages / clean]
+        if clean == "privacy":
+            candidates.append(root / "privacy.html")
+        for candidate in candidates:
+            if candidate.is_file():
+                return self.file(candidate, body)
+        if APP_ONLY.match(path):
+            return self.file(root / "index.html", body)
+        return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+
+    def file(self, file: Path, body: bool, cache: str = "no-cache") -> None:
+        kind = TYPES.get(file.suffix) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        self.send(200, file.read_bytes(), kind, body, cache=cache)
+
+    def send(self, status: int, data: bytes, kind: str | None, body: bool, *, cache: str,
+             etag: str | None = None, extra: dict[str, str] | None = None) -> None:
+        self.send_response(status)
+        if kind:
+            self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("Date", formatdate(usegmt=True))
+        if etag:
+            self.send_header("ETag", etag)
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        if body and data:
+            self.wfile.write(data)
+
+
+def watch(link: Path, loaded: Path) -> None:
+    """Restarts the process (new code, new data) once `link` names another release."""
+    while True:
+        time.sleep(WATCH_SECONDS)
+        try:
+            now = link.resolve(strict=True)
+        except OSError:
+            continue
+        if now != loaded:
+            print(f"release changed to {now.name}; restarting", file=sys.stderr, flush=True)
+            os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--release", type=Path, required=True, help="the live release (a symlink is followed)")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--preview", action="store_true", help="also serve the static site, as Caddy does")
+    args = parser.parse_args()
+
+    started = time.monotonic()
+    root = args.release.resolve(strict=True)
+    Handler.release = Release(root)
+    Handler.preview = args.preview
+    threading.Thread(target=watch, args=(args.release, root), daemon=True).start()
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
+    print(f"serving {root.name} on {args.host}:{args.port} (ready in {time.monotonic() - started:.1f} s)",
+          file=sys.stderr, flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

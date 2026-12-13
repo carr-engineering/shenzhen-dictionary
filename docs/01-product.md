@@ -246,8 +246,8 @@ segment — `/zh/…` for Mandarin, `/yue/…` for Cantonese (e.g. `/zh/word/{na
 `Q-107`). A link's mode applies to that route only: the entry route, and routes pushed from it, carry
 their own mode and show their content in it, while the persisted dictionary mode is unchanged;
 leaving that stack returns to the user's mode. This holds for App Links / Universal Links, web links
-and the widget (`GLB-110`; decided: `Q-118`). Each word route is also an indexable, edge-rendered word page on szdict.com that links into
-the app (`GLB-113`). Reading text, OCR and voice content, and queries classified as passages
+and the widget (`GLB-110`; decided: `Q-118`). Each word route is also an indexable word page on szdict.com that the app takes over from
+(`GLB-113`). Reading text, OCR and voice content, and queries classified as passages
 (`SRCH-035`), are never placed in URLs (`GLB-112`).
 
 ## 7. Global behaviour and persistence

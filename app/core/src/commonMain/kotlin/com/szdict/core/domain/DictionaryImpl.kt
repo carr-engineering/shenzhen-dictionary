@@ -33,6 +33,7 @@ import com.szdict.core.api.RelatedKind
 import com.szdict.core.api.RelatedPage
 import com.szdict.core.api.Romanisation
 import com.szdict.core.api.RowRef
+import com.szdict.core.api.Routes
 import com.szdict.core.api.ScoredText
 import com.szdict.core.api.Script
 import com.szdict.core.api.SearchOptions
@@ -398,6 +399,14 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     private suspend fun entryOrThrow(id: Int): EntryRow = store.entry(id) ?: throw DictException(DictError.RecordMissing("entry $id"))
 
     override suspend fun idForKey(naturalKey: String): Int? = guard { store.idForNaturalKey(naturalKey) }
+
+    override suspend fun idsForWord(headword: String, script: Script, reading: String): List<Int> = guard {
+        val ids = store.headwordIds(listOf(headword))[headword] ?: return@guard emptyList()
+        cards.build(ids.distinct().sorted().map { RowRef(it) }, script, merge = false)
+            .filter { (if (script == Script.SIMPLIFIED) it.simplified else it.traditional) == headword }
+            .filter { Routes.readingSlug(it.reading.canonical) == reading }
+            .map { it.id }.distinct()
+    }
 
     override suspend fun entryDetailByKey(naturalKey: String, script: Script): EntryDetail = guard {
         val id = store.idForNaturalKey(naturalKey) ?: throw DictException(DictError.RecordMissing("key $naturalKey"))

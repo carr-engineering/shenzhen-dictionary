@@ -1,0 +1,20 @@
+[Unit]
+Description=Shenzhen Dictionary word pages (GLB-113)
+After=local-fs.target network.target
+
+[Service]
+DynamicUser=yes
+# Runs the renderer of the live release. When `current` moves to another release the service
+# restarts itself on that release's code and data; Caddy holds requests meanwhile (lb_try_duration).
+ExecStart=/usr/bin/python3 -B /var/www/szdict/current/pages/_renderer/server.py --release /var/www/szdict/current --port 8766
+Restart=always
+RestartSec=2
+# Both datasets in memory: about 500 MB.
+MemoryMax=1G
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

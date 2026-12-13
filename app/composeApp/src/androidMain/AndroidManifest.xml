@@ -79,6 +79,10 @@
                 <data android:path="/yue" />
                 <data android:pathPrefix="/zh/" />
                 <data android:pathPrefix="/yue/" />
+                <data android:pathPrefix="/zh-hans/" />
+                <data android:pathPrefix="/zh-hant/" />
+                <data android:pathPrefix="/yue-hant/" />
+                <data android:pathPrefix="/yue-hans/" />
                 <data android:path="/reading" />
                 <data android:path="/ocr" />
                 <data android:path="/voice" />

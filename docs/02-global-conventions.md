@@ -583,7 +583,8 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 |-------|-------|-----------|
 | `/{mode}` | Search, empty state (`SRCH-110`), in that mode | all |
 | `/{mode}/search?q=…&side=en\|zh` | Search with that query and side, in that mode | all |
-| `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. On Web, also the indexable word page (`GLB-113`) | all |
+| `/{mode}-{script}/word/{headword}/{reading}` | The word: Search with its entry pushed on the detail stack, or Search for the headword when it names several (see **Word URLs** below). On Web, also the indexable word page (`GLB-113`) | all |
+| `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
@@ -591,6 +592,7 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/voice` | Voice destination | mobile |
 | `/settings` | Settings (pushed from Search, `SET-005`) | all |
 | `/privacy` | Privacy policy (`GLB-114`, `SET-090`) | all |
+| `/credits` | Data sources and libraries, a static page (`GLB-113`) | Web |
 
 **Mode rule.** A route carries the mode segment **if and only if the URL itself names dictionary
 content** — a query, an entry or an HSK level, plus the empty Search screen that shows mode-specific
@@ -605,7 +607,7 @@ the link opens, **never** the user's preference:
   When the route's mode differs from the persisted one, opening it is **not** a mode switch: it does not
   re-run the user's search, rebuild a passage analysis or clear the stack (`PROD-043`), and bumps no
   data generation (`GLB-044`).
-- **Every route records its mode.** `/{mode}/word/{natural-key}` pushes the entry onto the Search
+- **Every route records its mode.** A word route pushes the entry onto the Search
   detail stack as a route in the link's mode; routes pushed from it (reference taps, entries opened from
   its examples or its word-candidate sheets) inherit that mode. Popping back past it, or leaving the
   stack (switching destination, `PROD-055`), returns to screens in the persisted mode.
@@ -617,7 +619,7 @@ the link opens, **never** the user's preference:
 - The in-app mode switch shows and sets the **persisted** mode. Choosing a different mode is a real mode
   change (`PROD-043`), which also ends every link-mode screen; choosing the mode that is already
   persisted changes no setting and only returns a link-mode Search or HSK screen to that mode.
-- `/zh/word/…` and `/yue/word/…` are different entries in different datasets; a natural key is looked
+- `zh` and `yue` word routes are different entries in different datasets; a word is looked
   up only in the dataset of the route's mode. If that dataset is not yet stored (Web stores a mode's
   dataset on its first use, `DATA-215`), it is fetched as on first use of that mode; the persisted
   mode's dataset is fetched only when a screen in that mode needs it.
@@ -627,9 +629,19 @@ the link opens, **never** the user's preference:
   current history entry with the same route under the new mode. On Web each history entry keeps its
   own mode, so back and forward show each screen in the mode of its URL.
 
-**Script is not in the URL.** Simplified/Traditional is a viewer preference (`PROD-044`, `SET-011`):
-the same link shows the headword in each viewer's own script mode (`GLB-003`), and opening a link never
-changes the viewer's script mode.
+**Word URLs** (decided 2026-12-13). A word in one script is its headword plus its reading, so a word
+URL names the script it is written in: `{mode}-{script}` is `zh-hans`, `zh-hant`, `yue-hant` or
+`yue-hans`, `{headword}` is the headword in that script (percent-encoded UTF-8) and `{reading}` the
+mode's canonical reading as a slug: syllables joined by `-`, tone numbers kept, `ü` (`u:`) written `v`,
+every other character than ASCII letters and digits dropped, case kept (`Wang2` is the surname,
+`wang2` the word), `_` for an empty reading. Example: `/zh-hans/word/电脑/dian4-nao3`.
+- **Written in the viewer's script.** The address bar and the share action carry the word in the
+  sharer's script mode (`SET-011`).
+- **Opened in the viewer's script.** When the URL names exactly one entry of the route's mode, that entry
+  opens, shown in the viewer's own script mode. When it names several (`/zh-hans/word/干/gan1` is 乾 and
+  other Traditional words) or none, Search opens with the headword as its query, where the viewer picks
+  the word. Opening a link never changes the viewer's script mode (`PROD-044`, `GLB-003`).
+- No other route carries the script: it is a viewer preference.
 
 On Web, browser history mirrors the destination, the query and the entry-detail stack: switching
 destination and pushing an entry add history entries, query edits replace the current entry (no entry
@@ -639,14 +651,16 @@ per keystroke), and browser back follows `PROD-056`.
 links for every route in `GLB-110` that the platform offers, and for no other path, so the
 `/.well-known/` files, `robots.txt`, sitemaps and static assets always stay on the web.
 - **Android:** an intent filter with `android:autoVerify="true"` for the host, with
-  `android:pathPrefix="/zh/"`, `android:pathPrefix="/yue/"` and `android:path` entries for `/`, `/zh`,
+  `android:pathPrefix` entries `/zh/`, `/yue/`, `/zh-hans/`, `/zh-hant/`, `/yue-hant/`, `/yue-hans/` and
+  `android:path` entries for `/`, `/zh`,
   `/yue`, `/reading`, `/ocr`, `/voice`, `/settings` and `/privacy`; verified by `/.well-known/assetlinks.json`
   listing the certificate fingerprint of the single signing key shared by the Play and direct-APK
   builds (decided: `Q-113`).
 - **iOS:** the Associated Domains entitlement `applinks:szdict.com`, verified by
   `/.well-known/apple-app-site-association`, served as JSON over HTTPS without redirects, whose
-  `components` list the same patterns (`/`, `/zh`, `/zh/*`, `/yue`, `/yue/*`, `/reading`, `/ocr`,
-  `/voice`, `/settings`, `/privacy`).
+  `components` list the same patterns (`/`, `/zh`, `/zh/*`, `/yue`, `/yue/*`, `/zh-hans/word/*`,
+  `/zh-hant/word/*`, `/yue-hant/word/*`, `/yue-hans/word/*`, `/reading`, `/ocr`, `/voice`, `/settings`,
+  `/privacy`).
 
 An incoming link follows the mode rule of `GLB-110`: it shows its content in the link's mode for that
 route only and never changes the persisted dictionary mode. Verification is done by the operating
@@ -655,45 +669,61 @@ files are deployed with the Web build (`REL-040`). Without the app installed, th
 Web build — for a word route, the word page of `GLB-113`.
 
 `GLB-112` `[MUST]` **Fallback and no content in URLs.** An unknown route, a malformed parameter, an
-unknown natural key, or a route to a destination the platform does not offer (`/voice` on Web — the
+unknown natural key or word, or a route to a destination the platform does not offer (`/voice` on Web — the
 only such case; it exists on Android and iOS, and `/ocr` exists on every platform) falls back to Search without an error page; an unknown path under a valid
 mode segment falls back to that mode's Search (`/{mode}`, route-scoped per `GLB-110`), anything else to
 `/`.
 Passage text, the reading draft, OCR text, voice transcripts, handwriting and clipboard content are
 **never** placed in a URL; `q` is written only for a query typed by keyboard or handwriting, and is
 omitted when the query is pasted or is classified as a passage (`isSentence`, `SRCH-035`). Inside the
-running Web app the URL changes through the History API only (no request is made). `szdict.com`
-hosting serves the app shell for every route except a word page (`GLB-113`) or the privacy page
-(`GLB-114`) requested outside the running app, and does not log query strings (`GLB-090`).
+running Web app the URL changes through the History API only (no request is made). Outside the running
+app, `szdict.com` serves the static page of a route that has one (`GLB-113`, `GLB-114`) and the app
+shell for the others; it does not log requests or query strings (`GLB-090`).
 
-`GLB-113` `[MUST]` **Indexable word pages (Web, SEO).** Every entry of each mode's dataset has a public,
-indexable page at the same URL as its in-app route, `/{mode}/word/{natural-key}` (`GLB-110`), so a
-search-engine result, a shared link and the app all use one address. Architecture: `ARCH-146`.
-- **Edge-rendered.** The page is rendered at the edge from the published dataset (not one static
-  file per entry, which hosting file-count limits rule out) and served with long-lived caching keyed to
-  the dataset version. When the Web app's service worker already controls the browser, it answers
-  navigations to word routes with the app shell like any other route; otherwise the edge returns the
-  word page. An unknown natural key returns HTTP 404 with a link to that mode's Search, never an empty
-  `200`.
-- **Content.** Headword in both scripts (Simplified first on `/zh/`, Traditional first on `/yue/`, the
-  defaults of `PROD-044`), the mode's reading, senses with notes and labels, and links to the word
-  pages of referenced entries; dataset attribution as in `SET-040`. No third-party requests, cookies or
-  analytics (`GLB-090`).
-- **Language and canonical.** The `html` element's `lang` is `zh-Hans` on `/zh/` pages and `yue` on
-  `/yue/` pages; Chinese spans are tagged per `GLB-008` (a Traditional form on a `/zh/` page is
-  `zh-Hant`) and English definitions `en`. Each page declares itself canonical
-  (`<link rel="canonical">` to its own `/{mode}/word/{natural-key}` URL); one entry has one canonical
-  URL per mode, and the `/zh/` and `/yue/` pages of a headword are separate canonicals.
-- **Structured data.** Each page carries schema.org `DefinedTerm` JSON-LD (term name, description from
-  the first senses, `inDefinedTermSet` naming the source dictionary).
-- **Sitemaps.** `/sitemap.xml` is a sitemap index generated per release, listing per-mode sitemaps of
-  at most 50,000 URLs each, with `lastmod` taken from the release that last changed the entry
-  (`PIPE-167`). `robots.txt` lists the sitemap index.
-- **Not indexed.** Search routes and every other app-shell response are not indexable
-  (`X-Robots-Tag: noindex`; `robots.txt` disallows `/zh/search` and `/yue/search`).
-- **Into the app.** Each page has a prominent link that opens the same route in the Web app (which then
-  stores the dataset for offline use, `ARCH-145`). Where the native app is installed, the link opens it
-  through App Links / Universal Links (`GLB-111`).
+`GLB-113` `[MUST]` **Static pages (Web, SEO).** A first visit to `szdict.com` gets an HTML page that
+paints at once and that search engines can index; the app (a canvas) takes over when the visitor
+needs it. The pages are a separate, deliberately small renderer, not a second UI: they show content
+to read, and every feature stays in the app. Architecture: `ARCH-146`.
+- **Pages.** The home pages (`/` in Mandarin, `/yue`), `/reading`, `/ocr`, `/zh/hsk` and
+  `/zh/hsk/{level}`, `/credits`, and one page per word at its word URL (`GLB-110`), for every word of
+  both datasets. `/privacy` is `GLB-114`. Routes without a page (`/{mode}/search`, `/settings`) are the
+  app shell.
+- **One page, one scroll.** No app bars or menus: everything on a page is reached by scrolling, in the
+  order of the app's screen (approved mock, 2026-12-09). A word page has the header (headword in the
+  page's script with the other form, reading, audio, HSK level and part of speech), senses, examples
+  (5 shown in one column, 6 in two; a button shows the rest), notes, Parts (each character's Made of
+  and Appears in), stroke order (animated from the stroke data, no practice) and related words. A
+  headword and reading shared by several entries is one page listing each entry. The HSK overview has
+  the level cards with their character walls, a search over the lists (no dictionary download needed)
+  and each level's word and character lists (HSK 3.0, 2026 update; a word counts at every level it
+  belongs to). Every page ends with the features section (Reading, OCR, HSK, handwriting and voice)
+  and the footer `Shenzhen Dictionary 2026 · Entries from …` with a link to `/credits`.
+- **Language and canonical.** `lang` follows the page's script (`zh-Hans`, `zh-Hant`, `yue-Hant`,
+  `yue-Hans`), with Chinese spans tagged per `GLB-008` and English `en`. A word page in the mode's
+  default script (`PROD-044`) is canonical. A word page in the other script is canonical too when its
+  headword differs or names other entries, and the two pages name each other as `hreflang`
+  alternates; when the headword is the same in both scripts it names the default-script page as
+  canonical. A page loaded by a visitor whose script mode is the other one replaces itself with the
+  alternate page when there is one. Each word page carries schema.org `DefinedTerm` JSON-LD.
+- **Sitemaps.** `/sitemap.xml` is a sitemap index listing gzipped sitemaps of at most 50,000 canonical
+  URLs each, generated per release; `robots.txt` names it and disallows `/zh/search` and
+  `/yue/search`. App-shell responses are not indexed.
+- **Unknown words** return HTTP 404 with the 404 page (a link to Search), never an empty `200`. A
+  natural-key word route of an earlier release answers `301` to the entry's word URL.
+- **Store banner.** On iOS a banner offers the App Store app, on Android the Google Play app; closing it
+  is remembered in local storage (no cookie, `GLB-090`). It is never shown in the installed Web app.
+- **Downloading the dictionary.** Search, Reading and OCR need the offline dataset (`ARCH-145`); there
+  is no server mode. The page fetches it on its own only when the connection is not metered: Wi-Fi,
+  Ethernet, or a desktop browser that reports no connection type; never with Save-Data on, on cellular,
+  or on a phone that reports nothing (all of iOS). Otherwise using one of those features asks first,
+  with the download's size (a panel under the search field; a sheet on phones, a dialog on desktop for
+  Reading and OCR); once it runs, the same place shows its progress.
+- **Into the app.** The app replaces the page only on the visitor's action that needs it (a search, a
+  tap on Reading or OCR, or a link into the app), never while they read, and then opens with that action
+  done (the same URL with `?app=1` is the app shell). Once the service worker controls the browser and
+  the dataset is stored, it answers every navigation with the app shell. Where the native app is
+  installed, links open it through App Links / Universal Links (`GLB-111`).
+- **Privacy.** No third-party requests, cookies, analytics or request logs (`GLB-090`).
 
 `GLB-114` `[MUST]` **Privacy policy route.** There is exactly one privacy policy, at the route `/privacy`
 (`GLB-110`), with the same content in the apps and at `https://szdict.com/privacy`. Content: `SET-090`;

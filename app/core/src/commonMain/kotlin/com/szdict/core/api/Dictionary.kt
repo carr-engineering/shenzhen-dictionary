@@ -124,6 +124,12 @@ interface Dictionary {
     /** Entry id for a natural key, or null. */
     suspend fun idForKey(naturalKey: String): Int?
 
+    /**
+     * The entries a word route names (GLB-110): headword [headword] in [script] and reading segment
+     * [reading] ([Routes.readingSlug]), in id order. Several when entries share both.
+     */
+    suspend fun idsForWord(headword: String, script: Script, reading: String): List<Int>
+
     /** One page of a WORDS-tab section (ENT-064). */
     suspend fun related(id: Int, kind: RelatedKind, script: Script, offset: Int = 0, limit: Int = 25): RelatedPage
 

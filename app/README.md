@@ -146,11 +146,14 @@ from the `PrivacyPolicy*.kt` sources).
 - **Compression.** `node tools/web-precompress.mjs` writes `.br` and `.gz` siblings into the
   distribution for hosts that serve precompressed files; otherwise the host must compress
   (the code is 4.6 MB with Brotli, 17 MB without).
-- **Hosting.** Caddy serves static files. App routes (`/zh/…`, `/yue/…`, `/reading`, `/ocr`,
-  `/settings`) use `index.html`. The [word preview service](#word-link-previews) adds entry metadata
-  to the shell for direct requests to a word URL. Caddy serves `/privacy` from `privacy.html` (the running app
-  opens its own bundled copy); `sw.js`, `index.html` and `data/manifest.json` must be revalidated
-  on every request (`Cache-Control: no-cache`).
+- **Hosting.** Caddy serves static files. A first visit gets a [static page](#static-pages): the
+  home, Reading, OCR, HSK and credits pages come from the release's `pages/` folder, and word pages
+  from the word page service. The app takes over when the visitor needs it (`?app=1` on the same URL
+  serves `index.html`). Routes with no page of their own (`/zh/search`, `/yue/search`, `/settings`,
+  `/voice`) use `index.html`; so does every route once the service worker has the dictionary. Caddy
+  serves `/privacy` from `privacy.html` (the running app opens its own bundled copy); `sw.js`,
+  `index.html`, `data/manifest.json` and the pages must be revalidated on every request
+  (`Cache-Control: no-cache`).
 - `http://localhost:8081/?selftest=1` runs the shared engine in the browser (search, entry, examples,
   decomposition, analysis and HSK in both modes) and logs `[selftest] …` lines to the console.
 - `localStorage["szdict.debug"] = "1"` adds `window.szdictState()` (destination, query, side,
@@ -215,9 +218,103 @@ Every push to `main` runs `.github/workflows/release.yml`:
 `ssh -i <deploy key> szdict-deploy@45.115.38.102 activate <version>-<sha>`.
 Alternatively, as root, run `ln -sfn releases/<name> /var/www/szdict/current.tmp && mv -T /var/www/szdict/current.tmp /var/www/szdict/current` in `/var/www/szdict`.
 
+### Static pages
+
+Search engines and first visits get HTML pages; the app (a canvas) takes over on the visitor's first
+action that needs it (GLB-113, ARCH-146). Nothing of this is in git except the generator in `site/`.
+
+- **Fixed pages.** The release workflow runs `site/generate.py`, which writes the home pages,
+  Reading, OCR, the HSK overview and level pages, credits, 404, `robots.txt` and the sitemaps
+  (every word URL, about 460,000) into the distribution's `pages/` folder, about 13 MB. It also
+  copies itself and the word page service there (`pages/_renderer/`).
+- **Word pages.** `/{mode}-{script}/word/{headword}/{reading}` (GLB-110) is rendered on request by
+  `site/server.py` from the live release's datasets, in a millisecond or two; no word page is ever
+  written to disk. Earlier links `/{mode}/word/{natural key}` answer 301 to the word URL. The service
+  runs the code of the live release: when `current` moves it restarts itself on the new release.
+  It keeps both datasets' indexes in memory, about 500 MB, and logs no requests.
+- **Locally:** after `./gradlew :composeApp:wasmJsBrowserDistribution`,
+
+  ```sh
+  dist=composeApp/build/dist/wasmJs/productionExecutable
+  python3 ../site/generate.py --data "$dist/data" --out "$dist/pages"
+  python3 ../site/server.py --release "$dist" --preview --port 8090
+  ```
+
+  `--preview` also serves the static files the way the Caddy rules below do. Add `?net=cellular` to a
+  page to see it as on mobile data (it asks before downloading), `?device=ios` or `?device=android`
+  for the store banners. `python3 -m unittest discover -s ../site` runs the tests (with
+  `SZDICT_DATA=$dist/data`, the rendering tests too).
+
+**Host setup**, once, right after the first release that has `pages/` is live (until then the
+service has nothing to run; and until it is done, new word URLs the app shares do not resolve):
+
+```sh
+sudo install -m 0644 ci/szdict-pages.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now szdict-pages
+curl -sI http://127.0.0.1:8766/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3   # 200
+```
+
+Then replace the site's routing in `/etc/caddy/Caddyfile` (the `@spa` rewrite, the word preview
+rules and the `try_files`/`file_server` lines) with one `route` block, which runs in the order
+written. Keep the global options, `encode`, the `@aasa` content type and the existing
+`Cache-Control` headers:
+
+```caddyfile
+route {
+	# Never served by their own names: the pages folder and the renderer's code.
+	@hidden path /pages /pages/* /_renderer /_renderer/*
+	error @hidden 404
+
+	# The handover (GLB-113): a route that has a page, asked with ?app, is the app shell.
+	@handover {
+		query app=*
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+)/?$
+	}
+	rewrite @handover /index.html
+
+	# Word pages, and earlier word links (301): the word page service.
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16})/?$
+	reverse_proxy @words 127.0.0.1:8766 {
+		# Holds requests while the service restarts on a new release (about 5 s).
+		lb_try_duration 10s
+		lb_try_interval 250ms
+	}
+
+	# Link preview images: the word preview service, as before.
+	@wordImage path_regexp ^/share/word/(zh|yue)/[0-9a-f]{16}[.]png$
+	reverse_proxy @wordImage 127.0.0.1:8765
+
+	# Routes with no page of their own.
+	@appOnly path_regexp ^/((zh|yue)/search|settings|voice)/?$
+	rewrite @appOnly /index.html
+	rewrite /privacy /privacy.html
+
+	rewrite / /pages/index.html
+	try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}
+	@pageHtml path /pages/*.html
+	header @pageHtml Cache-Control no-cache
+	file_server {
+		precompressed br gzip
+	}
+}
+handle_errors 404 {
+	rewrite * /pages/404.html
+	file_server {
+		precompressed br gzip
+	}
+}
+```
+
+`caddy validate --config /etc/caddy/Caddyfile`, reload, then the next release's `ci/verify-site.sh`
+checks the pages and stops warning (run it by hand meanwhile: `sh ci/verify-site.sh https://szdict.com
+<dist>`). A change to `site/` reaches the host with the next release; nothing else to install.
+
 ### Word link previews
 
-Caddy forwards word URLs and their PNG image URLs to a local Python service. The service resolves
+Caddy forwards the PNG image URLs that word pages name in `og:image` to a local Python service
+(until the [static pages](#static-pages) are set up on the host, it also adds the preview tags to the
+app shell for word URLs). The service resolves
 `/var/www/szdict/current` once per request, then reads the app shell and dictionary from that release.
 It uses Pinyin for Mandarin and Jyutping for Cantonese, with HSK word levels where the dataset
 provides them. The same web release and rollback commands switch preview data along with the app.
