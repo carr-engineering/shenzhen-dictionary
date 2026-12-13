@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -98,6 +99,16 @@ internal fun StrokesTab(cards: List<StrokeCharacter>, orders: Map<String, Stroke
     }
 }
 
+/** Ink & brick (MED-063): ink, brick, stone, rose, sepia, indigo-grey — part 1 first. */
+internal val LightStrokePartColors = listOf(
+    Color(0xFF221F1A), Color(0xFFA53A2B), Color(0xFF7D766A), Color(0xFFC77B6A), Color(0xFF7A5A24), Color(0xFF5A6478),
+)
+
+/** Ink & brick for dark surfaces, in the same part order. */
+internal val DarkStrokePartColors = listOf(
+    Color(0xFFEAE4D8), Color(0xFFD46A58), Color(0xFFA69E8F), Color(0xFFE8A091), Color(0xFFC49A4E), Color(0xFF97A0B4),
+)
+
 @Composable
 private fun strokeStyle(): StrokeOrderStyle {
     val palette = LocalDictionaryPalette.current
@@ -110,9 +121,9 @@ private fun strokeStyle(): StrokeOrderStyle {
         hintColor = palette.accent.copy(alpha = 0.58f),
         traceColor = palette.tone(3),
         gridColor = palette.border.copy(alpha = 0.6f),
-        // MED-063: strokes take the colour of their component (Defined forest & bronze palette,
-        // component-tree order); characters without a component mapping keep radical colouring.
-        componentColors = if (LocalIsDark.current) StrokeOrderDefaults.DarkComponentColors else StrokeOrderDefaults.LightComponentColors,
+        // MED-063: strokes take the colour of their component (Ink & brick palette, component-tree
+        // order); characters without a component mapping keep radical colouring.
+        componentColors = if (LocalIsDark.current) DarkStrokePartColors else LightStrokePartColors,
     )
 }
 

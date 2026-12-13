@@ -861,9 +861,9 @@ the button's own end padding to the card padding.
 its median, in stroke order, with a configurable inter-stroke delay (default 120 ms) and a per-stroke
 duration derived from the median's length. Replay restarts from the first stroke, also while an
 animation is still playing. In both modes each stroke
-takes the colour of the component it belongs to, in component-tree order, from the Defined forest &
-bronze palette (light: `#283D32 #3F6D50 #9E7338 #625C3D #718861 #AE8B57`; dark: `#D0DBCD #9FC39F
-#D3AE6C #ACA77E #7FAA84 #C2A078`). Unmapped strokes stay in ink; a character with no component mapping
+takes the colour of the component it belongs to, in component-tree order, from the Ink & brick
+palette (ink, brick, stone, rose, sepia, indigo-grey; light: `#221F1A #A53A2B #7D766A #C77B6A #7A5A24
+#5A6478`; dark: `#EAE4D8 #D46A58 #A69E8F #E8A091 #C49A4E #97A0B4`). Unmapped strokes stay in ink; a character with no component mapping
 keeps radical colouring.
 
 `MED-064` `[MUST]` Practice is a **touch-first guided quiz**: the user traces the expected stroke; the
