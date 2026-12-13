@@ -916,7 +916,8 @@ card, and has none.
   word inside it — sub-words and single characters alike, Unicode-only characters included
   (`SRCH-079`) — excluding the word itself, in the sub-span order of `SRCH-034`, with parent-reading
   promotion (`SRCH-104`). For a Hanzi-search group the rows are the group's sub-spans (`SRCH-034`).
-  When the list is empty the button is omitted.
+  A word (or merge group) that occurs more than once is listed once, at its first place (爸爸 lists
+  爸 once), and the count on the button counts it once. When the list is empty the button is omitted.
 - **Button.** A collapsed pill directly below the card, aligned to its leading edge, reading
   `+ N more within 「word」`. It is its own tap target: tapping it toggles the expander and never opens
   the entry. Its accessibility label states the action, the count and the word, and exposes the

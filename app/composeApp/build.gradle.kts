@@ -30,6 +30,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.compose")
+    id("androidx.baselineprofile")
 }
 
 // The app version for the Web build (Android reads it from BuildConfig).
@@ -134,6 +135,8 @@ kotlin {
             implementation("androidx.exifinterface:exifinterface:1.4.1")
             implementation("androidx.datastore:datastore-preferences:1.2.1")
             implementation("androidx.glance:glance-appwidget:1.1.1")
+            // PERF-010: installs the baseline profile on devices that did not get it from the store.
+            implementation("androidx.profileinstaller:profileinstaller:1.4.1")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
         }
     }
@@ -210,6 +213,14 @@ android {
 // The Kotlin Multiplatform layout does not pick a flavour's manifest up by itself.
 android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("voicepack/src/main/assets"))
 android.sourceSets.getByName("direct").manifest.srcFile("src/androidDirect/AndroidManifest.xml")
+dependencies {
+    // PERF-010: the baseline profile comes from :baselineprofile.
+    baselineProfile(project(":baselineprofile"))
+}
+// PERF-010: one profile for both flavours, kept in src/main/generated/baselineProfiles.
+baselineProfile { mergeIntoMain = true }
+// The Kotlin Multiplatform layout does not add the plugin's folder to the source set by itself.
+android.sourceSets.getByName("main").baselineProfiles.srcDir("src/main/generated/baselineProfiles")
 dependencies {
     // Play Asset Delivery for the voice pack (VOICE-095); the Play flavour only.
     "playImplementation"("com.google.android.play:asset-delivery:2.3.0")

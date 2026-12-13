@@ -588,10 +588,11 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             } else ordered.addAll(span)
             a = b
         }
+        // SRCH-105: a word listed once, at its first place, however often it occurs (爸 in 爸爸).
         val seen = HashSet<String>()
         val kept = ordered.filter { r ->
             val g = r.e.mergeId(script)
-            seen.add("${r.start}/${r.len}/" + if (g >= 0) "g$g" else "e${r.e.id}")
+            seen.add(if (g >= 0) "g$g" else "e${r.e.id}")
         }
         val built = cards.build(kept.map { RowRef(it.e.id) }.distinct(), script, exactInside = false).associateBy { it.id }
         return kept.mapNotNull { r -> built[r.e.id]?.let { InsideWord(r.start, r.len, it.copy(insideCount = 0)) } }

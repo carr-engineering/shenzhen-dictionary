@@ -41,6 +41,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/AppTheme">
+        <profileable android:shell="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

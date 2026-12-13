@@ -52,6 +52,7 @@ dependencyResolutionManagement {
 rootProject.name = "ShenzhenDictionary"
 include(":core")
 include(":composeApp")
+include(":baselineprofile")
 include(":recognition")
 include(":voice")
 // The voice model as an on-demand Play asset pack (VOICE-095).

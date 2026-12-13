@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -353,10 +356,16 @@ private fun PartWithParts(state: PartsState, character: String, part: PartNode, 
         part.children.forEach { child ->
             HorizontalDivider(color = palette.border)
             // One indent step per level behind a 2 dp bar; capped so deep trees keep their width.
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = (10 + 8 * minOf(depth, 3)).dp)) {
-                Box(Modifier.padding(vertical = 8.dp).width(2.dp).fillMaxHeight().background(palette.border))
-                Column(Modifier.weight(1f)) { PartWithParts(state, character, child, depth + 1, actions) }
-            }
+            // The bar is drawn, not laid out, so the row needs no intrinsic (double) measurement.
+            val bar = palette.border
+            Column(
+                Modifier.fillMaxWidth().padding(start = (10 + 8 * minOf(depth, 3)).dp)
+                    .drawBehind {
+                        val inset = 8.dp.toPx()
+                        drawRect(bar, topLeft = Offset(0f, inset), size = Size(2.dp.toPx(), (size.height - 2 * inset).coerceAtLeast(0f)))
+                    }
+                    .padding(start = 2.dp),
+            ) { PartWithParts(state, character, child, depth + 1, actions) }
         }
     }
 }

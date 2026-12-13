@@ -1,5 +1,9 @@
 package com.szdict.app.feature.entry
 
+import androidx.compose.runtime.SideEffect
+import com.szdict.app.ui.kit.cheapFade
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -161,17 +165,34 @@ fun EntryDetailScreen(
     var lastReady by remember(route.key) { mutableStateOf((load as? EntryLoad.Ready)?.detail) }
     (load as? EntryLoad.Ready)?.let { lastReady = it.detail }
 
+    // ENT-018: the skeleton appears only when loading takes longer than a moment; an entry ready
+    // within it shows at once, with no cross-fade (GLB-076).
+    var skeletonDue by remember(route.key) { mutableStateOf(false) }
+    val loading = load == EntryLoad.Loading
+    LaunchedEffect(route.key, loading) {
+        if (loading) {
+            delay(SKELETON_DELAY_MS)
+            skeletonDue = true
+        }
+    }
     val stateKind = when (load) {
-        EntryLoad.Loading -> 0
+        EntryLoad.Loading -> if (skeletonDue) 0 else 3
         is EntryLoad.Ready -> 1
         is EntryLoad.Error -> 2
     }
+    val previousKind = remember(route.key) { intArrayOf(stateKind) }
+    val fromBlank = previousKind[0] == 3
+    SideEffect { previousKind[0] = stateKind }
     AnimatedContent(
         targetState = stateKind,
-        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },   // ENT-016: never a slide
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         modifier = modifier.fillMaxSize(),
         label = "entry-content-state",
     ) { kind ->
+        // ENT-016: a cross-fade, never a slide; none at all into or out of the short blank wait.
+        val instant = remember { kind == 3 || fromBlank }
+        val fade = if (instant) Modifier else cheapFade(enterFrom = 0f, exitTo = 0f, enterMillis = 180, exitMillis = 120)
+        Box(fade) {
         when (kind) {
             1 -> lastReady?.let { detail ->
                 EntryReady(session, route, detail, cache.derivedFor(detail), cache, script, refreshing, frame)
@@ -186,10 +207,14 @@ fun EntryDetailScreen(
                     )
                 }
             }
+            3 -> EntryFrame(title = null, frame = frame) { Box(Modifier.fillMaxSize()) }
             else -> EntryFrame(title = null, frame = frame) { LoadingSkeleton() }
+        }
         }
     }
 }
+
+private const val SKELETON_DELAY_MS = 150L
 
 /** What the app bar of a route offers: back only where there is something to go back to, close in two-pane. */
 private class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)

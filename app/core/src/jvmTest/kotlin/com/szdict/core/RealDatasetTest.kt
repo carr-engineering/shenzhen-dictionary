@@ -449,6 +449,15 @@ class RealDatasetTest {
     }
 
     @Test
+    fun insideWordsListARepeatedWordOnce() = real { dict ->
+        // SRCH-105: 爸爸 holds 爸 twice; it is listed and counted once.
+        val card = dict.search("爸爸", s).chinese.sections.flatMap { it.cards + it.groups.flatMap { g -> g.cards } }.first { it.simplified == "爸爸" }
+        val words = dict.insideWords(card.id, s).map { it.card.id }
+        assertEquals(words.distinct(), words)
+        assertEquals(words.size, card.insideCount)
+    }
+
+    @Test
     fun insideWordsForMixedScriptHeadwords() = real { dict ->
         for ((word, part, script) in listOf(
             Triple("U盘", "盘", Script.SIMPLIFIED),

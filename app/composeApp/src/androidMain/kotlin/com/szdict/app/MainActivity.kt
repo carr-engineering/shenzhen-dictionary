@@ -49,7 +49,7 @@ object AppGraph {
         val clip = AndroidClipboard(context).also { clipboard = it }
         val env = AppEnv(
             openDictionary = { mode ->
-                val dir = DatasetInstaller.ensureInstalled(context)
+                val dir = DatasetInstaller.ensureInstalled(context, mode)
                 DictionaryFactory.open(dir.absolutePath, mode)
             },
             settingsStorage = DataStoreSettingsStorage(context),

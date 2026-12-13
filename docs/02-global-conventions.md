@@ -451,6 +451,11 @@ primary navigation hides while it is visible (`HW-001`…).
 translucent (~88% `bg`) with a bottom-only gradient shadow that fades in only when the content behind
 them can scroll up.
 
+`GLB-076` `[MUST]` Screen-sized fades (destination changes, route transitions, an entry's loading to
+ready change) apply their alpha per drawing operation, not through an offscreen layer, which costs a
+full-screen buffer per frame on mid-range GPUs. An entry's loading skeleton appears only when
+loading takes longer than 150 ms; an entry ready sooner appears at once, without a cross-fade.
+
 ---
 
 ## 9. Accessibility

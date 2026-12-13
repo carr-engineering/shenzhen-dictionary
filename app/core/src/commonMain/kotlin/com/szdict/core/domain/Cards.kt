@@ -317,7 +317,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
                     if (p != null) {
                         val g = Ranking.mergeId(p, script)
                         val who = if (g >= 0) g.toLong() + 0x40000000L else p.id.toLong()
-                        seen.add((rows[i].toLong() shl 48) or (rows[i + 1].toLong() shl 40) or who)
+                        seen.add(who)   // SRCH-105: each word once, wherever it occurs
                     }
                     i += 3
                 }
