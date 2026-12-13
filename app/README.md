@@ -276,8 +276,8 @@ route {
 	# Word pages, and earlier word links (301): the word page service.
 	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16})/?$
 	reverse_proxy @words 127.0.0.1:8766 {
-		# Holds requests while the service restarts on a new release (about 5 s).
-		lb_try_duration 10s
+		# Holds requests while the service restarts on a new release (about 10 s).
+		lb_try_duration 20s
 		lb_try_interval 250ms
 	}
 
