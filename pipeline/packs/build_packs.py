@@ -1138,6 +1138,14 @@ SOURCE_EXT = {"opus": ".opus", "aac": ".m4a"}
 # key -> existing key whose clip also serves it. CC-CEDICT writes erhua as its own syllable
 # `r5` (yi1 dian3 r5); the syllable set records it as `er5`.
 AUDIO_ALIASES = {"cmn-syl": {"r5": "er5"}}
+# key -> source folder per format whose clip replaces the set's own. Voice 1's e1–e4 are its er1–er4
+# recordings (the decoded audio is identical), so e (饿, 鹅, 恶心) played "er"; voice 2 has real ones.
+# Keys left out of a set: their clip is another syllable's. In both voices lu1–lu4 and nu2–nu4 are the
+# lü and nü recordings (they score as ü against ju/qu/xu/yu and not as u against gu/ku/hu/mu/bu), so
+# 路 and 努 played lǜ and nǚ. Without them the apps use the word recording or the system voice (MED-011).
+AUDIO_DROPPED = {"cmn-syl": {"lu1", "lu2", "lu3", "lu4", "lu5", "nu1", "nu2", "nu3", "nu4", "nu5"}}
+AUDIO_REPLACEMENTS = {"cmn-syl": {f"e{t}": {"opus": "mandarin_syllables_voice2_opus_24k",
+                                             "aac": "mandarin_syllables_voice2_aac_48k"} for t in range(1, 5)}}
 
 
 def audio_key(stem: str, mandarin: bool):
@@ -1178,7 +1186,7 @@ def build_audio(fmt: str, ext: str) -> dict:
             if f.suffix != SOURCE_EXT[fmt]:
                 continue
             key = audio_key(f.stem, mandarin=name.startswith("cmn"))
-            if key is None or key in seen:
+            if key is None or key in seen or key in AUDIO_DROPPED.get(name, ()):
                 skipped.append(f.name)
                 continue
             if name == "cmn-word" and "_" not in key:
@@ -1187,6 +1195,14 @@ def build_audio(fmt: str, ext: str) -> dict:
             seen[key] = f
             shutil.copyfile(f, dst_dir / f"{key}.{ext}")  # sources are never modified (PIPE-062)
             size += f.stat().st_size
+        replaced = []
+        for key, sources in sorted(AUDIO_REPLACEMENTS.get(name, {}).items()):
+            src = AUDIO_REPO / sources[fmt] / f"{key}{SOURCE_EXT[fmt]}"
+            if key in seen and src.is_file():
+                size += src.stat().st_size - seen[key].stat().st_size
+                seen[key] = src
+                shutil.copyfile(src, dst_dir / f"{key}.{ext}")
+                replaced.append(f"{key}<{sources[fmt]}")
         aliased = []
         for alias, target in sorted(AUDIO_ALIASES.get(name, {}).items()):
             if alias not in seen and target in seen:
@@ -1195,7 +1211,8 @@ def build_audio(fmt: str, ext: str) -> dict:
                 size += seen[target].stat().st_size
                 aliased.append(f"{alias}={target}")
         keys[name] = sorted(seen)
-        stats[name] = {"files": len(seen), "bytes": size, "skipped": skipped, "aliases": aliased}
+        stats[name] = {"files": len(seen), "bytes": size, "skipped": skipped, "aliases": aliased,
+                       "replaced": replaced}
     catalog = {
         "mandarin": {"syllables": "cmn-syl", "words": "cmn-word", "ext": ext,
                      "syllable_keys": keys["cmn-syl"], "word_keys": keys["cmn-word"]},
