@@ -1,8 +1,10 @@
 # App Store Connect: what to fill in
 
 Everything the listing of `com.szdict.app` needs before the first build can be submitted. The release
-workflow submits every build from `main` for review automatically (`ci/appstore-submit.py`); Apple
-refuses that submission until the items below are complete, and the workflow log then names what is
+workflow can submit every build from `main` for review automatically (`ci/appstore-submit.py`), but its
+iOS job runs only while the repository variable `APPSTORE_SUBMIT` is `true`. It is off for the first
+version, which is uploaded from Xcode's Organizer and submitted by hand (2026-12-08). Once it is on, Apple
+refuses a submission until the items below are complete, and the workflow log then names what is
 missing. Text is in `store/listing/appstore-en-US/`, screenshots in `store/graphics/out/en-US/`.
 
 ## App Information (left column → General → App Information)
@@ -96,6 +98,26 @@ Delete that folder to draw them again after an Xcode update.
 
 Rebuild them with `store/graphics/render.sh` after replacing a capture in
 `store/graphics/captures/en-US/<form>/`.
+
+### Product page header and search results (iOS 27)
+
+Two creative assets, uploaded on the version page or in Asset Library. The header is the wide image at the top
+of the product page, above the icon and name. The search results image shows under the app's name in Search.
+
+| Placement | Size | File | Shows |
+| --- | --- | --- | --- |
+| Product page header | 3840 × 1646 (21:9) | `store/graphics/out/en-US/appstore-art/header-a.png` | The trail sign photo with 为什么 recognised and looked up; "Read the world around you" |
+| Search results | 3840 × 2560 (3:2) | `store/graphics/out/en-US/appstore-art/search-a.png` | Three iPhones: OCR, sentence, entry, each with a two-line label |
+
+Leave "Use header asset in search results" off, since each placement has its own image. Both are PNG without
+an alpha channel, which Apple refuses. Keep captions, the looked-up word and its card inside Apple's art safe area,
+which is centred: 1646 × 661 in the header and 2168 × 1030 in search results. Everything outside it can be cropped
+on some devices. `<name>-safe.png` next to each image outlines that area. Check both images in App Store Connect's
+Preview, in light and dark, before submitting. The images must not show prices, URLs or other app stores.
+
+`store/graphics/art.html` draws them, along with the variants that were not picked (`header-b` to `-d`,
+`search-b` to `-d`, `universal-a` and `-b`). `store/graphics/render-art.sh` renders them all, or only the
+variants it is given.
 
 ### App Review Information
 
