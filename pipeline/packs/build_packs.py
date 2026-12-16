@@ -46,7 +46,13 @@ OUT = ROOT / "pipeline" / "out" / "packs"
 OLD_SENTENCES = Path(
     "/Users/marc/Documents/projects/superchinese/dictionary_app/composeApp/src/androidMain/assets/sentences"
 )
-AUDIO_REPO = Path("/Users/marc/Documents/code/shenzhen-mandarin-audio")
+# The audio comes from the release zips of github.com/carr-engineering/shenzhen-mandarin-audio, pinned
+# with their SHA-256 in pipeline/sources.lock.json (`audio_<folder>`) and downloaded by
+# pipeline/fetch.py. --audio-repo builds from a local checkout instead, for trying a fix to a recording
+# before it is released.
+LOCK = ROOT / "pipeline" / "sources.lock.json"
+FETCHED = ROOT / "pipeline" / "sources"
+AUDIO_REPO: Path | None = None
 
 SCHEMA_VERSION = 1
 SENT_CAP = 20          # MED-046
@@ -1189,14 +1195,47 @@ def reading_key(reading: str):
     return syls or None
 
 
+def audio_dir(folder: str) -> Path:
+    """A folder of the audio repository: in the --audio-repo checkout, or unpacked from its pinned
+    release zip once the zip's SHA-256 matches sources.lock.json."""
+    if AUDIO_REPO is not None:
+        return AUDIO_REPO / folder
+    src = json.loads(LOCK.read_text("utf-8"))["sources"].get(f"audio_{folder}")
+    if src is None:
+        sys.exit(f"{folder} is not pinned in {LOCK.name}; build it from a checkout with --audio-repo")
+    zpath = FETCHED / src["file"]
+    if not zpath.exists():
+        sys.exit(f"missing {zpath}: run `uv run pipeline/fetch.py`")
+    dest = SRC / "audio" / src["sha256"][:16]
+    if not dest.is_dir():
+        digest = hashlib.sha256(zpath.read_bytes()).hexdigest()
+        if digest != src["sha256"]:
+            sys.exit(f"{zpath.name}: SHA-256 {digest} does not match {LOCK.name}")
+        tmp = dest.with_name(dest.name + ".part")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        with zipfile.ZipFile(zpath) as z:
+            z.extractall(tmp)
+        tmp.replace(dest)
+    if not (dest / folder).is_dir():
+        sys.exit(f"{zpath.name} does not hold {folder}/")
+    return dest / folder
+
+
 def build_audio(fmt: str, ext: str) -> dict:
+    for folders, _tones in AUDIO_SETS.values():  # every source first: a missing one leaves the pack as it was
+        audio_dir(folders[fmt])
+    for repl in AUDIO_REPLACEMENTS.values():
+        for sources in repl.values():
+            audio_dir(sources[fmt])
     out = OUT / "audio"
     if out.exists():
         shutil.rmtree(out)
-    stats: dict = {"format": fmt, "ext": ext}
+    stats: dict = {"format": fmt, "ext": ext,
+                   "source": f"checkout {AUDIO_REPO.name}" if AUDIO_REPO else "release zips (sources.lock.json)"}
     keys: dict[str, list[str]] = {}
     for name, (folders, _tones) in AUDIO_SETS.items():
-        src_dir = AUDIO_REPO / folders[fmt]
+        src_dir = audio_dir(folders[fmt])
         dst_dir = out / name
         dst_dir.mkdir(parents=True)
         seen, skipped, size = {}, [], 0
@@ -1215,7 +1254,7 @@ def build_audio(fmt: str, ext: str) -> dict:
             size += f.stat().st_size
         replaced = []
         for key, sources in sorted(AUDIO_REPLACEMENTS.get(name, {}).items()):
-            src = AUDIO_REPO / sources[fmt] / f"{key}{SOURCE_EXT[fmt]}"
+            src = audio_dir(sources[fmt]) / f"{key}{SOURCE_EXT[fmt]}"
             if key in seen and src.is_file():
                 size += src.stat().st_size - seen[key].stat().st_size
                 seen[key] = src
@@ -1319,7 +1358,12 @@ def main() -> None:
                     help="opus: Ogg Opus copied as-is (default); aac: AAC-LC in .m4a")
     ap.add_argument("--audio-ext", default=None,
                     help="file extension for the copies (default: ogg for opus, m4a for aac)")
+    ap.add_argument("--audio-repo", type=Path, default=None,
+                    help="read the audio from this checkout of shenzhen-mandarin-audio instead of the "
+                         "pinned release zips (needed for --audio-format aac, whose zips are not pinned)")
     args = ap.parse_args()
+    global AUDIO_REPO
+    AUDIO_REPO = args.audio_repo.resolve() if args.audio_repo else None
     OUT.mkdir(parents=True, exist_ok=True)
     if args.only in (None, "sentences"):
         update_report("sentences", build_sentences_cmn())

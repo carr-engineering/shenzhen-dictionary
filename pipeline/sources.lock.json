@@ -1,5 +1,41 @@
 {
   "sources": {
+    "audio_cantonese_syllables_voice1_opus_24k": {
+      "file": "audio/26.12.16-4/cantonese-syllables-voice1-opus-24k.zip",
+      "licence": "CC-BY-SA-4.0",
+      "note": "Cantonese syllables (Jyut.net), 24 kbps Opus; read by pipeline/packs/build_packs.py",
+      "sha256": "d7239284f265873587090279e13d6e5b159414840465bbada71291690d72fc54",
+      "size": 20291579,
+      "url": "https://github.com/carr-engineering/shenzhen-mandarin-audio/releases/download/26.12.16-4/cantonese-syllables-voice1-opus-24k.zip",
+      "version": "carr-engineering/shenzhen-mandarin-audio@26.12.16-4"
+    },
+    "audio_mandarin_syllables_voice1_opus_24k": {
+      "file": "audio/26.12.16-4/mandarin-syllables-voice1-opus-24k.zip",
+      "licence": "Open Government Data License 1.0 (Taiwan; compatible with CC-BY-4.0)",
+      "note": "Mandarin syllables, voice 1 (data.gov.tw), 24 kbps Opus, silence trimmed; read by pipeline/packs/build_packs.py",
+      "sha256": "5069356774361671e62cf546adaacb9b32c144138ac49931d03a16640c99e6be",
+      "size": 5045571,
+      "url": "https://github.com/carr-engineering/shenzhen-mandarin-audio/releases/download/26.12.16-4/mandarin-syllables-voice1-opus-24k.zip",
+      "version": "carr-engineering/shenzhen-mandarin-audio@26.12.16-4"
+    },
+    "audio_mandarin_syllables_voice2_opus_24k": {
+      "file": "audio/26.12.16-4/mandarin-syllables-voice2-opus-24k.zip",
+      "licence": "Open Government Data License 1.0 (Taiwan; compatible with CC-BY-4.0)",
+      "note": "Mandarin syllables, voice 2 (data.gov.tw); only e1–e4 are used (AUDIO_REPLACEMENTS); read by pipeline/packs/build_packs.py",
+      "sha256": "d8d65707486c04c247d43df264b42f7c87dbcf3b800b80309a9bfea14f88c21b",
+      "size": 4744121,
+      "url": "https://github.com/carr-engineering/shenzhen-mandarin-audio/releases/download/26.12.16-4/mandarin-syllables-voice2-opus-24k.zip",
+      "version": "carr-engineering/shenzhen-mandarin-audio@26.12.16-4"
+    },
+    "audio_mandarin_words_opus_24k": {
+      "file": "audio/26.12.16-4/mandarin-words-opus-24k.zip",
+      "licence": "CC-BY-SA",
+      "note": "Mandarin words of 2+ syllables (hugolpz/audio-cmn), 24 kbps Opus, silence trimmed; read by pipeline/packs/build_packs.py",
+      "sha256": "df02235c91a0327cb24c8d93a7c69944bf2ca812fa7e52548ffb2f11bddcacf6",
+      "size": 26741678,
+      "url": "https://github.com/carr-engineering/shenzhen-mandarin-audio/releases/download/26.12.16-4/mandarin-words-opus-24k.zip",
+      "version": "carr-engineering/shenzhen-mandarin-audio@26.12.16-4"
+    },
     "hkcancor": {
       "file": "yue/hkcancor.zip",
       "licence": "CC-BY-4.0",

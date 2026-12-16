@@ -18,6 +18,11 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   inputs (HSK parser outputs, the Mandarin frequency list, `freq/en_common.tsv`: the 10,000 most
   frequent English word forms used for search side selection); `refs/` (repository root) —
   CC-CEDICT, CC-Canto, the Cantonese readings file, Tatoeba `yue`.
+- Audio: the 24 kbps Opus release zips of
+  [carr-engineering/shenzhen-mandarin-audio](https://github.com/carr-engineering/shenzhen-mandarin-audio),
+  pinned in `sources.lock.json` (`audio_*`); `packs/build_packs.py --only audio` builds the audio pack
+  from them, dropping the broken recordings it lists. To try a fix before it is released, build from a
+  checkout with `--audio-repo ../shenzhen-mandarin-audio`, then pin the new release's zips.
 - `data/` — syllable inventories, aliases, fixture selection.
 - `szdict/` — the code: `norm` (SRCH-010/013), `roman`, `senses` (note-convention parser), `mandarin`,
   `cantonese`, `hsk`, `unihan`, `lm`, `core` (indexes + SQLite writer), `validate` (DATA-200 gates).
