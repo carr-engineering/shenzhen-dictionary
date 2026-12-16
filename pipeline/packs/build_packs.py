@@ -1143,7 +1143,25 @@ AUDIO_ALIASES = {"cmn-syl": {"r5": "er5"}}
 # Keys left out of a set: their clip is another syllable's. In both voices lu1–lu4 and nu2–nu4 are the
 # lü and nü recordings (they score as ü against ju/qu/xu/yu and not as u against gu/ku/hu/mu/bu), so
 # 路 and 努 played lǜ and nǚ. Without them the apps use the word recording or the system voice (MED-011).
-AUDIO_DROPPED = {"cmn-syl": {"lu1", "lu2", "lu3", "lu4", "lu5", "nu1", "nu2", "nu3", "nu4", "nu5"}}
+# Word recordings that are damaged in the source (every copy: 48k, 24k and AAC):
+# - silent fragments: 0.13–0.29 s of near-silence (6–17 dB above the noise floor) where a two-syllable
+#   word should be, so 离婚, 饼干 and the rest played nothing;
+# - cut off: the file ends mid-speech at an odd length (629 or 1149 ms against the set's 50 ms steps)
+#   and the last syllable is missing, so 类似 played "lèi" and 不知不觉 "bù zhī bù";
+# - mispronounced or clipped, judged by ear (2026-12-17) among the clips the Voice model doubted.
+# Found by scanning every clip's level and timing and transcribing it with the Voice model, then
+# listening to the doubtful ones (work/word-audio-review/). 冷却 and 冷饮 also end at odd lengths but
+# sound complete, so they stay. The apps fall back to syllables or the system voice.
+AUDIO_DROPPED = {"cmn-syl": {"lu1", "lu2", "lu3", "lu4", "lu5", "nu1", "nu2", "nu3", "nu4", "nu5"},
+                 "cmn-word": {
+                     # silent fragments
+                     "bing3_gan1", "dou4_zheng1", "jin4_xiu1", "li2_bie2", "li2_hun1", "wei2_gan1",
+                     # cut off before the last syllable ends
+                     "bu4_zhi1_bu4_jue2", "lei4_si4", "leng3_dan4", "li2_ba5",
+                     # wrong or clipped by ear: 薄弱 给以 工地 让步 体会 握手 着手
+                     "bo2_ruo4", "gei3_yi3", "gong1_di4", "rang4_bu4", "ti3_hui4", "wo4_shou3",
+                     "zhuo2_shou3",
+                 }}
 AUDIO_REPLACEMENTS = {"cmn-syl": {f"e{t}": {"opus": "mandarin_syllables_voice2_opus_24k",
                                              "aac": "mandarin_syllables_voice2_aac_48k"} for t in range(1, 5)}}
 
