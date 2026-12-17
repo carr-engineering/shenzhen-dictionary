@@ -1,0 +1,9 @@
+Shenzhen Dictionary, 2026-12-16
+Cantonese stroke additions derived from the Arphic PL fonts and hanzi-writer-data
+(68d10a4b21150cae5e1ebbd223eed289cf32d90c). Selected, refitted and combined
+existing outlines and medians, assigned component and radical indexes, and
+encoded them in HZB1. The glyphs remain under the Arphic Public License.
+See Arphic-Public-License.txt and pipeline/strokes/ in the dictionary source.
+
+2026-12-17: Split 佢 into the seven strokes of the supplied reference.
+Added 攰嘥咇孲冧撚齣抌掟俬 using the same component fitting process.

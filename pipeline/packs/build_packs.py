@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import bz2
+import gzip
 import hashlib
 import io
 import json
@@ -556,6 +557,16 @@ def headword_chars():
 
 def build_decomposition() -> dict:
     rs, strokes, has_def = load_unihan()
+    # Match the seven-stroke 佢 in ../strokes/characters.tsv (Rime 3212511).
+    # In this form of 巨 the left edge and baseline are separate strokes.
+    strokes["佢"] = 7
+    # Keep approved display variants (including both forms of biáng) and 〇
+    # consistent with the corresponding animations. Drafts never enter this pack.
+    expansion = ROOT / "pipeline" / "strokes/expansion/released.json.gz"
+    with gzip.open(expansion, "rt", encoding="utf-8") as released:
+        expansion_counts = {ch: len(proof["code"])
+                            for ch, proof in json.load(released)["evidence"].items()}
+    strokes.update(expansion_counts)
     radicals = load_radicals()
     equiv = load_equivalents()
     ids_src, unencoded_desc, fragments = load_ids()
@@ -855,12 +866,15 @@ def build_decomposition() -> dict:
         row["ids"] = tree[0] + "".join(parts)
         row["parts"] = parts
 
+    # Include rare approved entries missing from the raw CEDICT and Unihan definitions.
     unihan_only = {c for c in has_def if c not in dict_chars}
+    extra_animations = expansion_counts.keys() - dict_chars - unihan_only
     chosen_alt: dict[str, tuple[str, str]] = {}
     queue: list = []
     # Region (ENT-124, one sequence per character here): G for characters of simplified
     # headwords and everything reached from them; T (then H) for traditional-only characters.
-    for group, pref in ((simp_chars, "G"), (trad_chars - simp_chars, "T"), (unihan_only, "G")):
+    for group, pref in ((simp_chars, "G"), (trad_chars - simp_chars, "T"), (unihan_only, "G"),
+                        (extra_animations, "G")):
         queue.extend((c, pref) for c in sorted(group))
         while queue:
             ch, p = queue.pop()

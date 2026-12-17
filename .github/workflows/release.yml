@@ -73,7 +73,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v5
         with:
@@ -106,7 +106,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:
@@ -174,7 +174,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/cache@v4
         with:
@@ -303,7 +303,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
       - if: steps.deps.outputs.cache-hit != 'true'
         uses: actions/setup-python@v6
         with:
@@ -382,7 +382,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:

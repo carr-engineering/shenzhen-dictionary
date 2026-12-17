@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantonese stroke order · Shenzhen Dictionary</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f3;color:#221f1a;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1240px;margin:4vh auto;padding:0 24px}
+header{border-bottom:1px solid #cfc9bc;padding-bottom:18px;margin-bottom:30px}
+small,summary{color:#756d60;font-weight:550}header small{letter-spacing:.14em;text-transform:uppercase}
+h1{font:500 clamp(30px,4vw,46px) Georgia,serif;letter-spacing:-.03em;margin:6px 0}
+section{display:grid;grid-template-columns:minmax(290px,31%) 1fr;gap:4%}
+h2{font-size:19px;margin:0 0 12px}nav{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:22px}
+button{background:transparent;border:1px solid #cec7ba;color:inherit;font:inherit;padding:8px 14px;cursor:pointer;border-radius:6px}
+button:hover{border-color:#a53a2b}button[aria-pressed=true],#play{color:#fff;background:#a53a2b;border-color:#a53a2b}
+nav button{font:32px/1.25 system-ui;padding:6px 0}
+nav small{display:block;font:12px/1.5 system-ui;color:inherit;opacity:.8;font-variant-numeric:tabular-nums}
+article{min-width:0}#title{font-size:24px;margin-bottom:2px}a{color:#903328}
+#animation{max-width:490px;margin:0 auto}
+canvas{width:100%;display:block;background:#fffdf9;border:1px solid #d7cfc3;margin:12px 0}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.views{display:flex;gap:4px}
+#steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 10px;margin-top:20px}
+#steps[hidden]{display:none}
+#steps button{border:0;padding:0;min-width:0;color:#087ecb;font-size:clamp(16px,2vw,24px)}
+#steps canvas{border:1px solid #84caff;background:white;margin:0 0 3px}
+#steps button:hover canvas,#steps button:focus-visible canvas{outline:2px solid #168bdc}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+output{margin-left:auto;font-variant-numeric:tabular-nums}
+input{accent-color:#a53a2b}input[type=range]{width:100%;margin:12px 0}
+nav canvas{width:76%;margin:0 auto 3px;border:0;background:transparent}
+.study nav button[aria-pressed=true] canvas{filter:invert(1)}
+.study nav{grid-template-columns:repeat(3,1fr)}
+.study #order,.study #meta{overflow-wrap:anywhere}
+p{margin:10px 0;font-size:14px}#recipe{overflow-wrap:anywhere}
+@media(max-width:920px){#steps{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:740px){section{display:flex;flex-direction:column-reverse;gap:26px}main{margin:16px auto;padding:0 16px}header{margin-bottom:16px}#animation canvas{max-width:44vh;margin:10px auto}nav button{font-size:26px}}
+@media(max-width:480px){#steps{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main>
+<header><small>Shenzhen Dictionary &nbsp; / &nbsp; 粵語</small><h1>Cantonese stroke order</h1></header>
+<section>
+<div>
+<h2>Top 20 <small> · occurrences in Tatoeba</small></h2>
+<nav id="ranked" aria-label="Top 20"></nav>
+<h2>10 new characters</h2>
+<nav id="added" aria-label="Ten more characters"></nav>
+<h2>Additional forms</h2>
+<nav id="more" aria-label="Additional forms"></nav>
+<p>Ranked from 20,853 written Cantonese sentences after screening for rare use in Mandarin compounds. Some characters also occur in other contexts.</p>
+<p id="check"></p>
+<p><small>Outlines and medians adapted from hanzi-writer-data, 16–17 December 2026. <a href="Arphic-Public-License.txt">Arphic Public License</a></small></p>
+</div>
+<article>
+<div class="heading">
+<div aria-live="polite"><h2 id="title"></h2><small id="meta"></small></div>
+<div class="views" role="group" aria-label="View">
+<button id="orderView" aria-controls="steps" aria-pressed="true">Stroke order</button>
+<button id="animationView" aria-controls="animation" aria-pressed="false">Animation</button>
+</div>
+</div>
+<div id="steps" aria-label="Stroke order"></div>
+<div id="animation" hidden>
+<canvas width="1024" height="1024" aria-label="Animated stroke diagram"></canvas>
+<div class="controls"><button id="play">Replay</button><button id="back" aria-label="Previous stroke">−</button><button id="next" aria-label="Next stroke">+</button>
+<label><input id="trace" type="checkbox"> Medians</label><output></output></div>
+<input type="range" min="0" aria-label="Completed strokes">
+</div>
+<p><a id="order" target="_blank" rel="noopener"></a></p>
+<small id="recipe"></small>
+</article>
+</section>
+</main>
+<script>
+const records = /*RECORDS*/;
+const study = Boolean(records[0]?.mode);
+const el = s => document.querySelector(s), ctx = el('#animation canvas').getContext('2d');
+const slider = el('input[type=range]'), trace = el('#trace');
+const colors = ['#221f1a','#a53a2b','#7d766a','#c77b6a','#7a5a24','#5a6478'];
+let frame, current, strokes;
+function draw(n, fraction=0) {
+  slider.value=n;
+  el('output').textContent = Math.ceil(n + fraction) + ' / ' + strokes.length;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,1024,1024);
+  ctx.strokeStyle='#dfd9cc'; ctx.lineWidth=2; ctx.setLineDash([10,10]);
+  ctx.stroke(new Path2D('M0 512H1024M512 0V1024M0 0L1024 1024M1024 0L0 1024'));
+  ctx.setTransform(1,0,0,-1,0,900); ctx.setLineDash([]);
+  ctx.fillStyle='#efece5';
+  for (const s of strokes) ctx.fill(s.outline);
+  strokes.forEach((s,i)=>{
+    ctx.fillStyle=ctx.strokeStyle=s.ink;
+    if(i<n) ctx.fill(s.outline);
+    if(i===n && fraction){
+      ctx.save(); ctx.clip(s.outline); ctx.lineWidth=200; ctx.lineCap=ctx.lineJoin='round';
+      ctx.setLineDash([s.length*fraction, s.length+1]); ctx.stroke(s.line); ctx.restore();
+    }
+  });
+  if(trace.checked) for(const s of strokes){
+    ctx.strokeStyle='#34949a'; ctx.lineWidth=5; ctx.stroke(s.line);
+    ctx.fillStyle='#ec962c'; ctx.beginPath(); ctx.arc(...s.start,10,0,7); ctx.fill();
+  }
+}
+function step(n){cancelAnimationFrame(frame);draw(Math.max(0,Math.min(n,strokes.length)))}
+function replay(){
+  step(0);
+  let start=performance.now(), i=0;
+  function tick(now){
+    let t=(now-start)/strokes[i].duration;
+    draw(i, Math.min(1,Math.max(0,t)));
+    if(now-start>=strokes[i].duration+120){
+      start=now;
+      if(++i===strokes.length){draw(i);return}
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+}
+function renderSteps(){
+  const grid=el('#steps');
+  grid.replaceChildren();
+  strokes.forEach((active,i)=>{
+    const tile=document.createElement('button'), canvas=document.createElement('canvas');
+    canvas.width=canvas.height=512;
+    const pen=canvas.getContext('2d');
+    pen.scale(.5,.5);
+    pen.strokeStyle='#91ccff';pen.lineWidth=3;pen.setLineDash([10,10]);
+    pen.stroke(new Path2D('M0 512H1024M512 0V1024'));
+    pen.translate(0,900);pen.scale(1,-1);
+    // Paint back to front so later strokes never hide the current one.
+    pen.fillStyle='#dedede';
+    for(let j=i+1;j<strokes.length;j++)pen.fill(strokes[j].outline);
+    pen.fillStyle='#222';
+    for(let j=0;j<i;j++)pen.fill(strokes[j].outline);
+    pen.fillStyle='#fc3152';pen.fill(active.outline);
+    tile.append(canvas,'第'+(i+1)+'畫');
+    tile.title='Show stroke '+(i+1)+' in Animation';
+    tile.onclick=()=>setView(true,i+1);
+    grid.append(tile);
+  });
+}
+function setView(animate,completed){
+  cancelAnimationFrame(frame);
+  el('#orderView').setAttribute('aria-pressed',!animate);
+  el('#animationView').setAttribute('aria-pressed',animate);
+  el('#steps').hidden=animate;
+  el('#animation').hidden=!animate;
+  if(!animate)renderSteps();
+  else if(completed!==undefined)step(completed);
+  else if(matchMedia('(prefers-reduced-motion: reduce)').matches)step(strokes.length);
+  else replay();
+}
+el('#orderView').onclick=()=>setView(false);
+el('#animationView').onclick=()=>setView(true);
+function select(r,button){
+  if(current)current.setAttribute('aria-pressed',false);
+  current=button; current.setAttribute('aria-pressed',true);
+  if(study){
+    const point='U+'+r.hanzi.codePointAt(0).toString(16).toUpperCase();
+    el('#title').textContent=point+' · '+r.mode+' · '+r.strokes.length+' strokes';
+    el('#meta').textContent=r.sequence+'  ·  '+r.note;
+    el('#order').textContent='Reference ↗';
+    el('#order').href=r.link;
+    el('#recipe').textContent=r.order;
+  }else{
+    el('#title').textContent=r.hanzi+'  '+r.jyutping+'  ·  '+r.meaning;
+    el('#meta').textContent=r.strokes.length+' strokes  ·  '+r.components.join(' + ')+'  ·  '+(r.parts==='-'?'Existing':'Added');
+    const seven=r.hanzi==='佢';
+    el('#order').textContent=(seven?'Rime · line '+r.line:'漢典')+'  ↗  '+r.order;
+    el('#order').href=seven
+      ? 'https://github.com/rime/rime-stroke/blob/f82e1d854e8bed022a743e6bbdeb798b6193ce07/stroke.dict.yaml#L'+r.line
+      : 'https://zdic.net/'+('嘢枱嗮撚掟'.includes(r.hanzi)?'hans/':'hant/')+r.hanzi;
+    el('#recipe').textContent=r.parts==='-'?'Original animator record':r.parts;
+  }
+  strokes=r.strokes.map((path,i)=>{
+    const points=r.medians[i],line=new Path2D();
+    let length=0;
+    points.forEach(([x,y],j)=>{
+      if(j){line.lineTo(x,y);length+=Math.hypot(x-points[j-1][0],y-points[j-1][1])}
+      else line.moveTo(x,y);
+    });
+    return {outline:new Path2D(path),ink:colors[(r.strokeComponents[i]??0)%colors.length],start:points[0],line,length,duration:Math.max(280,Math.min(850,Math.round((length+600)/3)))};
+  });
+  slider.max=strokes.length;
+  setView(!el('#animation').hidden);
+}
+if(study){
+  document.body.classList.add('study');
+  document.title=el('h1').textContent='Stroke order experiments';
+  el('header small').textContent='Shenzhen Dictionary / Unpublished';
+  const sections=['Traditional biáng · 𰻞','Simplified biáng · 𰻝','Other dictionary gaps'];
+  document.querySelectorAll('nav').forEach((nav,i)=>{
+    nav.previousElementSibling.textContent=sections[i];
+    nav.setAttribute('aria-label',sections[i]);
+  });
+  el('nav:last-of-type + p').textContent='Rules shows the automatic prediction. Rime and Commons use reference-guided order. Select a red stroke to inspect it in the animation.';
+}
+records.forEach((r,i)=>{
+  const b=document.createElement('button'), sub=document.createElement('small');
+  let group;
+  if(study){
+    group=r.hanzi==='𰻞'?'#ranked':r.hanzi==='𰻝'?'#added':'#more';
+    const icon=document.createElement('canvas'), pen=icon.getContext('2d');
+    icon.width=icon.height=256;
+    pen.setTransform(.25,0,0,-.25,0,225);
+    pen.fillStyle='#221f1a';
+    r.strokes.forEach(path=>pen.fill(new Path2D(path)));
+    b.append(icon);
+    b.setAttribute('aria-label',r.hanzi+' '+r.mode);
+    sub.textContent=group==='#more'?r.strokes.length+' strokes':r.mode;
+  }else{
+    b.textContent=r.hanzi;
+    group=i<20?'#ranked':i>=29&&i<39?'#added':'#more';
+    sub.textContent=group==='#more'?r.jyutping:r.count.toLocaleString('en');
+  }
+  b.append(sub); b.onclick=event=>{
+    select(r,b);
+    if(event.isTrusted && matchMedia('(max-width:740px)').matches)el('article').scrollIntoView();
+  };
+  el(group).append(b);
+  b.dataset.hanzi=r.hanzi;
+});
+const wanted=decodeURIComponent(location.hash.slice(1)) || '佢';
+([...document.querySelectorAll('nav button')].find(b=>b.dataset.hanzi===wanted) || el('nav button')).click();
+el('#play').onclick=replay;
+el('#back').onclick=()=>step(+slider.value-1);
+el('#next').onclick=()=>step(+slider.value+1);
+slider.oninput=trace.onchange=()=>step(+slider.value);
+// Compare filled pixels of separate side-by-side components, not bounding boxes.
+const audit=document.createElement('canvas');audit.width=audit.height=256;
+const pen=audit.getContext('2d',{willReadFrequently:true});
+pen.setTransform(.25,0,0,-.25,0,225);
+const touching=records.filter(r=>{
+  if(r.parts==='-' || r.components.length!==2 || !r.sideBySide)return false;
+  const masks=r.components.map((_,j)=>{
+    pen.clearRect(0,-124,1024,1024);
+    r.strokes.forEach((p,i)=>{if(r.strokeComponents[i]===j)pen.fill(new Path2D(p))});
+    return pen.getImageData(0,0,256,256).data;
+  });
+  return masks[0].some((v,i)=>v>127 && masks[1][i]>127);
+});
+el('#check').textContent=study?'Five-class code agreement can hide stroke differences. Review shape and direction before use.':touching.length?'Check touching components in '+touching.map(r=>r.hanzi).join(' '):'No overlapping side-by-side components detected.';
+</script>
+</html>

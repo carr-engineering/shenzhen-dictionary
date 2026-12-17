@@ -82,6 +82,19 @@ def _decomp(db, ch):
     return dict(zip(("ids", "parts", "radical", "strokes", "name", "svg", "matches"), row))
 
 
+def test_decomposition_keoi_matches_seven_stroke_form():
+    assert _decomp(_db("decomposition.db"), "佢")["strokes"] == 7
+
+
+def test_decomposition_matches_documented_biang_forms():
+    db = _db("decomposition.db")
+    assert _decomp(db, "𰻞")["strokes"] == 57
+    assert _decomp(db, "𰻝")["strokes"] == 42
+    assert _decomp(db, "〇")["strokes"] == 1
+    assert _decomp(db, "𮉦")["strokes"] == 9
+    assert _decomp(db, "𮴿")["strokes"] == 10
+
+
 def test_decomposition_hao():
     db = _db("decomposition.db")
     hao = _decomp(db, "好")

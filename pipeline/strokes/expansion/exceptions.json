@@ -1,0 +1,20 @@
+{
+  "啟": {
+    "ids": "⿰启攵",
+    "runs": [[0,4],[1,4],[0,3]],
+    "source": "Animator fixture strokeComponents for 啟",
+    "reason": "Insert the right-hand component after the upper four strokes of 启."
+  },
+  "戊": {
+    "ids": "⿰丿戈",
+    "runs": [[1,1],[0,1],[1,3]],
+    "source": "Animator fixture strokeComponents for 戊",
+    "reason": "The top horizontal of 戈 precedes the left-falling stroke."
+  },
+  "齑": {
+    "ids": "⿵齐韭",
+    "runs": [[0,5],[1,9],[0,1]],
+    "source": "Animator fixture strokeComponents for 齑",
+    "reason": "Reserve the last vertical of 齐 until 韭 is complete."
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "sha256": {
+    "pinned.yaml": "b3e93dce89c185f45c3d6e189b86b3a8626913352cc85e1094c786579a665791",
+    "characters.tsv": "9c50d1fd76b565d1a7bdba75f3584fe368035d682abbed23871746d951eeb83e",
+    "source-data.json.gz": "04d7c735a9ebd3273915bbfd7798924643ad81c3f47991b9dd0fe3e0f64268f1",
+    "IDS.TXT": "cc2a0a97e6a51ed6ebe59870ef2af66e83f3c3c27387d79b4441bb2d791d78b1",
+    "Unihan.zip": "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e",
+    "biang.gif": "d9e75c7150317ff76557f8a43f0557f53949978d9c37a115f12a3094e6284a19",
+    "mandarin.db": "f8cab029b43229c4feae6a0c77215b2cf072b92c25cf38cc40e56a23f2deb0e6",
+    "cantonese.db": "f3d2d8aa59eba037c6ff330a4025c186541d4975d6cfc84d556226aa60e1366d"
+  },
+  "heldout": {
+    "0": {
+      "total": 1948,
+      "generated": 1009,
+      "comparable_code": 1009,
+      "code": 894,
+      "count": 982,
+      "aligned": 876,
+      "within50": 62,
+      "joint": 57,
+      "comparable": 1489,
+      "schedule": 1446
+    },
+    "1": {
+      "total": 1948,
+      "generated": 1009,
+      "comparable_code": 1009,
+      "code": 926,
+      "count": 982,
+      "aligned": 909,
+      "within50": 67,
+      "joint": 62,
+      "comparable": 1489,
+      "schedule": 1484
+    },
+    "2": {
+      "total": 1948,
+      "generated": 1633,
+      "comparable_code": 1632,
+      "code": 1536,
+      "count": 1597,
+      "aligned": 1559,
+      "within50": 147,
+      "joint": 135,
+      "comparable": 1489,
+      "schedule": 1484
+    },
+    "3": {
+      "total": 1948,
+      "generated": 1733,
+      "comparable_code": 1733,
+      "code": 1639,
+      "count": 1709,
+      "aligned": 1671,
+      "within50": 907,
+      "joint": 865,
+      "comparable": 1489,
+      "schedule": 1487
+    },
+    "4": {
+      "total": 1948,
+      "generated": 1733,
+      "comparable_code": 1733,
+      "code": 1639,
+      "count": 1709,
+      "aligned": 1678,
+      "within50": 997,
+      "joint": 951,
+      "comparable": 1489,
+      "schedule": 1487
+    },
+    "5": {
+      "total": 1948,
+      "generated": 1733,
+      "comparable_code": 1733,
+      "code": 1639,
+      "count": 1709,
+      "aligned": 1678,
+      "within50": 998,
+      "joint": 952,
+      "comparable": 1489,
+      "schedule": 1487
+    }
+  },
+  "all": {
+    "0": {
+      "total": 9607,
+      "generated": 8438,
+      "comparable_code": 8432,
+      "code": 7752,
+      "count": 8270,
+      "aligned": 7801,
+      "within50": 475,
+      "joint": 444,
+      "comparable": 7458,
+      "schedule": 7275
+    },
+    "1": {
+      "total": 9607,
+      "generated": 8438,
+      "comparable_code": 8432,
+      "code": 7940,
+      "count": 8270,
+      "aligned": 8001,
+      "within50": 494,
+      "joint": 463,
+      "comparable": 7458,
+      "schedule": 7445
+    },
+    "2": {
+      "total": 9607,
+      "generated": 8438,
+      "comparable_code": 8425,
+      "code": 7992,
+      "count": 8275,
+      "aligned": 8118,
+      "within50": 772,
+      "joint": 722,
+      "comparable": 7458,
+      "schedule": 7445
+    },
+    "3": {
+      "total": 9607,
+      "generated": 8894,
+      "comparable_code": 8886,
+      "code": 8427,
+      "count": 8789,
+      "aligned": 8630,
+      "within50": 4914,
+      "joint": 4691,
+      "comparable": 7458,
+      "schedule": 7455
+    },
+    "4": {
+      "total": 9607,
+      "generated": 8893,
+      "comparable_code": 8885,
+      "code": 8426,
+      "count": 8788,
+      "aligned": 8663,
+      "within50": 5375,
+      "joint": 5129,
+      "comparable": 7458,
+      "schedule": 7455
+    },
+    "5": {
+      "total": 9607,
+      "generated": 8893,
+      "comparable_code": 8885,
+      "code": 8426,
+      "count": 8788,
+      "aligned": 8663,
+      "within50": 5378,
+      "joint": 5132,
+      "comparable": 7458,
+      "schedule": 7455
+    }
+  },
+  "dictionary": {
+    "mandarin": {
+      "total": 24064,
+      "covered": 9546,
+      "missing": 14518,
+      "generated": 13856,
+      "count": 12315,
+      "comparable_code": 13833,
+      "code": 12962,
+      "first": 8138,
+      "both": 11624
+    },
+    "mandarin_single": {
+      "total": 24064,
+      "covered": 9546,
+      "missing": 14518,
+      "generated": 13856,
+      "count": 12315,
+      "comparable_code": 13833,
+      "code": 12962,
+      "first": 8138,
+      "both": 11624
+    },
+    "cantonese": {
+      "total": 24174,
+      "covered": 9551,
+      "missing": 14623,
+      "generated": 13959,
+      "count": 12414,
+      "comparable_code": 13935,
+      "code": 13062,
+      "first": 8191,
+      "both": 11721
+    },
+    "cantonese_single": {
+      "total": 24171,
+      "covered": 9551,
+      "missing": 14620,
+      "generated": 13957,
+      "count": 12412,
+      "comparable_code": 13933,
+      "code": 13060,
+      "first": 8189,
+      "both": 11719
+    },
+    "all": {
+      "total": 24175,
+      "covered": 9551,
+      "missing": 14624,
+      "generated": 13960,
+      "count": 12415,
+      "comparable_code": 13936,
+      "code": 13063,
+      "first": 8192,
+      "both": 11722
+    },
+    "single": {
+      "total": 24172,
+      "covered": 9551,
+      "missing": 14621,
+      "generated": 13958,
+      "count": 12413,
+      "comparable_code": 13934,
+      "code": 13061,
+      "first": 8190,
+      "both": 11720
+    }
+  },
+  "commons": {
+    "strokes": 57,
+    "same": 8
+  }
+}

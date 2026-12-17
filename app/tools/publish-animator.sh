@@ -30,6 +30,9 @@ INIT_DIR="$(mktemp -d)"
 INIT="$INIT_DIR/publish-animator-init.gradle"
 trap 'rm -rf "$INIT_DIR"' EXIT
 cat > "$INIT" <<'GRADLE'
+settingsEvaluated { settings ->
+    settings.project(':bundled-data').projectDir = new File(System.getProperty('dictionary.strokeModule'))
+}
 allprojects {
     tasks.withType(org.gradle.language.jvm.tasks.ProcessResources).configureEach {
         duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
@@ -38,9 +41,11 @@ allprojects {
 GRADLE
 
 cd "$ANIMATOR_DIR"
-# The bundled stroke packs are generated from a pinned corpus, not committed (the animator's
-# tools/DATA_PROVENANCE.md); this is a no-op when they are already current.
-if [ -x tools/prepare_bundled_data.sh ]; then tools/prepare_bundled_data.sh; fi
+# Generate the dictionary's extended packs in isolation, using the animator's own
+# HZB1 encoder. The animator preparation step downloads the pinned input on first use.
+if [ ! -f tools/fixtures/source-data.json.gz ]; then tools/prepare_bundled_data.sh; fi
+python3 "$APP_DIR/../pipeline/strokes/build.py" --animator "$PWD" --output "$INIT_DIR/review" \
+    --stage-module "$INIT_DIR/bundled-data"
 # shellcheck disable=SC2086
-./gradlew -I "$INIT" $TASKS "-PpublicationTestRepositoryUrl=file://$REPO" --no-configuration-cache
+./gradlew -I "$INIT" "-Ddictionary.strokeModule=$INIT_DIR/bundled-data" $TASKS "-PpublicationTestRepositoryUrl=file://$REPO" --no-configuration-cache
 echo "Published engineering.carr:shenzhen-hanzi-animator-* 0.1.0 to $REPO"

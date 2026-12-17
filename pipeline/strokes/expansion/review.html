@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stroke review · Shenzhen Dictionary</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9f8f4;color:#252521;font:15px/1.5 system-ui,sans-serif;--rule:#d9d6ce;--red:#a53a2b}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--rule);border-radius:5px;padding:8px 12px;background:#fffefa;min-width:0}
+button,select{cursor:pointer}button:hover,button:focus-visible{border-color:var(--red)}button:disabled{opacity:.55;cursor:default}
+h1{font:normal 33px/1.2 Georgia,serif;margin:3px 0}h2{font:600 18px system-ui;margin:0}small,#details,footer{font-size:13px;color:#66645d}
+body>header,main,footer{margin:auto;width:min(1300px,95vw)}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body>header{padding:22px 0 18px;border-bottom:1px solid var(--rule)}
+header small,figcaption{letter-spacing:.11em;font-weight:600;text-transform:uppercase;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:32px;padding:20px 0}
+section,aside,figure{min-width:0}
+#panes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:14px 0 10px}figcaption{margin-bottom:7px;color:#66645d}
+canvas{width:100%;display:block;background:#fffefa;border:1px solid var(--rule)}aside{border-left:1px solid var(--rule);padding-left:24px}
+#timeline{flex:1;padding:0;margin:0;accent-color:var(--red)}
+#tiles{display:flex;gap:7px;overflow:auto;margin-top:15px;padding:0 0 12px}
+#tiles button{flex:none;width:87px;background:transparent;padding:2px;border-color:transparent;font-size:13px}
+#tiles button[aria-current=true]{border-color:var(--red);color:var(--red)}
+#tiles canvas{margin-bottom:3px}
+#tiles button.warn canvas{background:#fff0eb;border-color:#c87a6b}
+.primary,button[aria-pressed=true]{background:var(--red);color:white;border-color:var(--red)}
+#filter,#search,textarea{width:100%}label{display:block;font-weight:550;margin-bottom:5px}
+aside .row{margin:12px 0}aside hr{border:0;border-top:1px solid var(--rule);margin:18px 0}
+#status{color:var(--red);font-weight:600;margin:7px 0}
+#info,#details{overflow-wrap:anywhere}#info{font-variant-numeric:tabular-nums;font-size:14px}
+#info p{margin:6px 0}#details{line-height:1.7}a{color:var(--red)}
+#note{display:block;resize:vertical}footer{padding:16px 0;border-top:1px solid var(--rule)}
+#count{font-variant-numeric:tabular-nums}#position{font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:12px}aside{border:0;border-top:1px solid var(--rule);padding:14px 0}h1{font-size:27px}header{gap:6px}figcaption{font-size:10px}#tiles button{width:74px}button{padding:8px}body>header{padding:12px 0}}
+</style>
+<header><div><small>Shenzhen Dictionary</small><h1>Stroke review</h1></div>
+<div class="row"><span id="count"></span><button id="export">Export decisions</button></div></header>
+<main>
+<section>
+<div class="row"><h2 id="title">Loading…</h2><div><button id="overlay" aria-pressed="false">Overlay</button> <button id="boxes" aria-pressed="false">Part bounds</button></div></div>
+<div id="panes">
+<figure><figcaption id="method">Candidate</figcaption><canvas id="glyph" width="768" height="768"></canvas></figure>
+<figure><figcaption>GlyphWiki · geometry</figcaption><canvas id="guide" width="768" height="768"></canvas></figure>
+</div>
+<div class="row"><button class="primary" id="play">Replay</button><button id="back" aria-label="Previous stroke">−</button>
+<input type="range" id="timeline" min="0" aria-label="Completed strokes"><button id="forward" aria-label="Next stroke">+</button><output></output></div>
+<div id="tiles" aria-label="Stroke order"></div>
+</section>
+<aside>
+<label for="search">Find a character</label><input id="search" placeholder="Hanzi or U+ code" autocomplete="off">
+<div class="row"><select id="filter" aria-label="Filter review queue">
+<option value="all">All candidates</option><option value="pending">Awaiting decision</option>
+<option value="ready">Passed initial checks</option><option value="released">In release file</option><option value="flagged">Needs review</option>
+<option value="accepted">Accepted locally</option><option value="rejected">Rejected locally</option></select></div>
+<div class="row"><button id="prev" aria-label="Previous character">←</button><span id="position"></span><button id="next" aria-label="Next character">→</button></div>
+<hr><h2 id="state">Checks</h2><div id="status" role="status"></div>
+<div id="info"></div><div id="details"></div><hr>
+<label for="note">Review notes</label>
+<textarea rows="2" id="note" placeholder="Source, variant or correction"></textarea>
+<div class="row"><button class="primary" id="accept">Accept</button><button id="reject">Reject</button><button id="reset">Clear</button></div>
+<small>Decisions stay in this browser until exported. They never change the app directly.</small>
+</aside>
+</main>
+<footer><span>Arphic PL · GlyphWiki · Rime · <a href="NOTICE.txt">Source notices</a></span><span>Use the left and right arrow keys to change characters.</span></footer>
+<script>
+const index=/*INDEX*/, pages={}, cache=new Map(), el=s=>document.querySelector(s);
+const issues={order:'Stroke direction',count:'Stroke count',unihan:'Unihan count',layout:'Placement',collision:'Parts touch',edge:'Canvas edge',reveal:'Incomplete reveal',empty:'Degenerate stroke',regional:'Regional variant',skeleton:'Skeleton reconstruction'};
+const storageKey='shenzhen.stroke.review.1';
+let reviews={},visible=index,entry,data,log,lines,pos=0,strokes=[],frame,request=0;
+try{reviews=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
+const decision=r=>reviews[r[0]]?.sha256===r[4]?reviews[r[0]].decision:'';
+const fmt=n=>n.toLocaleString('en');
+for(const [k,v] of Object.entries(issues))el('#filter').append(new Option(v,k));
+function getPage(n){
+  if(!cache.has(n)) cache.set(n,new Promise((resolve,reject)=>{
+    const tag=document.createElement('script');tag.src='pages/'+n+'.js';
+    tag.onload=()=>resolve(pages[n]);tag.onerror=reject;document.head.append(tag);
+  }));
+  return cache.get(n);
+}
+function setup(canvas){
+  const p=canvas.getContext('2d'),k=canvas.width/1024;
+  p.setTransform(k,0,0,k,0,0);p.clearRect(0,0,1024,1024);
+  p.strokeStyle='#dcdad3';p.lineWidth=2;p.setLineDash([14,10]);p.stroke(new Path2D('M0 512H1024M512 0V1024'));
+  p.setLineDash([]);p.translate(0,900);p.scale(1,-1);return p;
+}
+function guide(p,color,width){
+  p.lineCap=p.lineJoin='round';p.strokeStyle=color;p.lineWidth=width;
+  for(const points of lines){p.beginPath();for(const pt of points)p.lineTo(...pt);p.stroke()}
+}
+const enabled=id=>el(id).getAttribute('aria-pressed')==='true';
+function render(n,fraction=0){
+  const p=setup(el('#glyph'));
+  for(let i=strokes.length-1;i>=0;i--){
+    p.fillStyle=i<n?'#24231f':'#e1dfda';p.fill(strokes[i].shape);
+  }
+  if(fraction>0 && n<strokes.length){
+    const s=strokes[n];p.save();p.clip(s.shape);p.lineCap=p.lineJoin='round';
+    p.lineWidth=200;p.strokeStyle='#bf392c';p.setLineDash([s.length*fraction,s.length+1]);p.stroke(s.path);p.restore();
+  }else if(n>0&&n<strokes.length){p.fillStyle='#b02c21';p.fill(strokes[n-1].shape)}
+  if(enabled('#overlay'))guide(p,'#b72e22ab',10);
+  if(enabled('#boxes')&&log.parts){p.lineWidth=3;p.strokeStyle='#be3823';for(const [,,,b] of log.parts)p.strokeRect(b[0],900-b[3],b[1]-b[0],b[3]-b[2])}
+  el('#timeline').value=n;el('output').textContent=n+' / '+strokes.length;
+  Array.from(el('#tiles').children).forEach((tile,i)=>tile.setAttribute('aria-current',i+1===n));
+}
+function seek(n){
+  cancelAnimationFrame(frame);render(Math.min(strokes.length,Math.max(0,n)));
+}
+function play(){
+  cancelAnimationFrame(frame);
+  let n=0,start;
+  function tick(time){
+    start??=time;
+    const part=(time-start)/Math.max(280,strokes[n].length*.67);
+    render(n,Math.min(1,part));
+    if(part>1.2){if(++n===strokes.length){render(n);return}start=time}
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+}
+function tiles(){
+  const box=el('#tiles');box.replaceChildren();
+  strokes.forEach((s,i)=>{
+    const button=document.createElement('button'),canvas=document.createElement('canvas');
+    canvas.width=canvas.height=210;const p=setup(canvas);
+    strokes.forEach((x,j)=>{p.fillStyle=j<i?'#222':'#dbd9d6';p.fill(x.shape)});
+    p.fillStyle='#ef3050';p.fill(s.shape);button.append(canvas,'第'+(i+1)+'畫');
+    if(log.errors.includes(i))button.className='warn';
+    button.onclick=()=>seek(i+1);box.append(button);
+  });
+}
+function paragraph(label,value){
+  const p=document.createElement('p');p.textContent=label+' · '+value;el('#info').append(p);
+}
+function update(){
+  el('#count').textContent=fmt(index.filter(decision).length)+' decisions / '+fmt(index.length);
+  el('#state').textContent=decision(entry)|| (entry[5]?'In release file':'Unpublished');
+  el('#note').value=decision(entry)?reviews[entry[0]].note:'';
+}
+async function display(i){
+  const token=++request;
+  cancelAnimationFrame(frame);
+  document.querySelectorAll('button:not(#export),#timeline').forEach(b=>b.disabled=true);
+  if(!visible.length){el('#position').textContent='No results';el('#title').textContent='No results';el('section').style.visibility='hidden';el('#info').replaceChildren();el('#status').textContent='Try a different filter.';el('#details').textContent='';el('#state').textContent='';el('#note').value='';entry=null;return}
+  pos=(i+visible.length)%visible.length;entry=visible[pos];const [ch,page]=entry;
+  el('#position').textContent=fmt(pos+1)+' of '+fmt(visible.length);
+  let records;
+  try{records=await getPage(page)}catch{el('#status').textContent='Could not read the local review page.';return}
+  if(token!==request)return;
+  [data,log,lines]=records[ch];
+  el('section').style.visibility='visible';
+  document.querySelectorAll('button,#timeline').forEach(b=>b.disabled=false);
+  el('#title').textContent=ch+' · U+'+ch.codePointAt(0).toString(16).toUpperCase()+' · '+log.strokes+' strokes';
+  el('#method').textContent=({ZhHans:'AnimCJK · Hans',ZhHant:'AnimCJK · Hant',Ja:'AnimCJK · Japanese',compose:'Composed',variant:'Alternate donors',recipe:'Documented recipe'})[log.method]||'Traced skeleton';
+  el('#status').textContent=entry[5]?'In release file':log.flags.map(k=>issues[k]).join(' · ')||'Passed initial checks';
+  el('#info').replaceChildren();
+  paragraph('Unihan',log.unihan??'No count');
+  if(log.policy)paragraph('Check',log.policy);
+  if(log.fitted_from)paragraph('Layout','Refitted to skeleton');
+  if(log.variant_note)paragraph('Form',log.variant_note);
+  paragraph('Rime',log.code||log.refs.join(' / '));
+  if(log.wu?.length)paragraph('Wu',log.wu.join(' / '));
+  if(log.donor_confirmed)paragraph('Checked before scaling',log.donor_confirmed.map(x=>x+1).join(', '));
+  if(log.fine_checked)paragraph('Feature check',log.fine_checked.map(x=>x+1).join(', '));
+  if(log.errors.length)paragraph('Inspect strokes',log.errors.map(x=>x+1).join(', '));
+  if(log.mean!==null)paragraph('Mean / P95',log.mean.toFixed(1)+' / '+log.d95.toFixed(1)+' px');
+  el('#details').textContent=(log.parts?.map(([label,c])=>label+' from '+c).join(' · ')||'')+'  ';
+  const link=document.createElement('a');link.href='https://glyphwiki.org/wiki/'+encodeURIComponent(log.skeleton);link.target='_blank';link.rel='noopener';link.textContent=log.skeleton+' ↗';el('#details').append(link);
+  el('#boxes').disabled=!log.parts;
+  strokes=data.strokes.map((s,i)=>{
+    const path=new Path2D();let length=0,points=data.medians[i];path.moveTo(...points[0]);
+    points.slice(1).forEach(([x,y],j)=>{path.lineTo(x,y);length+=Math.hypot(x-points[j][0],y-points[j][1])});
+    return {shape:new Path2D(s),path,length}
+  });
+  el('#timeline').max=strokes.length;tiles();seek(strokes.length);guide(setup(el('#guide')),'#353430',Math.min(34,120/Math.sqrt(strokes.length)));update();
+}
+function filter(want){
+  const f=el('#filter').value,q=el('#search').value.trim().toLowerCase();
+  visible=index.filter(r=>{
+    const verdict=decision(r),flags=r[2];
+    const ok=f==='all'||(f==='pending'&&!verdict&&!r[5])||(f==='ready'&&!flags.length)||(f==='flagged'&&flags.length)
+      ||(f==='released'&&r[5])||f===verdict||flags.includes(f);
+    return ok&&(!q||q.includes(r[0])||('u+'+r[0].codePointAt(0).toString(16))===q)
+  });
+  return display(Math.max(0,visible.findIndex(r=>r[0]===want)));
+}
+function record(status){
+  if(!entry)return;
+  const [ch,,,,sha256]=entry;
+  if(status)reviews[ch]={hanzi:ch,sha256,decision:status,note:el('#note').value};
+  else delete reviews[ch];
+  try{localStorage.setItem(storageKey,JSON.stringify(reviews))}catch{el('#status').textContent='Session only · export before closing'}
+  update();
+  if(['pending','accepted','rejected'].includes(el('#filter').value))filter(visible[pos+1]?.[0]);
+}
+for(const id of ['#boxes','#overlay'])el(id).onclick=()=>{el(id).setAttribute('aria-pressed',!enabled(id));seek(+el('#timeline').value)};
+el('#play').onclick=play;el('#back').onclick=()=>seek(+el('#timeline').value-1);el('#forward').onclick=()=>seek(+el('#timeline').value+1);
+el('#timeline').oninput=e=>seek(+e.target.value);el('#filter').onchange=el('#search').oninput=()=>filter();
+el('#prev').onclick=()=>display(pos-1);el('#next').onclick=()=>display(pos+1);
+el('#accept').onclick=()=>record('accepted');el('#reject').onclick=()=>record('rejected');el('#reset').onclick=()=>record('');
+el('#export').onclick=()=>{
+  const rows=index.filter(decision).map(r=>reviews[r[0]]);
+  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));link.download='stroke-decisions.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+window.onkeydown=e=>{
+ if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft')el('#prev').click();if(e.key==='ArrowRight')el('#next').click()
+};
+filter(decodeURIComponent(location.hash.slice(1))||'𰻞');
+</script>
+</html>
