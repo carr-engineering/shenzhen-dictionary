@@ -32,6 +32,7 @@ object DatasetInstaller {
         "${mode.datasetName}-lm.db",
         "packs/decomposition.db",
         if (mode == DictMode.MANDARIN) "packs/sentences.db" else "packs/sentences-yue.db",
+        "packs/english.db",   // English → Chinese, shared by both modes (SCHEMA `packs/english.db`)
     )
 
     private val allFiles: Set<String> get() = DictMode.entries.flatMap(::files).toSet()
