@@ -316,7 +316,7 @@ fun WordSheet(
             ) {
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
                 if (request.term != null) {
-                    if (termLookup != null && termLookup.exact.isEmpty() && error == null) {
+                    if (termLookup != null && termLookup.exact.isEmpty() && termLookup.groups.all { it.cards.isEmpty() } && error == null) {
                         item { Text(strings.text("No entry for 「{0}」", termLookup.term), color = palette.muted, modifier = Modifier.padding(12.dp)) }
                     }
                 } else if (englishCards.isEmpty() && cards != null && cards.isEmpty() && !loading && error == null) {

@@ -1,5 +1,11 @@
 package com.szdict.app.feature.english
 
+import com.szdict.app.feature.entry.EntryShareButton
+import com.szdict.core.api.Routes
+import com.szdict.core.api.Route
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -134,7 +140,20 @@ fun EnglishEntryScreen(
         audio = { englishAudio(session, it.headword, playing) },
         highlighted = { card -> sheetTerm?.takeIf { it.card.id == card.id }?.index },
     )
-    EntryFrame(title = page?.card?.headword ?: route.headword, frame = frame, titleVisible = true) {
+    // ENT-154: like a Chinese entry, the app bar shows the headword only once the page's own
+    // headword has scrolled out of view.
+    val list = rememberLazyListState()
+    val density = LocalDensity.current
+    val headwordPx = with(density) { 56.dp.toPx() }
+    val titleVisible by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > headwordPx } }
+    val headword = page?.card?.headword ?: route.headword
+    val shareUrl = remember(headword) { Routes.url(Route.EnglishWord(headword)) }
+    EntryFrame(
+        title = headword,
+        frame = frame,
+        titleVisible = titleVisible,
+        action = if (page?.card != null) ({ EntryShareButton(shareUrl, headword) }) else null,
+    ) {
         val current = page
         when {
             error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,7 +166,7 @@ fun EnglishEntryScreen(
             else -> {
                 val card = current.card
                 val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom + 24.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom + 24.dp)) {
                     item(key = "head") {
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -235,27 +254,31 @@ private fun sourceLabel(kind: SectionKind): String = when (kind) {
     else -> "Matches"
 }
 
-/** `past tense banked · plural apples`: each form a link to its own lookup. */
+/** One bullet per form (`• Past tense  banked`), each form a link to its own lookup. */
 @Composable
 private fun FormsLine(card: EnglishCard, onWord: (String) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
-    val text = remember(card, palette, strings) {
-        buildAnnotatedString {
-            card.forms.forEachIndexed { i, (form, word) ->
-                if (i > 0) append("  ·  ")
-                append(strings.text(form.label))
-                append(' ')
-                val start = length
-                append(word)
-                addLink(
-                    LinkAnnotation.Clickable("form-$i", TextLinkStyles(SpanStyle(color = palette.accent, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))) { onWord(word) },
-                    start, length,
-                )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        card.forms.forEachIndexed { i, (form, word) ->
+            val text = remember(form, word, palette, strings) {
+                buildAnnotatedString {
+                    append(strings.text(form.label))
+                    append("  ")
+                    val start = length
+                    append(word)
+                    addLink(
+                        LinkAnnotation.Clickable("form-$i", TextLinkStyles(SpanStyle(color = palette.accent, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))) { onWord(word) },
+                        start, length,
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                Text("•", style = MaterialTheme.typography.bodyLarge, color = palette.muted, modifier = Modifier.padding(end = 10.dp))
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = palette.muted)
             }
         }
     }
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = palette.muted)
 }
 
 /** The term sheet has no passage of its own; this stands in so the request type stays one. */
