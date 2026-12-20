@@ -614,7 +614,7 @@ private fun ResultPage(
                     Column {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            strings.text(block.label, block.arg).uppercase() + "  " + block.total,
+                            strings.text(block.label, block.arg).uppercase() + "  ·  " + block.total,   // label · count (not in the chips)
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em),
