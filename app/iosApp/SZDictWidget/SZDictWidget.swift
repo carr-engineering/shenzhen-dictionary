@@ -602,17 +602,16 @@ private struct MeaningsView: View {
         }
     }
 
-    /// A meaning led by its sense tags (ENT-058): each a small label in the muted colour on a faint
-    /// tint of it, kept on one line. The app outlines them, but a run of `Text` cannot draw an outline.
+    /// A meaning led by its sense tags (ENT-058, SET-062): each a small bold label in capitals in
+    /// the muted colour, like the app's section labels. Plain text: a run of `Text` draws no outline.
     private func meaning(_ meaning: WidgetMeanings.Meaning) -> AttributedString {
         var text = AttributedString()
         for tag in meaning.tags {
-            var label = AttributedString("\u{200A}" + tag.replacingOccurrences(of: " ", with: "\u{00A0}") + "\u{200A}")
+            var label = AttributedString(tag.uppercased().replacingOccurrences(of: " ", with: "\u{00A0}"))
             label.foregroundColor = colors.muted
-            label.backgroundColor = colors.muted.opacity(0.17)
-            label.font = .system(size: size * 0.8)
+            label.font = .system(size: size * 0.72, weight: .semibold)
             text += label
-            text += AttributedString(" ")
+            text += AttributedString("\u{00A0} ")
         }
         var body = AttributedString(meaning.text)
         body.foregroundColor = colors.fg

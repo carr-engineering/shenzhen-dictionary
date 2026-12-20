@@ -613,13 +613,20 @@ private fun ResultPage(
                 is Block.Top -> item(key = "top:" + block.key, contentType = "top") {
                     Column {
                         Spacer(Modifier.height(12.dp))
-                        Text(
-                            strings.text(block.label, block.arg).uppercase() + "  ·  " + block.total,   // label · count (not in the chips)
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em),
-                            color = palette.muted,
-                        )
+                        // The count as the same pill the section labels use (IN CHINESE DEFINITIONS 42).
+                        androidx.compose.foundation.layout.Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                strings.text(block.label, block.arg).uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em),
+                                color = palette.muted,
+                            )
+                            if (block.total >= 0) com.szdict.app.ui.kit.CountChip(block.total)
+                        }
                         Spacer(Modifier.height(4.dp))
                     }
                 }

@@ -9,7 +9,6 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.RelativeSizeSpan
@@ -403,10 +402,7 @@ private class FittedMeanings(val text: CharSequence, val maxLines: Int, val show
  * current light/dark state. The text colour itself follows day and night (and, in Material You, the
  * wallpaper) through the launcher on Android 12+.
  */
-private class MeaningPaint(val more: Int, val applyTextColor: (RemoteViews, Int) -> Unit) {
-    /** The faint tint behind a sense tag, standing in for the app's outline (ENT-058). */
-    val tagTint: Int = ColorUtils.setAlphaComponent(more, android.graphics.Color.alpha(more) * 0x2C / 0xFF)
-}
+private class MeaningPaint(val more: Int, val applyTextColor: (RemoteViews, Int) -> Unit)
 
 private fun meaningPaint(context: Context, style: WidgetStyle, themeMode: ThemeMode, mode: DictMode): MeaningPaint {
     val night = when (themeMode) {
@@ -481,18 +477,18 @@ private fun SpannableStringBuilder.number(n: Int) {
 }
 
 /**
- * A meaning led by its sense tags (ENT-058): each a small label in the muted colour on a faint tint
- * of it, kept on one line. The app draws them outlined, but a widget's TextView only carries
- * parcelable spans, so no outline can be drawn inline (SET-062).
+ * A meaning led by its sense tags (ENT-058, SET-062): each a small bold label in capitals in the
+ * muted colour, like the app's section labels, then the meaning. Plain text only: a widget's
+ * TextView carries no outline, and a tinted box does not sit evenly on the line.
  */
 private fun SpannableStringBuilder.appendMeaning(meaning: WidgetMeanings.Meaning, paint: MeaningPaint) {
     for (tag in meaning.tags) {
         val start = length
-        append(TAG_PAD).append(tag.replace(' ', '\u00A0')).append(TAG_PAD)
+        append(tag.uppercase().replace(' ', '\u00A0'))
         setSpan(RelativeSizeSpan(TAG_SCALE), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         setSpan(ForegroundColorSpan(paint.more), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        setSpan(BackgroundColorSpan(paint.tagTint), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        append(' ')
+        append("\u00A0 ")
     }
     append(meaning.text)
 }
@@ -537,9 +533,8 @@ private fun numberedInline(meanings: List<WidgetMeanings.Meaning>, count: Int, p
     }
 
 private const val NUMBER_GAP = " "
-/** Room either side of a sense tag's text inside its tint (a hair space); tags read at 80 %. */
-private const val TAG_PAD = "\u200A"
-private const val TAG_SCALE = 0.8f
+/** Sense tags read at 72 %, in capitals. */
+private const val TAG_SCALE = 0.72f
 private const val MEANING_GAP = "  "
 
 @Composable
