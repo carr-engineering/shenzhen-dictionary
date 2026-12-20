@@ -243,7 +243,10 @@ fun App(session: AppSession) {
                     session.ocrReviewBack?.invoke()
                 }
                 BackHandler(enabled = session.handwritingVisible) { session.handwritingVisible = false }
-                BackHandler(enabled = session.wordSheet != null) { session.closeWordSheet() }
+                // A sheet opened from another (a Chinese term of an English word) steps back to it, like its back arrow.
+                BackHandler(enabled = session.wordSheet != null) {
+                    session.wordSheet?.previous?.let { session.openWordSheet(it) } ?: session.closeWordSheet()
+                }
 
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
