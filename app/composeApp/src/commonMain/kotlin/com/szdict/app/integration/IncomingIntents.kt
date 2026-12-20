@@ -160,6 +160,10 @@ object IncomingRouter {
             }
             is Route.WordRef -> openWordRef(session, route)
             is Route.Word -> openWord(session, route.mode, route.naturalKey, fromWidget)
+            is Route.EnglishWord -> {
+                show(session, Destination.SEARCH)
+                session.openEnglish(route.headword)
+            }
             is Route.Hsk -> {
                 show(session, Destination.HSK)
                 HskStates.of(session).openRoute(route.mode, route.level)

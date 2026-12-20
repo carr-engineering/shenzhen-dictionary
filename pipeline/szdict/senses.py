@@ -189,6 +189,9 @@ _PR_RE = re.compile(
 _TRAIL_PR_RE = re.compile(
     r"\s*\((?P<kind>also|Taiwan) pr\.\s*(?P<rd>(?:\[[^\]]+\](?:\s*(?:,|/|or|and)\s*)*)+)\)\s*$", re.I)
 _LEAD_TAG_RE = re.compile(r"\(([^()]{1,40})\)\s*")
+_MID_TAG_RE = re.compile(r";\s+\(([^()]{1,40})\)\s*")
+_TAG_PART_SPLIT = re.compile(r",\s*|\s*/\s*|\s+and\s+")
+_DATED_NEOLOGISM_RE = re.compile(r"neologism,?\s+((?:c\.|attested by)\s*\d{4})", re.I)
 _EVR_RE = re.compile(r"\((?:also |old |erhua )?(?:variant|form) of [^()]*\)\s*$", re.I)
 _BRACKET_RE = re.compile(r"\[([^\]]+)\]")
 
@@ -203,9 +206,9 @@ def _pr_note(kind_word: str, readings_text: str, extra: str, label_extra: str = 
 
 
 def parse_gloss(gloss: str, src: str, script: str, *, flavour: str = "cedict"):
-    """One CC-CEDICT gloss -> (senses, notes). A gloss yields a note, or one sense plus
-    possibly trailing alt-reading notes."""
-    lab = labels()
+    """One CC-CEDICT gloss -> (senses, notes). A gloss yields a note, or one sense (more when an
+    allow-listed marker follows a `; ` inside it, `_split_at_mid_tags`) plus possibly trailing
+    alt-reading notes."""
     g = gloss.strip()
     notes: list[dict] = []
     if not g:
@@ -240,31 +243,85 @@ def parse_gloss(gloss: str, src: str, script: str, *, flavour: str = "cedict"):
             return [], [note] + notes
         break
 
+    senses = []
+    for chunk in _split_at_mid_tags(g):
+        sense = _sense(chunk, src, script)
+        if sense:
+            senses.append(sense)
+    return senses, notes
+
+
+def _tag_marker(inner: str) -> tuple[list[str], str] | None:
+    """The tags of one parenthesised marker when every part of it is allow-listed (`(Tw, coll.)`,
+    `(lit. and fig.)`), with the text it leaves in the sense (only a dated neologism keeps its date:
+    `(neologism c. 2017)` -> tag `neologism`, text `(c. 2017) `); None for any other parenthetical."""
+    lab = labels()
+    inner = inner.strip()
+    m = _DATED_NEOLOGISM_RE.fullmatch(inner)
+    if m:
+        return ["neologism"], f"({m.group(1)}) "
+    parts = [p.strip().lower() for p in _TAG_PART_SPLIT.split(inner)]
+    if parts and all(p in lab.tag_by_source for p in parts):
+        return [lab.tag_by_source[p] for p in parts], ""
+    return None
+
+
+def _split_at_mid_tags(g: str) -> list[str]:
+    """Splits a gloss before each allow-listed marker that follows a `; ` at the top level
+    (`an individual; oneself; (attributive) personal` -> `an individual; oneself` +
+    `(attributive) personal`): the marker scopes the rest of the gloss, so that part becomes a sense
+    of its own. The `; ` separator is the only text dropped; other parentheticals stay inline."""
+    cuts: list[tuple[int, int]] = []
+    depth = 0
+    for i, ch in enumerate(g):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        elif ch == ";" and depth == 0:
+            m = _MID_TAG_RE.match(g, i)
+            if m and _tag_marker(m.group(1)) is not None and g[m.end():].strip() and g[:i].strip():
+                cuts.append((i, m.start(1) - 1))
+    if not cuts:
+        return [g]
+    out, start = [], 0
+    for semi, paren in cuts:
+        out.append(g[start:semi].rstrip())
+        start = paren
+    out.append(g[start:])
+    return out
+
+
+def _sense(g: str, src: str, script: str) -> dict | None:
     tags: list[str] = []
     full_tokens = None
+    lifted_surname = False
+    kept = ""                    # text a marker leaves behind (a neologism's date), put before the sense text
     # leading allow-listed parenthesised tags
     while True:
         m = _LEAD_TAG_RE.match(g)
-        if not m:
+        if not m or len(g) <= m.end():
             break
-        inner = m.group(1).strip()
-        parts = [p.strip().lower() for p in re.split(r",\s*|\s*/\s*", inner)]
-        if all(p in lab.tag_by_source for p in parts) and len(g) > m.end():
-            for p in parts:
-                t = lab.tag_by_source[p]
-                if t not in tags:
-                    tags.append(t)
-            g = g[m.end():]
-        else:
+        marker = _tag_marker(m.group(1))
+        if marker is None:
             break
+        for t in marker[0]:
+            if t not in tags:
+                tags.append(t)
+        lifted_surname = lifted_surname or "surname" in marker[0]
+        kept += marker[1]
+        g = g[m.end():]
+    g = kept + g
     # structural sense tags
     m = re.match(r"surname (?=\S)", g)
     if m and len(g) < 60:
-        tags.append("surname")
+        if "surname" not in tags:
+            tags.append("surname")
         full_tokens = en_tokens(g)
         g = g[m.end():]
     elif re.match(r"classifier for ", g):
-        tags.append("measure_word")
+        if "measure_word" not in tags:
+            tags.append("measure_word")
         full_tokens = en_tokens(g)
         g = g[len("classifier "):]
     elif re.match(r"Kangxi radical \d+", g):
@@ -273,12 +330,14 @@ def parse_gloss(gloss: str, src: str, script: str, *, flavour: str = "cedict"):
     segs = parse_segments(g)
     text = plain_text(segs, script)
     if not text.strip():
-        return [], notes
+        return None
+    if lifted_surname and full_tokens is None:            # `(surname) Hewitt` searches like `surname Hewitt`
+        full_tokens = en_tokens("surname " + _tok_text(segs))
     sense = {"t": text, "src": src, "tags": tags, "seg": segs,
              "tok": full_tokens if full_tokens is not None else en_tokens(_tok_text(segs))}
     if _EVR_RE.search(g) and any(s["k"] == "ref" for s in segs):
         sense["evr"] = True
-    return [sense], notes
+    return sense
 
 
 def _tok_text(segs: list[dict]) -> str:

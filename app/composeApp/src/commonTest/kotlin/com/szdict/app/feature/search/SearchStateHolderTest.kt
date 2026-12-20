@@ -177,7 +177,6 @@ class SearchStateHolderTest {
         val f = Fixture(this, stored = mapOf(SettingsKeys.lastSearchQuery(DictMode.MANDARIN) to "你好\n"), loadMs = 50)
         advanceTimeBy(1_000)
         assertEquals("你好 ", f.holder.query)
-        assertEquals(SearchSide.CHINESE, f.holder.side)
         assertNotNull(f.holder.displayed)
         assertNotNull(f.holder.wordOfDay)
         assertTrue(f.holder.popular.isNotEmpty())
@@ -192,62 +191,6 @@ class SearchStateHolderTest {
         assertNull(f.storage.written[SettingsKeys.lastSearchQuery(DictMode.MANDARIN)])
         advanceTimeBy(100)
         assertEquals("ni", f.storage.written[SettingsKeys.lastSearchQuery(DictMode.MANDARIN)])
-    }
-
-    @Test
-    fun sideSelectionAndRememberedSide() = runTest {
-        val f = Fixture(this)
-        advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // SRCH-027
-        f.type("nh"); advanceTimeBy(100)
-        assertEquals(SearchSide.CHINESE, f.holder.side)          // forced: no English match
-        f.holder.onManualSide(SearchSide.ENGLISH)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // manual is authoritative (SRCH-025)
-        f.type("fa"); advanceTimeBy(100)                         // 发 fā / fate, family: both sides answer
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // remembered side
-        f.holder.onManualSide(SearchSide.CHINESE)
-        assertEquals(SearchSide.CHINESE, f.session.settings.value.searchSide)   // ambiguous query teaches (SRCH-026)
-        f.type("你好"); advanceTimeBy(100)
-        f.holder.onManualSide(SearchSide.ENGLISH)
-        assertEquals(SearchSide.CHINESE, f.session.settings.value.searchSide)   // forced query does not
-        f.type("fa"); advanceTimeBy(100)
-        assertEquals(SearchSide.CHINESE, f.holder.side)          // remembered side again
-        // A remembered side with no result never wins over the side that answers the query:
-        // `water` has English results only, so it opens on the English page — forced, not remembered.
-        f.type("water"); advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)
-        assertEquals(SearchSide.CHINESE, f.session.settings.value.searchSide)
-        f.holder.onManualSide(SearchSide.CHINESE)                // looking at the empty page teaches nothing
-        f.holder.onManualSide(SearchSide.ENGLISH)
-        assertEquals(SearchSide.CHINESE, f.session.settings.value.searchSide)
-        f.type("fa"); advanceTimeBy(100)
-        assertEquals(SearchSide.CHINESE, f.holder.side)
-    }
-
-    @Test
-    fun emptyRememberedSideYieldsToTheOtherSide() = runTest {
-        // The other direction: English remembered (fresh install), a query only the Chinese side answers.
-        val f = Fixture(this)
-        advanceTimeBy(100)
-        f.type("good"); advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // English results only
-        f.type("xiexie"); advanceTimeBy(100)
-        assertEquals(SearchSide.CHINESE, f.holder.side)          // Chinese results only
-        assertEquals(SearchSide.ENGLISH, f.session.settings.value.searchSide)
-    }
-
-    @Test
-    fun manualSideWhileInFlightIsKept() = runTest {
-        val f = Fixture(this)
-        advanceTimeBy(100)
-        f.type("good"); advanceTimeBy(100)
-        f.type("nh")
-        advanceTimeBy(5)
-        f.holder.onManualSide(SearchSide.CHINESE)
-        f.holder.onManualSide(SearchSide.ENGLISH)
-        advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // not overridden by the forced side
-        assertEquals(SearchSide.ENGLISH, f.session.settings.value.searchSide)
     }
 
     @Test
@@ -367,15 +310,13 @@ class SearchStateHolderTest {
     }
 
     @Test
-    fun scriptChangeReRunsWithoutChangingSide() = runTest {
+    fun scriptChangeReRunsTheQuery() = runTest {
         val f = Fixture(this)
         advanceTimeBy(100)
         f.type("我们"); advanceTimeBy(100)
-        f.holder.onManualSide(SearchSide.ENGLISH)
         f.session.updateSettings { it.withScript(DictMode.MANDARIN, Script.TRADITIONAL) }
         advanceTimeBy(100)
         assertEquals(Script.TRADITIONAL, f.holder.displayed?.result?.script)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)
         assertEquals(2, f.dictionary.started)
     }
 
@@ -399,8 +340,9 @@ class SearchStateHolderTest {
         advanceTimeBy(100)
         f.type("生"); advanceTimeBy(100)
         val shown = assertNotNull(f.holder.displayed)
-        val plan = buildPagePlan(shown.chinese, hasError = false)
-        assertEquals(listOf("Exact", "Starts", "Contains"), plan.chips.map { it.label })
+        val plan = buildJoinedPlan(shown, hasError = false, cantonese = false)
+        // One top-level section (no English, no definitions): the row offers its categories (SRCH-091).
+        assertEquals(listOf("Exact", "Starts", "Contains"), plan.cells.map { it.label })
         // Every chip points at the first list item of its section.
         var index = 0
         val starts = HashMap<SectionKind, Int>()
@@ -413,15 +355,36 @@ class SearchStateHolderTest {
             }
             index += block.count
         }
-        assertEquals(listOf(starts[SectionKind.GROUPS], starts[SectionKind.STARTS_WITH], starts[SectionKind.CONTAINS]), plan.chips.map { it.itemIndex })
+        assertEquals(listOf(starts[SectionKind.GROUPS], starts[SectionKind.STARTS_WITH], starts[SectionKind.CONTAINS]), plan.cells.map { it.itemIndex })
         val rows = shown.chinese.sections.first { it.section.kind == SectionKind.CONTAINS }
         assertEquals(rows.total, rows.keys.toSet().size)         // SRCH-169
-        assertEquals(listOf(Block.NoMatches), buildPagePlan(shown.english, hasError = false).blocks)
+        assertTrue(plan.blocks.none { it is Block.Top })   // a Chinese-only answer keeps its unlabelled list
+    }
+
+    /** SRCH-024: one joined list; Pinyin before the gloss matches when the query has no English headword. */
+    @Test
+    fun joinedPlanPutsPinyinBeforeDefinitions() = runTest {
+        val f = Fixture(this)
+        advanceTimeBy(100)
+        f.type("fa"); advanceTimeBy(100)                         // 发 fā / fate, family: both sides answer
+        val shown = assertNotNull(f.holder.displayed)
+        val plan = buildJoinedPlan(shown, hasError = false, cantonese = false)
+        // Sections and their categories as chips in list order (SRCH-091).
+        assertEquals("Pinyin", plan.cells.first().label)
+        assertTrue("Definitions" in plan.cells.map { it.label })
+        val tops = plan.blocks.filterIsInstance<Block.Top>()
+        assertEquals(listOf("Pinyin “{0}”", "In Chinese definitions"), tops.map { it.label })
+        var index = 0
+        val at = HashMap<String, Int>()
+        plan.blocks.forEach { block -> if (block is Block.Top) at[block.key] = index; index += block.count }
+        assertEquals(at["chinese"], plan.cells.first { it.label == "Pinyin" }.itemIndex)
+        assertEquals(at["definitions"], plan.cells.first { it.label == "Definitions" }.itemIndex)
+        assertEquals(plan.cells.map { it.itemIndex }.sorted(), plan.cells.map { it.itemIndex })
     }
 
     /** GLB-110: a `/zh/search?q=…` link on a cold start, in every order the settings and the link can arrive in. */
     @Test
-    fun linkedQueryOnColdStartSelectsTheSideOfItsResponse() = runTest {
+    fun linkedQueryOnColdStartShowsItsResponse() = runTest {
         val english = mapOf(SettingsKeys.SEARCH_SIDE to "english", SettingsKeys.lastSearchQuery(DictMode.MANDARIN) to "fate")
         for (stored in listOf(emptyMap(), english, english + (SettingsKeys.lastSearchQuery(DictMode.MANDARIN) to "nihao"))) {
             for (loadMs in listOf(0L, 5L, 60L)) {
@@ -435,8 +398,6 @@ class SearchStateHolderTest {
                     val shown = assertNotNull(f.holder.displayed, "stored=$stored load=$loadMs link=$linkAt")
                     assertEquals("nihao", shown.result.query)
                     assertEquals(SearchSide.CHINESE, shown.result.forcedSide)
-                    assertEquals(SearchSide.CHINESE, f.holder.side, "stored=$stored load=$loadMs link=$linkAt")
-                    assertNull(f.holder.explicitSide)
                     assertNull(IncomingIntents.pendingRoute.value)
                     f.holder.close()
                     case.backgroundScope.cancel()
@@ -445,21 +406,7 @@ class SearchStateHolderTest {
         }
     }
 
-    @Test
-    fun linkedSideHoldsForItsQueryAndTeachesNothing() = runTest {
-        val f = Fixture(this)
-        advanceTimeBy(100)
-        IncomingIntents.deliverRoute(Route.Search(DictMode.MANDARIN, "fa", SearchSide.CHINESE))   // both sides answer
-        advanceTimeBy(500)
-        assertEquals(SearchSide.CHINESE, f.holder.side)
-        assertEquals(SearchSide.CHINESE, f.holder.explicitSide)
-        assertEquals(SearchSide.ENGLISH, f.session.settings.value.searchSide)   // SRCH-026: a link is not the user's choice
-        f.type("fat"); advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)                          // the next query is automatic again
-        assertNull(f.holder.explicitSide)
-    }
-
-    /** ARCH-143: when the lazily fetched language model arrives, the current query runs again and picks its side again. */
+    /** ARCH-143: when the lazily fetched language model arrives, the current query runs again (SRCH-024). */
     @Test
     fun companionArrivalRunsTheCurrentQueryAgain() = runTest {
         val f = Fixture(this)
@@ -470,11 +417,6 @@ class SearchStateHolderTest {
         advanceTimeBy(100)
         assertEquals(before + 1, f.dictionary.started)
         assertEquals("nihao", f.holder.displayed?.result?.query)
-        assertEquals(SearchSide.CHINESE, f.holder.side)
-        f.holder.onManualSide(SearchSide.ENGLISH)
-        f.session.companionArrivals.value++
-        advanceTimeBy(100)
-        assertEquals(SearchSide.ENGLISH, f.holder.side)          // a manual side survives the re-run (SRCH-025)
     }
 
     @Test

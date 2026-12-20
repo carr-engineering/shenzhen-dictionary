@@ -747,8 +747,9 @@ new directory adds.
 - **No page files in git**, and no file per word anywhere. `site/generate.py` (Python standard library
   only) runs in the release workflow on the built distribution: it writes the fixed pages (home,
   Reading, OCR, HSK overview and levels, credits, 404), the HSK search list, `robots.txt` and the
-  gzipped sitemaps into the release's `pages/` folder (about 13 MB), and copies itself and
-  `site/server.py` into `pages/_renderer/`. The pages ship and roll back with the release (`REL-040`).
+  gzipped sitemaps into the release's `pages/` folder (about 13 MB; each fixed page in three
+  interface languages, `GLB-115`), and copies itself, `site/ui.py` and `site/server.py` into
+  `pages/_renderer/`. The pages ship and roll back with the release (`REL-040`).
 - **Word pages** are rendered by `site/server.py`, a small HTTP service on the web host behind Caddy
   (`ci/szdict-pages.service`), from the live release's datasets: indexes of every word in memory
   (about 500 MB for both modes), entry bodies read from SQLite on demand, about 1–2 ms a page. It runs
@@ -764,6 +765,16 @@ new directory adds.
 - **Rejected.** Pre-rendering every word page (about 460,000 files, about 9 GB) for the disk and the
   upload it costs on every release; an edge Worker with a page table, because the host already runs
   Python services (`word-preview`) and the page needs the dataset's own indexes.
+- **Interface languages** (`GLB-115`, 2026-12-20). The labels live in `site/ui.py` (English, Simplified,
+  Traditional; wording taken from the app's `AppStrings` tables where they have the string). A page
+  is rendered in one language, chosen by `?hl=`; every label is marked (`data-t`, `data-ta`) and the
+  page embeds the labels it used in all three languages (`#ui-labels`), so `site.js` switches them
+  in place. Fixed pages are written once per language (`pages/` and `pages/_hl/{lang}/`); Caddy
+  serves the `_hl` copy for `?hl=zh-Hans|zh-Hant`. Word pages are rendered per request in the asked
+  language; the ETag carries the language. Nothing depends on `Accept-Language`.
+- **English word pages** (`GLB-116`) come from `packs/english.db` (`contract/SCHEMA.md`), read on
+  request (a few rows a page, no index in memory). `/en/word/{headword}` is routed to the same service;
+  the sitemaps list the first 50,000 rows of the pack's usefulness order.
 
 ---
 

@@ -122,6 +122,8 @@ data class EntryCard(
     val noReading: Boolean,
     /** Numbered definitions, in display order (redirect target senses already substituted). */
     val definitions: List<String>,
+    /** Sense tags of each definition (ENT-058), aligned with [definitions]; drawn as outlined labels before the text. */
+    val definitionTags: List<List<Label>> = emptyList(),
     /** Muted redirect header lines (ENT-047), empty when none or suppressed by merging. */
     val redirectHeaders: List<String>,
     /** Structured notes; cards show them only when [definitions] is empty (SRCH-094). */

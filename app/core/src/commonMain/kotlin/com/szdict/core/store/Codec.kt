@@ -276,6 +276,15 @@ internal class EntryRow(
     }
 }
 
+/** One `en_key` row (SCHEMA `packs/english.db`): kind 0 = headword, 1 = an inflected form ([form] codes). */
+internal class EnKeyHit(val id: Int, val kind: Int, val form: String)
+
+/** One `en` row with its body lines decoded. */
+internal class EnRow(
+    val id: Int, val word: String, val rank: Int?, val band: Int, val phon: String?, val pos: String?,
+    val forms: String?, val lemma: String?, val lemmaForms: String?, val lines: List<String>,
+)
+
 internal class HeadHit(val key: String, val kind: Int, val proj: Proj)
 
 internal class ReadHit(val key: String, val alt: Int, val altNote: Int, val tones: ByteArray?, val proj: Proj)

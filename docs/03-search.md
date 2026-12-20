@@ -13,10 +13,11 @@ pasted sentences. There is no query-type selector: the query is classified autom
 The input-method button in the field (keyboard ↔ handwriting, `HW-003`) only changes how characters
 are entered; it never changes how the query is interpreted.
 
-`SRCH-002` `[MUST]` Results are organised into two **sides**: `CHINESE` and `ENGLISH`, presented as two
-horizontally swipeable **pages** synced with a two-segment section indicator joined to the search field
-(`SRCH-180`…`SRCH-184`). Both sides are computed for every non-blank query so each segment can display
-its own result count and either page can be shown at once.
+`SRCH-002` `[MUST]` Results are computed on two **sides**, `CHINESE` and `ENGLISH`, plus the exact
+English (ECDICT) headwords of the query (`SRCH-024`, `ENT-150`), and presented as **one joined list in
+sections**: `ENGLISH`, `PINYIN “…”` (the Chinese side) and `IN CHINESE DEFINITIONS` (the English side).
+The section chips in the search box follow the scroll position (`SRCH-090`, `SRCH-091`). Every side is
+computed for every non-blank query so each section can show its own count.
 
 `SRCH-003` `[MUST]` The Chinese side answers "what Chinese words match what I typed". The English
 side answers "which entries have definitions matching my words".
@@ -100,7 +101,7 @@ Abbreviated input such as `nh`, `nhao` or `zhg` is `ROMANISATION`, not `LATIN`.
 
 `SRCH-021` `[MUST]` A `ROMANISATION` query is **also** run as an English search, and a `LATIN` query
 also runs the Latin-headword prefix search of `SRCH-044` on the Chinese side (both sides are always
-computed). Classification decides which side is *auto-selected* (`SRCH-024`), not which searches run.
+computed). Classification decides the *order of the sections* (`SRCH-024`), not which searches run.
 
 `SRCH-022` `[MUST]` `MIXED` classification only proceeds to pattern search when every non-Hanzi
 character is a plausible romanisation character (`a-z`, tone digits, `'`, `·`, whitespace, `ü`,
@@ -115,30 +116,29 @@ token rules of `SRCH-040`…`SRCH-051`, so full, abbreviated and literal syllabl
 ignored, pattern search is skipped for that query (the pattern would be meaningless). Only the final
 Latin run may end in a partial (incomplete) syllable.
 
-`SRCH-024` `[MUST]` **Automatic side selection.** On every query *change* (not on manual side
-toggle or swipe), the side is chosen automatically when the response for the new query is applied:
-- if the query contains Hanzi **or** the romanisation parse carries at least one explicit tone, choose
-  `CHINESE`;
-- else, if the query is `ROMANISATION` — including any abbreviated or mixed-abbreviation reading
-  (`nh`, `nhao`, `zhg`) — **and** the English side has no match for it (`SRCH-045`), choose
-  `CHINESE`: the input only makes sense as pronunciation. Input that also reads as English (`hen`,
-  `fan`, or a prefix of an English token such as `ca` while typing `cat`) does not qualify, so typing
-  English never flips to the Chinese page midway;
-- otherwise choose the user's last remembered side.
+`SRCH-024` `[MUST]` **One joined list.** A non-blank query that is not a sentence (`SRCH-035`) shows,
+in one scrolling list:
+- `ENGLISH` — the English headwords equal to the query after the key rules of SCHEMA `packs/english.db`
+  (headword matches, then forms: `banked` lists banked's own card and bank's card saying
+  `Its past tense and past participle: banked`, `ENT-152`). Not computed for `HANZI`/`MIXED` queries,
+  nor without the English pack;
+- `PINYIN “QUERY”` (`JYUTPING “QUERY”` in Cantonese mode; `CHINESE` for a Hanzi query) — the Chinese
+  side's sections (exact, combinations, pattern, starts, contains…), each keeping its sub-heading;
+- `IN CHINESE DEFINITIONS` — the English side's results (Chinese entries whose English glosses match),
+  keeping their source sub-headings in Cantonese mode (`SRCH-076`).
 
-When the chosen side differs from the visible page, the pager animates to it (`SRCH-181`).
+`ENGLISH` comes first when it has a card and the query carries no tone mark or digit, is not
+`HANZI`/`MIXED`, and is not a pronunciation-only (abbreviated or initials) romanisation; otherwise
+`PINYIN` comes first. `IN CHINESE DEFINITIONS` is always last. A section with no results is left out;
+when nothing matches at all the list shows `No matches` (`SRCH-113`). When the Chinese side is the only
+section, it has no section heading (the list looks as it did before the English pack).
 
-`SRCH-025` `[MUST]` A manual side change — tapping or clicking a segment of the indicator, a swipe that
-settles on the other page, or the arrow keys on Web (`SRCH-184`) — is authoritative for the current
-query and does not get overridden by the automatic rule until the query changes.
+`SRCH-025` — *Retired* (manual side changes; there are no sides to choose since `SRCH-024`).
 
-`SRCH-026` `[MUST]` The remembered side is persisted **only** when the current query was not forced
-to Chinese by `SRCH-024` — i.e. only ambiguous Latin queries teach the preference. Typing Hanzi, tones
-or abbreviated pronunciation must not permanently flip the user's default to Chinese.
+`SRCH-026` — *Retired* (remembered side). The stored `searchSide` setting is no longer read.
 
-`SRCH-027` `[MUST]` Default remembered side on a fresh install: `ENGLISH`. Abbreviated or otherwise
-non-English romanisation still lands on the Chinese page through `SRCH-024`, so a new user typing `nh`
-sees 你好 without touching the indicator.
+`SRCH-027` — *Retired* (default side). A `&side=` parameter in an old search link is ignored
+(`GLB-110`).
 
 ---
 
@@ -217,22 +217,17 @@ entries:
 1. **Headword** — entries whose headword equals the word ignoring case (headword index, `DATA-071`)
    or, when the word has joiners, the word with its joiners removed (`Wi-Fi` → `wifi`). A matched
    group like any other.
-2. **English match** — unless the word is all digits or a single character: at most **3** entries
-   whose definitions contain the word as a whole word, retrieved and ranked by the English side
-   (`SRCH-045`…`SRCH-048`, `SRCH-070`; CC-Canto entries first in Cantonese mode) with **every** token
-   matched exactly (no prefix match of the last token) and, for a word of several tokens, contiguous
-   in one sense (`EN_PHRASE`): `BOM` never reaches `bomb`. Because the English index tokenises at
-   every non-ASCII letter (`Bomê` holds the token `bom`), the first 30 candidates are checked on
-   their sense text, where the word must stand between non-letters. The group is flagged `english`;
-   it is labelled `English match` (`SRCH-098`), its cards keep their own inside-words buttons and it
-   has no group-level sub-spans.
-3. **NO MATCH** — otherwise an inert group showing the whole word (`SRCH-098`).
+2. **English headword** — the word is part of an English segment of the passage (`TXT-090`): the group
+   is that segment, shown as its English card (`ENT-151`), a phrase of several words as one card
+   (`seat belt`) with `+ N more words within` listing its words.
+3. **Unmatched** — otherwise a compact muted row showing the word, without any label (`SRCH-098`).
 
-`我要看BOM表` → 我 · 要 · 看 · BOM (NO MATCH) · 表; `我用iPhone和WiFi` → 我 · 用 · iPhone (English
-match: 爱疯, 苹果手机) · 和 · WiFi (NO MATCH); `我想买3个苹果` → … 买 · 3 (NO MATCH) · 个 · 苹果.
+Chinese cards are never guessed for a Latin word from English glosses (the former `English match`
+rule is gone). `我要看BOM表` → 我 · 要 · 看 · BOM · 表; `我想买3个苹果` → … 买 · 3 · 个 · 苹果.
 
 `SRCH-029` `[MUST]` **Punctuation groups.** A punctuation group (`SRCH-033`) is inert and flagged
-`punctuation`; it renders as a compact muted card **without** the `NO MATCH` label (`SRCH-098`). It
+`punctuation`; it renders as a compact muted card **without** the `NO MATCH` label (`SRCH-098`), like an unmatched
+foreign word (`SRCH-028`). It
 never merges with an adjacent NO MATCH word or unmatched Hanzi: `hello,world 你好` → hello · , ·
 world · 你好; `你好！BOM。` → 你好 · ！ · BOM · 。. A punctuation string that is a headword (`·` inside
 马丁·路德·金) is a matched segment as before.
@@ -240,6 +235,13 @@ world · 你好; `你好！BOM。` → 你好 · ！ · BOM · 。. A punctuatio
 `SRCH-035` `[MUST]` `isSentence` is true when there is more than one group — foreign-word and
 punctuation groups count — or when the single group is inert and there was no exact match. `isSentence` drives the segmented-passage card (`SRCH-100`) and
 the "Words" vs "Exact" category label.
+
+`SRCH-186` `[MUST]` **Latin sentences.** A `LATIN` query with no exact English headword is a sentence
+when it has at least three words, or two words and punctuation, and the English pack is present: it is
+analysed like a passage (`TXT-090`) and shown in sentence mode — the passage card (`SRCH-100`) with
+amber-underlined English words, and the `Words` section listing each English segment's card (or a
+compact row) in sentence order. The section chips are then `Sentence` and `Words` (and `Definitions`
+when the English side has results).
 
 ### 4.3 Mixed Hanzi + pronunciation pattern search
 
@@ -477,7 +479,7 @@ syllable), margin (4 nats), pool (12) and grouping (≤ 3 rows × ≤ 4 alternat
   whole query); a digit that is not a tone digit already fails the parse (`3个`).
 - **Foreign-word groups are left out.** When at least one mixed combination is shown, the
   combinations have read every Latin run as romanisation, so the groups of the query's foreign
-  words (`SRCH-028` — headword, English match or `NO MATCH`) are removed from the groups section
+  words (`SRCH-028` — headword, English headword or unmatched) are removed from the groups section
   and from the side's count (`九dian` shows the group 九 and the combination 九 · 点, no `dian`
   card). Hanzi and punctuation groups stay, as does the passage card. Without a shown combination
   the foreign-word groups stay.
@@ -743,74 +745,37 @@ below the status bar, above the result pages, containing:
   1. **paste** (when the query is empty *and* the clipboard holds usable text) or **clear** (when the
      query is non-empty); never both;
   2. the **input-method button** (keyboard ↔ handwriting, `HW-003`), always present;
-- below a hairline divider, only when the query is non-blank: the two-segment **section indicator**
-  for the result pages (`SRCH-180`) showing `CHINESE (n)` / `ENGLISH (n)`, where the counts appear only
-  when the displayed response corresponds to the current query and no search is in flight (otherwise
-  the bare labels); combinations are not counted (`SRCH-063`);
-- below another hairline, only when the **visible page** has more than one result category: a
-  horizontally scrollable row of that page's category chips (`Exact`/`Words`, `Combinations`,
-  `Pattern`, `Starts`, `Contains`, `Related`; in Cantonese mode the English page's `CC-Canto`,
-  `CC-CEDICT` and `Unicode (Unihan)`, `SRCH-076`, `SRCH-079`), each showing its label and count,
-  tapping which scrolls
-  that page to the section with the floating header height offset. The row is replaced by the other
-  page's chips when the pager settles on it (`SRCH-182`).
+- below a hairline divider, only when the query is non-blank and the list has more than one chip: a
+  horizontally scrollable row of **section chips**, in list order — the top-level sections of
+  `SRCH-024` (`English`, `Pinyin`/`Jyutping`/`Chinese`, `Definitions`; in sentence mode `Sentence`,
+  `Words`) and, between them, the categories of each (`Combinations`, `Pattern`, `Starts`,
+  `Contains`, `Related`; `CC-Canto`, `CC-CEDICT`, `Unicode (Unihan)`, `SRCH-076`, `SRCH-079`); a
+  category that starts right under its section's heading is that section's own chip. With a single
+  section the chips are its categories (`Exact`/`Words`, `Starts`…). Each chip is a wrap-content pill
+  (`bgSoft`, hairline border) showing its label and count — counts only when the displayed response
+  corresponds to the current query and no search is in flight; combinations are not counted
+  (`SRCH-063`). Tapping a chip scrolls the list to its section with the floating header height offset.
 
-`SRCH-091` `[MUST]` The active segment is filled with `accent` and `onAccent` text; the inactive
-segment is `panel` with `muted` text. While the pages are being dragged, the fill follows the pager's
-offset and settles on the page the pager settles on.
+`SRCH-091` `[MUST]` **Scroll-following chip.** The chip of the section being read — the last section
+whose start is at or above the top of the list — is drawn selected: `accentSoft` fill, 1.5 dp
+`accent` border, `accent` semibold text (as the `Made of` / `Appears in` chips). The row scrolls to keep
+it in view. A tapped chip stays selected while the list cannot scroll any further (a short last
+section), until the user scrolls. Chips are a tab list for screen readers (`Pinyin, 12 results`); on
+Web the Left/Right arrow keys move between chips while the row has focus.
 
-`SRCH-092` `[MUST]` The indicator's appearance/disappearance and the category row's are animated
+`SRCH-092` `[MUST]` The chip row's appearance and disappearance are animated
 (fade plus vertical expand/shrink from the top, about 150-190 ms).
 
-`SRCH-093` `[MUST]` Changing the query, pasting, or clearing scrolls **each** result page back to the
-top, including the page that is not visible.
+`SRCH-093` `[MUST]` Changing the query, pasting, or clearing scrolls the result list back to the top.
 
-### 7.2 Result pages (swipeable sides)
+### 7.2 Result list
 
-`SRCH-180` `[MUST]` **Two pages, one indicator.** For a non-blank query the Chinese and English sides
-are two horizontally swipeable pages of one pager, Chinese first, in the indicator's segment order.
-The indicator (`SRCH-090`) and the pager are always in sync: tapping a segment animates the pager to
-that page, and the visible page is always the active segment. For a blank query the pager is
-**inert**: the indicator is hidden, a single empty-state surface is shown (`SRCH-110`), and horizontal
-drags do nothing.
+`SRCH-180` — *Retired* with the two pages (`SRCH-024`): one list, its scroll position kept while the
+query is unchanged (`GLB-050`) and reset on query change (`SRCH-093`); the floating-header shadow
+follows it (`GLB-074`); an error is stated inline above the previous results (`SRCH-172`).
 
-`SRCH-181` `[MUST]` **Swipe and auto-switch.** A swipe that settles on the other page is a manual side
-change (`SRCH-025`, `SRCH-026`). An automatic side change (`SRCH-024`) animates the pager to the chosen
-page with the same motion as a tap on the indicator (instant when reduce-motion is on, `GLB-085`). If
-the user is dragging when an automatic change would apply, the drag wins: the automatic change is
-skipped for that query and the page where the drag settles is a manual change. Showing the other page
-reuses the computed response and is held to the side-toggle row of `PERF-020`.
-
-`SRCH-182` `[MUST]` **Per-page state.** Each page keeps its own:
-- scroll position, retained while the query is unchanged (swiping away and back returns to the same
-  place; `GLB-050`), and reset to the top on query change, paste or clear (`SRCH-093`);
-- category chips (`SRCH-090`) and section anchors;
-- floating-header shadow, driven by that page's scroll offset (`GLB-074`), updated as the visible page
-  changes;
-- no-result state (`SRCH-113`): a page with no matches shows its own message while the other page
-  shows its results; an empty page never moves the pager by itself;
-- error state (`SRCH-172`).
-
-`SRCH-183` `[MUST]` **Gesture conflicts.** The pager claims a drag only when its direction is
-predominantly horizontal after the platform touch slop; vertical drags scroll the page. In addition:
-- the category chip row lives in the floating header, outside the pager: horizontal drags that start
-  on it scroll the chip row and never move the pager, even at the row's end;
-- on the segmented passage card (`SRCH-100`), a long press starts text selection (`GLB-056`) and drags
-  after it extend the selection, never page; a plain horizontal drag on the card pages;
-- on Android, drags that start inside the system gesture insets belong to the system back gesture,
-  which always wins; on iOS the edge-swipe back gesture wins wherever a route can be popped;
-- the handwriting sheet (`HW-010`) and the word-candidate sheet (`TXT-040`) keep their own gestures;
-  drags on them never page;
-- in the two-pane layout (`GLB-125`) the pager is confined to the list pane, and the page-change
-  threshold is relative to that pane's width; horizontal drags in the detail pane belong to the entry
-  pager (`ENT-032`, `ENT-090`).
-
-`SRCH-184` `[MUST]` **Pointer, keyboard and screen readers.** Every page is reachable without swiping.
-On Web (and with a mouse on any platform) clicking a segment switches pages; with the indicator
-focused, the Left/Right arrow keys move to the previous/next page (arrow keys in the text field keep
-moving the caret); a horizontal trackpad gesture pages like a swipe, and a mouse drag does not page.
-The indicator is exposed as a tab list and each page as its tab panel, so screen readers announce
-`Chinese, 12 results, tab 1 of 2` (`GLB-080`).
+`SRCH-181`…`SRCH-184` — *Retired* (swipe, per-page state, pager gestures, page keyboard access); the
+chip row's keyboard and screen-reader behaviour is in `SRCH-091`.
 
 ### 7.3 Result cards
 
@@ -856,11 +821,11 @@ it is used for inside-words rows (`SRCH-105`), entry-detail related rows, and sh
 follows `GLB-120` in the same way as `SRCH-094` (space reserved when hidden), including the
 `No Cantonese reading` note.
 
-`SRCH-098` `[MUST]` **Inert rows** (unmatched text runs and foreign words, `SRCH-028`) render as a
-`bgSoft` card showing the run text in `muted` plus a small uppercase `NO MATCH` label. A punctuation
-group (`SRCH-029`) renders as a compact `bgSoft` card sized to its text, in `muted`, without the label.
-Neither is tappable. An English-match group (`SRCH-028`) shows the typed word, with a small uppercase
-`English match` label in the section-label style (`英文匹配` / `英文相符`), above its cards.
+`SRCH-098` `[MUST]` **Inert rows.** An unmatched Hanzi run renders as a `bgSoft` card showing the run
+text in `muted` plus a small uppercase `NO MATCH` label. A punctuation group (`SRCH-029`) and an
+unmatched foreign word (`SRCH-028`) render as a compact `bgSoft` card sized to its text, in `muted`,
+without any label. None is tappable. An English segment (`SRCH-028` rule 2) renders as its English card
+(`ENT-151`) in sentence order among the Chinese cards.
 
 `SRCH-099` `[MUST]` **Sentence mode grouping:** when `isSentence` is true and a segment has more than
 one reading, those readings render as one card with internal hairline dividers rather than as separate
@@ -946,7 +911,7 @@ card, and has none.
 ### 7.6 Empty state
 
 `SRCH-110` `[MUST]` With a blank query the screen shows one empty-state surface (no result
-pages, `SRCH-180`), top to bottom, on every platform:
+list), top to bottom, on every platform:
 - the hint `Type English, Pinyin (nihao, nh or nǐ hǎo), Hanzi, or paste a sentence.` (Cantonese mode
   substitutes `Jyutping (neihou, nh or nei5 hou2)`), mentioning abbreviated input;
 - the **Word of the Day** card (`SRCH-115`);
@@ -983,11 +948,8 @@ the query.
 
 ### 7.7 No-result state
 
-`SRCH-113` `[MUST]` A non-blank query with zero rendered entries on a page shows, on that page, a
-single centred `titleMedium` `muted` message: the current error text if any, otherwise `No matches`.
-Each page shows its own message whether or not the other page has results; the message does not
-mention the other page's count and offers no switch (decided: `Q-012`). The section indicator's counts
-(`SRCH-090`) already show where the matches are.
+`SRCH-113` `[MUST]` A non-blank query with no result in any section (`SRCH-024`) shows a single
+centred `titleMedium` `muted` message: the current error text if any, otherwise `No matches`.
 
 ---
 
@@ -1081,7 +1043,7 @@ that does not require parsing a JSON document per entry (`DATA-143`).
 ## 12. Edge cases (all `[MUST]`)
 
 `SRCH-160` A query of only punctuation/emoji normalises to empty, so it behaves exactly like a blank
-query (empty state, no section indicator, inert pager).
+query (empty state, no section chips).
 
 `SRCH-161` A query of only spaces is blank.
 

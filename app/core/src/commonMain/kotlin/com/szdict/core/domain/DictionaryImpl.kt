@@ -13,6 +13,9 @@ import com.szdict.core.api.DictException
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.EntryCard
+import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.EnglishSegment
+import com.szdict.core.api.TermLookup
 import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Example
 import com.szdict.core.api.ExamplePage
@@ -111,6 +114,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     private val cards = CardBuilder(store, audio)
     private val decomposer = Decomposer(store, cards)
     private val parts = PartsIndex(store, cards, decomposer, cantonese)
+    private val english = EnglishIndex(store, cards, cantonese)
     private var closed = false
 
     // Small bounded memos, valid for this generation only.
@@ -217,21 +221,38 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             return SearchSection(s.kind, s.key, s.labelArg, refs.size, refs.take(options.pageSize).mapNotNull { byRef[it] }, refs)
         }
         val zhSections = ArrayList<SearchSection>()
-        if (zh.groups.isNotEmpty()) {
-            val groups = zh.groups.map { g ->
-                val cs = g.ids.mapNotNull { byRef[RowRef(it)] }
-                // An English-side group is not one headword: its cards keep their own inside-words buttons.
-                WordGroup(
-                    g.text, g.start, g.length, g.inert || cs.isEmpty(), cs, cs.firstOrNull()?.id?.takeIf { !g.english },
-                    if (g.english) 0 else cs.firstOrNull()?.insideCount ?: 0, english = g.english && cs.isNotEmpty(), punctuation = g.punctuation, foreignWord = g.foreign,
-                )
-            }
-            zhSections.add(SearchSection(SectionKind.GROUPS, "g", null, groups.sumOf { it.cards.size }, groups = groups))
+        // TXT-090: the Latin words of a sentence are segmented as English; their groups replace the foreign-word groups.
+        val englishExact = if (c.kind == QueryKind.HANZI || c.kind == QueryKind.MIXED) emptyList() else english.lookup(query)
+        var passage = zh.passage
+        var isSentence = zh.isSentence
+        var groups: List<WordGroup> = zh.groups.map { g ->
+            val cs = g.ids.mapNotNull { byRef[RowRef(it)] }
+            WordGroup(
+                g.text, g.start, g.length, g.inert || cs.isEmpty(), cs, cs.firstOrNull()?.id,
+                cs.firstOrNull()?.insideCount ?: 0, punctuation = g.punctuation, foreignWord = g.foreign,
+            )
         }
-        zh.sections.mapTo(zhSections, ::section)
+        if (isSentence && passage != null) {
+            passage = english.annotate(passage)
+            if (passage.english.isNotEmpty()) groups = englishGroups(groups, passage)
+        } else if (c.kind == QueryKind.LATIN && englishExact.isEmpty() && latinSentence(c.display) && english.available()) {
+            // SRCH-035: a Latin sentence without an exact English headword is read word by word.
+            val p = english.annotate(AnalysedPassage(c.display, mode, SegmentationMode.FULL, generation, emptyList(), emptyList()))
+            if (p.english.isNotEmpty()) {
+                passage = p
+                isSentence = true
+                groups = latinGroups(p)
+                zhSections.clear()
+            }
+        }
+        val latinSentenceMode = isSentence && !zh.isSentence
+        if (groups.isNotEmpty()) {
+            zhSections.add(SearchSection(SectionKind.GROUPS, "g", null, groups.sumOf { it.cards.size + if (it.englishCard != null) 1 else 0 }, groups = groups))
+        }
+        if (!latinSentenceMode) zh.sections.mapTo(zhSections, ::section)
         val enSections = en.sections.map(::section)
-        val chinese = SideResult(SearchSide.CHINESE, zhSections.sumOf { it.count }, zhSections, zh.isSentence, zh.passage, zh.capped)
-        val english = SideResult(SearchSide.ENGLISH, enSections.sumOf { it.count }, enSections, capped = en.capped)
+        val chinese = SideResult(SearchSide.CHINESE, zhSections.sumOf { it.count }, zhSections, isSentence, if (isSentence) passage else null, zh.capped && !latinSentenceMode)
+        val englishSide = SideResult(SearchSide.ENGLISH, enSections.sumOf { it.count }, enSections, capped = en.capped)
         // SRCH-024: Hanzi or an explicit tone forces Chinese; so does pronunciation with no English
         // match, and pronunciation whose English matches do not make it English (see pronunciationOnly).
         val words = if (c.kind == QueryKind.ROMANISATION) c.key.split(' ').filter { it.isNotEmpty() } else emptyList()
@@ -239,17 +260,23 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         val allEnglish = words.isNotEmpty() && words.all { it in known }
         val forced = when {
             c.kind == QueryKind.HANZI || c.kind == QueryKind.MIXED || c.hasTone -> SearchSide.CHINESE
-            c.kind == QueryKind.ROMANISATION && (english.count == 0 || pronunciationOnly(words, known, zh)) -> SearchSide.CHINESE
+            c.kind == QueryKind.ROMANISATION && (englishSide.count == 0 || pronunciationOnly(words, known, zh)) -> SearchSide.CHINESE
             else -> null
         }
         // A side without any result never wins over one that has some: the query opens on the side that
         // answers it, as a forced (not remembered, SRCH-026) choice like the other automatic switches.
         val side = when {
-            forced != SearchSide.ENGLISH && chinese.isEmpty && !english.isEmpty -> SearchSide.ENGLISH
-            forced == null && english.isEmpty && !chinese.isEmpty -> SearchSide.CHINESE
+            forced != SearchSide.ENGLISH && chinese.isEmpty && !englishSide.isEmpty -> SearchSide.ENGLISH
+            forced == null && englishSide.isEmpty && !chinese.isEmpty -> SearchSide.CHINESE
             else -> forced
         }
-        val result = SearchResult(query, c.key, c.display, c.kind, script, side, chinese, english, false, generation)
+        // SRCH-024: an exact English headword goes first, unless the query reads as pronunciation only.
+        val englishFirst = englishExact.isNotEmpty() && !c.hasTone && c.kind != QueryKind.HANZI && c.kind != QueryKind.MIXED &&
+            query.none { it.isDigit() } && !(c.kind == QueryKind.ROMANISATION && pronunciationOnly(words, known, zh))
+        val result = SearchResult(
+            query, c.key, c.display, c.kind, script, side, chinese, englishSide, false, generation,
+            englishExact = englishExact, englishFirst = englishFirst,
+        )
         val needs = options.combinations && store.lmReady() &&
             ((c.kind == QueryKind.ROMANISATION && c.roman?.paths?.any { it.tokens.size >= 2 } == true) || engine.mixedCombinable(c))
         val whole = if (c.kind == QueryKind.MIXED) {
@@ -259,6 +286,63 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             (exactGroup + pattern.map { it.proj.id }).distinct().toIntArray()
         } else zh.sections.firstOrNull { it.kind == SectionKind.MATCHES }?.rows?.let { rows -> IntArray(rows.size) { rows[it].proj.id } } ?: IntArray(0)
         return Base(c, script, options, result, whole, needs, allEnglish, zh.patternExact)
+    }
+
+    /** SRCH-035: a Latin query of three or more words, or two with sentence punctuation, is read as a sentence. */
+    private fun latinSentence(display: String): Boolean {
+        val n = EnglishIndex.latinWords(display).size
+        return n >= 3 || (n >= 2 && display.any { it in ".,!?;:" })
+    }
+
+    /** The English segment groups replace the foreign-word groups they cover (TXT-090, SRCH-028). */
+    private suspend fun englishGroups(groups: List<WordGroup>, passage: AnalysedPassage): List<WordGroup> {
+        val cardOf = englishCards(passage)
+        val out = ArrayList<WordGroup>()
+        val emitted = HashSet<Int>()
+        for (g in groups) {
+            val seg = passage.english.firstOrNull { g.start < it.end && g.start + g.length > it.start }
+            if (seg == null || !g.foreignWord) { out.add(g); continue }
+            if (emitted.add(seg.start)) out.add(englishGroup(passage.text, seg, cardOf[seg.key]))
+        }
+        return out
+    }
+
+    /** First card per segment key (the headword the segment stands for). */
+    private suspend fun englishCards(passage: AnalysedPassage): Map<String, EnglishCard?> =
+        passage.english.map { it.key }.distinct().associateWith { english.lookup(it).firstOrNull() }
+
+    private fun englishGroup(text: String, seg: EnglishSegment, card: EnglishCard?): WordGroup =
+        if (card == null) WordGroup(text.substring(seg.start, seg.end), seg.start, seg.length, true, emptyList(), null, 0, foreignWord = true)
+        else WordGroup(text.substring(seg.start, seg.end), seg.start, seg.length, false, emptyList(), null, 0, foreignWord = true, englishCard = card)
+
+    /** Groups of a Latin sentence (SRCH-035): English segments, unmatched words and punctuation runs in text order. */
+    private suspend fun latinGroups(passage: AnalysedPassage): List<WordGroup> {
+        val text = passage.text
+        val cardOf = englishCards(passage)
+        val words = EnglishIndex.latinWords(text)
+        val out = ArrayList<WordGroup>()
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            if (ch.isWhitespace()) { i++; continue }
+            val seg = passage.english.firstOrNull { it.start == i }
+            if (seg != null) {
+                out.add(englishGroup(text, seg, cardOf[seg.key]))
+                i = seg.end
+                continue
+            }
+            val word = words.firstOrNull { it.start == i }
+            if (word != null) {
+                out.add(WordGroup(text.substring(word.start, word.end), word.start, word.length, true, emptyList(), null, 0, foreignWord = true))
+                i = word.end
+                continue
+            }
+            var j = i + 1
+            while (j < text.length && !text[j].isWhitespace() && words.none { it.start == j }) j++
+            out.add(WordGroup(text.substring(i, j), i, j - i, true, emptyList(), null, 0, punctuation = true))
+            i = j
+        }
+        return out
     }
 
     /**
@@ -681,7 +765,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     override suspend fun analyse(text: String, segmentation: SegmentationMode): AnalysedPassage = guard {
         val key = "${segmentation.ordinal}:$text"
-        memoLock.withLock { dropStaleMemos(); passageMemo[key] } ?: segmenter.analyse(text, segmentation, generation).passage.also { p ->
+        memoLock.withLock { dropStaleMemos(); passageMemo[key] } ?: english.annotate(segmenter.analyse(text, segmentation, generation).passage).also { p ->
             if (text.length <= 4000) memoLock.withLock {
                 passageMemo[key] = p
                 if (passageMemo.size > 8) passageMemo.remove(passageMemo.keys.first())
@@ -699,6 +783,15 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         if (passage.generation != generation || passage.mode != mode) return@guard SpanCandidates.none(ch, at)
         val prev = passage.previousCovered(at)
         val next = passage.nextCovered(at)
+        // TXT-091: an English word lists the headwords at that position, longest first.
+        passage.englishWordAt(at)?.let { w ->
+            val found = english.wordsAt(passage, at)
+            val word = text.substring(w.start, w.end)
+            return@guard SpanCandidates(
+                SpanKind.ENGLISH, word, w.start, emptyList(), passage.previousCovered(w.start), passage.nextCovered(w.start),
+                english = found?.second.orEmpty(), englishWord = word, englishLength = w.length,
+            )
+        }
         if (!Segmenter.inRun(cp, passage.segmentation)) return@guard SpanCandidates(SpanKind.NONE, ch, at, emptyList(), prev, next)
 
         // Code points of the run around the tap, bounded by the segmentation window (TXT-020).
@@ -778,6 +871,14 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             prev, next,
         )
     }
+
+    // ------------------------------------------------------------------ English
+
+    override suspend fun englishAvailable(): Boolean = guard { english.available() }
+
+    override suspend fun englishLookup(query: String): List<EnglishCard> = guard { english.lookup(query) }
+
+    override suspend fun englishTerm(term: String, script: Script): TermLookup = guard { english.term(term, script) }
 
     // ------------------------------------------------------------------ HSK
 

@@ -86,12 +86,14 @@ class ReviewText(
     val passage: AnalysedPassage = run {
         val segments = ArrayList<PassageSegment>()
         val covered = ArrayList<Int>()
+        val english = ArrayList<com.szdict.core.api.EnglishSegment>()
         for ((i, part) in linePassages.withIndex()) {
             if (part == null || part.text != texts[i]) continue
             for (s in part.segments) segments += s.copy(start = s.start + starts[i])
             for (o in part.coveredOffsets) covered += o + starts[i]
+            for (e in part.english) english += e.shifted(starts[i])
         }
-        AnalysedPassage(texts.joinToString("\n"), mode, SegmentationMode.HANZI, generation, segments, covered)
+        AnalysedPassage(texts.joinToString("\n"), mode, SegmentationMode.HANZI, generation, segments, covered, english)
     }
 
     val text: String get() = passage.text

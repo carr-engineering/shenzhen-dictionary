@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
+import com.szdict.app.TermSheet
+import com.szdict.core.api.SpanKind
+import com.szdict.core.api.TermLookup
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.szdict.app.wordSheetPeekHeight
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -108,8 +112,26 @@ fun WordSheet(
         WordLookupKey.of(request.passage, request.offset, request.mode, script)
     }
     var resolvedLookup by remember { mutableStateOf(lookup.takeIf { initialChoices != null }) }
-    LaunchedEffect(lookup, request.fixedCards) {
-        if (request.fixedCards != null) {
+    // ENT-155: the term sheet runs the ordinary Chinese lookup on the term's text.
+    val termText = request.term?.term?.lookup
+    var termShown by remember { mutableStateOf<TermLookup?>(null) }
+    LaunchedEffect(termText, request.mode, script) {
+        if (termText == null) return@LaunchedEffect
+        if (termShown?.term == termText) return@LaunchedEffect
+        loading = true
+        error = null
+        try {
+            termShown = session.dictionary(request.mode).englishTerm(termText, script)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = strings.text("Unable to load word choices") + (e.message?.let { ": $it" } ?: "")
+        } finally {
+            loading = false
+        }
+    }
+    LaunchedEffect(lookup, request.fixedCards, termText) {
+        if (request.fixedCards != null || termText != null) {
             loading = false
             refreshing = false
             showBar = false
@@ -205,7 +227,11 @@ fun WordSheet(
                 if (!asDialog) {
                     Box(Modifier.padding(top = 8.dp).size(32.dp, 4.dp).background(palette.border, RoundedCornerShape(2.dp)))
                 }
-                val title = request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
+                val term = request.term
+                val title = when {
+                    term != null -> strings.text("Words at 「{0}」", term.term?.text.orEmpty())
+                    else -> request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
+                }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).then(floatingTitle ?: Modifier),
@@ -213,9 +239,31 @@ fun WordSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (asDialog) Icon(Icons.Rounded.DragIndicator, contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+                        request.previous?.let { below ->
+                            WithTooltip(strings.text("Back")) {
+                                IconButton(onClick = { session.openWordSheet(below) }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.text("Back"))
+                                }
+                            }
+                        }
                         Text(title, style = MaterialTheme.typography.titleMedium, color = palette.fg)
                     }
-                    if (request.fixedCards == null) {
+                    if (term != null) {
+                        // ENT-155: the arrows step through the Chinese terms of the English headword.
+                        val count = term.card.terms.size
+                        val prevLabel = strings.text("Previous term")
+                        val nextLabel = strings.text("Next term")
+                        WithTooltip(prevLabel) {
+                            IconButton(onClick = { session.openWordSheet(request.copy(term = term.copy(index = term.index - 1))) }, enabled = term.index > 0) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, prevLabel)
+                            }
+                        }
+                        WithTooltip(nextLabel) {
+                            IconButton(onClick = { session.openWordSheet(request.copy(term = term.copy(index = term.index + 1))) }, enabled = term.index < count - 1) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel)
+                            }
+                        }
+                    } else if (request.fixedCards == null) {
                         // From the current passage, so stepping reaches text added after the lookup.
                         val prev = request.passage.previousCovered(request.offset)
                         val next = request.passage.nextCovered(request.offset)
@@ -238,8 +286,26 @@ fun WordSheet(
                 else Spacer(Modifier.height(4.dp))
                 request.headerExtra?.invoke()
             }
-            val cards = request.fixedCards ?: shown?.candidates?.map { it.card }
+            val termLookup = termShown?.takeIf { request.term != null && it.term == termText }
+            val englishCards = if (request.term == null && request.fixedCards == null) shown?.english.orEmpty() else emptyList()
+            val cards = when {
+                request.term != null -> termLookup?.exact
+                else -> request.fixedCards ?: shown?.candidates?.map { it.card }?.takeIf { shown?.kind != SpanKind.ENGLISH }
+            }
             val playing by session.playing.collectAsStateCompat()
+            val englishActions = EnglishCardActions(
+                onOpen = { session.openWordSheetEnglish(request, it.headword) },
+                onTerm = { card, part ->
+                    session.openWordSheet(
+                        WordSheetRequest(
+                            owner = request.owner, passage = request.passage, offset = request.offset, mode = request.mode,
+                            nested = request.nested, term = TermSheet(card, part.index), previous = request, restoreOnBack = true,
+                        ),
+                    )
+                },
+                onWord = { session.openWordSheetEnglish(request, it) },
+                audio = { card -> englishAudio(session, card.headword, playing) },
+            )
             val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection)
             LazyColumn(
                 Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
@@ -247,8 +313,15 @@ fun WordSheet(
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
-                if (cards != null && cards.isEmpty() && !loading && error == null) {
+                if (request.term != null) {
+                    if (termLookup != null && termLookup.exact.isEmpty() && error == null) {
+                        item { Text(strings.text("No entry for 「{0}」", termLookup.term), color = palette.muted, modifier = Modifier.padding(12.dp)) }
+                    }
+                } else if (englishCards.isEmpty() && cards != null && cards.isEmpty() && !loading && error == null) {
                     item { Text(strings.text("No dictionary entry"), color = palette.muted, modifier = Modifier.padding(12.dp)) }
+                }
+                items(englishCards, key = { "en:" + it.id }) { card ->
+                    EnglishCardView(card, englishActions, compact = true)
                 }
                 items(cards.orEmpty()) { card ->
                     EntryCardView(
@@ -262,6 +335,24 @@ fun WordSheet(
                         maxDefinitionLines = Int.MAX_VALUE,
                         audio = CardAudio(playing == card.id) { session.play(card.id, card.audio, request.mode) },
                     )
+                }
+                termLookup?.groups?.forEach { group ->
+                    item(key = "tg:" + group.character) {
+                        Text(
+                            strings.text("Words at 「{0}」", group.character),
+                            style = MaterialTheme.typography.labelLarge, color = palette.muted,
+                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(group.cards, key = { "tg:" + group.character + ":" + it.id }) { card ->
+                        EntryCardView(
+                            card = card,
+                            onClick = { session.openWordSheetEntry(request, card.id) },
+                            compact = true,
+                            maxDefinitionLines = 3,
+                            audio = CardAudio(playing == card.id) { session.play(card.id, card.audio, request.mode) },
+                        )
+                    }
                 }
                 // TXT-046: the bottom safe inset is a trailing item, not sheet padding.
                 item {

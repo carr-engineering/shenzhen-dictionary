@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["opencc-python-reimplemented>=0.1.7", "jieba>=0.42.1"]
+# dependencies = ["opencc-python-reimplemented>=0.1.7", "jieba>=0.42.1", "wordfreq==3.1.1"]
 # ///
 """Build the companion asset packs (contract/SCHEMA.md "Packs").
 
-    uv run pipeline/packs/build_packs.py [--only sentences|decomposition|audio]
+    uv run pipeline/packs/build_packs.py [--only sentences|decomposition|audio|english]
 
 Outputs (pipeline/out/packs/, gitignored):
     sentences.db        Mandarin example sentences, keyed by simplified headword
@@ -13,6 +13,8 @@ Outputs (pipeline/out/packs/, gitignored):
                         radical/strokes, names, Make Me a Hanzi matches, reverse component
                         index (part_of), written forms of radicals (radical_form)
     audio/              cmn-syl/, cmn-word/, yue-syl/ + catalog.json
+    english.db          English -> Chinese (ECDICT), the most useful rows within 20 MB gzipped
+    en/audio-words.txt  the English headwords, one per line in id order (web clip generator)
     packs-report.json   counts and coverage of the run
 
 Downloads are cached in pipeline/sources/packs/ (gitignored). Output is deterministic for
@@ -37,6 +39,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import english  # noqa: E402
 from radical_names import COMPONENT_NAMES, RADICAL_NAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,7 +132,9 @@ def varints(ids) -> bytes:
     return bytes(out)
 
 
-def open_db(path: Path) -> sqlite3.Connection:
+def open_db(path: Path, scratch: bool = False) -> sqlite3.Connection:
+    """A new pack file in one transaction. scratch: no fsync and a large page cache, for a file
+    that is rebuilt from scratch anyway (the English pack's size probes write it many times)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     for p in (path, Path(str(path) + "-journal")):
         if p.exists():
@@ -137,6 +142,10 @@ def open_db(path: Path) -> sqlite3.Connection:
     db = sqlite3.connect(path, isolation_level=None)
     db.execute("PRAGMA page_size = 4096")
     db.execute("PRAGMA journal_mode = DELETE")
+    if scratch:
+        db.execute("PRAGMA synchronous = OFF")
+        db.execute("PRAGMA cache_size = -524288")
+        db.execute("PRAGMA temp_store = MEMORY")
     db.execute("BEGIN")
     return db
 
@@ -1364,10 +1373,164 @@ def build_audio(fmt: str, ext: str) -> dict:
 
 
 # --------------------------------------------------------------------------------------
+# English -> Chinese (ECDICT), contract/SCHEMA.md "packs/english.db", DATA-174...DATA-179, PIPE-067
+# --------------------------------------------------------------------------------------
+
+def pinned(name: str, key: str = "file") -> tuple[Path, str, dict]:
+    """A source pinned in sources.lock.json and fetched by pipeline/fetch.py, SHA-256 checked."""
+    src = json.loads(LOCK.read_text("utf-8"))["sources"][name]
+    entry = src if key == "file" else src[key]
+    path = FETCHED / entry["file"]
+    if not path.exists():
+        sys.exit(f"missing {path}: run `uv run pipeline/fetch.py`")
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while chunk := fh.read(1 << 20):
+            h.update(chunk)
+    if h.hexdigest() != entry["sha256"]:
+        sys.exit(f"{path.name}: SHA-256 {h.hexdigest()} does not match {LOCK.name}")
+    return path, entry["sha256"], src
+
+
+def git_commit() -> str:
+    import subprocess
+    try:
+        head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", "pipeline"],
+                               capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return head + ("-dirty" if dirty else "")
+
+
+def build_english(budget: int = english.BUDGET_BYTES) -> dict:
+    import time
+    t0 = time.monotonic()
+    base_csv, base_sha, base_src = pinned("ecdict_csv")
+    full_csv, _, full_src = pinned("ecdict_stardict", "extract")
+    _, full_sha, _ = pinned("ecdict_stardict")
+    commit = re.search(r"/([0-9a-f]{40})/", base_src["url"]).group(1)
+
+    rows, stats = english.read_rows(base_csv, full_csv)
+    log(f"english: {len(rows)} rows with a translation ({time.monotonic() - t0:.0f} s)")
+    rank_source = english.zipf_scores(rows)
+    rows.sort(key=english.usefulness_key)
+    log(f"english: ranked ({time.monotonic() - t0:.0f} s)")
+
+    texts = ["\n".join(r.lines) for r in rows]
+    zdict = english.train_dictionary(texts[:english.DICT_TRAIN_ROWS])
+    bodies = [english.deflate(t, zdict) for t in texts]
+    fkeys = english.form_keys(rows)
+    log(f"english: {len(bodies)} bodies, {len(fkeys)} form keys ({time.monotonic() - t0:.0f} s)")
+
+    meta = {
+        "pack_version": f"ecdict-{commit[:8]}-1",
+        "source_url": base_src["url"], "source_commit": commit,
+        "source_sha256": base_sha, "source_full_sha256": full_sha,
+        "licence": "MIT",
+        "attribution": "ECDICT, Copyright (c) 2017 Linwei (skywind3000), MIT licence, "
+                       "https://github.com/skywind3000/ECDICT",
+        "rank_source": rank_source, "download_budget_bytes": str(budget),
+        "build_commit": git_commit(),
+        # Filled in after the build (same-length placeholders keep the probe sizes exact).
+        "installed_bytes": "0" * 8, "gzip_bytes": "0" * 8,
+    }
+    path = OUT / "english.db"
+    probe_path = OUT / "english.db.probe"
+
+    def build(n: int, target: Path) -> tuple[int, int, int]:
+        db = open_db(target, scratch=True)
+        keys = english.write_rows(db, rows, bodies, zdict, fkeys, n)
+        write_meta(db, {**meta, "entry_count": str(n)})
+        close_db(db)
+        return target.stat().st_size, english.gzip_size(target), keys
+
+    probes: dict[int, int] = {}
+
+    def fits(n: int) -> bool:
+        _, gz, _ = build(n, probe_path)
+        probes[n] = gz
+        log(f"english: N={n} gzip={gz} {'fits' if gz <= budget else 'over'}")
+        return gz <= budget
+
+    # Largest N that fits: Illinois (regula falsi) on f(N) = gzip(N) - budget, bisection once the
+    # bracket is small. lo fits, hi does not.
+    total = len(rows)
+    lo, hi = 0, total
+    if fits(total):
+        lo = total
+    else:
+        f_lo, f_hi = -budget, probes[total] - budget
+        side = 0
+        n = min(total - 1, 357_000)  # the first guess: what the prototype measured
+        while hi - lo > 1:
+            if n is None:
+                if hi - lo > 64:
+                    n = lo + round(-f_lo * (hi - lo) / (f_hi - f_lo))
+                    n = min(max(n, lo + 1), hi - 1)
+                else:
+                    n = (lo + hi) // 2
+            fn = probes.get(n, None)
+            ok = fits(n) if fn is None else fn <= budget
+            fn = probes[n] - budget
+            if ok:
+                lo, f_lo = n, fn
+                if side == 1:
+                    f_hi /= 2
+                side = 1
+            else:
+                hi, f_hi = n, fn
+                if side == -1:
+                    f_lo /= 2
+                side = -1
+            n = None
+    probe_path.unlink(missing_ok=True)
+
+    n = lo
+    while True:
+        installed, gz, keys = build(n, path)
+        for _ in range(8):  # record the sizes in meta; the gzip size moves by a few bytes
+            db = sqlite3.connect(path)
+            db.executemany("UPDATE meta SET value = ? WHERE key = ?",
+                           [(str(installed), "installed_bytes"), (str(gz), "gzip_bytes")])
+            db.commit()
+            db.close()
+            again = english.gzip_size(path)
+            if again == gz:
+                break
+            gz = again
+        if gz <= budget or n == 0:
+            break
+        n -= 1
+    installed = path.stat().st_size
+
+    audio = OUT / "en" / "audio-words.txt"
+    audio.parent.mkdir(parents=True, exist_ok=True)
+    audio.write_text("".join(r.word + "\n" for r in rows[:n]), encoding="utf-8")
+
+    kept = rows[:n]
+    kinds = defaultdict(int)
+    for r in kept:
+        kinds["listed" if r.listed else ("unseen_" + english.kind(r) if r.score == 0 else "wordfreq")] += 1
+    stats.update({
+        "rows_with_translation": total, "entry_count": n, "installed_bytes": installed,
+        "gzip_bytes": gz, "budget_bytes": budget, "en_key_rows": keys,
+        "form_key_rows": sum(1 for (_, i) in fkeys if i <= n),
+        "bands": {b: sum(1 for r in kept if english.band(r.rank) == b) for b in (1, 2, 3)},
+        "kept": dict(sorted(kinds.items())), "last_word": kept[-1].word if kept else None,
+        "probes": len(probes), "rank_source": rank_source, "source_commit": commit,
+        "build_seconds": round(time.monotonic() - t0),
+    })
+    log("english.db: " + jdump(stats))
+    return stats
+
+
+# --------------------------------------------------------------------------------------
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--only", choices=["sentences", "decomposition", "audio"])
+    ap.add_argument("--only", choices=["sentences", "decomposition", "audio", "english"])
     ap.add_argument("--audio-format", choices=["opus", "aac"], default="opus",
                     help="opus: Ogg Opus copied as-is (default); aac: AAC-LC in .m4a")
     ap.add_argument("--audio-ext", default=None,
@@ -1387,6 +1550,8 @@ def main() -> None:
     if args.only in (None, "audio"):
         ext = args.audio_ext or ("ogg" if args.audio_format == "opus" else "m4a")
         update_report("audio", build_audio(args.audio_format, ext))
+    if args.only in (None, "english"):
+        update_report("english", build_english())
 
 
 if __name__ == "__main__":

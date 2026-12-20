@@ -3,7 +3,6 @@ package com.szdict.app.feature.search
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +25,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,7 +72,14 @@ import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.InputMethod
 import com.szdict.core.api.Script
-import com.szdict.core.api.SearchSide
+import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.QueryKind
+import com.szdict.core.api.SegmentationMode
+import com.szdict.app.TermSheet
+import com.szdict.app.ui.kit.EnglishCardActions
+import com.szdict.app.ui.kit.EnglishCardView
+import com.szdict.app.ui.kit.englishAudio
 import com.szdict.core.api.SectionKind
 import com.szdict.core.api.WordGroup
 import kotlinx.coroutines.delay
@@ -88,22 +92,22 @@ private data class SentenceKey(val text: String)
 private const val PREFETCH = 12
 
 /**
- * Search destination (docs/03 §7–§12): floating search control, two swipeable result pages, and
- * the empty state.
+ * Search destination (docs/03 §7–§12): floating search control, one joined result list in
+ * sections (English, Pinyin, In Chinese definitions; SRCH-024) with a scroll-following section row,
+ * and the empty state.
  */
 @Composable
 fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val holder = remember(session) { SearchStateHolder.of(session) }
-    val chineseList = rememberLazyListState()
-    val englishList = rememberLazyListState()
-    val lists = remember(chineseList, englishList) { listOf(chineseList, englishList) }
+    val resultList = rememberLazyListState()
     val emptyList = rememberLazyListState()
-    val pager = rememberPagerState(initialPage = holder.side.ordinal) { 2 }
+    var requestedCell by remember { mutableStateOf<Int?>(null) }
     DisposableEffect(holder) {
         holder.onScrollToTop = {
-            lists.forEach { it.requestScrollToItem(0) }
+            resultList.requestScrollToItem(0)
             emptyList.requestScrollToItem(0)
+            requestedCell = null
         }
         holder.start()
         onDispose {
@@ -131,31 +135,6 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     val shown = displayed ?: lastShown[0]
     val resultsVisible = displayed != null
 
-    // ---- pager <-> side (SRCH-180, SRCH-181) ----
-    val dragged by pager.interactionSource.collectIsDraggedAsState()
-    val wasVisible = remember { booleanArrayOf(false) }
-    LaunchedEffect(holder.side, resultsVisible) {
-        val instant = !wasVisible[0]
-        wasVisible[0] = resultsVisible
-        if (!resultsVisible) return@LaunchedEffect
-        val target = holder.side.ordinal
-        if (pager.currentPage == target && !pager.isScrollInProgress) return@LaunchedEffect
-        if (dragged) return@LaunchedEffect   // the drag wins; where it settles is a manual change
-        if (instant) pager.scrollToPage(target) else pager.animateScrollToPage(target)
-    }
-    // Only a page the user's own drag settled on is a manual choice (SRCH-025). The pager also
-    // settles after the automatic scrolls above and when the screen is composed again with a
-    // saved page, and those must never overrule the side the response selected (SRCH-024).
-    val userDrag = remember { booleanArrayOf(false) }
-    LaunchedEffect(dragged) { if (dragged) userDrag[0] = true }
-    LaunchedEffect(pager, holder) {
-        snapshotFlow { pager.isScrollInProgress to pager.settledPage }.collect { (moving, page) ->
-            if (moving || !userDrag[0]) return@collect
-            userDrag[0] = false
-            if (holder.displayed != null) holder.onManualSide(SearchSide.entries[page])
-        }
-    }
-
     // ---- input method (HW-003, HW-004, SRCH-121, SRCH-122) ----
     var keyboardShowTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(keyboardShowTick) {
@@ -181,6 +160,11 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
         leaveField()
         session.openEntry(card.id, holder.linkMode ?: session.mode)
     }
+    val openEnglish: (String) -> Unit = { word ->
+        holder.cancelCombinationLookup()
+        leaveField()
+        session.openEnglish(word, mode = holder.linkMode ?: session.mode)
+    }
 
     // ---- clipboard (SRCH-124) ----
     val clipboard = session.env.clipboard
@@ -197,10 +181,25 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     }
 
     val hasError = holder.error != null
-    val plans = remember(shown, hasError) {
-        shown?.let { listOf(buildPagePlan(it.chinese, hasError), buildPagePlan(it.english, hasError)) }
+    val plan = remember(shown, hasError, cantonese) { shown?.let { buildJoinedPlan(it, hasError, cantonese) } }
+    val activeList: () -> LazyListState = { if (holder.displayed != null) resultList else emptyList }
+    // SRCH-091: the selected cell follows the list (the last section whose start is at or above the
+    // top); a tapped cell stays selected while the list cannot scroll any further.
+    val cells = plan?.cells.orEmpty()
+    val spyCell by remember(plan) {
+        derivedStateOf {
+            val first = resultList.firstVisibleItemIndex
+            cells.indexOfLast { it.itemIndex <= first }.coerceAtLeast(0)
+        }
     }
-    val activeList: () -> LazyListState = { if (holder.displayed != null) lists[pager.currentPage] else emptyList }
+    LaunchedEffect(plan) { requestedCell = null }
+    LaunchedEffect(resultList, plan) {
+        snapshotFlow { Triple(spyCell, resultList.canScrollForward, resultList.isScrollInProgress) }.collect { (spy, more, moving) ->
+            val requested = requestedCell ?: return@collect
+            if (!moving && more && spy != requested) requestedCell = null
+        }
+    }
+    val selectedCell = requestedCell?.takeIf { !resultList.canScrollForward || it == spyCell } ?: spyCell
     val elevated by remember { derivedStateOf { activeList().canScrollBackward } }
 
     // ---- reselect: scroll to top (PROD-053) ----
@@ -236,7 +235,10 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
 
     val playing = session.playing.collectAsState()
     val selectedId = if (twoPane) (session.routes.lastOrNull() as? DetailRoute.Entry)?.entryId else null
-    val context = remember(holder, session, playing, selectedId, openEntry) { CardContext(holder, session, playing, selectedId, openEntry) }
+    val selectedEnglish = if (twoPane) (session.routes.lastOrNull() as? DetailRoute.English)?.headword else null
+    val context = remember(holder, session, playing, selectedId, selectedEnglish, openEntry) {
+        CardContext(holder, session, playing, selectedId, openEntry, openEnglish, selectedEnglish)
+    }
 
     Box(modifier.fillMaxSize()) {
         // Focus parks here when a result is opened, so no input method reopens on return (GLB-059).
@@ -244,29 +246,26 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
 
         Crossfade(targetState = resultsVisible, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "search-empty-results") { results ->
             if (results) {
-                if (shown != null && plans != null) {
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { it }) { page ->
-                        ResultPage(
-                            shown = shown,
-                            side = if (page == 0) shown.chinese else shown.english,
-                            plan = plans[page],
-                            listState = lists[page],
-                            contentPadding = contentPadding,
-                            error = holder.error,
-                            context = context,
-                            onCombinationTap = { word, choices ->
-                                holder.openCombinationWord(shown, word, choices, strings.text("Words at 「{0}」", word.headword), leaveField)
-                            },
-                            onPassageTap = { offset ->
-                                val passage = shown.result.chinese.passage
-                                if (passage != null) {
-                                    holder.cancelCombinationLookup()
-                                    keyboard?.hide()
-                                    session.toggleWordSheet(WordSheetRequest(holder, passage, offset, shown.mode))
-                                }
-                            },
-                        )
-                    }
+                if (shown != null && plan != null) {
+                    ResultPage(
+                        shown = shown,
+                        plan = plan,
+                        listState = resultList,
+                        contentPadding = contentPadding,
+                        error = holder.error,
+                        context = context,
+                        onCombinationTap = { word, choices ->
+                            holder.openCombinationWord(shown, word, choices, strings.text("Words at 「{0}」", word.headword), leaveField)
+                        },
+                        onPassageTap = { offset ->
+                            val passage = shown.result.chinese.passage
+                            if (passage != null) {
+                                holder.cancelCombinationLookup()
+                                keyboard?.hide()
+                                session.toggleWordSheet(WordSheetRequest(holder, passage, offset, shown.mode))
+                            }
+                        },
+                    )
                 }
             } else {
                 EmptyStatePage(holder, emptyList, contentPadding, cantonese, context, onSettings = {
@@ -283,11 +282,9 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
             handwriting = handwriting,
             canPaste = canPaste,
             indicatorVisible = holder.query.isNotBlank() && (resultsVisible || holder.searching),
-            chineseCount = displayed?.takeIf { holder.countsCurrent }?.result?.chinese?.count,
-            englishCount = displayed?.takeIf { holder.countsCurrent }?.result?.english?.count,
-            pageFraction = { pager.currentPage + pager.currentPageOffsetFraction },
-            selectedPage = pager.currentPage,
-            chips = if (resultsVisible) plans?.get(pager.currentPage)?.chips.orEmpty() else emptyList(),
+            cells = if (resultsVisible) cells else emptyList(),
+            countsShown = holder.countsCurrent,
+            selectedCell = selectedCell,
             elevated = elevated,
             fieldFocus = fieldFocus,
             onFieldFocused = { if (handwriting) showHandwriting() },
@@ -318,8 +315,13 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                 }
             },
             onImeSearch = { keyboard?.hide() },   // SRCH-120
-            onSelectPage = { page -> if (resultsVisible) holder.onManualSide(SearchSide.entries[page]) },
-            onChip = { chip -> scope.launch { lists[pager.currentPage].animateScrollToItem(chip.itemIndex) } },
+            onCell = { index ->
+                val cell = cells.getOrNull(index)
+                if (cell != null) {
+                    requestedCell = index
+                    scope.launch { resultList.animateScrollToItem(cell.itemIndex) }
+                }
+            },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -338,7 +340,30 @@ internal class CardContext(
     private val playing: State<Any?>,
     val selectedId: Int?,
     val open: (EntryCard) -> Unit,
+    val openEnglish: (String) -> Unit = {},
+    val selectedEnglish: String? = null,
 ) {
+    /** English cards (ENT-151): the header opens the English page, a Chinese term its term sheet (ENT-155). */
+    val english: EnglishCardActions by lazy {
+        EnglishCardActions(
+            onOpen = { openEnglish(it.headword) },
+            onTerm = { card, part ->
+                val passage = holder.displayed?.result?.chinese?.passage
+                    ?: AnalysedPassage(card.headword, holder.linkMode ?: session.mode, SegmentationMode.HANZI, 0, emptyList(), emptyList())
+                session.openWordSheet(
+                    WordSheetRequest(
+                        owner = SearchTermOwner, passage = passage, offset = -1, mode = holder.linkMode ?: session.mode,
+                        term = TermSheet(card, part.index), restoreOnBack = true,
+                    ),
+                )
+            },
+            onWord = openEnglish,
+            audio = { englishAudio(session, it.headword, playing.value) },
+            highlighted = { card -> session.wordSheet?.term?.takeIf { it.card.id == card.id }?.index },
+            within = { word -> session.dictionary(holder.linkMode ?: session.mode).englishLookup(word).firstOrNull() },
+        )
+    }
+
     val playingKey: Any? get() = playing.value
 
     val audio: (EntryCard) -> CardAudio? = { card ->
@@ -359,7 +384,7 @@ internal class CardContext(
     }
 }
 
-// ---- page plan: the list items of one page and where each section starts ----
+// ---- joined plan: the list items and where each section starts ----
 
 internal sealed interface Block {
     val count: Int get() = 1
@@ -368,16 +393,19 @@ internal sealed interface Block {
     data object NoMatches : Block
     data object Passage : Block
     data object Capped : Block
+    /** A top-level section's heading (SRCH-024): ENGLISH, PINYIN “…”, IN CHINESE DEFINITIONS, WORDS. */
+    class Top(val key: String, val label: String, val total: Int, val arg: String? = null) : Block
+    class English(val cards: List<EnglishCard>) : Block { override val count get() = cards.size }
     class Header(val state: SectionState, val label: String) : Block
     class Groups(val state: SectionState) : Block { override val count get() = state.section.groups.size }
     class Combinations(val state: SectionState) : Block { override val count get() = state.section.combinations.size }
     class Rows(val state: SectionState) : Block { override val count get() = state.total }
 }
 
-internal class PagePlan(val blocks: List<Block>, val chips: List<CategoryChip>)
+internal class JoinedPlan(val blocks: List<Block>, val cells: List<CategoryChip>, val sentence: Boolean)
 
 /** Section-label key for sections that carry one (SRCH-102, SRCH-064, SRCH-076); null = unlabelled. */
-private fun headerLabel(kind: SectionKind, afterCombinations: Boolean): String? = when (kind) {
+private fun headerLabel(kind: SectionKind, afterCombinations: Boolean, sources: Int): String? = when (kind) {
     SectionKind.GROUPS, SectionKind.MATCHES, SectionKind.ENGLISH -> null
     SectionKind.MORE_MATCHES -> if (afterCombinations) "More matches" else null
     SectionKind.COMBINATIONS -> "Combinations"
@@ -385,9 +413,9 @@ private fun headerLabel(kind: SectionKind, afterCombinations: Boolean): String? 
     SectionKind.STARTS_WITH -> "Starts"
     SectionKind.CONTAINS -> "Contains"
     SectionKind.RELATED -> "Related matches"
-    SectionKind.ENGLISH_CC_CANTO -> "Cantonese (CC-Canto)"
-    SectionKind.ENGLISH_CC_CEDICT -> "Mandarin (CC-CEDICT)"
-    SectionKind.ENGLISH_UNIHAN -> "Unicode (Unihan)"
+    SectionKind.ENGLISH_CC_CANTO -> "Cantonese (CC-Canto)".takeIf { sources > 1 }
+    SectionKind.ENGLISH_CC_CEDICT -> "Mandarin (CC-CEDICT)".takeIf { sources > 1 }
+    SectionKind.ENGLISH_UNIHAN -> "Unicode (Unihan)".takeIf { sources > 1 }
 }
 
 private fun chipLabel(kind: SectionKind, sentence: Boolean): String = when (kind) {
@@ -403,31 +431,107 @@ private fun chipLabel(kind: SectionKind, sentence: Boolean): String = when (kind
     SectionKind.ENGLISH_UNIHAN -> "Unicode (Unihan)"
 }
 
-internal fun buildPagePlan(side: SideState, hasError: Boolean): PagePlan {
-    val sections = side.sections.filter { it.total > 0 || it.section.groups.isNotEmpty() || it.section.combinations.isNotEmpty() }
-    if (sections.isEmpty()) return PagePlan(listOf(Block.NoMatches), emptyList())   // SRCH-113
+private fun SideState.shownSections() =
+    sections.filter { it.total > 0 || it.section.groups.isNotEmpty() || it.section.combinations.isNotEmpty() }
+
+/**
+ * The joined result list (SRCH-024): ENGLISH (exact headwords and forms), PINYIN “query” (the
+ * Chinese results) and IN CHINESE DEFINITIONS (gloss matches, by source), in that order when the
+ * query is an English headword, Pinyin first otherwise; an empty section is left out. In sentence
+ * mode: SENTENCE (the passage card) and WORDS. The cells of the section row (SRCH-091) are the
+ * top-level sections; with a single one they are its categories (Exact, Starts, Contains…).
+ */
+internal fun buildJoinedPlan(shown: DisplayedSearch, hasError: Boolean, cantonese: Boolean): JoinedPlan {
+    val result = shown.result
+    val zh = shown.chinese
+    val en = shown.english
+    val sentence = zh.result.isSentence
     val blocks = ArrayList<Block>()
-    val chips = ArrayList<CategoryChip>()
+    val tops = ArrayList<CategoryChip>()
+    val subs = ArrayList<CategoryChip>()
     var index = 0
     fun add(block: Block) { blocks += block; index += block.count }
     if (hasError) add(Block.Error)
-    val sentence = side.result.isSentence
-    val passageIndex = if (sentence && side.result.passage != null) index.also { add(Block.Passage) } else -1
-    var previous: SectionKind? = null
-    for (state in sections) {
-        val kind = state.section.kind
-        val anchor = if (kind == SectionKind.GROUPS && passageIndex >= 0) passageIndex else index
-        headerLabel(kind, previous == SectionKind.COMBINATIONS)?.let { add(Block.Header(state, it)) }
-        val count = when (kind) {
-            SectionKind.GROUPS -> { add(Block.Groups(state)); state.section.count }
-            SectionKind.COMBINATIONS -> { add(Block.Combinations(state)); state.section.combinations.size }
-            else -> { add(Block.Rows(state)); state.section.count }
+
+    fun addSide(side: SideState, sentenceSide: Boolean) {
+        var previous: SectionKind? = null
+        val shownSections = side.shownSections()
+        val sources = shownSections.count { it.section.kind.name.startsWith("ENGLISH_") }
+        for (state in shownSections) {
+            val kind = state.section.kind
+            val anchor = index
+            headerLabel(kind, previous == SectionKind.COMBINATIONS, sources)?.let { add(Block.Header(state, it)) }
+            val count = when (kind) {
+                SectionKind.GROUPS -> { add(Block.Groups(state)); state.section.groups.size }
+                SectionKind.COMBINATIONS -> { add(Block.Combinations(state)); state.section.combinations.size }
+                else -> { add(Block.Rows(state)); state.section.count }
+            }
+            subs += CategoryChip(chipLabel(kind, sentenceSide), count, anchor)
+            previous = kind
         }
-        chips += CategoryChip(chipLabel(kind, sentence), count, anchor)
-        previous = kind
     }
-    if (side.result.capped) add(Block.Capped)
-    return PagePlan(blocks, chips)
+
+    val zhSections = zh.shownSections()
+    val enSections = en.shownSections()
+    if (sentence) {
+        if (zh.result.passage != null) {
+            tops += CategoryChip("Sentence", -1, index)
+            add(Block.Passage)
+        }
+        val words = zhSections.firstOrNull { it.section.kind == SectionKind.GROUPS }?.section?.groups?.size ?: 0
+        tops += CategoryChip("Words", words, index)
+        add(Block.Top("words", "Words", words))
+        addSide(zh, true)
+        if (enSections.isNotEmpty()) {
+            tops += CategoryChip("Definitions", en.result.count, index)
+            add(Block.Top("definitions", "In Chinese definitions", en.result.count))
+            addSide(en, false)
+        }
+    } else {
+        val english = result.englishExact
+        if (english.isEmpty() && zhSections.isEmpty() && enSections.isEmpty()) {
+            return JoinedPlan(listOfNotNull(Block.Error.takeIf { hasError }, Block.NoMatches), emptyList(), false)   // SRCH-113
+        }
+        val romanised = result.kind == QueryKind.ROMANISATION || result.kind == QueryKind.LATIN
+        val chineseTitle = if (!romanised) "Chinese" else if (cantonese) "Jyutping “{0}”" else "Pinyin “{0}”"
+        val chineseChip = if (romanised) (if (cantonese) "Jyutping" else "Pinyin") else "Chinese"
+        val parts = buildList {
+            if (english.isNotEmpty()) add("english")
+            if (zhSections.isNotEmpty()) add("chinese")
+        }.let { if (result.englishFirst) it else it.sortedBy { k -> if (k == "chinese") 0 else 1 } }
+        val single = parts.size + (if (enSections.isNotEmpty()) 1 else 0) == 1
+        // The Chinese count is what the section lists: a combination-only answer is not "0".
+        val zhCount = zh.result.count.takeIf { it > 0 }
+            ?: zhSections.sumOf { if (it.section.kind == SectionKind.COMBINATIONS) it.section.combinations.size else it.section.count }
+        for (part in parts) {
+            when (part) {
+                "english" -> {
+                    tops += CategoryChip("English", english.size, index)
+                    add(Block.Top("english", "English", english.size))
+                    add(Block.English(english))
+                }
+                else -> {
+                    tops += CategoryChip(chineseChip, zhCount, index)
+                    // A query that only ever had Chinese results keeps today's unlabelled list.
+                    if (!single) add(Block.Top("chinese", chineseTitle, zhCount, result.displayText.trim()))
+                    addSide(zh, false)
+                }
+            }
+        }
+        if (enSections.isNotEmpty()) {
+            tops += CategoryChip("Definitions", en.result.count, index)
+            add(Block.Top("definitions", "In Chinese definitions", en.result.count))
+            addSide(en, false)
+        }
+    }
+    if (zh.result.capped || en.result.capped) add(Block.Capped)
+    // SRCH-091: the sections and their categories, as chips in list order; a category that starts
+    // right under its section's heading is that section's own chip.
+    val merged = if (tops.size <= 1) subs
+    else (tops + subs.filter { sub -> tops.none { it.itemIndex == sub.itemIndex - 1 || it.itemIndex == sub.itemIndex } })
+        .sortedBy { it.itemIndex }
+    val cells = if (merged.size > 1) merged else emptyList()
+    return JoinedPlan(blocks, cells, sentence)
 }
 
 private fun errorLine(strings: AppStrings, error: SearchError): String =
@@ -453,8 +557,7 @@ private fun sectionTitle(block: Block.Header, shown: DisplayedSearch): String {
 @Composable
 private fun ResultPage(
     shown: DisplayedSearch,
-    side: SideState,
-    plan: PagePlan,
+    plan: JoinedPlan,
     listState: LazyListState,
     contentPadding: PaddingValues,
     error: SearchError?,
@@ -486,7 +589,7 @@ private fun ResultPage(
                     )
                 }
                 Block.Passage -> item(key = "passage", contentType = "passage") {
-                    val passage = side.result.passage ?: return@item
+                    val passage = shown.chinese.result.passage ?: return@item
                     val text = passage.text
                     PassageCard(
                         passage = passage,
@@ -502,10 +605,27 @@ private fun ResultPage(
                 }
                 Block.Capped -> item(key = "capped", contentType = "message") {
                     Text(
-                        strings.text("Showing the first {0} results", side.result.sections.sumOf { it.refs.size.coerceAtLeast(it.cards.size) }),
+                        strings.text("Showing the first {0} results", shown.chinese.result.sections.sumOf { it.refs.size.coerceAtLeast(it.cards.size) }),
                         style = MaterialTheme.typography.bodySmall, color = palette.muted,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
+                }
+                is Block.Top -> item(key = "top:" + block.key, contentType = "top") {
+                    Column {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            strings.text(block.label, block.arg).uppercase() + "  " + block.total,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em),
+                            color = palette.muted,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+                is Block.English -> items(count = block.cards.size, key = { "en:" + block.cards[it].id }, contentType = { "english" }) { index ->
+                    val card = block.cards[index]
+                    EnglishCardView(card, context.english, selected = card.headword == context.selectedEnglish)
                 }
                 is Block.Header -> item(key = "h:${block.state.side.ordinal}:${block.state.section.key}", contentType = "header") {
                     Column {
@@ -520,7 +640,7 @@ private fun ResultPage(
                 is Block.Groups -> {
                     val groups = block.state.section.groups
                     items(count = groups.size, key = { "g:${block.state.section.key}:$it" }, contentType = { "group" }) { index ->
-                        GroupRow(groups[index], side.result.isSentence, context)
+                        GroupRow(groups[index], plan.sentence, context)
                     }
                 }
                 is Block.Combinations -> {
@@ -572,33 +692,17 @@ private fun LazyListScope.sectionRows(state: SectionState, context: CardContext)
 /** One exact or segmented group (SRCH-033, SRCH-098, SRCH-099, SRCH-103). */
 @Composable
 private fun GroupRow(group: WordGroup, sentence: Boolean, context: CardContext) {
-    if (group.punctuation) {
+    // SRCH-098: punctuation and an unmatched foreign word are compact muted rows sized to their text.
+    if (group.compact) {
         PunctuationRow(group.text)
+        return
+    }
+    group.englishCard?.let { card ->
+        EnglishCardView(card, context.english, selected = card.headword == context.selectedEnglish)
         return
     }
     if (group.inert || group.cards.isEmpty()) {
         InertRow(group.text)
-        return
-    }
-    if (group.english) {
-        // SRCH-028: a foreign word answered by the English side — the typed word, labelled, over its cards.
-        val palette = LocalDictionaryPalette.current
-        Column(Modifier.padding(top = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 0.dp)) {
-                Text(group.text, style = MaterialTheme.typography.titleMedium, color = palette.fg)
-                SectionLabel(text = "English match")
-            }
-            group.cards.forEach { card ->
-                EntryCardView(
-                    card = card,
-                    onClick = { context.open(card) },
-                    selected = card.id == context.selectedId,
-                    audio = context.audio(card),
-                    inside = context.inside(card),
-                )
-            }
-        }
         return
     }
     // One inside-words button per headword, after its last card, fed by the group's sub-spans.

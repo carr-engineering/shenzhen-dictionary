@@ -10,7 +10,11 @@ with that release's templates (generate.py beside this file), in well under a mi
 Routes (everything else is Caddy's, see app/README.md, "Static pages"):
   /{zh|yue}-{hans|hant}/word/{headword}/{reading}   the word's page; 404 page when no entry matches
   /{zh|yue}/word/{natural-key}                      301 to the word URL (links of the earlier form)
-  either of them with ?app                          the app shell (index.html), for the handover
+  /en/word/{headword}                               the English word's page (packs/english.db, GLB-116);
+                                                    301 to the headword's own spelling for another
+                                                    spelling or an inflected form; 404 otherwise
+  any of them with ?app                             the app shell (index.html), for the handover
+  any of them with ?hl=zh-Hans|zh-Hant              the page in that interface language (GLB-115)
 
 It runs from the live release (current/pages/_renderer/) and follows `current`: when that link moves to
 another release it restarts itself, so the new release's code and data are loaded. Caddy holds requests
@@ -36,15 +40,20 @@ import unicodedata
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import generate
+import ui
 
 WORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/?$")
 LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
+# Matched on the path as sent (a headword may hold an encoded "/"), then decoded.
+ENGLISH = re.compile(r"^/en/word/([^/]+)/?$")
+# Fixed pages with a Chinese version under pages/_hl/{lang}/ (Caddy's @hlPage, GLB-115).
+HL_PAGE = re.compile(r"^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$")
 # Any other path without an extension is an app route without a page of its own (/zh/search, /settings,
 # /yue/hsk/3) or an unknown one: the app shell serves it and falls back itself (GLB-110, GLB-112).
 # Paths with an extension stay 404, so the service worker never caches HTML as an asset.
 APP_ONLY = re.compile(r"^/[^.]*$")
 # App routes that also have a page: with ?app the app shell serves them (the handover, GLB-113).
-APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy)/?$")
+APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|en/word/[^/]+)/?$")
 WATCH_SECONDS = 5
 TYPES = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
          ".webmanifest": "application/manifest+json", ".ogg": "audio/ogg", ".otf": "font/otf", ".svg": "image/svg+xml",
@@ -60,16 +69,33 @@ class Release:
         self.name = root.name
         generate.Assets.compute(root / "pages" / "assets")
         self.datasets = {code: generate.Dataset(root / "data", generate.MODES[code]) for code in ("zh", "yue")}
-        self.not_found = (root / "pages" / "404.html").read_bytes()
+        english = root / "data" / "packs" / "english.db"
+        self.english = generate.EnglishDataset(english) if english.is_file() else None
+        pages = root / "pages"
+        self.not_found = {lang: (generate.lang_root(pages, lang) / "404.html").read_bytes()
+                          for lang in ui.LANGS if (generate.lang_root(pages, lang) / "404.html").is_file()}
         self.etag = f'"{self.name}-{generate.Assets.version}"'
 
-    def word(self, mode: str, script: str, head: str, slug: str) -> bytes | None:
-        html = generate.render_word(self.datasets[mode], script, head, slug)
+    def not_found_page(self, lang: str) -> bytes:
+        return self.not_found.get(lang) or self.not_found[ui.DEFAULT]
+
+    def word(self, mode: str, script: str, head: str, slug: str, lang: str = ui.DEFAULT) -> bytes | None:
+        html = generate.render_word(self.datasets[mode], script, head, slug, lang)
         return html.encode("utf-8") if html is not None else None
+
+    def english_word(self, word: str, lang: str = ui.DEFAULT) -> tuple[bytes | None, str | None]:
+        """(page, None), (None, URL to redirect to) or (None, None) for /en/word/{word}."""
+        if self.english is None:
+            return None, None
+        row, other = self.english.resolve(word)
+        if row is not None:
+            with ui.language(lang):
+                return generate.english_page(self.english, row).encode("utf-8"), None
+        return None, quote(generate.en_word_url(other), safe="/-._~%") if other else None
 
     def legacy(self, mode: str, key: str) -> str | None:
         e = self.datasets[mode].by_key(key)
-        return quote(e.url, safe="/-._~") if e else None
+        return quote(e.url, safe="/-._~%") if e else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -91,41 +117,59 @@ class Handler(BaseHTTPRequestHandler):
             parts = urlsplit(self.path)
             path = unquote(parts.path)
             query = parse_qs(parts.query, keep_blank_values=True)
-            word, legacy = WORD.match(path), LEGACY.match(path)
-            if (word or legacy) and "app" in query:
+            word, legacy, english = WORD.match(path), LEGACY.match(path), ENGLISH.match(parts.path)
+            lang = ui.parse_hl((query.get("hl") or [""])[0]) or ui.DEFAULT
+            self.lang = lang
+            if (word or legacy or english) and "app" in query:
                 return self.file(self.release.root / "index.html", body, cache="no-cache")
-            if word:
-                mode, script, head, slug = word.groups()
-                html = self.release.word(mode, script, unicodedata.normalize("NFC", head), slug)
+            if word or english:
+                if word:
+                    mode, script, head, slug = word.groups()
+                    html = self.release.word(mode, script, unicodedata.normalize("NFC", head), slug, lang)
+                else:
+                    html, target = self.release.english_word(unicodedata.normalize("NFC", unquote(english.group(1))), lang)
+                    if target:
+                        return self.send(301, b"", None, False, cache="public, max-age=86400",
+                                         extra={"Location": target + ("?" + parts.query if parts.query else "")})
                 if html is None:
-                    return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
-                if self.headers.get("If-None-Match") == self.release.etag:
-                    return self.send(304, b"", None, False, cache="public, max-age=3600", etag=self.release.etag)
-                return self.send(200, html, "text/html; charset=utf-8", body, cache="public, max-age=3600",
-                                 etag=self.release.etag)
+                    return self.not_found(body)
+                etag = f'{self.release.etag[:-1]}-{lang}"'
+                if self.headers.get("If-None-Match") == etag:
+                    return self.send(304, b"", None, False, cache="public, max-age=3600", etag=etag)
+                return self.send(200, html, "text/html; charset=utf-8", body, cache="public, max-age=3600", etag=etag)
             if legacy:
                 target = self.release.legacy(*legacy.groups())
                 if target is None:
-                    return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+                    return self.not_found(body)
                 return self.send(301, b"", None, False, cache="public, max-age=86400",
                                  extra={"Location": target + ("?" + parts.query if parts.query else "")})
             if self.preview:
                 return self.static(path, body)
-            return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+            return self.not_found(body)
         except BrokenPipeError:
             pass
         except Exception:
             traceback.print_exc()
             self.send(500, b"Internal error", "text/plain; charset=utf-8", body, cache="no-cache")
 
+    def not_found(self, body: bool) -> None:
+        page = self.release.not_found_page(getattr(self, "lang", ui.DEFAULT))
+        return self.send(404, page, "text/html; charset=utf-8", body, cache="no-cache")
+
     # --preview: Caddy's part (app/README.md, "Static pages"), without compression or long caching.
     def static(self, path: str, body: bool) -> None:
         root, pages = self.release.root, self.release.root / "pages"
         if "app" in parse_qs(urlsplit(self.path).query, keep_blank_values=True) and APP_ROUTE.match(path):
             return self.file(root / "index.html", body)
-        if path.startswith(("/pages/", "/_renderer")) or ".." in path:
-            return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        if path.startswith(("/pages/", "/_renderer", "/_hl")) or ".." in path:
+            return self.not_found(body)
         clean = path.strip("/")
+        # Caddy's @hlRoot / @hlPage: a fixed page asked in Chinese is its version under pages/_hl/{lang}/.
+        lang = getattr(self, "lang", ui.DEFAULT)
+        if lang != ui.DEFAULT and HL_PAGE.match(path):
+            variant = generate.page_file(generate.lang_root(pages, lang), "/" + clean)
+            if variant.is_file():
+                return self.file(variant, body)
         # Caddy: "/" → /pages/index.html; else try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}.
         # The release's own files come first: /index.html is the app shell, never the home page.
         if clean == "":
@@ -139,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(candidate, body)
         if APP_ONLY.match(path):
             return self.file(root / "index.html", body)
-        return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        return self.not_found(body)
 
     def file(self, file: Path, body: bool, cache: str = "no-cache") -> None:
         kind = TYPES.get(file.suffix) or mimetypes.guess_type(file.name)[0] or "application/octet-stream"

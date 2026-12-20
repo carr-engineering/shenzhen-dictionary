@@ -172,6 +172,17 @@ interface Dictionary {
     /** Words covering the character at UTF-16 [offset] of [passage] (TXT-020…025). */
     suspend fun spansAt(passage: AnalysedPassage, offset: Int, script: Script): SpanCandidates
 
+    // ---- English (SRCH-024, TXT-090…, ENT-150…) ----
+
+    /** Whether the English pack can be read now (on Web a false answer starts its fetch, ARCH-143). */
+    suspend fun englishAvailable(): Boolean = false
+
+    /** Exact English headword and form matches of [query] (SRCH-140); empty without the pack. */
+    suspend fun englishLookup(query: String): List<EnglishCard> = emptyList()
+
+    /** The term sheet of a Chinese term of an English card (ENT-155). */
+    suspend fun englishTerm(term: String, script: Script): TermLookup = TermLookup(term, emptyList(), emptyList())
+
     // ---- HSK (docs/06) ----
 
     suspend fun hskLevels(): List<HskLevelInfo>

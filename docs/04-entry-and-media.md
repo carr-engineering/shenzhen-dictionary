@@ -286,15 +286,24 @@ other note of those kinds is rendered here with its label. Label copy:
 | `surname` | Surname | 姓 | 姓 |
 | `Kangxi radical N` | Radical | 部首 | 部首 |
 
-`ENT-058` `[MUST]` **Domain and register tags.** A leading parenthesised tag on the pipeline's
-allow-list (about 60 tags, `PIPE-079`; e.g. `(idiom)`, `(fig.)`, `(literary)`, `(coll.)`, `(Tw)`,
-`(slang)`, `(Cantonese)`, `(TCM)`) and CC-Canto's trailing register brackets (`[colloquial]`,
+`ENT-058` `[MUST]` **Domain, register and grammar tags.** A leading parenthesised tag on the pipeline's
+allow-list (about 140 tags, `PIPE-079`; e.g. `(idiom)`, `(fig.)`, `(literary)`, `(coll.)`, `(Tw)`,
+`(slang)`, `(Cantonese)`, `(TCM)`, `(pronoun)`, `(attributive)`, `(name)`, `(textiles)`,
+`(Singapore)`; `(lit. and fig.)` gives two tags; an allow-listed tag after a `; ` inside a gloss
+starts a sense of its own) and CC-Canto's trailing register brackets (`[colloquial]`,
 `[written]`, `[written and colloquial]`) are carried as tags on the sense (`DATA-060`) and rendered
 as **small tags** before the sense text: `labelSmall`, muted text inside a 1 dp `border` outline, the
 label in the active UI language from the label table (e.g. `idiom` / `成语` / `成語`). Several tags keep
 source order. Tags are not tap targets and are not part of the selectable sense text. Parenthesised
 text that is not on the allow-list (the long tail of leading tags) and scope notes such as
-`(of sb/sth)` stay **inline** as plain text, verbatim.
+`(of sb/sth)` stay **inline** as plain text, verbatim. Result cards (`ENT-070`) draw the same tags
+before each numbered definition.
+
+`ENT-059` `[MUST]` **English words in glosses.** In the DICT tab, the English words and phrases of a
+sense that are English headwords (`ENT-150`; segmented as in `TXT-090`, never inside a reference, a
+reading or the sense number) carry a dotted amber underline and are tap targets: a tap opens the
+English Words-at sheet (`TXT-091`) at that word, the word highlighted. Opening a row of the sheet
+pushes its page; Back from it shows the sheet again. Without the English pack nothing is underlined.
 
 #### 4.6 Cantonese mode: source blocks
 
@@ -548,6 +557,53 @@ surface: per (word, row count) while its list lives) and a toggle callback; row 
 only when the expander opens. Tapping the button never opens the card's entry; tapping a row opens
 that row's entry (`SRCH-131`; on the entry page as a nested route, `ENT-056`).
 
+### 7a. English lookup (ECDICT)
+
+`ENT-150` `[MUST]` **English headwords.** With `packs/english.db` (SCHEMA, binding) the app looks up
+English headwords exactly — after the key rules (NFKC, lower case, `’` → `'`, hyphens between
+letters → space, whitespace collapsed) — in Search (`SRCH-024`), passages (`TXT-090`) and Chinese
+glosses (`ENT-059`). There is no fuzzy or prefix English lookup. Without the pack every English
+feature is absent and nothing else changes. On Web the pack is fetched in the background on first
+need; the current search runs again when it arrives.
+
+`ENT-151` `[MUST]` **English card.** One card design with the Chinese card (`ENT-070`): the headword
+(bold, Latin), the IPA `/…/` in `accent` where the reading goes, the play button (`MED-090`), the
+redirect line (`ENT-152`), the numbered definitions and the frequency badge (`ENT-153`); a phrase of
+several words has `+ N more words within` (its words' cards, `SRCH-105` look). Each definition line
+starts with its **marker** drawn as the small outlined tag of `ENT-058` — part of speech (`n.` → Noun,
+`vt.`/`vi.`/`v.` → Verb, `a.`/`adj.` → Adjective, `adv.`, `prep.`, `conj.`, `pron.`, `int.`…) or field
+(`[医]` → Medicine, `[计]` → Computing, `[化]` → Chemistry, `[网络]` → Internet…), localised — then its
+Chinese **terms**, each its own tap target, larger than body text (21 sp on cards, 23 sp on the page)
+with a dotted underline; `、` separates terms and `；` groups. A trailing `（…）` note stays plain
+text. The header opens the English page; a term opens its term sheet (`ENT-155`). The card as a
+whole is not one button.
+
+`ENT-152` `[MUST]` **Forms.** A query that is an inflected form shows:
+- when the form is a headword with definitions of its own (`banked`): its own card, then its lemma's
+  card with the line `Its past tense and past participle: banked`;
+- when it has none of its own: one card, its headword with `Plural of apple` over the lemma's
+  definitions;
+- when it is only listed as a form: the lemma's card with `Its …: <form>`.
+The lemma's word in the line is a link to its page.
+
+`ENT-153` `[MUST]` **Frequency badge only.** Band 1/2/3 → `Top 1k` / `Top 5k` / `Top 20k`. No exam,
+Collins or Oxford badges.
+
+`ENT-154` `[MUST]` **English page** (route `/en/word/<headword>`, `GLB-110`; the same in both modes):
+one page, no tabs — headword, IPA, play, badge, redirect line, the definitions (`ENT-151`, terms at
+23 sp), `Forms` (each form a link), `Also` (the other cards of the same lookup), `Words within` (a
+phrase's words) and `In Chinese definitions` (the Chinese entries whose glosses use the word — the
+English side of Search for it, by source; `No Chinese definitions use “…”.` when none). In two-pane
+layouts it opens in the side pane like an entry.
+
+`ENT-155` `[MUST]` **Term sheet** `Words at「迷」`. Tapping a Chinese term runs the ordinary Chinese
+lookup on its text — no pre-linked entry, no guessed reading: first every entry spelled exactly like the
+term (all readings: 行 háng / xíng / héng), then for each character a group `Words at「c」` of the words
+starting there within the term. Without an entry for the whole term it says `No entry for「…」` and
+shows the groups. The arrows step through all terms of that headword in order (风扇 → 迷 → 狂热者 → …
+for `fan`); the term is highlighted in its card while the sheet is open. Opening a row pushes its page;
+Back returns to the sheet. A term sheet opened from an English sheet has a back arrow to it.
+
 ---
 
 ### 8. Data required per entry
@@ -700,6 +756,12 @@ fetching the clip so later taps play the recording. *(Decided: `Q-060`.)*
 reading) must be excluded from the catalogue rather than guessed.
 
 ---
+
+`MED-090` `[MUST]` **English pronunciation.** The play button of an English headword plays, on Web,
+`data/packs/audio-en/<slug[:2]>/<slug>.ogg` (slug rule in SCHEMA `packs/english.db`), and on a load
+error or 404 speaks the word with the browser's `en-US` voice. Android and iOS speak it with the
+platform's English voice and hide the button when there is none (no fallback to a Chinese voice).
+Tapping again stops.
 
 ### 2. Text-to-speech (sentences)
 

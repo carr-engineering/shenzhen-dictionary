@@ -185,12 +185,16 @@ class WebAudioPlayer : AudioPlayer {
         clips = out
     }
 
-    override fun has(clip: String): Boolean = clip in clips
+    /** English clips (`en/…`, MED-090) are not catalogued: a missing one fails to load and the caller speaks instead. */
+    override fun has(clip: String): Boolean = clip in clips || clip.startsWith(ENGLISH_PREFIX)
 
     override suspend fun play(clips: List<String>): Boolean {
         stop()
         if (clips.isEmpty() || clips.any { !has(it) }) return false
-        for (clip in clips) if (!playOne(AUDIO_ROOT + clip)) return false
+        for (clip in clips) {
+            val url = if (clip.startsWith(ENGLISH_PREFIX)) ENGLISH_ROOT + clip.removePrefix(ENGLISH_PREFIX) else AUDIO_ROOT + clip
+            if (!playOne(url)) return false
+        }
         return true
     }
 
@@ -214,6 +218,9 @@ class WebAudioPlayer : AudioPlayer {
 
     private companion object {
         const val AUDIO_ROOT = "data/packs/audio/"
+        /** Generated English clips (SCHEMA `packs/english.db`, Audio list). */
+        const val ENGLISH_ROOT = "data/packs/audio-en/"
+        const val ENGLISH_PREFIX = "en/"
     }
 }
 

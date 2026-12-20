@@ -511,27 +511,26 @@ class FixtureDatasetTest {
             g.text + when {
                 g.punctuation -> "|p"
                 g.inert -> "|-"
-                g.english -> "|e:" + g.cards.joinToString(",") { it.headword }
                 else -> ""
             }
         }
         // Every non-whitespace character in exactly one group; a foreign word is atomic (no iP + hone).
-        assertEquals(listOf("我", "用", "iPhone|e:苹果手机", "和", "WiFi|-"), groups("我用iPhone和WiFi"))
-        assertEquals(listOf("用", "Wi-Fi|e:无线网", "上网"), groups("用Wi-Fi上网"))
+        assertEquals(listOf("我", "用", "iPhone|-", "和", "WiFi|-"), groups("我用iPhone和WiFi"))
+        assertEquals(listOf("用", "Wi-Fi|-", "上网"), groups("用Wi-Fi上网"))
         // A headword covering the Latin part whole still matches (T恤, 卡拉OK); the word itself as a headword (IP).
         assertEquals(listOf("我", "穿", "T恤"), groups("我穿T恤"))
         assertEquals(listOf("我", "用", "ip"), groups("我用ip"))
         assertEquals(listOf("看", "卡拉OK"), groups("看卡拉OK"))
-        // English match by whole word only: BOM finds the bill of materials, never `bomb`.
-        assertEquals(listOf("我", "看", "BOM|e:物料清单", "表"), groups("我看BOM表"))
+        // No English-side fallback (SRCH-028): a word without a headword is an unmatched foreign word.
+        assertEquals(listOf("我", "看", "BOM|-", "表"), groups("我看BOM表"))
         val bom = dict.search("我看BOM表", s).groups()[2]
-        assertTrue(!bom.inert && bom.english && bom.insideOf == null)
+        assertTrue(bom.inert && bom.compact && bom.insideOf == null)
         // NO MATCH for a word with neither; digits and single letters skip the English side.
         assertEquals(listOf("我", "uiu|-"), groups("我uiu"))
         assertEquals(listOf("我", "3|-", "个|-"), groups("我3个"))
         assertEquals(listOf("我", "3.5|-"), groups("我3.5"))
         // Whitespace separates foreign words; joiners stay inside only between letters or digits.
-        assertEquals(listOf("hello|e:你好", "world|e:世界", "你好"), groups("hello world 你好"))
+        assertEquals(listOf("hello|-", "world|-", "你好"), groups("hello world 你好"))
         assertEquals(listOf("我", "don't|-"), groups("我don't"))
         assertEquals(listOf("我", "ok", "-|p"), groups("我ok-"))
         // Sub-spans never cut a foreign word: 卡拉OK has 卡拉 and OK inside, not K.
@@ -548,8 +547,8 @@ class FixtureDatasetTest {
     fun sentenceModePunctuation() = with(foreignDir) { dict ->
         suspend fun groups(q: String) = dict.search(q, s).groups().map { g -> g.text + if (g.punctuation) "|p" else if (g.inert) "|-" else "" }
         // Punctuation is its own group, never merged with a NO MATCH word or unmatched Hanzi.
-        assertEquals(listOf("你好", "！|p", "BOM", "。|p"), groups("你好！BOM。"))
-        assertEquals(listOf("hello", ",|p", "world", "你好"), groups("hello,world 你好"))
+        assertEquals(listOf("你好", "！|p", "BOM|-", "。|p"), groups("你好！BOM。"))
+        assertEquals(listOf("hello|-", ",|p", "world|-", "你好"), groups("hello,world 你好"))
         assertEquals(listOf("你好", "！|p", "uiu|-", "。|p"), groups("你好！uiu。"))
         // Adjacent punctuation without whitespace is one card; whitespace separates.
         assertEquals(listOf("你好", "。」|p", "我"), groups("你好。」我"))

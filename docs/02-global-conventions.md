@@ -582,9 +582,10 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | Route | Opens | Platforms |
 |-------|-------|-----------|
 | `/{mode}` | Search, empty state (`SRCH-110`), in that mode | all |
-| `/{mode}/search?q=…&side=en\|zh` | Search with that query and side, in that mode | all |
+| `/{mode}/search?q=…` | Search with that query, in that mode (a `&side=en\|zh` of older links is ignored, `SRCH-027`) | all |
 | `/{mode}-{script}/word/{headword}/{reading}` | The word: Search with its entry pushed on the detail stack, or Search for the headword when it names several (see **Word URLs** below). On Web, also the indexable word page (`GLB-113`) | all |
 | `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
+| `/en/word/{headword}` | Search with the English page of that headword pushed (`ENT-154`); the same in both modes, so it carries no mode. On Web, also the indexable English word page | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
@@ -685,8 +686,8 @@ paints at once and that search engines can index; the app (a canvas) takes over 
 needs it. The pages are a separate, deliberately small renderer, not a second UI: they show content
 to read, and every feature stays in the app. Architecture: `ARCH-146`.
 - **Pages.** The home pages (`/` in Mandarin, `/yue`), `/reading`, `/ocr`, `/zh/hsk` and
-  `/zh/hsk/{level}`, `/credits`, and one page per word at its word URL (`GLB-110`), for every word of
-  both datasets. `/privacy` is `GLB-114`. Routes without a page (`/{mode}/search`, `/settings`) are the
+  `/zh/hsk/{level}`, `/credits`, one page per word at its word URL (`GLB-110`), for every word of
+  both datasets, and one page per English headword of the English pack (`GLB-116`). `/privacy` is `GLB-114`. Routes without a page (`/{mode}/search`, `/settings`) are the
   app shell.
 - **One page, one scroll.** No app bars or menus: everything on a page is reached by scrolling, in the
   order of the app's screen (approved mock, 2026-12-09). A word page has the header (headword in the
@@ -698,15 +699,18 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   and each level's word and character lists (HSK 3.0, 2026 update; a word counts at every level it
   belongs to). Every page ends with the features section (Reading, OCR, HSK, handwriting and voice)
   and the footer `Shenzhen Dictionary 2026 · Entries from …` with a link to `/credits`.
-- **Language and canonical.** `lang` follows the page's script (`zh-Hans`, `zh-Hant`, `yue-Hant`,
-  `yue-Hans`), with Chinese spans tagged per `GLB-008` and English `en`. A word page in the mode's
-  default script (`PROD-044`) is canonical. A word page in the other script is canonical too when its
-  headword differs or names other entries, and the two pages name each other as `hreflang`
-  alternates; when the headword is the same in both scripts it names the default-script page as
-  canonical. A page loaded by a visitor whose script mode is the other one replaces itself with the
-  alternate page when there is one. Each word page carries schema.org `DefinedTerm` JSON-LD.
+- **Language and canonical.** `<html lang>` is the page's interface language (`GLB-115`); Chinese spans
+  are tagged per `GLB-008` (`zh-Hans`, `zh-Hant`, `yue-Hant`, …) and English `en`. A word page in the
+  mode's default script (`PROD-044`) is canonical. A word page in the other script is canonical too
+  when its headword differs or names other entries; when the headword is the same in both scripts it
+  names the default-script page as canonical. The `hreflang` alternates and the canonical URL of each
+  interface language follow `GLB-115`. A page loaded by a visitor whose script mode is the other one
+  replaces itself with the alternate page when there is one (keeping `?hl=`). Each word page carries
+  schema.org `DefinedTerm` JSON-LD.
 - **Sitemaps.** `/sitemap.xml` is a sitemap index listing gzipped sitemaps of at most 50,000 canonical
-  URLs each, generated per release; `robots.txt` names it and disallows `/zh/search` and
+  URLs each, generated per release (the fixed pages in all three interface languages; word pages in
+  English, their Chinese-interface versions reached through `hreflang`; the English pages of
+  `GLB-116`); `robots.txt` names it and disallows `/zh/search` and
   `/yue/search`. App-shell responses are not indexed.
 - **Unknown words** return HTTP 404 with the 404 page (a link to Search), never an empty `200`. A
   natural-key word route of an earlier release answers `301` to the entry's word URL.
@@ -724,6 +728,42 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   the dataset is stored, it answers every navigation with the app shell. Where the native app is
   installed, links open it through App Links / Universal Links (`GLB-111`).
 - **Privacy.** No third-party requests, cookies, analytics or request logs (`GLB-090`).
+
+`GLB-115` `[MUST]` **Interface language of the static pages** (decided 2026-12-20). The pages of
+`GLB-113` and `GLB-116` exist in the three interface languages of `GLB-100` — English, Simplified
+Chinese, Traditional Chinese. Only interface text changes; dictionary content keeps its language.
+- **One URL per language.** The page's path with `?hl=zh-Hans` or `?hl=zh-Hant`; no parameter is
+  English. The server renders the asked language; nothing depends on `Accept-Language`, cookies or
+  redirects, so every language version can be crawled. Same-site links on a page carry its `hl`.
+- **Declared.** Each page names itself (in its language) as canonical and lists its versions as
+  `<link rel="alternate" hreflang="en|zh-Hans|zh-Hant|x-default">` (`x-default` = English). A word
+  written differently in the two scripts forms one set: English on the mode's default-script page,
+  Simplified Chinese on the Simplified page, Traditional Chinese on the Traditional page; the other
+  combinations name the member of their language as canonical, and the English page of the other
+  script stays canonical on its own without alternates.
+- **Chosen for the visitor, switched in place.** A header switch (English · 简体中文 · 繁體中文)
+  changes every label at once without reloading, updates `<html lang>`, the URL (`?hl=`, replacing
+  the history entry) and remembers the choice in local storage (`szdict.ui.lang`, no cookie,
+  `GLB-090`). Without `hl` in the URL the page applies the remembered choice, else the browser's first
+  English or Chinese language (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant` → Traditional; other `zh` →
+  Simplified), else English — in place, without a redirect.
+- **Wording.** The app's own strings where it has them (`深圳词典`, `每日一词`, `笔顺` …).
+
+`GLB-116` `[MUST]` **English word pages** (decided 2026-12-20). Each headword of the English → Chinese
+pack (`packs/english.db`, ECDICT) has a page at `/en/word/{headword}`: the headword exactly as the pack
+spells it, percent-encoded UTF-8 (a space is `%20`, case kept: `/en/word/seat%20belt`,
+`/en/word/Marcus`), so the segment decodes back to `en.word`. Another spelling with the same lookup
+key (`Seat-Belt`) or an inflected form that is not a headword itself (`apples`) answers `301` to the
+headword's URL; anything else is the 404 page. With `?app` the URL is the app shell (handover).
+- **Content.** The headword; IPA between slashes; a play button for the recorded clip
+  (`/data/packs/audio-en/{slug[:2]}/{slug}.ogg`, slug per `contract/SCHEMA.md`) that falls back to the
+  browser's speech synthesis (`en-US`) when the clip is missing; the frequency badge (Top 1k / 5k /
+  20k); for an inflected form, the line "Past tense and past participle of bank" linking to the lemma;
+  the translation lines numbered, each part-of-speech or field marker as a small outlined label
+  (Noun, Transitive verb, Medicine, Internet …, in the interface language) and each Chinese term as
+  its own link to a search for that term in the app — never a guessed entry; the inflections, linked
+  when they are headwords; "Open in the app".
+- **Sitemaps** list the first 50,000 headwords of the pack's usefulness order (`en.id`).
 
 `GLB-114` `[MUST]` **Privacy policy route.** There is exactly one privacy policy, at the route `/privacy`
 (`GLB-110`), with the same content in the apps and at `https://szdict.com/privacy`. Content: `SET-090`;

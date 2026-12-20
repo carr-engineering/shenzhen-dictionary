@@ -1,0 +1,396 @@
+package com.szdict.app.ui.kit
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.szdict.app.i18n.AppStrings
+import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.theme.DictionaryPalette
+import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.EnglishForm
+import com.szdict.core.api.EnglishLine
+import com.szdict.core.api.EnglishPart
+import com.szdict.core.api.EnglishRedirect
+
+/** Size of the Chinese terms of an English card (ENT-151): larger than body text, each its own tap target. */
+val EnglishTermSize: TextUnit = 21.sp
+
+/** On the English page. */
+val EnglishTermSizeLarge: TextUnit = 23.sp
+
+/** What an English card can do: open its page, open a term's sheet, play the headword, open a redirect word. */
+class EnglishCardActions(
+    val onOpen: (EnglishCard) -> Unit,
+    val onTerm: (EnglishCard, EnglishPart.Term) -> Unit,
+    val onWord: (String) -> Unit,
+    val audio: ((EnglishCard) -> CardAudio?)? = null,
+    /** The term index of [EnglishCard.id] whose sheet is open (highlighted), or null. */
+    val highlighted: (EnglishCard) -> Int? = { null },
+    /** Words within a phrase (`+ N more words within`): the cards of those words, loaded on first expansion. */
+    val within: (suspend (String) -> EnglishCard?)? = null,
+)
+
+/** `/ˈæpl/`: the IPA in slashes, several pronunciations joined. */
+fun ipaText(ipa: String?): String = ipa?.takeIf { it.isNotBlank() }?.let { "/$it/" }.orEmpty()
+
+/** Frequency badge text (ENT-153): band 1/2/3 → Top 1k/5k/20k. */
+fun bandLabel(band: Int): String? = when (band) {
+    1 -> "Top 1k"
+    2 -> "Top 5k"
+    3 -> "Top 20k"
+    else -> null
+}
+
+/** The redirect line's leading text (`Plural of`, `Its past tense and past participle:`). */
+fun redirectLead(strings: AppStrings, redirect: EnglishRedirect): String {
+    val forms = formsText(strings, redirect.forms)
+    return when (redirect.kind) {
+        EnglishRedirect.Kind.FORM_OF -> when {
+            forms.isEmpty() -> strings.text("A form of")
+            redirect.ownLines -> strings.text("Also the {0} of", forms)
+            else -> strings.text("{0} of", forms).replaceFirstChar { it.uppercase() }
+        }
+        EnglishRedirect.Kind.HAS_FORM -> if (forms.isEmpty()) strings.text("Its form:") else strings.text("Its {0}:", forms)
+    }
+}
+
+private fun formsText(strings: AppStrings, forms: List<EnglishForm>): String {
+    val names = forms.map { strings.text(it.label) }
+    return when (names.size) {
+        0 -> ""
+        1 -> names[0]
+        else -> names.dropLast(1).joinToString(", ") + strings.text(" and ") + names.last()
+    }
+}
+
+/**
+ * The English card (ENT-150, SRCH-094 layout): headword, IPA where the reading goes, play button,
+ * redirect line, numbered definitions with outlined markers and Chinese terms as tap targets,
+ * frequency badge, and `+ N more words within` for a phrase. The header opens the English page;
+ * each term opens its sheet. The card as a whole is not one button.
+ */
+@Composable
+fun EnglishCardView(
+    card: EnglishCard,
+    actions: EnglishCardActions,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    selected: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    CardContainer(palette.panel) { color ->
+        Surface(
+            modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = color,
+            border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
+        ) {
+            Column {
+                Column(Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
+                    EnglishHeader(card, compact, actions)
+                    card.redirect?.let { r ->
+                        Spacer(Modifier.height(4.dp))
+                        RedirectLine(r, actions.onWord)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    EnglishDefinitions(card, EnglishTermSize, actions.highlighted(card), { actions.onTerm(card, it) }, stacked = false, maxLines = maxLines)
+                    bandLabel(card.band)?.let { label ->
+                        Spacer(Modifier.height(8.dp))
+                        BandPill(strings.text(label))
+                    }
+                }
+                val within = actions.within
+                if (card.wordsWithin.isNotEmpty() && within != null) {
+                    var expanded by remember(card.id) { mutableStateOf(false) }
+                    ExpandableFooter(
+                        label = strings.text("+ {0} more words within", card.wordsWithin.size),
+                        spoken = strings.text("Show {0} words within {1}", card.wordsWithin.size, card.headword),
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                    ) {
+                        var rows by remember(card.id) { mutableStateOf<List<EnglishCard>?>(null) }
+                        LaunchedEffect(card.id) { rows = card.wordsWithin.mapNotNull { runCatching { within(it) }.getOrNull() } }
+                        rows.orEmpty().forEach { row ->
+                            HorizontalDivider(color = palette.border)
+                            Box(Modifier.fillMaxWidth().clickable { actions.onOpen(row) }) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(row.headword, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = palette.fg)
+                                    if (!row.ipa.isNullOrBlank()) Text(ipaText(row.ipa), style = MaterialTheme.typography.bodyMedium, color = palette.accent)
+                                    Text(row.gloss, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishCardActions) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val openLabel = strings.text("Open {0}", card.headword)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.weight(1f).clickable { actions.onOpen(card) }.semantics { contentDescription = openLabel },
+        ) {
+            Text(
+                card.headword,
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = palette.fg,
+            )
+            val ipa = ipaText(card.ipa)
+            if (ipa.isNotEmpty()) Text(ipa, style = MaterialTheme.typography.bodyMedium, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        actions.audio?.invoke(card)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
+    }
+}
+
+/** `Plural of apple` with the word as a link (ENT-152). */
+@Composable
+fun RedirectLine(redirect: EnglishRedirect, onWord: (String) -> Unit, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val lead = redirectLead(strings, redirect)
+    val current by rememberUpdatedState(onWord)
+    val text = remember(lead, redirect.word, palette) {
+        buildAnnotatedString {
+            append(lead)
+            append(' ')
+            val start = length
+            append(redirect.word)
+            addLink(
+                LinkAnnotation.Clickable(
+                    "redirect",
+                    TextLinkStyles(SpanStyle(color = palette.accent, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)),
+                ) { current(redirect.word) },
+                start, length,
+            )
+        }
+    }
+    Text(text, style = style, color = palette.muted)
+}
+
+@Composable
+fun BandPill(text: String) {
+    val color = LocalDictionaryPalette.current.tone(4)
+    Text(
+        text,
+        modifier = Modifier.border(1.5.dp, color, CircleShape).padding(horizontal = 8.dp),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        maxLines = 1,
+    )
+}
+
+/**
+ * The numbered lines of an English card (ENT-151): each line's marker as the small outlined label
+ * the entry page uses for sense tags, then the Chinese terms as tap targets with a dotted underline,
+ * `、` between terms and `；` between groups. [stacked] puts each line on its own row (the page);
+ * otherwise the lines run on as one paragraph (cards).
+ */
+@Composable
+fun EnglishDefinitions(
+    card: EnglishCard,
+    termSize: TextUnit,
+    highlighted: Int?,
+    onTerm: (EnglishPart.Term) -> Unit,
+    stacked: Boolean,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    if (card.lines.isEmpty()) return
+    if (stacked) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            card.lines.forEachIndexed { i, line -> DefinitionText(listOf(i to line), termSize, highlighted, onTerm, Int.MAX_VALUE) }
+        }
+    } else {
+        DefinitionText(card.lines.mapIndexed { i, l -> i to l }, termSize, highlighted, onTerm, maxLines, modifier)
+    }
+}
+
+@Composable
+private fun DefinitionText(
+    lines: List<Pair<Int, EnglishLine>>,
+    termSize: TextUnit,
+    highlighted: Int?,
+    onTerm: (EnglishPart.Term) -> Unit,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val current by rememberUpdatedState(onTerm)
+    val tagStyle = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val built = remember(lines, termSize, highlighted, palette, strings) {
+        buildDefinitions(lines, termSize, highlighted, palette, strings) { current(it) }
+    }
+    val inline = remember(built.markers, tagStyle, density, palette) {
+        built.markers.mapValues { (_, label) ->
+            val widthPx = measurer.measure(label, tagStyle, maxLines = 1).size.width + with(density) { 12.dp.toPx() }
+            InlineTextContent(Placeholder(with(density) { widthPx.toSp() }, 20.sp, PlaceholderVerticalAlign.TextCenter)) {
+                Box(Modifier.fillMaxSize().border(1.dp, palette.border, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                    Text(label, style = tagStyle, color = palette.muted, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val dotColor = palette.muted
+    Text(
+        built.text,
+        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = (termSize.value * 1.55f).sp),
+        color = palette.muted,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        inlineContent = inline,
+        onTextLayout = { layout = it },
+        modifier = modifier.drawBehind {
+            val l = layout ?: return@drawBehind
+            if (l.layoutInput.text.length != built.text.length) return@drawBehind
+            dottedUnderlines(l, built.termRanges, dotColor, 1.5.dp.toPx(), 4.dp.toPx())
+        },
+    )
+}
+
+private class BuiltDefinitions(val text: AnnotatedString, val markers: Map<String, String>, val termRanges: List<IntRange>)
+
+private fun buildDefinitions(
+    lines: List<Pair<Int, EnglishLine>>,
+    termSize: TextUnit,
+    highlighted: Int?,
+    palette: DictionaryPalette,
+    strings: AppStrings,
+    onTerm: (EnglishPart.Term) -> Unit,
+): BuiltDefinitions {
+    val markers = LinkedHashMap<String, String>()
+    val ranges = ArrayList<IntRange>()
+    val text = buildAnnotatedString {
+        lines.forEachIndexed { n, (index, line) ->
+            if (n > 0) append("   ")
+            withStyle(SpanStyle(color = palette.fg, fontWeight = FontWeight.Bold)) { append("${index + 1}. ") }
+            for (part in line.parts) {
+                when (part) {
+                    is EnglishPart.Marker -> {
+                        val id = "m${markers.size}"
+                        markers[id] = strings.text(part.key)
+                        appendInlineContent(id, part.key)
+                        append(' ')
+                    }
+                    is EnglishPart.Term -> {
+                        val start = length
+                        val style = SpanStyle(
+                            color = palette.fg, fontSize = termSize,
+                            background = if (part.index == highlighted) palette.hlBg else Color.Unspecified,
+                        )
+                        withStyle(style) { append(part.text) }
+                        addLink(LinkAnnotation.Clickable("term-${part.index}", null) { onTerm(part) }, start, length)
+                        ranges.add(start until length)
+                    }
+                    is EnglishPart.Separator -> withStyle(SpanStyle(color = palette.fg, fontSize = termSize)) { append(part.text) }
+                    is EnglishPart.Plain -> append(part.text)
+                }
+            }
+        }
+    }
+    return BuiltDefinitions(text, markers, ranges)
+}
+
+/** Dotted underlines under [ranges] of [layout], one stroke per line of each range. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.dottedUnderlines(
+    layout: TextLayoutResult,
+    ranges: List<IntRange>,
+    color: Color,
+    stroke: Float,
+    gap: Float,
+) {
+    val effect = PathEffect.dashPathEffect(floatArrayOf(stroke, gap * 0.5f), 0f)
+    val textLength = layout.layoutInput.text.length
+    for (range in ranges) {
+        if (range.first >= textLength || range.isEmpty()) continue
+        var i = range.first
+        while (i <= range.last && i < textLength) {
+            val line = layout.getLineForOffset(i)
+            if (line >= layout.lineCount || layout.isLineEllipsized(line) && i >= layout.getLineEnd(line, visibleEnd = true)) break
+            var left = Float.MAX_VALUE
+            var right = -1f
+            var bottom = 0f
+            while (i <= range.last && i < textLength && layout.getLineForOffset(i) == line) {
+                val box = layout.getBoundingBox(i)
+                left = minOf(left, box.left)
+                right = maxOf(right, box.right)
+                bottom = maxOf(bottom, box.bottom)
+                i++
+            }
+            if (right > left) {
+                val y = bottom - stroke
+                drawLine(color, Offset(left + 1f, y), Offset(right - 1f, y), strokeWidth = stroke, cap = StrokeCap.Round, pathEffect = effect)
+            }
+        }
+    }
+}
+
+/** The play button of an English headword (MED-090): the generated clip or the platform's English voice. */
+fun englishAudio(session: com.szdict.app.AppSession, word: String, playing: Any?): CardAudio? =
+    if (session.env.appPlatform != com.szdict.app.AppPlatform.WEB && !session.env.speaker.hasVoice("en-US")) null
+    else CardAudio(playing == com.szdict.app.EnglishAudioKey(word)) { session.playEnglish(word) }

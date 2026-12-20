@@ -227,6 +227,11 @@ action that needs it (GLB-113, ARCH-146). Nothing of this is in git except the g
   Reading, OCR, the HSK overview and level pages, credits, 404, `robots.txt` and the sitemaps
   (every word URL, about 460,000) into the distribution's `pages/` folder, about 13 MB. It also
   copies itself and the word page service there (`pages/_renderer/`).
+- **Interface languages** (GLB-115): every page also exists in Simplified and Traditional Chinese at
+  the same path with `?hl=zh-Hans` / `?hl=zh-Hant` (fixed pages: copies in `pages/_hl/{lang}/`, picked
+  by the Caddy rules below; word pages: rendered in that language by the service).
+- **English word pages** (GLB-116): `/en/word/{headword}` from `data/packs/english.db`, rendered by the
+  same service.
 - **Word pages.** `/{mode}-{script}/word/{headword}/{reading}` (GLB-110) is rendered on request by
   `site/server.py` from the live release's datasets, in a millisecond or two; no word page is ever
   written to disk. Earlier links `/{mode}/word/{natural key}` answer 301 to the word URL. The service
@@ -263,18 +268,19 @@ written. Keep the global options, `encode`, the `@aasa` content type and the exi
 ```caddyfile
 route {
 	# Never served by their own names: the pages folder and the renderer's code.
-	@hidden path /pages /pages/* /_renderer /_renderer/*
+	@hidden path /pages /pages/* /_renderer /_renderer/* /_hl /_hl/*
 	error @hidden 404
 
 	# The handover (GLB-113): a route that has a page, asked with ?app, is the app shell.
 	@handover {
 		query app=*
-		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+)/?$
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+)/?$
 	}
 	rewrite @handover /index.html
 
-	# Word pages, and earlier word links (301): the word page service.
-	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16})/?$
+	# Word pages, earlier word links (301) and English word pages (GLB-116): the word page service,
+	# which also renders ?hl= itself (GLB-115).
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+)/?$
 	reverse_proxy @words 127.0.0.1:8766 {
 		# Holds requests while the service restarts on a new release (about 10 s).
 		lb_try_duration 20s
@@ -285,6 +291,22 @@ route {
 	@wordImage path_regexp ^/share/word/(zh|yue)/[0-9a-f]{16}[.]png$
 	reverse_proxy @wordImage 127.0.0.1:8765
 
+	# The fixed pages in Chinese (GLB-115): ?hl=zh-Hans|zh-Hant serves their copy in pages/_hl/{lang}/.
+	# Only these two values match, so {query.hl} is safe in a path.
+	@hlRoot {
+		query hl=zh-Hans hl=zh-Hant
+		path /
+	}
+	rewrite @hlRoot /pages/_hl/{query.hl}/index.html
+	@hlPage {
+		query hl=zh-Hans hl=zh-Hant
+		path_regexp hlp ^/(zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$
+	}
+	rewrite @hlPage /pages/_hl/{query.hl}/{re.hlp.1}.html
+
+	# /data/packs/audio-en/* (English clips, GLB-116) is already served from /var/www/szdict/shared;
+	# keep that rule before the app-shell fallback below, so a missing clip stays 404 (the page then
+	# speaks with the browser's voice) and is never answered with index.html.
 	rewrite /privacy /privacy.html
 	rewrite / /pages/index.html
 	try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}
@@ -301,6 +323,8 @@ route {
 	}
 }
 handle_errors 404 {
+	@hl404 query hl=zh-Hans hl=zh-Hant
+	rewrite @hl404 /pages/_hl/{query.hl}/404.html
 	rewrite * /pages/404.html
 	file_server {
 		precompressed br gzip

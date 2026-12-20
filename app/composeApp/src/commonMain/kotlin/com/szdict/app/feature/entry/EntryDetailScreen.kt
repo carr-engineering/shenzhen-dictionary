@@ -216,12 +216,12 @@ fun EntryDetailScreen(
 private const val SKELETON_DELAY_MS = 150L
 
 /** What the app bar of a route offers: back only where there is something to go back to, close in two-pane. */
-private class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
+internal class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
 
 /** App bar with working back (and close when two-pane) around every content state (ENT-017). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntryFrame(
+internal fun EntryFrame(
     title: String?,
     frame: EntryFrameState,
     titleVisible: Boolean = false,

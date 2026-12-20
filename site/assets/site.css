@@ -44,7 +44,12 @@ p { margin: 0; }
 
 .page { max-width: 880px; margin: 0 auto; padding: 0 16px calc(32px + env(safe-area-inset-bottom)); }
 main { display: flex; flex-direction: column; gap: 28px; }
-.brand-line { padding: 14px 0 18px; }
+.brand-line { padding: 14px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Interface language switch (GLB-115): English · 简体中文 · 繁體中文 */
+.lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: var(--panel); }
+.lang-switch a { padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.lang-switch a:hover { color: var(--fg); }
+.lang-switch a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--fg); }
 .brand img { width: 32px; height: 32px; }
 
@@ -473,3 +478,20 @@ a.char-card:hover { border-color: var(--lc, var(--accent)); box-shadow: 0 2px 8p
 
 /* Jumping to a section (#words, #characters) clears the sticky store banner. */
 .section[id] { scroll-margin-top: 96px; }
+
+/* English word pages (GLB-116) */
+.en-word .word-head h1 { font-size: 52px; }
+.en-word .reading-row { flex-wrap: wrap; }
+.ipa { font-size: 22px; color: var(--fg-2); }
+.band-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 13px; font-weight: 600;
+  color: var(--accent); background: var(--accent-soft); }
+.form-of { font-size: 17px; color: var(--fg-2); }
+.form-of::first-letter { text-transform: uppercase; }
+.en-senses li { line-height: 1.7; }
+.mk { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--muted); border: 1px solid var(--border);
+  border-radius: 6px; padding: 0 6px; margin-right: 8px; vertical-align: 2px; }
+.term { color: var(--fg); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; }
+.term:hover { color: var(--accent); text-decoration-color: currentColor; }
+.forms { font-size: 18px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.form-label { font-size: 12px; color: var(--muted); }
+.open-app { margin: 0; }

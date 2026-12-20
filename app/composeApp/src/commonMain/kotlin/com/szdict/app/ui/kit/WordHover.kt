@@ -199,6 +199,7 @@ internal fun wordChoicesTitle(strings: AppStrings, choices: SpanCandidates): Str
     SpanKind.WORDS_AT -> strings.text("Words at 「{0}」", choices.character)
     SpanKind.APPEARS_IN -> strings.text("「{0}」 appears in", choices.character)
     SpanKind.NONE -> strings.text("At 「{0}」", choices.character)
+    SpanKind.ENGLISH -> strings.text("Words at 「{0}」", choices.englishWord)
 }
 
 /** A pointer-transparent preview rendered in the same Compose window as the source glyph. */
@@ -293,6 +294,7 @@ private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
         val footer = subcompose("footer") {
             Text(
                 when {
+                    shown.english.isNotEmpty() -> strings.text("Click to see all {0} results", shown.english.size)
                     candidates.isEmpty() -> strings.text("No dictionary entry")
                     candidates.size == 1 -> strings.text("Click to see all definitions")
                     else -> strings.text("Click to see all {0} results", candidates.size)
@@ -304,6 +306,21 @@ private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
         val rows = mutableListOf(header)
         var height = header.height
         var overflow = false
+        // TXT-090: an English word previews its headwords (headword, IPA, gloss).
+        for ((index, card) in shown.english.withIndex()) {
+            if (constraints.maxHeight - height - gap < 40.dp.roundToPx()) { overflow = true; break }
+            val row = subcompose("en$index") {
+                androidx.compose.foundation.layout.Column {
+                    Text(card.headword + (ipaText(card.ipa).takeIf { it.isNotEmpty() }?.let { "  $it" } ?: ""),
+                        style = MaterialTheme.typography.titleSmall, color = palette.fg)
+                    Text(card.gloss, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }.single().measure(loose)
+            rows += row
+            height += row.height + gap
+        }
+        if (shown.english.isNotEmpty() && candidates.isEmpty()) overflow = true
         for ((index, candidate) in candidates.withIndex()) {
             val remaining = constraints.maxHeight - height - gap
             if (remaining < 24.dp.roundToPx()) {
@@ -329,7 +346,7 @@ private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
             }
             break
         }
-        if ((overflow || candidates.isEmpty()) && height + gap + footer.height <= constraints.maxHeight) {
+        if ((overflow || (candidates.isEmpty() && shown.english.isEmpty())) && height + gap + footer.height <= constraints.maxHeight) {
             rows += footer
             height += gap + footer.height
         }

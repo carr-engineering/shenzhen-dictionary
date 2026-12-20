@@ -48,6 +48,9 @@ internal data class SearchRequest(
 data class SearchError(val detail: String?)
 
 /** Expander state key (SRCH-105): remembered per (word, row count) while the result list lives. */
+/** Owner of the term sheet opened from a search card (it highlights no passage). */
+internal object SearchTermOwner
+
 data class InsideKey(val word: String, val count: Int)
 
 /**
@@ -92,7 +95,7 @@ class DisplayedSearch internal constructor(
 
 /**
  * Search screen state (ARCH-040): the input, the latest-only search (GLB-040…042), the displayed
- * response with progressive combinations (SRCH-066), side selection (SRCH-024…026), last-query
+ * response with progressive combinations (SRCH-066), one joined result list (SRCH-024), last-query
  * persistence (SRCH-140…142) and the empty-state data. All calls happen on the UI thread.
  */
 class SearchStateHolder(
@@ -120,9 +123,6 @@ class SearchStateHolder(
     var error by mutableStateOf<SearchError?>(null)
         private set
 
-    var side by mutableStateOf(session.settings.value.searchSide)
-        private set
-
     var wordOfDay by mutableStateOf<EntryCard?>(null)
         private set
     var popular by mutableStateOf<List<EntryCard>>(emptyList())
@@ -141,13 +141,8 @@ class SearchStateHolder(
 
     private var seq = 0L
     private var appliedSeq = -1L
-    private var awaitingSide = false
-    private var manualSide = false
-    /** The manual side came with a link (`&side=`, GLB-110): it holds for that query but teaches no preference. */
-    private var sideFromLink = false
-
-    /** The side the user (or the link) chose for the current query, for the URL; null while it is automatic. */
-    val explicitSide: SearchSide? get() = side.takeIf { manualSide }
+    /** A new query's first response brings the list back to the top. */
+    private var awaitingTop = false
 
     /** A short inline note under the hint (a refused clipboard read, TXT-059); cleared by the next edit. */
     var notice by mutableStateOf<String?>(null)
@@ -205,22 +200,14 @@ class SearchStateHolder(
                         setField(TextFieldValue(route.query, TextRange(route.query.length)), user = false)
                         submit(newQuery = true)
                     } else paste(route.query)
-                    // `&side=en|zh` (GLB-110) is a manual choice for this query (SRCH-025), never the remembered side.
-                    route.side?.let { linked ->
-                        side = linked
-                        manualSide = true
-                        sideFromLink = true
-                    }
                 }
             }
         }
         // The language model arrived after the response was computed (Web, ARCH-143): the same
-        // query runs again so abbreviations and combinations appear, and the side is chosen again
-        // unless the user chose it.
+        // query runs again so abbreviations, combinations and the English section appear.
         scope.launch {
             session.companionArrivals.drop(1).collect {
                 if (restored && input.text.isNotBlank()) {
-                    if (!manualSide) awaitingSide = true
                     submit(newQuery = false)
                 }
             }
@@ -246,14 +233,8 @@ class SearchStateHolder(
             seenScript = settings.script
             // SRCH-142: input typed (or linked, GLB-110) before the settings loaded wins over the restored query.
             if (!userEdited) {
-                side = settings.searchSide
                 setField(TextFieldValue(settings.lastSearchQuery, TextRange(settings.lastSearchQuery.length)), user = false)
             } else {
-                // Its response may already be on screen with the side it selected (SRCH-024): the
-                // remembered side that has just loaded must not replace that side — the query runs
-                // again and chooses between its forced side and the remembered one.
-                if (displayed == null && !manualSide) side = settings.searchSide
-                if (!manualSide) awaitingSide = true
                 submit(newQuery = false)
             }
             loadEmptyState()
@@ -264,7 +245,6 @@ class SearchStateHolder(
             seenScript = settings.script
             val q = settings.lastSearchQuery
             input = SettingsCodec.normaliseLineBreaks(q).let { TextFieldValue(it, TextRange(it.length)) }
-            manualSide = false
             insideExpanded.clear()
             onScrollToTop?.invoke()
             submit(newQuery = true)
@@ -301,8 +281,6 @@ class SearchStateHolder(
             session.clearRoutes()   // SRCH-133
             session.updateSettings(debounceMs = 750) { it.withLastQuery(it.dictionaryMode, text) }   // SRCH-140
         }
-        manualSide = false
-        sideFromLink = false
         notice = null
         insideExpanded.clear()
         onScrollToTop?.invoke()
@@ -340,13 +318,13 @@ class SearchStateHolder(
             seq++
             latest.invalidate()
             searching = false
-            awaitingSide = false
+            awaitingTop = false
             error = null
             show(null)
             countsCurrent = true
             return
         }
-        if (newQuery) awaitingSide = true
+        if (newQuery) awaitingTop = true
         searching = true
         countsCurrent = false
         val mode = linkMode ?: session.mode
@@ -365,7 +343,7 @@ class SearchStateHolder(
         error = null
         countsCurrent = true
         if (result.isBlank) {   // SRCH-160: punctuation only behaves like a blank query
-            awaitingSide = false
+            awaitingTop = false
             show(null)
             return
         }
@@ -380,14 +358,9 @@ class SearchStateHolder(
                 sideState(result.english, previous?.english),
             ),
         )
-        if (awaitingSide) {
-            awaitingSide = false
+        if (awaitingTop) {
+            awaitingTop = false
             onScrollToTop?.invoke()
-            if (!manualSide) {
-                side = result.forcedSide ?: session.settings.value.searchSide   // SRCH-024
-            } else if (result.forcedSide == null && !sideFromLink) {
-                persistSide(side)
-            }
         }
     }
 
@@ -403,27 +376,13 @@ class SearchStateHolder(
     private fun show(next: DisplayedSearch?) {
         val oldPassage = displayed?.result?.chinese?.passage
         if (oldPassage !== next?.result?.chinese?.passage) session.closeWordSheetOf(this)   // TXT-045
+        // A term sheet of an English card (ENT-155) belongs to the response it was opened from.
+        if (displayed?.result?.query != next?.result?.query) session.closeWordSheetOf(SearchTermOwner)
         displayed = next
     }
 
     private fun errorText(e: Throwable): SearchError =
         SearchError(((e as? DictException)?.error?.message ?: e.message)?.takeIf { it.isNotBlank() })
-
-    // ---- side ----
-
-    /** A tap on the indicator or a settled swipe (SRCH-025): authoritative until the query changes. */
-    fun onManualSide(target: SearchSide) {
-        if (target == side) return
-        cancelCombinationLookup()
-        side = target
-        manualSide = true
-        sideFromLink = false
-        val current = displayed
-        // SRCH-026: only ambiguous queries teach the remembered side.
-        if (current != null && countsCurrent && !awaitingSide && current.result.forcedSide == null) persistSide(target)
-    }
-
-    private fun persistSide(target: SearchSide) = session.updateSettings { it.copy(searchSide = target) }
 
     // ---- hydration and inside words ----
 

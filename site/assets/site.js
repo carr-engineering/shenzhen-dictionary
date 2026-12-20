@@ -11,6 +11,10 @@
 // - The handover: when the visitor asks for something only the app does and the dictionary is
 //   stored, the page opens the app at that place (the URL with ?app, which serves the app shell;
 //   index.html drops the parameter). The app never replaces a page the visitor is reading.
+// - Interface language (GLB-115): English, 简体中文 or 繁體中文. The page is rendered in the language of
+//   its `?hl=`; without one, the visitor's saved choice or browser language is applied here, in place.
+//   The switch changes every label without a reload (the page carries its labels in all three
+//   languages, #ui-labels), and updates <html lang>, the URL (?hl=, replaceState) and the saved choice.
 (function () {
   "use strict";
   var doc = document.documentElement;
@@ -28,6 +32,153 @@
     if (html != null) e.innerHTML = html;
     return e;
   }
+
+  // ---- Interface language
+  var UI = (function () {
+    var LANGS = ["en", "zh-Hans", "zh-Hant"], KEY = "szdict.ui.lang";
+    var node = document.getElementById("ui-labels"), labels = {};
+    try { if (node) labels = JSON.parse(node.textContent).labels || {}; } catch (e) {}
+    var lang = doc.getAttribute("data-ui") || "en", listeners = [];
+
+    function parse(v) {
+      v = String(v || "").replace(/_/g, "-").toLowerCase();
+      return v === "en" ? "en" : v === "zh-hans" ? "zh-Hans" : v === "zh-hant" ? "zh-Hant" : null;
+    }
+    function fromBrowser() {
+      var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+      for (var i = 0; i < list.length; i++) {
+        var l = String(list[i]).toLowerCase();
+        if (/^zh\b/.test(l)) return /hant|-tw|-hk|-mo/.test(l) ? "zh-Hant" : "zh-Hans";
+        if (/^en\b/.test(l)) return "en";
+      }
+      return "en";
+    }
+    function saved() { try { return parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+    function fill(tpl, args) {
+      Object.keys(args || {}).forEach(function (k) { tpl = tpl.split("{" + k + "}").join(args[k]); });
+      return tpl;
+    }
+    function json(el, name) { try { return JSON.parse(el.getAttribute(name) || "{}"); } catch (e) { return {}; } }
+    function apply(el, i) {
+      var row = labels[el.getAttribute("data-t")];
+      if (!row) return;
+      var tpl = row[i];
+      el.innerHTML = fill(tpl.indexOf("<b>") >= 0 ? tpl : esc(tpl), json(el, "data-a"));
+      $$("[data-t]", el).forEach(function (x) { apply(x, i); });   // labels inside the arguments
+    }
+    // Same-site links to pages carry the language, as the server writes them.
+    function localize(root, code) {
+      $$("a[href^='/']", root || document).forEach(function (a) {
+        if (a.hasAttribute("data-hl")) return;
+        var href = a.getAttribute("href");
+        if (/^\/\//.test(href)) return;
+        var u = new URL(href, location.origin);
+        if (/\.[^/]*$/.test(u.pathname)) return;
+        if (code === "en") u.searchParams.delete("hl"); else u.searchParams.set("hl", code);
+        a.setAttribute("href", u.pathname + u.search + u.hash);
+      });
+    }
+    function set(code) {
+      var i = LANGS.indexOf(code);
+      if (i < 0) return;
+      lang = code;
+      $$("[data-t]").forEach(function (el) { if (document.contains(el)) apply(el, i); });
+      $$("[data-ta]").forEach(function (el) {
+        var args = json(el, "data-aa");
+        el.getAttribute("data-ta").split("|").forEach(function (pair) {
+          var at = pair.indexOf(":"), row = labels[pair.slice(at + 1)];
+          if (row) el.setAttribute(pair.slice(0, at), fill(row[i], args));
+        });
+      });
+      if (labels._title) document.title = labels._title[i];
+      doc.lang = code;
+      doc.setAttribute("data-ui", code);
+      localize(document, code);
+      $$(".lang-switch [data-hl]").forEach(function (a) {
+        if (a.getAttribute("data-hl") === code) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      });
+      try {
+        var u = new URL(location.href);
+        if (code === "en") u.searchParams.delete("hl"); else u.searchParams.set("hl", code);
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+      } catch (e) {}
+      listeners.forEach(function (f) { f(code); });
+    }
+    // The language to show: the URL's, else the saved choice, else the browser's.
+    var asked = parse(new URLSearchParams(location.search).get("hl"));
+    var wanted = asked || saved() || fromBrowser();
+    if (wanted !== lang) set(wanted);
+    $$(".lang-switch [data-hl]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var code = a.getAttribute("data-hl");
+        try { localStorage.setItem(KEY, code); } catch (err) {}
+        if (code !== lang) set(code);
+      });
+    });
+    return {
+      get lang() { return lang; }, index: function () { return Math.max(0, LANGS.indexOf(lang)); },
+      on: function (f) { listeners.push(f); }, localize: function (root) { localize(root, lang); },
+    };
+  })();
+
+  // Text written by this script, in the three languages ({0}, {1} are arguments).
+  var S = {
+    strokesOf: ["Stroke order of {0}", "{0}的笔顺", "{0}的筆順"],
+    oneWord: ["1 word", "1 个词语", "1 個詞語"],
+    words: ["{0} words", "{0} 个词语", "{0} 個詞語"],
+    firstShown: [", the first {0} shown", "，显示前 {0} 个", "，顯示前 {0} 個"],
+    noHsk: ["No HSK word matches “{0}”.", "没有与“{0}”匹配的 HSK 词语。", "沒有與「{0}」相符的 HSK 詞語。"],
+    noneMatch: ["No words match.", "没有匹配的词语。", "沒有相符的詞語。"],
+    ofWords: ["{0} of {1} words", "{0} / {1} 个词语", "{0} / {1} 個詞語"],
+    dictZh: ["Mandarin dictionary", "普通话词典", "普通話詞典"],
+    dictYue: ["Cantonese dictionary", "粤语词典", "粵語詞典"],
+    segmentation: ["Word segmentation", "分词模型", "分詞模型"],
+    theApp: ["The app", "应用", "應用程式"],
+    recognition: ["Text recognition", "文字识别", "文字辨識"],
+    total: ["Total", "合计", "合計"],
+    chip: ["Downloading the dictionary · {0}%", "正在下载词典 · {0}%", "正在下載詞典 · {0}%"],
+    toast: ["Dictionary downloaded: search, Reading and OCR work offline now.", "词典已下载：搜索、阅读和 OCR 现在可离线使用。",
+      "詞典已下載：搜尋、閱讀和 OCR 現在可離線使用。"],
+    mbOf: ["{0} of {1} MB", "{0} / {1} MB", "{0} / {1} MB"],
+    downloading: ["Downloading", "正在下载", "正在下載"],
+    downloadingDict: ["Downloading the dictionary", "正在下载词典", "正在下載詞典"],
+    search: ["Search", "搜索", "搜尋"], reading: ["Reading", "阅读", "閱讀"], ocr: ["OCR", "OCR", "OCR"],
+    searchText: ["Download it once and search, Reading and OCR work offline from then on. Your search runs as soon as it’s ready.",
+      "只需下载一次，搜索、阅读和 OCR 此后均可离线使用。下载完成后立即为你搜索。",
+      "只需下載一次，搜尋、閱讀和 OCR 此後均可離線使用。下載完成後立即為你搜尋。"],
+    readingText: ["Download it once and Reading, search and OCR work offline from then on. Nothing you paste is uploaded.",
+      "只需下载一次，阅读、搜索和 OCR 此后均可离线使用。你粘贴的内容不会上传。",
+      "只需下載一次，閱讀、搜尋和 OCR 此後均可離線使用。你貼上的內容不會上傳。"],
+    ocrText: ["Text is read right here on your device, then every word is looked up in the dictionary. Images are never uploaded.",
+      "文字在你的设备上识别，然后逐词在词典中查询。图片绝不会上传。",
+      "文字在你的裝置上辨識，然後逐詞在詞典中查詢。圖片絕不會上傳。"],
+    mobile: ["You seem to be on mobile data.", "你似乎正在使用移动数据。", "你似乎正在使用行動數據。"],
+    notNow: ["Not now", "暂不", "暫不"],
+    keepBrowsing: ["Keep browsing", "继续浏览", "繼續瀏覽"],
+    tryAgain: ["Try again", "重试", "重試"],
+    close: ["Close", "关闭", "關閉"],
+    opensWhenReady: ["{0} opens when the dictionary is ready", "词典就绪后将打开{0}", "詞典就緒後將開啟{0}"],
+    stopped: ["The download stopped", "下载已中断", "下載已中斷"],
+    needs: ["{0} needs the offline dictionary", "{0}需要离线词典", "{0}需要離線詞典"],
+    downloadMb: ["Download {0} MB", "下载 {0} MB", "下載 {0} MB"],
+    once: ["This happens once. {0} opens by itself when it’s done.", "只需一次。完成后会自动打开{0}。", "只需一次。完成後會自動開啟{0}。"],
+    checkConnection: ["Check the connection and try again. What was already downloaded is kept.",
+      "请检查网络连接后重试。已下载的部分会保留。", "請檢查網路連線後重試。已下載的部分會保留。"],
+    resultsSoon: ["Results for “{0}” open as soon as it’s ready.", "就绪后立即显示“{0}”的结果。", "就緒後立即顯示「{0}」的結果。"],
+    searchSoon: ["Search opens as soon as it’s ready.", "就绪后立即打开搜索。", "就緒後立即開啟搜尋。"],
+    keepReading: [" You can keep reading meanwhile.", "你可以先继续阅读。", "你可以先繼續閱讀。"],
+    stoppedLong: ["The download stopped. Check the connection and try again; what was downloaded is kept.",
+      "下载已中断。请检查网络连接后重试；已下载的部分会保留。", "下載已中斷。請檢查網路連線後重試；已下載的部分會保留。"],
+    searchNeeds: ["Search needs the offline dictionary", "搜索需要离线词典", "搜尋需要離線詞典"],
+    getApp: ["Get the app instead", "改为获取应用", "改為取得應用程式"],
+  };
+  function L(key) {
+    var row = S[key], text = row[UI.index()] || row[0];
+    for (var i = 1; i < arguments.length; i++) text = text.split("{" + (i - 1) + "}").join(arguments[i]);
+    return text;
+  }
+  function num(n) { return Number(n).toLocaleString("en"); }
 
   var ICONS = {
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
@@ -62,28 +213,36 @@
     if (player) { player.onended = player.onerror = null; player.pause(); }
     $$(".playing").forEach(function (x) { x.classList.remove("playing"); });
     // A word recording, or its syllables one after another when it has none (MED-003…MED-007).
-    var clips = b.getAttribute("data-audio").split(" ").filter(Boolean), i = 0;
+    // An English word without a clip is spoken by the browser's voice (data-tts, GLB-116).
+    var clips = b.getAttribute("data-audio").split(" ").filter(Boolean), i = 0, tts = b.getAttribute("data-tts");
+    if (window.speechSynthesis) speechSynthesis.cancel();
     function stop() { b.classList.remove("playing"); }
+    function speak() {
+      if (!tts || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return stop();
+      var u = new SpeechSynthesisUtterance(tts);
+      u.lang = b.getAttribute("data-tts-lang") || "en-US";
+      u.onend = u.onerror = stop;
+      speechSynthesis.speak(u);
+    }
     function next() {
-      if (i >= clips.length) return stop();
+      if (i >= clips.length) return i === 0 ? speak() : stop();
       var p = player = new Audio(clips[i++]);
       p.onended = function () { if (player === p) next(); };
-      p.onerror = function () { if (player === p) stop(); };
-      p.play().catch(function () { if (player === p) stop(); });
+      p.onerror = function () { if (player === p) { if (tts) speak(); else stop(); } };
+      p.play().catch(function () { if (player === p) { if (tts) speak(); else stop(); } });
     }
     b.classList.add("playing");
     next();
   });
 
   // ---- Examples: the pill button shows the rest.
+  // (The button holds both labels; the stylesheet shows the one for the list's state.)
   $$("[data-more]").forEach(function (b) {
-    var label = b.innerHTML;
     b.addEventListener("click", function () {
       var list = b.previousElementSibling;
       var open = list.classList.toggle("open");
       list.classList.toggle("collapsed", !open);
       b.setAttribute("aria-expanded", String(open));
-      b.innerHTML = open ? "− Fewer examples" : label;
     });
   });
 
@@ -94,7 +253,7 @@
     try {
       var day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
       var card = JSON.parse(picks.textContent)[String(day)];
-      if (card && box.innerHTML !== card) box.innerHTML = card;
+      if (card && box.innerHTML !== card) { box.innerHTML = card; UI.localize(box); }
     } catch (e) {}
   })();
 
@@ -226,7 +385,7 @@
         if (!strokes || !strokes.length) return;
         var stage = $(".stroke-stage", card);
         var glyph = $(".stroke-glyph", stage);
-        glyph.insertAdjacentHTML("afterend", svg(strokes, "Stroke order of " + ch));
+        glyph.insertAdjacentHTML("afterend", svg(strokes, L("strokesOf", ch)));
         glyph.remove();
         var svgEl = $("svg.strokes", stage), button = $("[data-play]", stage);
         button.hidden = false;
@@ -280,15 +439,16 @@
         });
         ranked.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
         var shown = ranked.slice(0, 40);
-        box.innerHTML = shown.length ? '<p class="note">' + ranked.length.toLocaleString("en") + (ranked.length === 1 ? " word" : " words") +
-          (ranked.length > shown.length ? ", the first " + shown.length + " shown" : "") + "</p><ol class=\"hsk-results-list\">" +
+        box.innerHTML = shown.length ? '<p class="note">' + (ranked.length === 1 ? L("oneWord") : L("words", num(ranked.length))) +
+          (ranked.length > shown.length ? L("firstShown", shown.length) : "") + "</p><ol class=\"hsk-results-list\">" +
           shown.map(function (r) {
             var w = r[2];
             return '<li><a href="' + esc(w[5]) + '"><span class="hl-head" lang="zh-Hans">' + esc(w[0]) + '</span>' +
               '<span class="hl-reading">' + esc(w[1]) + '</span><span class="hl-gloss">' + esc(w[3]) + "</span>" +
               '<span class="hsk-pill hsk' + w[4] + '">' + LABEL[w[4]] + "</span></a></li>";
           }).join("") + "</ol>"
-          : '<p class="note">No HSK word matches “' + esc(q) + "”.</p>";
+          : '<p class="note">' + esc(L("noHsk", q)) + "</p>";
+        UI.localize(box);
         box.hidden = false;
       });
     }
@@ -313,7 +473,7 @@
       tiles.forEach(function (t) { t.hidden = !!q && fold(t.getAttribute("data-q")).indexOf(q) < 0; });
       var filtered = !!q || !!pos;
       count.hidden = !filtered;
-      count.textContent = shown === 0 ? "No words match." : shown.toLocaleString("en") + " of " + rows.length.toLocaleString("en") + " words";
+      count.textContent = shown === 0 ? L("noneMatch") : L("ofWords", num(shown), num(rows.length));
     }
     input.addEventListener("input", apply);
     $$("[data-pos-filter]").forEach(function (chip) {
@@ -370,11 +530,11 @@
       var rows = [];
       files(feature).forEach(function (f) {
         if (stored[f]) return;
-        var label = f === DATASET[MODE] ? (MODE === "yue" ? "Cantonese dictionary" : "Mandarin dictionary") : "Word segmentation";
+        var label = f === DATASET[MODE] ? L(MODE === "yue" ? "dictYue" : "dictZh") : L("segmentation");
         rows.push([label, (sizes && sizes[f]) || 0]);
       });
-      if (rows.length && navigator.serviceWorker && !navigator.serviceWorker.controller) rows.push(["The app", APP_MB * 1e6]);
-      if (feature === "ocr" && ocrPhase !== "done") rows.push(["Text recognition", ocrBytes]);
+      if (rows.length && navigator.serviceWorker && !navigator.serviceWorker.controller) rows.push([L("theApp"), APP_MB * 1e6]);
+      if (feature === "ocr" && ocrPhase !== "done") rows.push([L("recognition"), ocrBytes]);
       var total = rows.reduce(function (a, r) { return a + r[1]; }, 0);
       return { rows: rows.map(function (r) { return [r[0], mb(r[1])]; }), total: mb(total) };
     }
@@ -524,15 +684,16 @@
       document.body.appendChild(chipEl);
     }
     var pct = Math.round(Store.percent("search").p * 100);
-    chipEl.innerHTML = '<span class="ring" style="--p:' + pct + '"></span>Downloading the dictionary · ' + pct + "%";
+    chipEl.innerHTML = '<span class="ring" style="--p:' + pct + '"></span>' + esc(L("chip", pct));
   }
   Store.on(chip);
+  UI.on(chip);
 
   var toastShown = false;
   Store.on(function () {
     if (Store.phase === "ready" && Store.canStore && wasDownloading && !toastShown && !pending) {
       toastShown = true;
-      var t = el("div", "toast", "Dictionary downloaded: search, Reading and OCR work offline now.");
+      var t = el("div", "toast", esc(L("toast")));
       t.setAttribute("role", "status");
       document.body.appendChild(t);
       setTimeout(function () { t.remove(); }, 5000);
@@ -545,16 +706,14 @@
     var pr = Store.percent(feature), pct = Math.round(pr.p * 100);
     return '<div class="progress-row"><span class="pr-title">' + esc(title) + "</span><b>" + pct + "%</b></div>" +
       '<div class="progress"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="progress-row"><span>' + Store.mb(pr.loaded) + " of " + Store.mb(pr.total) + " MB</span></div>";
+      '<div class="progress-row"><span>' + L("mbOf", Store.mb(pr.loaded), Store.mb(pr.total)) + "</span></div>";
   }
 
   var FEATURES = {
-    search: { name: "Search", icon: "search", url: function (q) { return appUrl("/" + MODE + "/search", q ? { q: q } : null); },
-      text: "Download it once and search, Reading and OCR work offline from then on. Your search runs as soon as it’s ready." },
-    reading: { name: "Reading", icon: "reading", url: function () { return appUrl("/reading"); },
-      text: "Download it once and Reading, search and OCR work offline from then on. Nothing you paste is uploaded." },
-    ocr: { name: "OCR", icon: "ocr", url: function () { return appUrl("/ocr"); },
-      text: "Text is read right here on your device, then every word is looked up in the dictionary. Images are never uploaded." },
+    search: { name: "search", icon: "search", url: function (q) { return appUrl("/" + MODE + "/search", q ? { q: q } : null); },
+      text: "searchText" },
+    reading: { name: "reading", icon: "reading", url: function () { return appUrl("/reading"); }, text: "readingText" },
+    ocr: { name: "ocr", icon: "ocr", url: function () { return appUrl("/ocr"); }, text: "ocrText" },
   };
 
   // Reading and OCR: a sheet on phones, a dialog on wide screens.
@@ -567,15 +726,15 @@
       '<div class="need-app-sheet" role="dialog" aria-modal="true" aria-labelledby="need-title">' +
       '<span class="sheet-handle"></span>' +
       '<div class="need-head"><span class="need-icon" data-icon></span>' +
-      '<button class="icon-btn" type="button" aria-label="Close" data-close>' + icon("close") + "</button></div>" +
+      '<button class="icon-btn" type="button" data-close data-s-label="close">' + icon("close") + "</button></div>" +
       '<h2 id="need-title" data-title></h2>' +
       '<div data-state="idle"><p data-text></p><div class="size-table" data-sizes></div>' +
-      '<p class="net-note" data-net>' + icon("signal", 18) + "<span>You seem to be on mobile data.</span></p>" +
+      '<p class="net-note" data-net>' + icon("signal", 18) + '<span data-s="mobile"></span></p>' +
       '<button class="btn btn-primary btn-block" type="button" data-download></button>' +
-      '<button class="btn btn-text btn-block" type="button" data-close>Not now</button></div>' +
+      '<button class="btn btn-text btn-block" type="button" data-close data-s="notNow"></button></div>' +
       '<div data-state="downloading"><p data-wait></p><div data-progress></div>' +
-      '<button class="btn btn-outline btn-block" type="button" data-close>Keep browsing</button></div>' +
-      '<div data-state="failed"><p data-error></p><button class="btn btn-primary btn-block" type="button" data-retry>Try again</button></div>' +
+      '<button class="btn btn-outline btn-block" type="button" data-close data-s="keepBrowsing"></button></div>' +
+      '<div data-state="failed"><p data-error></p><button class="btn btn-primary btn-block" type="button" data-retry data-s="tryAgain"></button></div>' +
       "</div>";
     document.body.appendChild(sheet);
     $$("[data-close]", sheet).forEach(function (b) { b.addEventListener("click", closeSheet); });
@@ -583,6 +742,7 @@
     $("[data-retry]", sheet).addEventListener("click", function () { handOver({ feature: sheetFeature, url: FEATURES[sheetFeature].url() }); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
     Store.on(renderSheet);
+    UI.on(renderSheet);
   }
   function closeSheet() {
     sheet.hidden = true;
@@ -596,7 +756,6 @@
     sheetFeature = feature;
     var f = FEATURES[feature];
     $("[data-icon]", sheet).innerHTML = icon(f.icon, 26);
-    $("[data-text]", sheet).textContent = f.text;
     $("[data-net]", sheet).hidden = auto;
     sheet.hidden = false;
     renderSheet();
@@ -605,22 +764,25 @@
   }
   function renderSheet() {
     if (!sheet || sheet.hidden || !sheetFeature) return;
-    var f = FEATURES[sheetFeature], downloading = !!pending && pending.feature === sheetFeature;
+    var f = FEATURES[sheetFeature], downloading = !!pending && pending.feature === sheetFeature, name = L(f.name);
     var state = Store.failed && !downloading ? "failed" : downloading ? "downloading" : "idle";
-    $("[data-title]", sheet).textContent = state === "downloading" ? f.name + " opens when the dictionary is ready"
-      : state === "failed" ? "The download stopped" : f.name + " needs the offline dictionary";
+    $$("[data-s]", sheet).forEach(function (x) { x.textContent = L(x.getAttribute("data-s")); });
+    $$("[data-s-label]", sheet).forEach(function (x) { x.setAttribute("aria-label", L(x.getAttribute("data-s-label"))); });
+    $("[data-text]", sheet).textContent = L(f.text);
+    $("[data-title]", sheet).textContent = state === "downloading" ? L("opensWhenReady", name)
+      : state === "failed" ? L("stopped") : L("needs", name);
     $$("[data-state]", sheet).forEach(function (x) { x.hidden = x.getAttribute("data-state") !== state; });
     if (state === "idle") {
       var n = Store.need(sheetFeature);
       $("[data-sizes]", sheet).innerHTML = n.rows.map(function (r) {
         return "<div><span>" + esc(r[0]) + "</span><span>" + r[1] + " MB</span></div>";
-      }).join("") + (n.rows.length > 1 ? '<div class="total"><span>Total</span><span>' + n.total + " MB</span></div>" : "");
-      $("[data-download]", sheet).textContent = "Download " + n.total + " MB";
+      }).join("") + (n.rows.length > 1 ? '<div class="total"><span>' + esc(L("total")) + "</span><span>" + n.total + " MB</span></div>" : "");
+      $("[data-download]", sheet).textContent = L("downloadMb", n.total);
     } else if (state === "downloading") {
-      $("[data-wait]", sheet).textContent = "This happens once. " + f.name + " opens by itself when it’s done.";
-      $("[data-progress]", sheet).innerHTML = progressHtml(sheetFeature, "Downloading");
+      $("[data-wait]", sheet).textContent = L("once", name);
+      $("[data-progress]", sheet).innerHTML = progressHtml(sheetFeature, L("downloading"));
     } else {
-      $("[data-error]", sheet).textContent = "Check the connection and try again. What was already downloaded is kept.";
+      $("[data-error]", sheet).textContent = L("checkConnection");
     }
   }
   $$("button[data-needs]").forEach(function (b) {
@@ -645,21 +807,20 @@
       var typed = input.value.trim(), downloading = !!pending && pending.feature === "search";
       if (Store.phase === "checking") return;
       if (downloading || (Store.phase === "downloading" && !Store.readyFor("search"))) {
-        panel.innerHTML = progressHtml("search", "Downloading the dictionary") +
-          "<p class=\"sp-note\">" + (typed ? "Results for “" + esc(typed) + "” open as soon as it’s ready."
-            : "Search opens as soon as it’s ready.") + " You can keep reading meanwhile.</p>";
+        panel.innerHTML = progressHtml("search", L("downloadingDict")) +
+          "<p class=\"sp-note\">" + esc((typed ? L("resultsSoon", typed) : L("searchSoon")) + L("keepReading")) + "</p>";
       } else if (Store.failed) {
-        panel.innerHTML = "<p>The download stopped. Check the connection and try again; what was downloaded is kept.</p>" +
-          '<button class="btn btn-primary btn-block" type="button" data-dl>Try again</button>';
+        panel.innerHTML = "<p>" + esc(L("stoppedLong")) + "</p>" +
+          '<button class="btn btn-primary btn-block" type="button" data-dl>' + esc(L("tryAgain")) + "</button>";
       } else {
         var n = Store.need("search");
         panel.innerHTML =
           '<div class="sp-head"><span class="need-icon">' + icon("download", 24) + "</span><div>" +
-          "<h3>Search needs the offline dictionary</h3><p>" + FEATURES.search.text + "</p></div></div>" +
+          "<h3>" + esc(L("searchNeeds")) + "</h3><p>" + esc(L("searchText")) + "</p></div></div>" +
           '<div class="size-table">' + n.rows.map(function (r) { return "<div><span>" + esc(r[0]) + "</span><span>" + r[1] + " MB</span></div>"; }).join("") + "</div>" +
-          (auto ? "" : '<p class="net-note">' + icon("signal", 18) + "<span>You seem to be on mobile data.</span></p>") +
-          '<button class="btn btn-primary btn-block" type="button" data-dl>Download ' + n.total + " MB</button>" +
-          '<a class="btn btn-text btn-block" href="#get-app" data-get-app>Get the app instead</a>';
+          (auto ? "" : '<p class="net-note">' + icon("signal", 18) + "<span>" + esc(L("mobile")) + "</span></p>") +
+          '<button class="btn btn-primary btn-block" type="button" data-dl>' + esc(L("downloadMb", n.total)) + "</button>" +
+          '<a class="btn btn-text btn-block" href="#get-app" data-get-app>' + esc(L("getApp")) + "</a>";
       }
       panel.hidden = false;
     }
@@ -667,6 +828,7 @@
       var q = input.value.trim();
       return handOver({ feature: "search", url: FEATURES.search.url(q) });
     }
+    UI.on(render);
     Store.on(function () {
       // Keep the URL in step with what is typed, so the app opens on the latest query.
       if (pending && pending.feature === "search") pending.url = FEATURES.search.url(input.value.trim());

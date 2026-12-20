@@ -34,6 +34,13 @@ import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.Segment
+import com.szdict.core.api.EnglishWord
+import com.szdict.app.ui.kit.dottedUnderlines
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.TextLayoutResult
 
 // Annotation tag Compose Foundation uses for inline content (`appendInlineContent`).
 private const val INLINE_CONTENT_TAG = "androidx.compose.foundation.text.inlineContent"
@@ -44,8 +51,22 @@ internal fun proseAnnotatedString(
     palette: DictionaryPalette,
     showReadings: Boolean,
     onRef: ((Segment.Ref) -> Unit)?,
+    english: List<EnglishWord> = emptyList(),
+    selectedEnglish: Int? = null,
+    onEnglish: ((EnglishWord) -> Unit)? = null,
 ): AnnotatedString = buildAnnotatedString {
     append(prose.text)
+    // ENT-059: English words of the gloss that are English headwords open their Words-at sheet.
+    if (onEnglish != null) english.forEach { word ->
+        addLink(
+            LinkAnnotation.Clickable(
+                tag = "english-${word.start}",
+                styles = TextLinkStyles(style = SpanStyle(background = if (word.start == selectedEnglish) palette.hlBg else Color.Unspecified)),
+                linkInteractionListener = { onEnglish(word) },
+            ),
+            word.start, word.end,
+        )
+    }
     val linkStyle = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline)
     prose.spans.forEachIndexed { index, span ->
         when (span.kind) {
@@ -82,14 +103,34 @@ internal fun ProseText(
     color: Color = LocalDictionaryPalette.current.fg,
     onRef: ((Segment.Ref) -> Unit)? = null,
     selectable: Boolean = true,
+    /** English headwords in the text (ENT-059): dotted amber underline, each opens [onEnglish]. */
+    english: List<EnglishWord> = emptyList(),
+    selectedEnglish: Int? = null,
+    onEnglish: ((EnglishWord) -> Unit)? = null,
 ) {
     val palette = LocalDictionaryPalette.current
     // Readings inside definitions are always shown: the pronunciation toggle is about passages.
     val showReadings = true
     val currentOnRef = rememberUpdatedState(onRef)
     val hasLinks = onRef != null
-    val text = remember(prose, palette, showReadings, hasLinks) {
-        proseAnnotatedString(prose, palette, showReadings, if (hasLinks) { ref -> currentOnRef.value?.invoke(ref) } else null)
+    val currentOnEnglish = rememberUpdatedState(onEnglish)
+    val linkedEnglish = remember(prose, english) {
+        // Never inside a reference, a reading or the sense number.
+        english.filter { w -> prose.spans.none { it.kind != ProseSpanKind.TAG && it.start < w.end && w.start < it.end } && w.end <= prose.text.length }
+    }
+    val hasEnglish = onEnglish != null && linkedEnglish.isNotEmpty()
+    val text = remember(prose, palette, showReadings, hasLinks, linkedEnglish, selectedEnglish, hasEnglish) {
+        proseAnnotatedString(
+            prose, palette, showReadings, if (hasLinks) { ref -> currentOnRef.value?.invoke(ref) } else null,
+            linkedEnglish, selectedEnglish, if (hasEnglish) { w -> currentOnEnglish.value?.invoke(w) } else null,
+        )
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val englishRanges = remember(linkedEnglish) { linkedEnglish.map { it.start until it.end } }
+    val underline = if (!hasEnglish) Modifier else Modifier.drawBehind {
+        val l = layout ?: return@drawBehind
+        if (l.layoutInput.text.length != prose.text.length) return@drawBehind
+        dottedUnderlines(l, englishRanges, palette.amber, 1.5.dp.toPx(), 4.dp.toPx())
     }
     val tagStyle = MaterialTheme.typography.labelSmall
     val measurer = rememberTextMeasurer()
@@ -120,8 +161,10 @@ internal fun ProseText(
     }
     val textModifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     if (selectable) {
-        SelectionContainer(modifier) { Text(text, textModifier, style = style, color = color, inlineContent = inline) }
+        SelectionContainer(modifier) {
+            Text(text, textModifier.then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
+        }
     } else {
-        Text(text, modifier.then(textModifier), style = style, color = color, inlineContent = inline)
+        Text(text, modifier.then(textModifier).then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
     }
 }

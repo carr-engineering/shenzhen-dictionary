@@ -38,6 +38,9 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE if (HERE / "szdict").is_dir() else ROOT / "pipeline"))
 from szdict.enc import body_dict, unzjson  # noqa: E402
 from szdict.roman import parse_pinyin  # noqa: E402
+sys.path.insert(0, str(HERE))
+import ui  # noqa: E402
+from ui import t, ta, tx  # noqa: E402
 
 SITE = "https://szdict.com"
 PLAY_URL = "https://play.google.com/store/apps/details?id=engineering.carr.szdict"
@@ -58,12 +61,7 @@ AUDIO_ROOT = "/data/packs/audio"
 READING_SAMPLE = "我每天晚上用电脑学习中文，因为我想去中国工作。"
 OCR_SAMPLE = [("出口", "Exit sign"), ("禁止吸烟", "No smoking"), ("小心地滑", "Wet floor")]
 
-STRUCTURE = {
-    "⿰": "left to right", "⿱": "top to bottom", "⿲": "left, middle, right", "⿳": "top, middle, bottom",
-    "⿴": "surrounding", "⿵": "surrounding from above", "⿶": "surrounding from below",
-    "⿷": "surrounding from the left", "⿸": "surrounding from the upper left",
-    "⿹": "surrounding from the upper right", "⿺": "surrounding from the lower left", "⿻": "overlaid",
-}
+STRUCTURE = "⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻"   # labels "struct.{op}" in ui.py
 POSITIONS = {
     "⿰": ["left", "right"], "⿱": ["top", "bottom"], "⿲": ["left", "middle", "right"],
     "⿳": ["top", "middle", "bottom"], "⿴": ["outer", "inner"], "⿵": ["outer", "inner"],
@@ -73,7 +71,7 @@ POSITIONS = {
 IDS_ARITY = {op: (3 if op in "⿲⿳" else 2) for op in "⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻"}
 # HSK part-of-speech filters on the level pages: the dataset's tokens (hsk_pos_label) grouped.
 POS_FILTERS = [("n", "Noun", {"名"}), ("v", "Verb", {"动"}), ("a", "Adjective", {"形"}),
-               ("d", "Adverb", {"副"}), ("m", "Measure word", {"量", "数量"})]
+               ("d", "Adverb", {"副"}), ("m", "Measure word", {"量", "数量"})]   # labels "hskpos.{label}"
 HSK_LEVELS = [1, 2, 3, 4, 5, 6, 7]
 
 
@@ -129,10 +127,12 @@ def word_url(mode: str, script: str, head: str, slug: str) -> str:
     return f"/{mode}-{script}/word/{href_segment(head)}/{href_segment(slug)}"
 
 
-def absolute(url: str) -> str:
-    """The URL fully percent-encoded, for canonical links, Open Graph and sitemaps."""
+def absolute(url: str, lang: str = ui.DEFAULT) -> str:
+    """The URL fully percent-encoded, for canonical links, Open Graph and sitemaps; `?hl=` for a
+    language other than English (GLB-115)."""
     from urllib.parse import quote
-    return SITE + quote(url, safe="/-._~")
+    # `%` stays: word URLs come escaped already (href_segment), so "seat%20belt" is not escaped twice.
+    return SITE + quote(url, safe="/-._~%") + ui.hl_query(lang)
 
 
 def toneless(text: str) -> str:
@@ -579,70 +579,51 @@ def icon(name: str, size: int = 22) -> str:
 # ---------------------------------------------------------------------------------------------
 # Page frame
 
-FEATURES = [
-    ("reading", "/reading", "Reading",
-     "Paste a news article, a message or a page of a textbook. Every word gets its pinyin above it, "
-     "and one tap shows what it means — no copying words into a search box one by one.",
-     "Try Reading"),
-    ("ocr", "/ocr", "OCR — look up text in photos",
-     "Point the camera at a menu, a sign or a page, or pick a screenshot. The Chinese text is read on "
-     "your device and every word becomes tappable, with its reading and meaning.",
-     "Try OCR"),
-    ("hsk", "/zh/hsk", "HSK 3.0 (2026) word lists",
-     "All 11,000 words and 3,000 characters of the HSK 3.0 syllabus (2026 update), level by level from 1 "
-     "to 7–9, each with its part of speech, meanings and example sentences. Add the home-screen widget to "
-     "learn one a day.",
-     "Browse HSK lists"),
-    ("hand", "/", "Handwriting and voice",
-     "Can’t type a character? Draw it with your finger, or say the word out loud — the app recognises "
-     "both offline and finds the entry.",
-     "Search the dictionary"),
-]
+FEATURES = [("reading", "/reading"), ("ocr", "/ocr"), ("hsk", "/zh/hsk"), ("hand", "/")]
 
 
-def features_block(current: str | None, heading: str = "More than a dictionary") -> str:
+def features_block(current: str | None) -> str:
     cards = []
-    for key, href, title, text, cta in FEATURES:
+    for key, href in FEATURES:
         if key == current:
             continue
         cards.append(
             f'<a class="feature" href="{href}"><span class="feature-icon">{icon(key, 26)}</span>'
-            f'<span class="feature-body"><span class="feature-title">{h(title)}</span>'
-            f'<span class="feature-text">{h(text)}</span>'
-            f'<span class="feature-cta">{h(cta)} {icon("arrow", 16)}</span></span></a>')
-    return (f'<section class="features" aria-labelledby="features-h"><h2 id="features-h">{h(heading)}</h2>'
+            f'<span class="feature-body">{t(f"feature.{key}.title", cls="feature-title")}'
+            f'{t(f"feature.{key}.text", cls="feature-text")}'
+            f'<span class="feature-cta">{t(f"feature.{key}.cta")} {icon("arrow", 16)}</span></span></a>')
+    return (f'<section class="features" aria-labelledby="features-h">{t("features.title", "h2", id="features-h")}'
             f'<div class="feature-grid">{"".join(cards)}</div></section>')
 
 
 def banners() -> str:
-    def one(cls: str, store: str, url: str, cta: str) -> str:
-        return (f'<div class="banner {cls}" role="region" aria-label="Get the app">'
-                f'<button class="banner-close" type="button" aria-label="Close" data-banner-close>{icon("close", 18)}</button>'
+    def one(cls: str, url: str, text: str, cta: str) -> str:
+        return (f'<div class="banner {cls}" role="region"{ta(("aria-label", "banner.label"))}>'
+                f'<button class="banner-close" type="button"{ta(("aria-label", "close"))} data-banner-close>{icon("close", 18)}</button>'
                 f'<img src="{APP_ICON}" alt="" width="44" height="44">'
-                f'<span class="banner-text"><b>Shenzhen Dictionary</b><span>Free on {store} · works offline</span></span>'
-                f'<a class="banner-cta" href="{url}">{cta}</a></div>')
-    ios = one("banner-ios", "the App Store", APP_STORE_URL, "Get") if APP_STORE_URL else ""
-    return ios + one("banner-android", "Google Play", PLAY_URL, "Install")
+                f'<span class="banner-text">{t("brand", "b")}{t(text)}</span>'
+                f'<a class="banner-cta" href="{url}">{t(cta)}</a></div>')
+    ios = one("banner-ios", APP_STORE_URL, "banner.appstore", "banner.get") if APP_STORE_URL else ""
+    return ios + one("banner-android", PLAY_URL, "banner.play", "banner.install")
 
 
 def app_card() -> str:
     store = f'<a class="btn" href="{APP_STORE_URL}">App Store</a>' if APP_STORE_URL else ""
     return (f'<section class="card app-card" id="get-app" aria-labelledby="app-h">'
             f'<img src="{APP_ICON}" alt="" width="64" height="64">'
-            f'<div><h2 id="app-h">Get the full dictionary</h2>'
-            f'<p>The app works offline, adds voice input, stroke practice and an HSK home-screen widget, '
-            f'and opens these pages straight in the app.</p>'
+            f'<div>{t("app.title", "h2", id="app-h")}{t("app.text", "p")}'
             f'<div class="store-links">{store}<a class="btn" href="{PLAY_URL}">Google Play</a></div></div></section>')
 
 
 def footer(current: str | None) -> str:
+    links = {"cedict": '<a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict">CC-CEDICT</a>',
+             "canto": '<a href="https://cantonese.org">CC-Canto</a>',
+             "ecdict": '<a href="https://github.com/skywind3000/ECDICT">ECDICT</a>',
+             "tatoeba": '<a href="https://tatoeba.org">Tatoeba</a>',
+             "mmah": '<a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>'}
     return (f'{features_block(current)}'
-            f'<footer class="site-footer"><p>Shenzhen Dictionary {COPYRIGHT_YEAR} · '
-            f'Entries from <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict">CC-CEDICT</a> and '
-            f'<a href="https://cantonese.org">CC-Canto</a>, example sentences from '
-            f'<a href="https://tatoeba.org">Tatoeba</a>, character parts and strokes from '
-            f'<a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>. '
-            f'<a href="/credits">See the full list of data sources and libraries</a>.</p></footer>')
+            f'<footer class="site-footer"><p>{t("footer.sources", year=str(COPYRIGHT_YEAR), **links)} '
+            f'<a href="/credits">{t("footer.credits")}</a></p></footer>')
 
 
 # Before the first paint: the banner for this device (or none once dismissed, or in the installed app).
@@ -675,27 +656,100 @@ class Assets:
         return f"/assets/{name}?v={cls.version}"
 
 
-def page(path: str, title: str, description: str, body: str, *, current: str | None = None,
+# Links to pages in the page's language (GLB-115): every same-site link to a path without a file
+# extension gets the page's `hl`, so a visitor reading in Chinese stays in Chinese. site.js does the
+# same after a switch.
+_LINK = re.compile(r'href="(/[^"#?]*)(\?[^"#]*)?(#[^"]*)?"')
+
+
+def localize_links(html: str, lang: str) -> str:
+    if lang == ui.DEFAULT:
+        return html
+
+    def fix(m: re.Match) -> str:
+        path, query, frag = m.group(1), m.group(2) or "", m.group(3) or ""
+        if path.startswith("//") or "." in path.rsplit("/", 1)[-1] or "hl=" in query:
+            return m.group(0)
+        query = (query + "&" if query else "?") + f"hl={lang}"
+        return f'href="{path}{query}{frag}"'
+    return _LINK.sub(fix, html)
+
+
+def alternates(path: str) -> dict[str, str]:
+    """The page at `path` in each interface language (hreflang), English also the default."""
+    out = {lang: absolute(path, lang) for lang in ui.LANGS}
+    out["x-default"] = out["en"]
+    return out
+
+
+def lang_switch(path: str | None) -> str:
+    """English · 简体中文 · 繁體中文: links to the page in each language; site.js switches in place."""
+    lang = ui.current()
+    items = []
+    for code in ui.LANGS:
+        href = (path or "") + (ui.hl_query(code) if path else f"?hl={code}")
+        current = ' aria-current="true"' if code == lang else ""
+        items.append(f'<a href="{h(href)}" hreflang="{code}" lang="{code}" data-hl="{code}"{current}>{ui.LANG_NAMES[code]}</a>')
+    return f'<nav class="lang-switch"{ta(("aria-label", "lang.switch"))}>{"".join(items)}</nav>'
+
+
+Text = "str | tuple[str, dict]"
+
+
+def _text(value, every: bool = False):
+    """A title or description: a plain string, or (label key, arguments) rendered in the page's language."""
+    if isinstance(value, tuple):
+        key, args = value
+        return ui.every(key, **args) if every else tx(key, **args)
+    return [value] * len(ui.LANGS) if every else value
+
+
+def page(path: str, title, description, body: str, *, current: str | None = None,
          extra_head: str = "", index: bool = True, mode: str = "zh", canonical: str | None = None,
-         script: str | None = None, alt: str | None = None) -> str:
-    canonical = absolute(canonical or path)
+         canonical_lang: str | None = None, alt_langs: dict[str, str] | None = None,
+         script: str | None = None, alt: str | None = None, switch_path: str | None = "") -> str:
+    """The page frame in the current interface language (ui.language). `canonical` (a path) and
+    `canonical_lang` name the canonical URL, by default `path` in this language; `alt_langs` the
+    hreflang alternates, by default `path` in each language; `switch_path` the path the language
+    switch links to (None: the current URL, for the 404 page)."""
+    lang = ui.current()
+    canonical_url = absolute(canonical or path, canonical_lang or lang)
+    title_text, titles = _text(title), _text(title, every=True)
+    description = _text(description)
     attrs = f' data-script="{script}"' if script else ""
     if alt:
         attrs += f' data-alt="{h(alt)}"'
+    links = ""
+    if index:
+        links = f'<link rel="canonical" href="{h(canonical_url)}">\n'
+        links += "".join(f'<link rel="alternate" hreflang="{code}" href="{h(url)}">\n'
+                         for code, url in (alt_langs if alt_langs is not None else alternates(path)).items())
+    else:
+        links = '<meta name="robots" content="noindex">\n'
+    inner = localize_links(f"""{banners()}
+<div class="page">
+<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">{t("brand")}</a>
+\x00switch\x00</header>
+<main>
+{body}
+</main>
+{footer(current)}
+</div>""", lang).replace("\x00switch\x00", lang_switch(path if switch_path == "" else switch_path))
+    ui._ui().used["_title"] = tuple(titles)
     return f"""<!doctype html>
-<html lang="en" data-mode="{mode}"{attrs}>
+<html lang="{lang}" data-ui="{lang}" data-mode="{mode}"{attrs}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{h(title)}</title>
+<title>{h(title_text)}</title>
 <meta name="description" content="{h(description)}">
-{f'<link rel="canonical" href="{h(canonical)}">' if index else '<meta name="robots" content="noindex">'}
-<meta name="theme-color" content="#FAF7F1" media="(prefers-color-scheme: light)">
+{links}<meta name="theme-color" content="#FAF7F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17140F" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="Shenzhen Dictionary">
-<meta property="og:title" content="{h(title)}">
+<meta property="og:site_name" content="{h(tx("brand"))}">
+<meta property="og:title" content="{h(title_text)}">
 <meta property="og:description" content="{h(description)}">
-<meta property="og:url" content="{h(canonical)}">
+<meta property="og:url" content="{h(canonical_url)}">
+<meta property="og:locale" content="{ {"en": "en_US", "zh-Hans": "zh_CN", "zh-Hant": "zh_TW"}[lang] }">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -705,14 +759,8 @@ def page(path: str, title: str, description: str, body: str, *, current: str | N
 {extra_head}
 </head>
 <body>
-{banners()}
-<div class="page">
-<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">Shenzhen Dictionary</a></header>
-<main>
-{body}
-</main>
-{footer(current)}
-</div>
+{inner}
+<script type="application/json" id="ui-labels">{ui.labels_json()}</script>
 <script src="{Assets.url("site.js")}" defer></script>
 </body>
 </html>
@@ -721,9 +769,10 @@ def page(path: str, title: str, description: str, body: str, *, current: str | N
 
 def search_box(mode: Mode, value: str = "") -> str:
     # Without the script the form opens the app's search route, like any link into the app.
+    attrs = ta(("placeholder", f"search.placeholder.{mode.code}"), ("aria-label", f"search.label.{mode.code}"))
     return f"""<form class="search" action="/{mode.code}/search" method="get" role="search" data-needs="search">
 <label class="search-field">{icon("search")}
-<input type="search" name="q" value="{h(value)}" placeholder="English · {mode.reading_name} · 汉字" aria-label="Search the {mode.name} dictionary" autocomplete="off" enterkeyhint="search">
+<input type="search" name="q" value="{h(value)}"{attrs} autocomplete="off" enterkeyhint="search">
 </label>
 <div class="search-panel" data-search-panel hidden></div>
 </form>"""
@@ -733,14 +782,21 @@ def search_box(mode: Mode, value: str = "") -> str:
 # Word page
 
 
+def pos_label(ds: Dataset, token: str) -> str:
+    """An HSK part of speech (the dataset's token) in the page's language."""
+    en = ds.pos_labels.get(token, token)
+    return t(f"hskpos.{en}") if ui.has(f"hskpos.{en}") else h(en)
+
+
 def parts_block(ds: Dataset, ch: str, script: str) -> str:
     entry = ds.char(ch, script)
     decomp = ds.decomposition(ch)
     ids, parts_json, radical, stroke_count, name = decomp if decomp else ("", "[]", None, None, None)
     parts = json.loads(parts_json or "[]")
     op = ids[:1] if ids and ids[0] in STRUCTURE else ""
-    facts = [x for x in (STRUCTURE.get(op), f"radical {radical}" if radical else None,
-                         f"{stroke_count} strokes" if stroke_count else None) if x]
+    facts = [x for x in (t(f"struct.{op}") if op else None,
+                         t("parts.radical_fact", r=h(radical)) if radical else None,
+                         t("n.strokes", n=str(stroke_count)) if stroke_count else None) if x]
     lang = SCRIPT_LANG[script] if script != ds.default_script else ds.mode.lang
     tag = "a" if entry else "div"
     href = f' href="{entry.url_in(script)}"' if entry else ""
@@ -748,7 +804,7 @@ def parts_block(ds: Dataset, ch: str, script: str) -> str:
             f'<span class="big" lang="{lang}">{toned(ch, entry.tones if entry else [], lang)}</span>'
             f'<span><span class="pc-reading">{toned_reading(entry.display, entry.tones) if entry else ""}</span>'
             f'<span class="pc-gloss">{h(short(entry.gloss, 60)) if entry else h(name or "")}</span>'
-            f'<span class="pc-facts">{h(" · ".join(facts))}</span></span></{tag}>')
+            f'<span class="pc-facts">{" · ".join(facts)}</span></span></{tag}>')
 
     # Made of
     positions = POSITIONS.get(op, [])
@@ -760,26 +816,27 @@ def parts_block(ds: Dataset, ch: str, script: str) -> str:
         pd = ds.decomposition(part)
         is_radical = radical and (part == radical or (part, radical) in ds.radical_forms)
         radical_name = (ds.decomposition(radical) or (None,) * 5)[4] if is_radical else None
-        badge = (f'<span class="badge">radical{" " + h(radical_name) if radical_name else ""}</span>'
+        badge = (f'<span class="badge">{t("parts.radical")}{" " + h(radical_name) if radical_name else ""}</span>'
                  if is_radical else "")
-        meaning = short(pe.gloss, 50) if pe else (pd[4] if pd and pd[4] else "Component without a character of its own")
-        pos = f'<span class="pos">{positions[i]}</span>' if positions else ""
+        meaning = (h(short(pe.gloss, 50)) if pe else h(pd[4]) if pd and pd[4] else t("parts.no_char"))
+        pos = t(f"pos.{positions[i]}", cls="pos") if positions else ""
         tag = "a" if pe else "div"
         href = f' href="{pe.url_in(script)}"' if pe else ""
         cards.append(
             f'<{tag} class="part-card"{href}><span class="pg" lang="{lang}">'
             f'{toned(part, pe.tones if pe else [], lang)}</span>'
             f'<span class="pinfo"><span class="pr">{toned_reading(pe.display, pe.tones) if pe else ""}{pos}</span>'
-            f'<span class="pm">{h(meaning)}</span>{badge}</span></{tag}>')
+            f'<span class="pm">{meaning}</span>{badge}</span></{tag}>')
     if cards:
         made_of = "".join(cards)
     else:
-        made_of = f'<p class="note">No smaller parts: <span lang="{lang}">{h(ch)}</span> is indivisible.</p>'
+        made_of = t("parts.indivisible", "p", cls="note", ch=f'<span lang="{lang}">{h(ch)}</span>')
         if radical and radical != ch:
             re_ = ds.char(radical, script)
+            ch_html = f'<span lang="{lang}">{h(ch)}</span>'
             made_of += (f'<div class="part-card quiet"><span class="pg" lang="{lang}">{h(radical)}</span>'
                         f'<span class="pinfo"><span class="pr">{toned_reading(re_.display, re_.tones) if re_ else ""}</span>'
-                        f'<span class="pm">Radical of <span lang="{lang}">{h(ch)}</span>, not one of the parts listed</span></span></div>')
+                        f'{t("parts.radical_of", cls="pm", ch=ch_html)}</span></div>')
 
     # Appears in
     found = ds.appears_in(ch, script)
@@ -788,10 +845,10 @@ def parts_block(ds: Dataset, ch: str, script: str) -> str:
             f'<a class="tile" href="{e.url_in(script)}"><span lang="{lang}">{toned(e.head, e.tones, lang)}</span>'
             f'<span class="tr">{toned_reading(e.display, e.tones)}</span><span class="tg">{h(short(e.gloss, 28))}</span></a>'
             for e in found[:8])
-        appears = f'<h4>Appears in <span class="count">{len(found)}</span></h4><div class="tiles">{tiles}</div>'
+        appears = f'<h4>{t("parts.appears_in")} <span class="count">{len(found)}</span></h4><div class="tiles">{tiles}</div>'
     else:
-        appears = '<h4>Appears in</h4><p class="note">Not a part of any other character</p>'
-    return f'<div class="part-block">{head}<h4>Made of</h4><div class="part-cards">{made_of}</div>{appears}</div>'
+        appears = f'<h4>{t("parts.appears_in")}</h4>{t("parts.none_appears", "p", cls="note")}'
+    return f'<div class="part-block">{head}<h4>{t("parts.made_of")}</h4><div class="part-cards">{made_of}</div>{appears}</div>'
 
 
 def notes_html(e: Entry, body: dict, script: str) -> str:
@@ -802,7 +859,7 @@ def notes_html(e: Entry, body: dict, script: str) -> str:
             items = ", ".join(
                 f'<span lang="{e.mode.lang}">{h(r["si"] if script == "hans" else r["tr"])}</span> ({h(r.get("d") or r.get("c", ""))})'
                 for r in refs)
-            out.append(f'<p class="note-line"><span class="label">Measure word</span> {items}</p>')
+            out.append(f'<p class="note-line">{t("word.measure", cls="label")} {items}</p>')
     redirect = body.get("redirect")
     if redirect:
         out.append(f'<p class="note-line">{h(redirect["text"])}</p>')
@@ -817,9 +874,9 @@ def senses_html(body: dict) -> str:
     out = []
     for b in blocks:
         group = senses[b["first"]:b["first"] + b["count"]]
-        title = {"cantonese": "Cantonese", "mandarin": "Also in Mandarin"}.get(b["kind"], b["kind"].title())
+        title = t(f"group.{b['kind']}") if ui.has(f"group.{b['kind']}") else h(b["kind"].title())
         reading = " · " + ", ".join(r["d"] for r in b["readings"]) if b.get("readings") else ""
-        out.append(f'<h3 class="sense-group">{h(title)}{h(reading)}</h3><ol class="senses">'
+        out.append(f'<h3 class="sense-group">{title}{h(reading)}</h3><ol class="senses">'
                    + "".join(f"<li>{h(s['t'])}</li>" for s in group) + "</ol>")
     return "".join(out)
 
@@ -839,12 +896,14 @@ def examples_html(ds: Dataset, e: Entry, script: str, lang: str) -> str:
     more = ""
     if n > EXAMPLES_PHONE:
         more_phone, more_wide = n - EXAMPLES_PHONE, max(0, n - EXAMPLES_WIDE)
-        plural = lambda k: "example" if k == 1 else "examples"  # noqa: E731
-        wide_label = f'<span class="only-wide">+ {more_wide} more {plural(more_wide)}</span>' if more_wide else ""
+
+        def more_label(k: int, cls: str) -> str:
+            return t("word.more.one", cls=cls) if k == 1 else t("word.more", cls=cls, n=str(k))
+        wide_label = more_label(more_wide, "only-wide") if more_wide else ""
         more = (f'<button class="pill-btn{" phone-only" if not more_wide else ""}" type="button" data-more>'
-                f'<span class="only-phone">+ {more_phone} more {plural(more_phone)}</span>{wide_label}'
-                f'<span class="only-open">− Fewer examples</span></button>')
-    return (f'<section class="section" aria-labelledby="ex-h"><h2 id="ex-h">Examples <span class="count">{n}</span></h2>'
+                f'{more_label(more_phone, "only-phone")}{wide_label}'
+                f'{t("word.fewer", cls="only-open")}</button>')
+    return (f'<section class="section" aria-labelledby="ex-h"><h2 id="ex-h">{t("word.examples")} <span class="count">{n}</span></h2>'
             f'<ol class="examples collapsed">{items}</ol>{more}</section>')
 
 
@@ -854,8 +913,8 @@ def stroke_card(ds: Dataset, ch: str, lang: str) -> str:
     count = decomp[3] if decomp else None
     return (f'<figure class="card stroke-card" data-strokes="{h(ch)}">'
             f'<div class="stroke-stage"><span class="stroke-glyph" lang="{lang}" aria-hidden="true">{h(ch)}</span>'
-            f'<button class="play" type="button" aria-label="Play the stroke order of {h(ch)}" data-play hidden>{icon("play", 20)}</button></div>'
-            f'<figcaption><span lang="{lang}">{h(ch)}</span>{f" · {count} strokes" if count else ""}</figcaption></figure>')
+            f'<button class="play" type="button"{ta(("aria-label", "word.strokes.play"), ch=ch)} data-play hidden>{icon("play", 20)}</button></div>'
+            f'<figcaption><span lang="{lang}">{h(ch)}</span>{" · " + t("n.strokes", n=str(count)) if count else ""}</figcaption></figure>')
 
 
 def entry_header(ds: Dataset, e: Entry, script: str, lang: str, level: int) -> str:
@@ -863,15 +922,15 @@ def entry_header(ds: Dataset, e: Entry, script: str, lang: str, level: int) -> s
     head, other_form = e.form(script), e.form(other_script(script))
     other = f'<span class="other" lang="{SCRIPT_LANG[other_script(script)]}">{h(other_form)}</span>' if other_form != head else ""
     clips = ds.audio.clips(e)
-    audio = (f'<button class="audio" type="button" aria-label="Play the pronunciation" '
+    audio = (f'<button class="audio" type="button"{ta(("aria-label", "word.audio"))} '
              f'data-audio="{h(" ".join(clips))}">{icon("audio", 24)}</button>') if clips else ""
     pills = []
     for item in sorted(e.hsk, key=lambda x: (x.get("x", 0), x["l"])):
-        pos = ", ".join(ds.pos_labels.get(p, p) for p in item.get("pos", []))
+        pos = ", ".join(pos_label(ds, p) for p in item.get("pos", []))
         href = f' href="/zh/hsk/{item["l"]}"' if ds.mode.code == "zh" else ""
         tag = "a" if href else "span"
         pills.append(f'<{tag} class="hsk-pill hsk{item["l"]}"{href}>'
-                     f'{h(hsk_level_label(item["l"]))}{" • " + h(pos) if pos else ""}</{tag}>')
+                     f'{h(hsk_level_label(item["l"]))}{" • " + pos if pos else ""}</{tag}>')
     tag = f"h{level}"
     return (f'<header class="word-head{" sub" if level > 1 else ""}"><{tag}>{toned(head, e.tones, lang, "hw")}{other}</{tag}>'
             f'<div class="reading-row">{audio}<span class="reading">{toned_reading(e.display, e.tones)}</span></div>'
@@ -895,10 +954,40 @@ def word_entries(ds: Dataset, script: str, head: str, slug: str) -> list[Entry]:
     return [e for e in ds.all_for(head, script) if e.slug == slug]
 
 
-def render_word(ds: Dataset, script: str, head: str, slug: str) -> str | None:
-    """The page of a word URL, or None when no entry has that headword and reading."""
+def render_word(ds: Dataset, script: str, head: str, slug: str, lang: str = ui.DEFAULT) -> str | None:
+    """The page of a word URL in interface language `lang`, or None when no entry has that headword
+    and reading."""
     entries = word_entries(ds, script, head, slug)
-    return word_page(ds, script, head, slug, entries) if entries else None
+    if not entries:
+        return None
+    with ui.language(lang):
+        return word_page(ds, script, head, slug, entries)
+
+
+def word_languages(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry]):
+    """(canonical path, its language, hreflang alternates) of a word page in the current interface
+    language (GLB-113, GLB-115). A word written differently in the two scripts has one page per
+    script, and its three languages are: English on the mode's default-script page, Simplified
+    Chinese on the Simplified page, Traditional Chinese on the Traditional page. Its other
+    combinations name these as canonical, except the English page of the other script, which stays
+    canonical on its own (as before the interface languages). Any other word: its canonical page
+    (canonical_word) in each language."""
+    lang = ui.current()
+    url = word_url(ds.mode.code, script, head, slug)
+    first = entries[0]
+    if len(entries) == 1:
+        other = other_script(script)
+        twin = ds.all_for(first.form(other), other)
+        if first.form(other) != head and [x.id for x in twin if x.slug == slug] == [first.id]:
+            own = first.url_in(ds.default_script)
+            cluster = {"en": absolute(own), "zh-Hans": absolute(first.url_in("hans"), "zh-Hans"),
+                       "zh-Hant": absolute(first.url_in("hant"), "zh-Hant"), "x-default": absolute(own)}
+            if lang == ui.DEFAULT:
+                return url, lang, cluster if script == ds.default_script else {}
+            target = first.url_in("hans" if lang == "zh-Hans" else "hant")
+            return target, lang, cluster if target == url else {}
+    canonical = canonical_word(ds, script, head, slug, entries)
+    return canonical, lang, alternates(canonical) if canonical == url else {}
 
 
 def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry]) -> str:
@@ -918,7 +1007,7 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
             homographs.append(x)
     homograph_html = ""
     if homographs:
-        homograph_html = ('<p class="also">Also read: ' + ", ".join(
+        homograph_html = ('<p class="also">' + t("word.also") + " " + ", ".join(
             f'<a href="{x.url_in(script)}">{toned_reading(x.display, x.tones)}</a> <span class="muted">({h(short(x.gloss, 40))})</span>'
             for x in homographs[:4]) + "</p>")
 
@@ -927,22 +1016,25 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
         meanings = (f'<section class="section meanings">{senses_html(bodies[0])}{notes_html(first, bodies[0], script)}'
                     f'{homograph_html}</section>')
     else:
-        others = "、".join(dict.fromkeys(e.form(other_script(script)) for e in entries))
+        other = other_script(script)
+        others = "、".join(dict.fromkeys(e.form(other) for e in entries))
+        shared = t("word.shared", "p", cls="shared-note", n=str(len(entries)),
+                   head=f'<span lang="{lang}">{h(head)}</span>', script=t(f"script.{script}"),
+                   reading=h(first.display), others=f'<span lang="{SCRIPT_LANG[other]}">{h(others)}</span>',
+                   other=t(f"script.{other}"))
         top = (f'<header class="word-head"><h1>{toned(head, first.tones, lang, "hw")}</h1>'
                f'<div class="reading-row"><span class="reading">{toned_reading(first.display, first.tones)}</span></div>'
-               f'<p class="shared-note">{len(entries)} entries are written <span lang="{lang}">{h(head)}</span> in '
-               f'{SCRIPT_NAME[script]} and read {h(first.display)}: <span lang="{SCRIPT_LANG[other_script(script)]}">{h(others)}</span> '
-               f'in {SCRIPT_NAME[other_script(script)]}.</p></header>')
+               f'{shared}</header>')
         meanings = "".join(
             f'<section class="section meanings shared">{entry_header(ds, e, script, lang, 2)}{senses_html(b)}{notes_html(e, b, script)}</section>'
             for e, b in zip(entries, bodies)) + (f'<section class="section">{homograph_html}</section>' if homograph_html else "")
 
     chars = list(dict.fromkeys(c for c in head if is_han(c)))
     parts = "".join(parts_block(ds, c, script) for c in chars)
-    parts_section = (f'<section class="section" aria-labelledby="parts-h"><h2 id="parts-h">Parts</h2>'
+    parts_section = (f'<section class="section" aria-labelledby="parts-h">{t("word.parts", "h2", id="parts-h")}'
                      f'<div class="parts-grid{" two" if len(chars) == 2 else ""}">{parts}</div></section>') if chars else ""
     cards = [stroke_card(ds, c, lang) for c in chars if (ds.decomposition(c) or (None,) * 4)[3]]
-    strokes_section = (f'<section class="section" aria-labelledby="st-h"><h2 id="st-h">Stroke order</h2>'
+    strokes_section = (f'<section class="section" aria-labelledby="st-h">{t("word.strokes", "h2", id="st-h")}'
                        f'<div class="stroke-grid">{"".join(cards)}</div></section>') if cards else ""
 
     related = []
@@ -955,44 +1047,277 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
                     seen.add(sub.form(script))
                     within.append(sub)
         if within:
-            related.append(("Within", within[:6]))
+            related.append(("word.within", within[:6]))
     starting = ds.starting(head, 6, script)
     containing = ds.containing(head, 6, script)
     if starting:
-        related.append(("Starting with", starting))
+        related.append(("word.starting", starting))
     if containing:
-        related.append(("Containing", containing))
+        related.append(("word.containing", containing))
+    head_html = f'<span lang="{lang}">{h(head)}</span>'
     related_html = "".join(
-        f'<section class="section related"><h2>{h(label)} 「<span lang="{lang}">{h(head)}</span>」</h2>'
+        f'<section class="section related">{t(key, "h2", head=head_html)}'
         f'<div class="word-list">{"".join(word_card(x, script=script) for x in items)}</div></section>'
-        for label, items in related)
+        for key, items in related)
 
     examples = examples_html(ds, first, script, lang)
     body = (f'<article class="word">{top}{meanings}{examples}'
             f'{parts_section}{strokes_section}<div class="related-grid">{related_html}</div></article>{app_card()}')
     all_senses = "; ".join(s["t"] for b in bodies for s in _senses(b)) or first.gloss
     description = f"{head} ({first.display}): {short(all_senses, 140)}"
-    title = f"{head} {first.display} — {short(first.gloss, 50)} | {mode.name} dictionary"
-    alternates = {first.form(other_script(script))} | {first.display}
+    title = (f"word.title.{mode.code}", {"head": head, "reading": first.display, "gloss": short(first.gloss, 50)})
+    alternate_names = {first.form(other_script(script))} | {first.display}
     ld = {"@context": "https://schema.org", "@type": "DefinedTerm", "name": head,
-          "alternateName": sorted(x for x in alternates if x != head),
+          "alternateName": sorted(x for x in alternate_names if x != head),
           "description": all_senses[:300], "inLanguage": lang, "url": absolute(url),
           "inDefinedTermSet": {"@type": "DefinedTermSet", "name": f"Shenzhen Dictionary · {mode.name}",
                                "url": f"{SITE}/{mode.code}"}}
     extra = [f'<meta property="og:image" content="{SITE}/share/word/{mode.code}/{first.key}.png">',
              f'<script type="application/ld+json">{script_json(ld)}</script>']
-    # The same word in the other script, when it is one entry both ways: alternates for search engines,
-    # and where the visitor's script setting says so the page opens in that script (HEAD_SCRIPT).
+    # The same word in the other script, when it is one entry both ways: where the visitor's script
+    # setting says so the page opens in that script (HEAD_SCRIPT).
     alt_url = None
     if len(entries) == 1:
         other = other_script(script)
         twin = ds.all_for(first.form(other), other)
         if first.form(other) != head and [x.id for x in twin if x.slug == slug] == [first.id]:
             alt_url = first.url_in(other)
-            extra.append(f'<link rel="alternate" hreflang="{SCRIPT_LANG[script]}" href="{absolute(url)}">'
-                         f'<link rel="alternate" hreflang="{SCRIPT_LANG[other]}" href="{absolute(alt_url)}">')
+    canonical, canonical_lang, alt_langs = word_languages(ds, script, head, slug, entries)
     return page(url, title, description, body, extra_head="".join(extra), mode=mode.code, script=script, alt=alt_url,
-                canonical=canonical_word(ds, script, head, slug, entries))
+                canonical=canonical, canonical_lang=canonical_lang, alt_langs=alt_langs)
+
+
+# ---------------------------------------------------------------------------------------------
+# English word pages (packs/english.db, ECDICT; contract/SCHEMA.md "packs/english.db"; GLB-116)
+
+EN_SITEMAP_MAX_ID = 50_000   # en.id is the pack's usefulness order: the sitemaps list the first 50,000
+EN_AUDIO_ROOT = "/data/packs/audio-en"
+EN_FORM_CODES = "s3ipdrt"    # the inflection codes a page names, in this order
+
+
+def en_key(text: str) -> str:
+    """The pack's lookup key (SCHEMA.md, en_key.key): NFKC, lower case, ’ and ` as ', runs of white
+    space and of hyphens between letters as one space, trimmed; accents kept."""
+    import unicodedata
+    key = unicodedata.normalize("NFKC", text).lower().replace("’", "'").replace("`", "'")
+    key = re.sub(r"(?<=[^\W\d_])-+(?=[^\W\d_])", " ", key)
+    return re.sub(r"\s+", " ", key).strip()
+
+
+def en_audio_slug(word: str) -> str:
+    """The clip name of a word (SCHEMA.md "Audio list"): NFKD → ASCII, lower case, runs of anything
+    but a-z0-9 → _, trimmed of _."""
+    import unicodedata
+    plain = unicodedata.normalize("NFKD", word).encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
+
+
+def en_audio_url(word: str) -> str | None:
+    slug = en_audio_slug(word)
+    return f"{EN_AUDIO_ROOT}/{slug[:2]}/{slug}.ogg" if slug else None
+
+
+def en_word_url(word: str) -> str:
+    """/en/word/{headword}: the headword exactly as the pack spells it, percent-encoded (a space is
+    %20, case kept), so the path segment decodes back to en.word (GLB-116)."""
+    return f"/en/word/{href_segment(word)}"
+
+
+@dataclass(frozen=True)
+class EnRow:
+    id: int
+    word: str
+    band: int
+    phon: str | None
+    forms: str | None
+    lemma: str | None
+    lemma_forms: str | None
+    lines: tuple[str, ...]
+
+
+class EnglishDataset:
+    """The English → Chinese pack, read on request (a few rows per page)."""
+
+    def __init__(self, path: Path):
+        db = _connect(path)
+        self.zdict = body_dict(db)
+        self.meta = dict(db.execute("SELECT key, value FROM meta"))
+        self._db, self._lock = db, threading.Lock()
+
+    @property
+    def version(self) -> str:
+        return self.meta.get("pack_version", "")
+
+    def _rows(self, where: str, args: tuple) -> list[EnRow]:
+        import zlib
+        with self._lock:
+            rows = self._db.execute("SELECT id, word, band, phon, forms, lemma, lemma_forms, body FROM en WHERE "
+                                    + where + " ORDER BY id", args).fetchall()
+        out = []
+        for id_, word, band, phon, forms, lemma, lemma_forms, body in rows:
+            do = zlib.decompressobj(-15, self.zdict) if self.zdict else zlib.decompressobj(-15)
+            text = (do.decompress(body) + do.flush()).decode("utf-8")
+            out.append(EnRow(id_, word, band or 0, phon, forms, lemma, lemma_forms,
+                             tuple(x for x in text.split("\n") if x.strip())))
+        return out
+
+    def _ids(self, key: str, kind: int) -> list[int]:
+        with self._lock:
+            return [i for (i,) in self._db.execute("SELECT id FROM en_key WHERE key = ? AND kind = ? ORDER BY id",
+                                                   (key, kind))]
+
+    def headwords(self, key: str) -> list[EnRow]:
+        ids = self._ids(key, 0)
+        return self._rows(f"id IN ({','.join('?' * len(ids))})", tuple(ids)) if ids else []
+
+    def word(self, word: str) -> EnRow | None:
+        """The row spelt exactly `word`, or None."""
+        return next((r for r in self.headwords(en_key(word)) if r.word == word), None)
+
+    def resolve(self, text: str) -> tuple[EnRow | None, str | None]:
+        """(row, None) for a headword spelt exactly `text`; (None, headword) when `text` only matches
+        another spelling or an inflected form of one headword (the page answers 301); (None, None)."""
+        key = en_key(text)
+        rows = self.headwords(key)
+        exact = next((r for r in rows if r.word == text), None)
+        if exact:
+            return exact, None
+        if rows:
+            return None, rows[0].word
+        ids = self._ids(key, 1)
+        if ids:
+            with self._lock:
+                (word,) = self._db.execute("SELECT word FROM en WHERE id = ?", (ids[0],)).fetchone()
+            return None, word
+        return None, None
+
+    def sitemap_words(self, max_id: int = EN_SITEMAP_MAX_ID) -> list[str]:
+        with self._lock:
+            return [w for (w,) in self._db.execute("SELECT word FROM en WHERE id <= ? ORDER BY id", (max_id,))]
+
+
+_EN_POS = re.compile(r"([A-Za-z]+\.)\s*(?:[&/]\s*)?")
+_EN_FIELD = re.compile(r"\[([^\]]{1,12})\]\s*")
+_EN_SPLIT = re.compile(r"\s*[,，;；]\s*")
+_PARENS = re.compile(r"[(（][^)）]*[)）]|<[^>]*>|［[^］]*］")
+
+
+def en_line(line: str) -> tuple[list[str], list[str]]:
+    """A translation line split into its markers ("n.", "[医]") and its terms."""
+    markers, rest = [], line.strip()
+    while rest:
+        m = _EN_POS.match(rest)
+        if m and m.group(1).lower() in ui.POS_MARKERS:
+            markers.append(m.group(1).lower())
+            rest = rest[m.end():]
+            continue
+        m = _EN_FIELD.match(rest)
+        if m:
+            markers.append(f"[{m.group(1)}]")
+            rest = rest[m.end():]
+            continue
+        break
+    terms = [x for x in _EN_SPLIT.split(rest) if x]
+    return markers, terms
+
+
+def en_marker(marker: str) -> str:
+    """A marker as a small outlined label in the page's language; an unknown field as written."""
+    key = ui.POS_MARKERS.get(marker) if not marker.startswith("[") else ui.FIELD_MARKERS.get(marker[1:-1])
+    inner = t(key) if key else f'<span lang="zh-Hans">{h(marker[1:-1] if marker.startswith("[") else marker)}</span>'
+    return f'<span class="mk" title="{h(marker)}">{inner}</span>'
+
+
+def en_term(term: str, mode: str = "zh") -> str:
+    """A Chinese term as a search in the app (never a guessed entry, GLB-116); other text as it is."""
+    if not any(is_han(c) for c in term):
+        return f'<span class="term-plain">{h(term)}</span>'
+    from urllib.parse import quote
+    query = _PARENS.sub("", term).strip() or term
+    return (f'<a class="term" lang="zh-Hans" rel="nofollow" href="/{mode}/search?q={quote(query, safe="")}" '
+            f'data-term="{h(query)}">{h(term)}</a>')
+
+
+def en_codes(codes: str) -> list[str]:
+    return [c for c in EN_FORM_CODES if c in (codes or "")]
+
+
+def en_join(items: list[str]) -> str:
+    """a · a and b · a, b and c, in the page's language."""
+    if len(items) <= 1:
+        return "".join(items)
+    head = t("sep").join(items[:-1]) if len(items) > 2 else items[0]
+    return t("en.and", a=head, b=items[-1])
+
+
+def render_english(en: EnglishDataset, word: str, lang: str = ui.DEFAULT) -> str | None:
+    """The page of /en/word/{word} in interface language `lang`, or None when no headword is spelt so."""
+    row = en.word(word)
+    if row is None:
+        return None
+    with ui.language(lang):
+        return english_page(en, row)
+
+
+def english_page(en: EnglishDataset, row: EnRow) -> str:
+    url = en_word_url(row.word)
+    audio_url = en_audio_url(row.word)
+    audio = (f'<button class="audio" type="button"{ta(("aria-label", "en.audio"), word=row.word)} '
+             f'data-audio="{h(audio_url or "")}" data-tts="{h(row.word)}" data-tts-lang="en-US">{icon("audio", 24)}</button>')
+    phon = f'<span class="ipa" lang="en-fonipa">/{h(row.phon)}/</span>' if row.phon else ""
+    band = t(f"en.band{row.band}", cls="band-pill") if row.band in (1, 2, 3) else ""
+
+    form_of = ""
+    if row.lemma and en_codes(row.lemma_forms or ""):
+        lemma_row = en.word(row.lemma)
+        lemma = (f'<a href="{en_word_url(row.lemma)}" lang="en">{h(row.lemma)}</a>' if lemma_row
+                 else f'<span lang="en">{h(row.lemma)}</span>')
+        names = [t(f"form.{c}") for c in en_codes(row.lemma_forms or "")]
+        form_of = t("en.form_of", "p", cls="form-of", forms=en_join(names), lemma=lemma)
+
+    items, terms_seen = [], []
+    for line in row.lines:
+        markers, terms = en_line(line)
+        terms_seen.extend(x for x in terms if any(is_han(c) for c in x))
+        items.append(f'<li>{"".join(en_marker(m) for m in markers)}'
+                     f'<span class="terms">{t("sep").join(en_term(x) for x in terms)}</span></li>')
+    meanings = (f'<section class="section meanings" aria-labelledby="mean-h">{t("en.meanings", "h2", id="mean-h", cls="sr-only")}'
+                f'<ol class="senses en-senses">{"".join(items)}</ol>{t("en.terms_hint", "p", cls="note")}</section>') if items else ""
+
+    forms_html = ""
+    if row.forms:
+        by_value: dict[str, list[str]] = {}
+        for part in row.forms.split("/"):
+            code, _, value = part.partition(":")
+            if code in EN_FORM_CODES and value and value != row.word:
+                by_value.setdefault(value, []).append(code)
+        pieces = []
+        for value, codes in by_value.items():
+            label = t("sep").join(t(f"formlabel.{c}") for c in en_codes("".join(codes)))
+            target = en.word(value)
+            word_html = (f'<a href="{en_word_url(value)}" lang="en">{h(value)}</a>' if target
+                         else f'<span lang="en">{h(value)}</span>')
+            pieces.append(f'<span class="form">{word_html} <span class="form-label">{label}</span></span>')
+        if pieces:
+            forms_html = (f'<section class="section en-forms" aria-labelledby="forms-h">{t("en.forms", "h2", id="forms-h")}'
+                          f'<p class="forms">{" · ".join(pieces)}</p></section>')
+
+    open_app = (f'<p class="open-app"><a class="btn btn-outline" href="{url}?app=1" data-open-app>{t("en.open")}</a></p>')
+    top = (f'<header class="word-head"><h1><span class="hw" lang="en">{h(row.word)}</span></h1>'
+           f'<div class="reading-row">{audio}{phon}{band}</div>{form_of}</header>')
+    body = f'<article class="word en-word">{top}{meanings}{forms_html}{open_app}</article>{app_card()}'
+
+    sep = "、" if ui.current() != ui.DEFAULT else ", "
+    summary = sep.join(dict.fromkeys(terms_seen[:4])) or row.word
+    meaning_text = "; ".join(row.lines)
+    description = ("en.description", {"word": row.word, "phon": f" /{row.phon}/" if row.phon else "",
+                                      "meanings": short(meaning_text, 150)})
+    ld = {"@context": "https://schema.org", "@type": "DefinedTerm", "name": row.word, "inLanguage": "en",
+          "description": meaning_text[:300], "url": absolute(url),
+          "inDefinedTermSet": {"@type": "DefinedTermSet", "name": "Shenzhen Dictionary · English–Chinese",
+                               "url": f"{SITE}/"}}
+    extra = f'<script type="application/ld+json">{script_json(ld)}</script>'
+    return page(url, ("en.title", {"word": row.word, "terms": summary}), description, body, extra_head=extra, mode="")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1012,41 +1337,34 @@ def wotd_card(ds: Dataset, e: Entry) -> str:
 
 def home_page(ds: Dataset, today: date, hsk_counts: dict[int, int]) -> str:
     mode = ds.mode
-    switch = (f'<nav class="mode-switch" aria-label="Dictionary">'
-              f'<a href="/" {"aria-current=page" if mode.code == "zh" else ""}>Mandarin</a>'
-              f'<a href="/yue" {"aria-current=page" if mode.code == "yue" else ""}>Cantonese</a></nav>')
+    switch = (f'<nav class="mode-switch"{ta(("aria-label", "mode.label"))}>'
+              f'<a href="/" {"aria-current=page" if mode.code == "zh" else ""}>{t("mode.zh")}</a>'
+              f'<a href="/yue" {"aria-current=page" if mode.code == "yue" else ""}>{t("mode.yue")}</a></nav>')
     # Today's word in the HTML; the script shows the visitor's own day from the picks beside it.
     picks = {}
     for offset in range(-1, WOTD_DAYS - 1):
         day = epoch_day(today) + offset
         if (e := ds.word_of_the_day(day)):
-            picks[str(day)] = wotd_card(ds, e)
+            picks[str(day)] = localize_links(wotd_card(ds, e), ui.current())
     today_card = picks.get(str(epoch_day(today)), "")
-    wotd_html = (f'<section class="section"><h2>Word of the Day</h2><div data-wotd>{today_card}</div>'
+    wotd_html = (f'<section class="section">{t("home.wotd", "h2")}<div data-wotd>{today_card}</div>'
                  f'<script type="application/json" data-wotd-picks>{script_json(picks)}</script>'
                  f'</section>') if today_card else ""
-    popular_html = (f'<section class="section"><h2>Popular words</h2>'
+    popular_html = (f'<section class="section">{t("home.popular", "h2")}'
                     f'<div class="word-list">{"".join(word_card(e) for e in ds.popular(6))}</div></section>')
     hsk_html = ""
     if hsk_counts:
         levels = "".join(
             f'<a class="hsk-level hsk{lvl}" href="/zh/hsk/{lvl}"><b>{h(hsk_level_label(lvl))}</b>'
-            f'<span>{n:,} words</span></a>' for lvl, n in sorted(hsk_counts.items()))
-        hsk_html = (f'<section class="section"><h2>HSK 3.0 (2026) word lists</h2><div class="hsk-levels">{levels}</div>'
-                    f'<a class="more-link" href="/zh/hsk">Words and characters of every level {icon("arrow", 16)}</a></section>')
-    hint = ("Type English, Pinyin (nihao, nh, ni3hao3 or nǐ hǎo), Hanzi, or paste a sentence."
-            if mode.code == "zh" else "Type English, Jyutping (nei5 hou2 or neihou), Hanzi, or paste a sentence.")
-    body = (f'<section class="hero"><h1>Chinese–English dictionary for Mandarin and Cantonese</h1>'
-            f'<p class="lede">Over 290,000 entries with tone-coloured readings, example sentences, character parts and '
-            f'stroke order. Free, and it works offline.</p>{switch}{search_box(mode)}'
-            f'<p class="hint">{h(hint)}</p></section>'
+            f'{t("n.words", n=f"{n:,}")}</a>' for lvl, n in sorted(hsk_counts.items()))
+        hsk_html = (f'<section class="section">{t("home.hsk", "h2")}<div class="hsk-levels">{levels}</div>'
+                    f'<a class="more-link" href="/zh/hsk">{t("home.hsk.more")} {icon("arrow", 16)}</a></section>')
+    body = (f'<section class="hero">{t("home.h1", "h1")}'
+            f'{t("home.lede", "p", cls="lede")}{switch}{search_box(mode)}'
+            f'{t(f"home.hint.{mode.code}", "p", cls="hint")}</section>'
             f'{wotd_html}{popular_html}{hsk_html}{app_card()}')
     path = "/" if mode.code == "zh" else "/yue"
-    title = ("Shenzhen Dictionary — Mandarin Chinese–English dictionary" if mode.code == "zh"
-             else "Shenzhen Dictionary — Cantonese–English dictionary")
-    return page(path, title, "Free Chinese–English dictionary for Mandarin and Cantonese: pinyin and jyutping, "
-                "example sentences, stroke order, HSK 3.0 lists, OCR and a reading tool. Works offline.", body,
-                mode=mode.code)
+    return page(path, (f"home.title.{mode.code}", {}), ("home.description", {}), body, mode=mode.code)
 
 
 def reading_page(ds: Dataset) -> str:
@@ -1061,26 +1379,19 @@ def reading_page(ds: Dataset) -> str:
         if e.head not in {w.head for w in words}:
             words.append(e)
     demo_words = "".join(word_card(e, "word-row") for e in words[:6])
+    bullets = "".join(t(f"reading.b{i}", "li") for i in range(1, 6))
     body = f"""<section class="hero feature-hero"><span class="feature-icon big">{icon("reading", 32)}</span>
-<h1>Read Chinese text, word by word</h1>
-<p class="lede">Paste any Chinese text — a news article, a WeChat message, a page of your textbook. Reading splits it into
-words, writes the pinyin above each one, and shows the meaning of any word you tap.</p></section>
-<section class="card tool" aria-labelledby="tool-h"><h2 id="tool-h" class="sr-only">Read a text</h2>
-<textarea rows="5" placeholder="Paste or type Chinese text here" aria-label="Chinese text to read" data-needs-input="reading"></textarea>
-<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="reading">{icon("reading", 18)} Read</button>
-<span class="fine">Works offline once the dictionary is downloaded.</span></div></section>
-<section class="section"><h2>What it looks like</h2>
+{t("reading.h1", "h1")}
+{t("reading.lede", "p", cls="lede")}</section>
+<section class="card tool" aria-labelledby="tool-h">{t("reading.tool", "h2", id="tool-h", cls="sr-only")}
+<textarea rows="5"{ta(("placeholder", "reading.placeholder"), ("aria-label", "reading.input"))} data-needs-input="reading"></textarea>
+<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="reading">{icon("reading", 18)} {t("reading.button")}</button>
+{t("reading.offline", cls="fine")}</div></section>
+<section class="section">{t("demo.title", "h2")}
 <div class="card reading-demo" lang="zh-Hans">{"".join(ruby)}</div>
 <div class="word-rows">{demo_words}</div></section>
-<section class="section how"><h2>What Reading does</h2><ul class="checks">
-<li><b>Splits text into words</b>, using word frequencies, so 电脑 is one word and not 电 + 脑.</li>
-<li><b>Pinyin above every word</b>, coloured by tone, or hidden when you want to test yourself.</li>
-<li><b>Tap any word</b> for its meanings, examples and HSK level, without leaving the text.</li>
-<li><b>Simplified or Traditional</b>, Mandarin or Cantonese (jyutping).</li>
-<li><b>Private</b>: the text never leaves your device.</li></ul></section>"""
-    return page("/reading", "Reading — read Chinese text with pinyin and instant meanings | Shenzhen Dictionary",
-                "Paste Chinese text and read it word by word: pinyin above every word, tone colours, "
-                "and the meaning of any word with one tap. Free and offline.", body, current="reading", mode="")
+<section class="section how">{t("reading.what", "h2")}<ul class="checks">{bullets}</ul></section>"""
+    return page("/reading", ("reading.title", {}), ("reading.description", {}), body, current="reading", mode="")
 
 
 def ocr_page(ds: Dataset) -> str:
@@ -1090,13 +1401,13 @@ def ocr_page(ds: Dataset) -> str:
             if e and e.head not in {f.head for f in found}:
                 found.append(e)
     rows = "".join(word_card(e, "word-row") for e in found)
+    bullets = "".join(t(f"ocr.b{i}", "li") for i in range(1, 5))
     body = f"""<section class="hero feature-hero"><span class="feature-icon big">{icon("ocr", 32)}</span>
-<h1>Look up Chinese text in photos</h1>
-<p class="lede">Point your camera at a menu, a street sign or a page, or pick a screenshot. OCR finds the Chinese text,
-and every word in it becomes tappable, with its reading and meaning.</p>
-<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="ocr">{icon("ocr", 18)} Use camera</button>
-<button class="btn btn-outline" type="button" data-needs="ocr">Choose a photo</button></div></section>
-<section class="section"><h2>What it looks like</h2>
+{t("ocr.h1", "h1")}
+{t("ocr.lede", "p", cls="lede")}
+<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="ocr">{icon("ocr", 18)} {t("ocr.camera")}</button>
+<button class="btn btn-outline" type="button" data-needs="ocr">{t("ocr.photo")}</button></div></section>
+<section class="section">{t("demo.title", "h2")}
 <div class="ocr-demo">
 <div class="photo" aria-hidden="true">
 <div class="sign sign-exit"><span lang="zh-Hans" class="box">出口</span><span class="sign-en">EXIT</span></div>
@@ -1105,21 +1416,15 @@ and every word in it becomes tappable, with its reading and meaning.</p>
 </div>
 <div class="word-rows">{rows}</div>
 </div></section>
-<section class="section how"><h2>What OCR does</h2><ul class="checks">
-<li><b>Camera or photo</b>: live camera, a photo from your gallery, or a screenshot.</li>
-<li><b>Printed and screen text</b>, horizontal and vertical, Simplified and Traditional.</li>
-<li><b>Every word tappable</b>, with pinyin or jyutping, meanings and examples.</li>
-<li><b>Runs on your device</b>: images are never uploaded.</li></ul></section>"""
-    return page("/ocr", "OCR — look up Chinese text in photos and screenshots | Shenzhen Dictionary",
-                "Translate Chinese text in photos, menus, signs and screenshots: point your camera and tap any word "
-                "for its pinyin and meaning. Runs on your device.", body, current="ocr", mode="")
+<section class="section how">{t("ocr.what", "h2")}<ul class="checks">{bullets}</ul></section>"""
+    return page("/ocr", ("ocr.title", {}), ("ocr.description", {}), body, current="ocr", mode="")
 
 
 # ---- HSK (the approved design "C": a card per level with its character wall, then level pages)
 
-def hsk_search_box(placeholder: str, scope: str) -> str:
+def hsk_search_box(key: str, scope: str, **args) -> str:
     return (f'<label class="search-field hsk-search">{icon("find")}'
-            f'<input type="search" placeholder="{h(placeholder)}" aria-label="{h(placeholder)}" autocomplete="off" '
+            f'<input type="search"{ta(("placeholder", key), ("aria-label", key), **args)} autocomplete="off" '
             f'enterkeyhint="search" data-hsk-search="{scope}"></label>')
 
 
@@ -1130,27 +1435,26 @@ def hsk_index(ds: Dataset) -> str:
     for lvl in HSK_LEVELS:
         n = counts.get(lvl, 0)
         total += n
+        label = hsk_level_label(lvl)
         wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[lvl][:160])
         sample = "、".join(simp for simp, _, _ in ds.hsk_words[lvl][:5])
         cards.append(
-            f'<article class="card level-card hsk{lvl}"><a class="wall" href="/zh/hsk/{lvl}#characters" lang="zh-Hans" '
-            f'aria-label="{h(hsk_level_label(lvl))} characters">{wall}</a>'
-            f'<div class="lc-head"><h2><a href="/zh/hsk/{lvl}">{h(hsk_level_label(lvl))}</a></h2>'
-            f'<span class="note">{total:,} words in total</span></div>'
-            f'<p class="lc-counts"><span><b>{n:,}</b> words</span><span><b>{chars.get(lvl, 0):,}</b> characters</span></p>'
+            f'<article class="card level-card hsk{lvl}"><a class="wall" href="/zh/hsk/{lvl}#characters" lang="zh-Hans"'
+            f'{ta(("aria-label", "hsk.chars_of"), level=label)}>{wall}</a>'
+            f'<div class="lc-head"><h2><a href="/zh/hsk/{lvl}">{h(label)}</a></h2>'
+            f'{t("hsk.total", cls="note", n=f"{total:,}")}</div>'
+            f'<p class="lc-counts">{t("hsk.words_b", n=f"{n:,}")}{t("hsk.chars_b", n=f"{chars.get(lvl, 0):,}")}</p>'
             f'<p class="lc-sample" lang="zh-Hans">{h(sample)} …</p>'
-            f'<div class="lc-links"><a class="chip" href="/zh/hsk/{lvl}">Word list</a>'
-            f'<a class="chip" href="/zh/hsk/{lvl}#characters">Characters</a></div></article>')
+            f'<div class="lc-links"><a class="chip" href="/zh/hsk/{lvl}">{t("hsk.word_list")}</a>'
+            f'<a class="chip" href="/zh/hsk/{lvl}#characters">{t("hsk.characters")}</a></div></article>')
     word_total, char_total = sum(counts.values()), sum(chars.values())
-    body = f"""<section class="hero"><h1>HSK 3.0 (2026)</h1>
-<p class="lede">All {word_total:,} words and {char_total:,} characters of the HSK 3.0 syllabus (2026 update), from level 1
-to the advanced band 7–9. Pick a level to see its words and characters, or search them all.</p>
-<div class="hsk-finder">{hsk_search_box(f"Search {word_total:,} words: 汉字, pinyin or English", "all")}
+    w, c = f"{word_total:,}", f"{char_total:,}"
+    body = f"""<section class="hero">{t("hsk.h1", "h1")}
+{t("hsk.lede", "p", cls="lede", words=w, chars=c)}
+<div class="hsk-finder">{hsk_search_box("hsk.search", "all", n=w)}
 <div class="hsk-results" data-hsk-results hidden></div></div></section>
 <div class="level-cards">{"".join(cards)}</div>"""
-    return page("/zh/hsk", "HSK 3.0 vocabulary and character lists, levels 1 to 9 | Shenzhen Dictionary",
-                f"All {word_total:,} HSK 3.0 words and {char_total:,} characters by level, with pinyin, part of speech, "
-                "meanings, example sentences and stroke order.", body, current="hsk")
+    return page("/zh/hsk", ("hsk.title", {}), ("hsk.description", {"words": w, "chars": c}), body, current="hsk")
 
 
 def hsk_level_page(ds: Dataset, level: int) -> str:
@@ -1160,16 +1464,16 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
         e = ds.by_id(entry_id)
         if not e:
             continue
-        pos = ", ".join(ds.pos_labels.get(p, p) for p in pos_tokens)
+        pos = ", ".join(pos_label(ds, p) for p in pos_tokens)
         groups = {key for key, _, tokens in POS_FILTERS if tokens & set(pos_tokens)} or {"o"}
         query = " ".join({simp, e.trad, e.display.lower(), toneless(e.display), e.gloss.lower()})
         clips = ds.audio.clips(e)
-        audio = (f'<button class="row-audio" type="button" aria-label="Play {h(simp)}" data-audio="{h(" ".join(clips))}">'
+        audio = (f'<button class="row-audio" type="button"{ta(("aria-label", "hsk.play"), word=simp)} data-audio="{h(" ".join(clips))}">'
                  f'{icon("audio", 18)}</button>') if clips else "<span></span>"
         rows.append(f'<li data-pos="{" ".join(sorted(groups))}" data-q="{h(query)}"><a href="{e.url}">'
                     f'<span class="hl-head">{toned(simp, e.tones, "zh-Hans")}</span>'
                     f'<span class="hl-reading">{toned_reading(e.display, e.tones)}</span>'
-                    f'<span class="hl-pos">{h(pos)}</span><span class="hl-gloss">{h(e.gloss)}</span></a>{audio}</li>')
+                    f'<span class="hl-pos">{pos}</span><span class="hl-gloss">{h(e.gloss)}</span></a>{audio}</li>')
     tiles = []
     for ch, entry_id in ds.hsk_chars[level]:
         e = ds.by_id(entry_id) or ds.char(ch)
@@ -1183,7 +1487,7 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
             tiles.append(f'<span class="char-card" data-q="{h(ch)}"><span class="cc-char" lang="zh-Hans">{h(ch)}</span></span>')
     nav = "".join(f'<a href="/zh/hsk/{l}" class="hsk{l}" {"aria-current=page" if l == level else ""}>{h(hsk_short(l))}</a>'
                   for l in HSK_LEVELS if counts.get(l))
-    chips = "".join(f'<button type="button" class="chip" data-pos-filter="{key}">{h(label)}</button>'
+    chips = "".join(f'<button type="button" class="chip" data-pos-filter="{key}">{t("hskpos." + label)}</button>'
                     for key, label, _ in POS_FILTERS)
     n_words, n_chars = len(rows), char_counts.get(level, 0)
     through = sum(counts.get(l, 0) for l in HSK_LEVELS if l <= level)
@@ -1192,21 +1496,20 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
     wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[level][:60])
     body = f"""<section class="hero level-hero hsk{level}">
 <div class="lh-wall" aria-hidden="true" lang="zh-Hans">{wall}</div>
-<p class="lh-band">{band} · HSK 3.0 (2026)</p>
+{t("band." + band, "p", cls="lh-band")}
 <h1>{h(label)}</h1>
-<div class="lh-stats"><a href="#words"><b>{n_words:,}</b><span>words</span></a><a href="#characters"><b>{n_chars:,}</b><span>characters</span></a>
-<span><b>{through:,}</b><span>words up to {h(label)}</span></span></div>
-<nav class="level-nav" aria-label="HSK levels">{nav}</nav></section>
-<section class="section hsk-words" id="words" aria-labelledby="words-h"><h2 id="words-h">{h(label)} words <span class="count">{n_words:,}</span></h2>
-<div class="filter-row">{hsk_search_box(f"Filter {label}", "level")}
-<div class="chips" role="group" aria-label="Part of speech"><button type="button" class="chip" data-pos-filter="" aria-pressed="true">All</button>{chips}<button type="button" class="chip" data-pos-filter="o">Other</button></div></div>
+<div class="lh-stats"><a href="#words"><b>{n_words:,}</b>{t("hsk.words")}</a><a href="#characters"><b>{n_chars:,}</b>{t("hsk.characters_l")}</a>
+<span><b>{through:,}</b>{t("hsk.up_to", level=h(label))}</span></div>
+<nav class="level-nav"{ta(("aria-label", "hsk.levels"))}>{nav}</nav></section>
+<section class="section hsk-words" id="words" aria-labelledby="words-h"><h2 id="words-h">{t("hsk.level_words", level=h(label))} <span class="count">{n_words:,}</span></h2>
+<div class="filter-row">{hsk_search_box("hsk.filter", "level", level=label)}
+<div class="chips" role="group"{ta(("aria-label", "hsk.pos"))}><button type="button" class="chip" data-pos-filter="" aria-pressed="true">{t("hskpos.All")}</button>{chips}<button type="button" class="chip" data-pos-filter="o">{t("hskpos.Other")}</button></div></div>
 <p class="note" data-filter-count hidden></p>
 <ol class="hsk-list">{"".join(rows)}</ol></section>
-<section class="section hsk-chars" id="characters" aria-labelledby="chars-h" style="--lc: var(--h{level})"><h2 id="chars-h">{h(label)} characters <span class="count">{n_chars:,}</span></h2>
+<section class="section hsk-chars" id="characters" aria-labelledby="chars-h" style="--lc: var(--h{level})"><h2 id="chars-h">{t("hsk.level_chars", level=h(label))} <span class="count">{n_chars:,}</span></h2>
 <div class="char-tiles">{"".join(tiles)}</div></section>"""
-    return page(f"/zh/hsk/{level}", f"{label} vocabulary list: {n_words:,} words and {n_chars:,} characters | Shenzhen Dictionary",
-                f"All {n_words:,} words and {n_chars:,} characters of {label} (HSK 3.0, 2026 update) with pinyin, "
-                "part of speech, meanings and audio.", body, current="hsk")
+    args = {"level": label, "words": f"{n_words:,}", "chars": f"{n_chars:,}"}
+    return page(f"/zh/hsk/{level}", ("hsk.level_title", args), ("hsk.level_description", args), body, current="hsk")
 
 
 def hsk_search_data(ds: Dataset) -> str:
@@ -1221,10 +1524,10 @@ def hsk_search_data(ds: Dataset) -> str:
 
 
 def not_found_page() -> str:
-    body = f"""<section class="hero"><h1>No page at this address</h1>
-<p class="lede">The word may be written differently, or have changed in a newer edition of the dictionary.
-Search for it instead.</p>{search_box(MODES["zh"])}</section>"""
-    return page("/404", "Not found | Shenzhen Dictionary", "Page not found.", body, index=False)
+    """The 404 page in the current interface language; its language switch links to the same URL."""
+    body = f"""<section class="hero">{t("404.h1", "h1")}
+{t("404.lede", "p", cls="lede")}{search_box(MODES["zh"])}</section>"""
+    return page("/404", ("404.title", {}), "Page not found.", body, index=False, switch_path=None)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1331,7 +1634,7 @@ def credits_page(credits: dict, sources: list[dict]) -> str:
         return ""
 
     sections = []
-    for title in ("Data sources", "Recognition models and engines"):
+    for title, key in (("Data sources", "credits.data"), ("Recognition models and engines", "credits.models")):
         cards = []
         for item in credits[title]:
             version = version_of(item)
@@ -1340,18 +1643,17 @@ def credits_page(credits: dict, sources: list[dict]) -> str:
                          f'<p class="credit-meta"><span class="licence">{h(item["licence"])}</span>'
                          f'{"<span>" + h(version) + "</span>" if version else ""}</p>'
                          f'{"<p class=credit-links>" + links + "</p>" if links else ""}</li>')
-        sections.append(f'<section class="section"><h2>{h(title)}</h2><ul class="credits">{"".join(cards)}</ul></section>')
+        sections.append(f'<section class="section">{t(key, "h2")}<ul class="credits" lang="en">{"".join(cards)}</ul></section>')
     rows = "".join(
         f'<tr><td><a href="{h(lib["url"])}">{h(lib["name"])}</a></td><td>{h(lib["version"])}</td>'
         f'<td>{h(lib["role"])}</td><td>{h(lib["licence"])}</td></tr>' for lib in credits["Libraries"])
-    sections.append(f'<section class="section"><h2>Libraries</h2><div class="table-wrap"><table class="libs">'
-                    f'<thead><tr><th>Library</th><th>Version</th><th>Role</th><th>Licence</th></tr></thead>'
-                    f'<tbody>{rows}</tbody></table></div></section>')
-    body = (f'<section class="hero"><h1>Data sources and libraries</h1>'
-            f'<p class="lede">{h(credits["_intro"])}</p></section>{"".join(sections)}')
-    return page("/credits", "Data sources and libraries | Shenzhen Dictionary",
-                "The dictionaries, word lists, example sentences, stroke data, recognition models and libraries "
-                "behind Shenzhen Dictionary, with their licences.", body, mode="")
+    heads = "".join(t(k, "th") for k in ("credits.library", "credits.version", "credits.role", "credits.licence"))
+    sections.append(f'<section class="section">{t("credits.libraries", "h2")}<div class="table-wrap"><table class="libs">'
+                    f'<thead><tr>{heads}</tr></thead>'
+                    f'<tbody lang="en">{rows}</tbody></table></div></section>')
+    body = (f'<section class="hero">{t("credits.h1", "h1")}'
+            f'<p class="lede" lang="en">{h(credits["_intro"])}</p></section>{"".join(sections)}')
+    return page("/credits", ("credits.title", {}), ("credits.description", {}), body, mode="")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1360,6 +1662,13 @@ def credits_page(credits: dict, sources: list[dict]) -> str:
 
 def page_file(root: Path, url: str) -> Path:
     return root / ("index.html" if url == "/" else url.strip("/") + ".html")
+
+
+HL_DIR = "_hl"   # pages/_hl/{lang}/…: the fixed pages in Chinese, served for ?hl={lang} (GLB-115)
+
+
+def lang_root(root: Path, lang: str) -> Path:
+    return root if lang == ui.DEFAULT else root / HL_DIR / lang
 
 
 def write(root: Path, url: str, html: str) -> None:
@@ -1380,8 +1689,9 @@ def word_urls(ds: Dataset) -> dict[str, list[str]]:
     return out
 
 
-def sitemaps(root: Path, lists: list[tuple[str, list[str], str]]) -> int:
-    """One gzipped urlset per list of at most SITEMAP_LIMIT URLs, and the index; returns the URL count."""
+def sitemaps(root: Path, lists: list[tuple[str, list, str]]) -> int:
+    """One gzipped urlset per list of at most SITEMAP_LIMIT URLs, and the index; returns the URL count.
+    A URL is a path (English) or (path, interface language)."""
     from urllib.parse import quote
     names, count = [], 0
     for name, urls, lastmod in lists:
@@ -1389,7 +1699,8 @@ def sitemaps(root: Path, lists: list[tuple[str, list[str], str]]) -> int:
             chunk = urls[part:part + SITEMAP_LIMIT]
             file = f"sitemap-{name}-{part // SITEMAP_LIMIT + 1}.xml.gz"
             body = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                    + "".join(f"<url><loc>{h(absolute(u))}</loc><lastmod>{lastmod}</lastmod></url>\n" for u in chunk)
+                    + "".join(f"<url><loc>{h(absolute(*u) if isinstance(u, tuple) else absolute(u))}</loc>"
+                              f"<lastmod>{lastmod}</lastmod></url>\n" for u in chunk)
                     + "</urlset>\n")
             # mtime=0: the same URLs give the same bytes, so an unchanged sitemap is hard-linked on deploy.
             (root / file).write_bytes(gzip.compress(body.encode("utf-8"), mtime=0))
@@ -1413,7 +1724,7 @@ def copy_renderer(out: Path) -> None:
     dest = out / "_renderer"
     (dest / "szdict").mkdir(parents=True)
     (dest / "data").mkdir()
-    for name in ("generate.py", "server.py"):
+    for name in ("generate.py", "server.py", "ui.py"):
         shutil.copy2(HERE / name, dest / name)
     for name in ("__init__.py", "enc.py", "roman.py"):
         shutil.copy2(ROOT / "pipeline" / "szdict" / name, dest / "szdict" / name)
@@ -1438,43 +1749,55 @@ def main() -> None:
     copy_renderer(out)
 
     zh, yue = Dataset(args.data, MODES["zh"]), Dataset(args.data, MODES["yue"])
+    english_db = args.data / "packs" / "english.db"
+    english = EnglishDataset(english_db) if english_db.is_file() else None
     today = args.today
     main_urls = []
-
-    def put(url: str, html: str) -> None:
-        write(out, url, html)
-        main_urls.append(url)
-
-    put("/", home_page(zh, today, zh.hsk_counts()))
-    put("/yue", home_page(yue, today, {}))
-    # /zh is the same page as / (the app writes /zh once Search is shown); it names / as canonical.
-    shutil.copy2(page_file(out, "/"), page_file(out, "/zh"))
-    put("/reading", reading_page(zh))
-    put("/ocr", ocr_page(zh))
-    put("/zh/hsk", hsk_index(zh))
-    for level in HSK_LEVELS:
-        put(f"/zh/hsk/{level}", hsk_level_page(zh, level))
-    (out / "zh" / "hsk" / "words.json").write_text(hsk_search_data(zh), encoding="utf-8")
     sources = []
     for ds in (zh, yue):
         for src in json.loads(ds.meta.get("sources", "[]")):
             if src not in sources:
                 sources.append(src)
-    put("/credits", credits_page(load_credits(ATTRIBUTION), sources))
-    write(out, "/404", not_found_page())
+    credits = load_credits(ATTRIBUTION)
+
+    # Each fixed page in each interface language: English at its path, Chinese under _hl/{lang}/.
+    for lang in ui.LANGS:
+        root = lang_root(out, lang)
+
+        def put(url: str, render, *args) -> None:
+            with ui.language(lang):
+                write(root, url, render(*args))
+            main_urls.append((url, lang))
+
+        put("/", home_page, zh, today, zh.hsk_counts())
+        put("/yue", home_page, yue, today, {})
+        # /zh is the same page as / (the app writes /zh once Search is shown); it names / as canonical.
+        shutil.copy2(page_file(root, "/"), page_file(root, "/zh"))
+        put("/reading", reading_page, zh)
+        put("/ocr", ocr_page, zh)
+        put("/zh/hsk", hsk_index, zh)
+        for level in HSK_LEVELS:
+            put(f"/zh/hsk/{level}", hsk_level_page, zh, level)
+        put("/credits", credits_page, credits, sources)
+        with ui.language(lang):
+            write(root, "/404", not_found_page())
+    (out / "zh" / "hsk" / "words.json").write_text(hsk_search_data(zh), encoding="utf-8")
 
     lists = [("main", main_urls, today.isoformat())]
     for ds in (zh, yue):
         for script, urls in word_urls(ds).items():
             lists.append((f"{ds.mode.code}-{script}", urls, dataset_date(ds.version, today)))
+    if english:
+        lists.append(("en", [en_word_url(w) for w in english.sitemap_words()], dataset_date(english.version, today)))
     count = sitemaps(out, lists)
     (out / "robots.txt").write_text(
         "User-agent: *\nDisallow: /zh/search\nDisallow: /yue/search\nAllow: /\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
     (out / "pages.json").write_text(json.dumps({
-        "built": today.isoformat(), "datasets": {"zh": zh.version, "yue": yue.version},
+        "built": today.isoformat(), "datasets": {"zh": zh.version, "yue": yue.version,
+                                                 "en": english.version if english else None},
         "sitemap_urls": count, "assets": Assets.version}, indent=1) + "\n", encoding="utf-8")
-    print(f"{len(main_urls)} pages and sitemaps of {count:,} URLs in {out} in {time.monotonic() - started:.0f} s")
+    print(f"{len(main_urls)} pages ({len(ui.LANGS)} languages) and sitemaps of {count:,} URLs in {out} in {time.monotonic() - started:.0f} s")
 
 
 if __name__ == "__main__":

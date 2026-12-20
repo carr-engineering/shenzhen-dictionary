@@ -178,6 +178,28 @@ fun PassageText(
                     }
                     shade = 1 - shade
                 }
+                // TXT-090: every matched English word carries its own amber underline.
+                if (showBoundaries) for (segment in passage.english) for (word in segment.words) {
+                    if (word.end > text.length || word.length <= 0) continue
+                    var i = word.start
+                    while (i < word.end) {
+                        val line = layout.getLineForOffset(i)
+                        var left = Float.MAX_VALUE
+                        var right = -1f
+                        var bottom = 0f
+                        while (i < word.end && layout.getLineForOffset(i) == line) {
+                            val box = layout.getBoundingBox(i)
+                            left = minOf(left, box.left)
+                            right = maxOf(right, box.right)
+                            bottom = maxOf(bottom, box.bottom)
+                            i++
+                        }
+                        if (right - left > 2 * inset) {
+                            val y = (bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
+                            drawLine(palette.amber.copy(alpha = 0.85f), Offset(left + inset, y), Offset(right - inset, y), strokeWidth, StrokeCap.Round)
+                        }
+                    }
+                }
                 rubyPlan?.let { plan ->
                     for ((index, item) in plan.items.withIndex()) {
                         val placement = plan.placements[index]
@@ -338,7 +360,14 @@ internal fun passageAnnotatedString(
             }
         }
     }
+    for (segment in passage.english) {
+        val start = segment.start.coerceIn(0, text.length)
+        val end = segment.end.coerceIn(start, text.length)
+        if (start < end) addStyle(SpanStyle(color = palette.fg), start, end)
+    }
     selectedOffset?.takeIf { it in text.indices }?.let { index ->
-        addStyle(SpanStyle(background = palette.hlBg, fontWeight = FontWeight.SemiBold), index, index + codePointLength(text, index))
+        // A selected English word is highlighted whole (TXT-090).
+        val end = passage.englishWordAt(index)?.end ?: (index + codePointLength(text, index))
+        addStyle(SpanStyle(background = palette.hlBg, fontWeight = FontWeight.SemiBold), index, end.coerceAtMost(text.length))
     }
 }

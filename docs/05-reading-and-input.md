@@ -406,6 +406,25 @@ main action becomes `Show original`. OpenCC configurations used (upstream config
 
 ---
 
+#### 6.2 English words in passages
+
+`TXT-090` `[MUST]` **English segments.** With the English pack (`ENT-150`), the Latin runs of an
+analysed passage are segmented as English: at each word the longest exact headword (or form) of up to
+6 words wins (gaps between them only whitespace), then the next word. Words are letters with `'` `’` `-`
+between letters; a word glued to digits is not one. A Latin word inside a matched Chinese headword
+(卡拉OK) stays part of it. Every word of a segment is its own tap target with an **amber** segment
+underline (Chinese keeps blue; no `EN` tag); a selected word is highlighted whole. Search (passage
+card), Reading, OCR and Voice share this. In the word list each segment is one English card in
+sentence order (`SRCH-028`); an unmatched Latin word is a compact row.
+
+`TXT-091` `[MUST]` **Words at an English word.** Tapping an English word opens the shared word sheet
+(`TXT-040`) titled `Words at「seat」`, listing every headword covering that word, longest first (`seat`
+in `seat belt` lists seat belt, then seat; `belt` lists seat belt, then belt), as English cards
+(`ENT-151`). The arrows step through the passage's covered positions (characters and English words).
+Mouse hover previews them (headword, IPA, first line).
+
+---
+
 ### 7. Performance
 
 `TXT-060` `[MUST]` Targets for analysis, tap-to-sheet and stepping: `PERF-050`.

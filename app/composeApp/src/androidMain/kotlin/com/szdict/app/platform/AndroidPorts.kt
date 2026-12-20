@@ -97,6 +97,12 @@ class AndroidAudioPlayer(private val context: Context) : AudioPlayer {
 
 class AndroidSpeaker(private val context: Context) : Speaker {
     private var tts: TextToSpeech? = null
+
+    /** Unknown until the engine is up: the button shows, and hides once the engine reports no voice. */
+    override fun hasVoice(languageTag: String): Boolean {
+        val engine = tts?.takeIf { ready?.isCompleted == true } ?: return true
+        return runCatching { engine.isLanguageAvailable(Locale.forLanguageTag(languageTag)) >= TextToSpeech.LANG_AVAILABLE }.getOrDefault(true)
+    }
     private var ready: CompletableDeferred<Boolean>? = null
     private val pending = ConcurrentHashMap<String, (Boolean) -> Unit>()
 
@@ -128,6 +134,8 @@ class AndroidSpeaker(private val context: Context) : Speaker {
         val result = engine.setLanguage(locale)
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             // Cantonese voices are often absent; fall back to any Chinese voice rather than staying silent.
+            // English has no such fallback: its button hides instead (MED-090).
+            if (!languageTag.startsWith("zh") && !languageTag.startsWith("yue")) return false
             if (engine.setLanguage(Locale.CHINESE) < TextToSpeech.LANG_AVAILABLE) return false
         }
         val id = "u" + System.nanoTime()

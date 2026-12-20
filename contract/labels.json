@@ -97,14 +97,20 @@
    "form": "tag",
    "en": "Classifier",
    "zh_hans": "量词",
-   "zh_hant": "量詞"
+   "zh_hant": "量詞",
+   "source": [
+    "classifier"
+   ]
   },
   {
    "key": "surname",
    "form": "tag",
    "en": "Surname",
    "zh_hans": "姓",
-   "zh_hant": "姓"
+   "zh_hant": "姓",
+   "source": [
+    "surname"
+   ]
   },
   {
    "key": "radical",
@@ -348,7 +354,8 @@
    "zh_hans": "香港",
    "zh_hant": "香港",
    "source": [
-    "HK"
+    "HK",
+    "Hong Kong"
    ]
   },
   {
@@ -403,7 +410,10 @@
    "form": "tag",
    "en": "Written",
    "zh_hans": "书面语",
-   "zh_hant": "書面語"
+   "zh_hant": "書面語",
+   "source": [
+    "written"
+   ]
   },
   {
    "key": "pos_noun",
@@ -452,7 +462,9 @@
    "zh_hans": "计算机",
    "zh_hant": "計算機",
    "source": [
-    "computing"
+    "computing",
+    "computer",
+    "computer networking"
    ]
   },
   {
@@ -462,7 +474,9 @@
    "zh_hans": "医学",
    "zh_hant": "醫學",
    "source": [
-    "medicine"
+    "medicine",
+    "med.",
+    "medical"
    ]
   },
   {
@@ -472,7 +486,9 @@
    "zh_hans": "体育",
    "zh_hant": "體育",
    "source": [
-    "sports"
+    "sports",
+    "sport",
+    "ball sports"
    ]
   },
   {
@@ -727,6 +743,811 @@
    "source": [
     "abbr."
    ]
+  },
+  {
+   "key": "pos_pronoun",
+   "form": "tag",
+   "source": [
+    "pronoun"
+   ],
+   "en": "Pronoun",
+   "zh_hans": "代词",
+   "zh_hant": "代詞"
+  },
+  {
+   "key": "pos_conjunction",
+   "form": "tag",
+   "source": [
+    "conjunction"
+   ],
+   "en": "Conjunction",
+   "zh_hans": "连词",
+   "zh_hant": "連詞"
+  },
+  {
+   "key": "pos_preposition",
+   "form": "tag",
+   "source": [
+    "preposition"
+   ],
+   "en": "Preposition",
+   "zh_hans": "介词",
+   "zh_hant": "介詞"
+  },
+  {
+   "key": "pos_interjection",
+   "form": "tag",
+   "source": [
+    "interjection",
+    "interj."
+   ],
+   "en": "Interjection",
+   "zh_hans": "叹词",
+   "zh_hant": "嘆詞"
+  },
+  {
+   "key": "pos_specifier",
+   "form": "tag",
+   "source": [
+    "specifier"
+   ],
+   "en": "Specifier",
+   "zh_hans": "指示词",
+   "zh_hant": "指示詞"
+  },
+  {
+   "key": "prefix",
+   "form": "tag",
+   "source": [
+    "prefix"
+   ],
+   "en": "Prefix",
+   "zh_hans": "前缀",
+   "zh_hant": "前綴"
+  },
+  {
+   "key": "suffix",
+   "form": "tag",
+   "source": [
+    "suffix"
+   ],
+   "en": "Suffix",
+   "zh_hans": "后缀",
+   "zh_hant": "後綴"
+  },
+  {
+   "key": "attributive",
+   "form": "tag",
+   "source": [
+    "attributive"
+   ],
+   "en": "Attributive",
+   "zh_hans": "定语",
+   "zh_hant": "定語"
+  },
+  {
+   "key": "name",
+   "form": "tag",
+   "source": [
+    "name"
+   ],
+   "en": "Name",
+   "zh_hans": "人名",
+   "zh_hant": "人名"
+  },
+  {
+   "key": "singapore",
+   "form": "tag",
+   "source": [
+    "Singapore"
+   ],
+   "en": "Singapore",
+   "zh_hans": "新加坡",
+   "zh_hant": "新加坡"
+  },
+  {
+   "key": "malaysia",
+   "form": "tag",
+   "source": [
+    "Malaysia"
+   ],
+   "en": "Malaysia",
+   "zh_hans": "马来西亚",
+   "zh_hant": "馬來西亞"
+  },
+  {
+   "key": "beijing_dialect",
+   "form": "tag",
+   "source": [
+    "Beijing dialect"
+   ],
+   "en": "Beijing dialect",
+   "zh_hans": "北京话",
+   "zh_hant": "北京話"
+  },
+  {
+   "key": "sichuan_dialect",
+   "form": "tag",
+   "source": [
+    "Sichuan dialect"
+   ],
+   "en": "Sichuan dialect",
+   "zh_hans": "四川话",
+   "zh_hant": "四川話"
+  },
+  {
+   "key": "informal",
+   "form": "tag",
+   "source": [
+    "informal"
+   ],
+   "en": "Informal",
+   "zh_hans": "非正式",
+   "zh_hant": "非正式"
+  },
+  {
+   "key": "dated",
+   "form": "tag",
+   "source": [
+    "dated"
+   ],
+   "en": "Dated",
+   "zh_hans": "过时",
+   "zh_hant": "過時"
+  },
+  {
+   "key": "classical",
+   "form": "tag",
+   "source": [
+    "classical"
+   ],
+   "en": "Classical Chinese",
+   "zh_hans": "文言",
+   "zh_hant": "文言"
+  },
+  {
+   "key": "metonymy",
+   "form": "tag",
+   "source": [
+    "metonym",
+    "metonymy"
+   ],
+   "en": "Metonymy",
+   "zh_hans": "借代",
+   "zh_hant": "借代"
+  },
+  {
+   "key": "textiles",
+   "form": "tag",
+   "source": [
+    "textiles"
+   ],
+   "en": "Textiles",
+   "zh_hans": "纺织",
+   "zh_hant": "紡織"
+  },
+  {
+   "key": "agriculture",
+   "form": "tag",
+   "source": [
+    "agriculture"
+   ],
+   "en": "Agriculture",
+   "zh_hans": "农业",
+   "zh_hant": "農業"
+  },
+  {
+   "key": "pharmacology",
+   "form": "tag",
+   "source": [
+    "pharmacology",
+    "pharm."
+   ],
+   "en": "Pharmacology",
+   "zh_hans": "药理学",
+   "zh_hant": "藥理學"
+  },
+  {
+   "key": "meteorology",
+   "form": "tag",
+   "source": [
+    "meteorology"
+   ],
+   "en": "Meteorology",
+   "zh_hans": "气象",
+   "zh_hant": "氣象"
+  },
+  {
+   "key": "aviation",
+   "form": "tag",
+   "source": [
+    "aviation"
+   ],
+   "en": "Aviation",
+   "zh_hans": "航空",
+   "zh_hant": "航空"
+  },
+  {
+   "key": "photography",
+   "form": "tag",
+   "source": [
+    "photography"
+   ],
+   "en": "Photography",
+   "zh_hans": "摄影",
+   "zh_hant": "攝影"
+  },
+  {
+   "key": "baseball",
+   "form": "tag",
+   "source": [
+    "baseball"
+   ],
+   "en": "Baseball",
+   "zh_hans": "棒球",
+   "zh_hant": "棒球"
+  },
+  {
+   "key": "theater",
+   "form": "tag",
+   "source": [
+    "theater",
+    "theatre"
+   ],
+   "en": "Theater",
+   "zh_hans": "戏剧",
+   "zh_hant": "戲劇"
+  },
+  {
+   "key": "statistics",
+   "form": "tag",
+   "source": [
+    "statistics"
+   ],
+   "en": "Statistics",
+   "zh_hans": "统计",
+   "zh_hant": "統計"
+  },
+  {
+   "key": "genetics",
+   "form": "tag",
+   "source": [
+    "genetics"
+   ],
+   "en": "Genetics",
+   "zh_hans": "遗传学",
+   "zh_hant": "遺傳學"
+  },
+  {
+   "key": "mining",
+   "form": "tag",
+   "source": [
+    "mining"
+   ],
+   "en": "Mining",
+   "zh_hans": "矿业",
+   "zh_hant": "礦業"
+  },
+  {
+   "key": "biochemistry",
+   "form": "tag",
+   "source": [
+    "biochemistry"
+   ],
+   "en": "Biochemistry",
+   "zh_hans": "生物化学",
+   "zh_hant": "生物化學"
+  },
+  {
+   "key": "basketball",
+   "form": "tag",
+   "source": [
+    "basketball"
+   ],
+   "en": "Basketball",
+   "zh_hans": "篮球",
+   "zh_hant": "籃球"
+  },
+  {
+   "key": "soccer",
+   "form": "tag",
+   "source": [
+    "soccer",
+    "football"
+   ],
+   "en": "Soccer",
+   "zh_hans": "足球",
+   "zh_hant": "足球"
+  },
+  {
+   "key": "cinema",
+   "form": "tag",
+   "source": [
+    "cinema",
+    "film"
+   ],
+   "en": "Film",
+   "zh_hans": "电影",
+   "zh_hant": "電影"
+  },
+  {
+   "key": "television",
+   "form": "tag",
+   "source": [
+    "TV",
+    "television"
+   ],
+   "en": "Television",
+   "zh_hans": "电视",
+   "zh_hant": "電視"
+  },
+  {
+   "key": "psychology",
+   "form": "tag",
+   "source": [
+    "psychology"
+   ],
+   "en": "Psychology",
+   "zh_hans": "心理学",
+   "zh_hant": "心理學"
+  },
+  {
+   "key": "mahjong",
+   "form": "tag",
+   "source": [
+    "mahjong"
+   ],
+   "en": "Mahjong",
+   "zh_hans": "麻将",
+   "zh_hant": "麻將"
+  },
+  {
+   "key": "mineralogy",
+   "form": "tag",
+   "source": [
+    "mineralogy"
+   ],
+   "en": "Mineralogy",
+   "zh_hans": "矿物学",
+   "zh_hant": "礦物學"
+  },
+  {
+   "key": "accounting",
+   "form": "tag",
+   "source": [
+    "accounting"
+   ],
+   "en": "Accounting",
+   "zh_hans": "会计",
+   "zh_hant": "會計"
+  },
+  {
+   "key": "martial_arts",
+   "form": "tag",
+   "source": [
+    "martial arts"
+   ],
+   "en": "Martial arts",
+   "zh_hans": "武术",
+   "zh_hant": "武術"
+  },
+  {
+   "key": "electrical",
+   "form": "tag",
+   "source": [
+    "electrical",
+    "electricity"
+   ],
+   "en": "Electrical",
+   "zh_hans": "电工",
+   "zh_hant": "電工"
+  },
+  {
+   "key": "daoism",
+   "form": "tag",
+   "source": [
+    "Daoism",
+    "Taoism"
+   ],
+   "en": "Daoism",
+   "zh_hans": "道教",
+   "zh_hant": "道教"
+  },
+  {
+   "key": "catholicism",
+   "form": "tag",
+   "source": [
+    "Catholicism"
+   ],
+   "en": "Catholicism",
+   "zh_hans": "天主教",
+   "zh_hant": "天主教"
+  },
+  {
+   "key": "christianity",
+   "form": "tag",
+   "source": [
+    "Christianity"
+   ],
+   "en": "Christianity",
+   "zh_hans": "基督教",
+   "zh_hant": "基督教"
+  },
+  {
+   "key": "protestantism",
+   "form": "tag",
+   "source": [
+    "Protestantism"
+   ],
+   "en": "Protestantism",
+   "zh_hans": "新教",
+   "zh_hant": "新教"
+  },
+  {
+   "key": "islam",
+   "form": "tag",
+   "source": [
+    "Islam"
+   ],
+   "en": "Islam",
+   "zh_hans": "伊斯兰教",
+   "zh_hant": "伊斯蘭教"
+  },
+  {
+   "key": "religion",
+   "form": "tag",
+   "source": [
+    "religion"
+   ],
+   "en": "Religion",
+   "zh_hans": "宗教",
+   "zh_hant": "宗教"
+  },
+  {
+   "key": "folk_religion",
+   "form": "tag",
+   "source": [
+    "folk religion",
+    "Chinese folk religion"
+   ],
+   "en": "Folk religion",
+   "zh_hans": "民间信仰",
+   "zh_hant": "民間信仰"
+  },
+  {
+   "key": "mythology",
+   "form": "tag",
+   "source": [
+    "mythology",
+    "Chinese mythology"
+   ],
+   "en": "Mythology",
+   "zh_hans": "神话",
+   "zh_hant": "神話"
+  },
+  {
+   "key": "philosophy",
+   "form": "tag",
+   "source": [
+    "philosophy"
+   ],
+   "en": "Philosophy",
+   "zh_hans": "哲学",
+   "zh_hant": "哲學"
+  },
+  {
+   "key": "physiology",
+   "form": "tag",
+   "source": [
+    "physiology"
+   ],
+   "en": "Physiology",
+   "zh_hans": "生理学",
+   "zh_hant": "生理學"
+  },
+  {
+   "key": "immunology",
+   "form": "tag",
+   "source": [
+    "immunology"
+   ],
+   "en": "Immunology",
+   "zh_hans": "免疫学",
+   "zh_hant": "免疫學"
+  },
+  {
+   "key": "epidemiology",
+   "form": "tag",
+   "source": [
+    "epidemiology"
+   ],
+   "en": "Epidemiology",
+   "zh_hans": "流行病学",
+   "zh_hant": "流行病學"
+  },
+  {
+   "key": "dentistry",
+   "form": "tag",
+   "source": [
+    "dentistry"
+   ],
+   "en": "Dentistry",
+   "zh_hans": "牙科",
+   "zh_hant": "牙科"
+  },
+  {
+   "key": "printing",
+   "form": "tag",
+   "source": [
+    "printing"
+   ],
+   "en": "Printing",
+   "zh_hans": "印刷",
+   "zh_hant": "印刷"
+  },
+  {
+   "key": "typography",
+   "form": "tag",
+   "source": [
+    "typography",
+    "typesetting"
+   ],
+   "en": "Typography",
+   "zh_hans": "排版",
+   "zh_hant": "排版"
+  },
+  {
+   "key": "golf",
+   "form": "tag",
+   "source": [
+    "golf"
+   ],
+   "en": "Golf",
+   "zh_hans": "高尔夫",
+   "zh_hant": "高爾夫"
+  },
+  {
+   "key": "tennis",
+   "form": "tag",
+   "source": [
+    "tennis"
+   ],
+   "en": "Tennis",
+   "zh_hans": "网球",
+   "zh_hant": "網球"
+  },
+  {
+   "key": "athletics",
+   "form": "tag",
+   "source": [
+    "athletics"
+   ],
+   "en": "Athletics",
+   "zh_hans": "田径",
+   "zh_hant": "田徑"
+  },
+  {
+   "key": "gymnastics",
+   "form": "tag",
+   "source": [
+    "gymnastics"
+   ],
+   "en": "Gymnastics",
+   "zh_hans": "体操",
+   "zh_hant": "體操"
+  },
+  {
+   "key": "architecture",
+   "form": "tag",
+   "source": [
+    "architecture"
+   ],
+   "en": "Architecture",
+   "zh_hans": "建筑",
+   "zh_hant": "建築"
+  },
+  {
+   "key": "politics",
+   "form": "tag",
+   "source": [
+    "political",
+    "politics"
+   ],
+   "en": "Politics",
+   "zh_hans": "政治",
+   "zh_hant": "政治"
+  },
+  {
+   "key": "administrative",
+   "form": "tag",
+   "source": [
+    "administrative"
+   ],
+   "en": "Administration",
+   "zh_hans": "行政",
+   "zh_hant": "行政"
+  },
+  {
+   "key": "telecommunications",
+   "form": "tag",
+   "source": [
+    "telecommunications",
+    "telecom"
+   ],
+   "en": "Telecommunications",
+   "zh_hans": "电信",
+   "zh_hant": "電信"
+  },
+  {
+   "key": "metallurgy",
+   "form": "tag",
+   "source": [
+    "metallurgy"
+   ],
+   "en": "Metallurgy",
+   "zh_hans": "冶金",
+   "zh_hant": "冶金"
+  },
+  {
+   "key": "mechanics",
+   "form": "tag",
+   "source": [
+    "mechanics"
+   ],
+   "en": "Mechanics",
+   "zh_hans": "机械",
+   "zh_hant": "機械"
+  },
+  {
+   "key": "engineering",
+   "form": "tag",
+   "source": [
+    "engineering"
+   ],
+   "en": "Engineering",
+   "zh_hans": "工程",
+   "zh_hant": "工程"
+  },
+  {
+   "key": "manufacturing",
+   "form": "tag",
+   "source": [
+    "manufacturing"
+   ],
+   "en": "Manufacturing",
+   "zh_hans": "制造",
+   "zh_hant": "製造"
+  },
+  {
+   "key": "automotive",
+   "form": "tag",
+   "source": [
+    "automotive"
+   ],
+   "en": "Automotive",
+   "zh_hans": "汽车",
+   "zh_hant": "汽車"
+  },
+  {
+   "key": "railway",
+   "form": "tag",
+   "source": [
+    "railway",
+    "railways"
+   ],
+   "en": "Railways",
+   "zh_hans": "铁路",
+   "zh_hant": "鐵路"
+  },
+  {
+   "key": "optics",
+   "form": "tag",
+   "source": [
+    "optics"
+   ],
+   "en": "Optics",
+   "zh_hans": "光学",
+   "zh_hant": "光學"
+  },
+  {
+   "key": "seismology",
+   "form": "tag",
+   "source": [
+    "seismology"
+   ],
+   "en": "Seismology",
+   "zh_hans": "地震学",
+   "zh_hant": "地震學"
+  },
+  {
+   "key": "ornithology",
+   "form": "tag",
+   "source": [
+    "ornithology"
+   ],
+   "en": "Ornithology",
+   "zh_hans": "鸟类学",
+   "zh_hant": "鳥類學"
+  },
+  {
+   "key": "commerce",
+   "form": "tag",
+   "source": [
+    "commerce"
+   ],
+   "en": "Commerce",
+   "zh_hans": "商业",
+   "zh_hant": "商業"
+  },
+  {
+   "key": "business",
+   "form": "tag",
+   "source": [
+    "business"
+   ],
+   "en": "Business",
+   "zh_hans": "商务",
+   "zh_hant": "商務"
+  },
+  {
+   "key": "grammar",
+   "form": "tag",
+   "source": [
+    "grammar"
+   ],
+   "en": "Grammar",
+   "zh_hans": "语法",
+   "zh_hant": "語法"
+  },
+  {
+   "key": "education",
+   "form": "tag",
+   "source": [
+    "education"
+   ],
+   "en": "Education",
+   "zh_hans": "教育",
+   "zh_hant": "教育"
+  },
+  {
+   "key": "calligraphy",
+   "form": "tag",
+   "source": [
+    "calligraphy"
+   ],
+   "en": "Calligraphy",
+   "zh_hans": "书法",
+   "zh_hant": "書法"
+  },
+  {
+   "key": "chinese_opera",
+   "form": "tag",
+   "source": [
+    "Chinese opera"
+   ],
+   "en": "Chinese opera",
+   "zh_hans": "戏曲",
+   "zh_hant": "戲曲"
+  },
+  {
+   "key": "fashion",
+   "form": "tag",
+   "source": [
+    "fashion"
+   ],
+   "en": "Fashion",
+   "zh_hans": "时装",
+   "zh_hant": "時裝"
+  },
+  {
+   "key": "cosmetics",
+   "form": "tag",
+   "source": [
+    "cosmetics"
+   ],
+   "en": "Cosmetics",
+   "zh_hans": "化妆品",
+   "zh_hant": "化妝品"
   },
   {
    "key": "block_cantonese",

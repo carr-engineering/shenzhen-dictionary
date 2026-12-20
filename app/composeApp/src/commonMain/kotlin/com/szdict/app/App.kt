@@ -198,7 +198,7 @@ fun App(session: AppSession) {
                 val bottomSheet = session.wordSheet?.takeUnless { floatingWordChoices }
                 val wordSheetOpen = bottomSheet != null
                 val topRoute = session.routes.lastOrNull()
-                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, topRoute is DetailRoute.Entry)
+                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, topRoute?.isWord == true)
                 val sidePaneDestinations = remember(windowWidth, windowHeight) {
                     Destination.entries.filterTo(mutableSetOf()) {
                         usesTwoPanes(windowWidth, windowHeight, it, entryOpen = true)
@@ -211,7 +211,7 @@ fun App(session: AppSession) {
                 var handwritingHeight by remember { mutableStateOf(0.dp) }
                 if (!session.handwritingVisible) handwritingHeight = 0.dp
                 val imeVisible = imeVisible()
-                val fullScreenRoute = topRoute != null && (!twoPane || topRoute !is DetailRoute.Entry)
+                val fullScreenRoute = topRoute != null && (!twoPane || topRoute.isWord != true)
                 val showBottomBar = compact && !imeVisible && !session.handwritingVisible && !fullScreenRoute && !wordSheetOpen
 
                 // A route that covers the destination takes the focus away from it: no caret handle,
@@ -386,8 +386,8 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val isOcr = destination == Destination.OCR
     val wordSheetOpen = layout.wordSheet != null
     val topRoute = layout.routes.lastOrNull()
-    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, topRoute is DetailRoute.Entry)
-    val fullScreenRoute = topRoute != null && (!twoPane || topRoute !is DetailRoute.Entry)
+    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, topRoute?.isWord == true)
+    val fullScreenRoute = topRoute != null && (!twoPane || topRoute.isWord != true)
     var wordSheetHeight by remember { mutableStateOf(0.dp) }
     if (!wordSheetOpen) wordSheetHeight = 0.dp
     // GLB-077: routes settled over the whole screen; the screen beneath them is then not drawn.
@@ -440,7 +440,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         val lastTop = remember { arrayOfNulls<DetailRoute>(1) }
         if (topRoute != null) lastTop[0] = topRoute
         val hostRoute = topRoute ?: lastTop[0]
-        val sidePane = twoPane && (hostRoute == null || hostRoute is DetailRoute.Entry)
+        val sidePane = twoPane && (hostRoute == null || hostRoute.isWord)
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             DetailHost(
                 session, layout.routes, routeStates, twoPane, onCover = { coveringRoutes += it },
@@ -518,6 +518,7 @@ private fun DetailHost(
                         val onBack = { session.popRoute(route.key); Unit }
                         when (route) {
                             is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
+                            is DetailRoute.English -> com.szdict.app.feature.english.EnglishEntryScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
                             is DetailRoute.SettingsRoute -> SettingsScreen(session, onBack)
                             is DetailRoute.Privacy -> PrivacyScreen(session, onBack)
                             is DetailRoute.Attribution -> AttributionScreen(session, onBack)
