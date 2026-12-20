@@ -232,7 +232,9 @@ fun WordSheet(
                     term != null -> strings.text("Words at 「{0}」", term.term?.text.orEmpty())
                     else -> request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
                 }
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // A leading back button brings its own 12 dp inset: the arrow then lines up with the close button.
+                val startPad = if (request.previous != null && !asDialog) 4.dp else 16.dp
+                Row(Modifier.fillMaxWidth().padding(start = startPad, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).then(floatingTitle ?: Modifier),
                         verticalAlignment = Alignment.CenterVertically,
