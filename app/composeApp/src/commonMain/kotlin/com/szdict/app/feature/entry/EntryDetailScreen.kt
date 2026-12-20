@@ -463,7 +463,7 @@ private fun EntryReady(
         title = detail.card.headword,
         frame = frame,
         titleVisible = titleVisible,
-        action = { EntryShareButton(shareUrl, detail.card.headword) },
+        action = { EntryShareButton(shareUrl, detail.card.headword, chineseShareText(detail.card, appStrings().lang)) },
     ) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Column(Modifier.collapsingHeader(headerState)) {
@@ -585,4 +585,21 @@ private fun Modifier.collapsingHeader(state: CollapsingHeaderState): Modifier = 
     val extra = state.headerHeightPx.roundToInt()
     val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
     layout(placeable.width, constraints.maxHeight) { placeable.place(0, -state.collapsePx.roundToInt()) }
+}
+
+/**
+ * The message shared with a Chinese entry's link: the headword (and its other-script form), its
+ * reading, then each numbered definition led by its sense tags in the interface language
+ * (`1. Classifier for flowers, clouds etc`).
+ */
+internal fun chineseShareText(card: com.szdict.core.api.EntryCard, lang: com.szdict.core.api.UiLang): String = buildString {
+    append(card.headword)
+    card.alternateForms.firstOrNull()?.takeIf { it != card.headword }?.let { append(" (").append(it).append(')') }
+    if (!card.noReading && card.reading.display.isNotBlank()) append(' ').append(card.reading.display)
+    card.definitions.forEachIndexed { i, def ->
+        val tags = card.definitionTags.getOrNull(i).orEmpty().joinToString("") { it.text(lang) + " " }
+        append('\n')
+        if (card.definitions.size > 1) append(i + 1).append(". ")
+        append(tags).append(def)
+    }
 }
