@@ -675,7 +675,10 @@ bottom of the widget. At the smallest size (Android compact, below 200 × 130 dp
 definition comes before the level badges: they are shown when every meaning fits with them, and left
 out, giving their room to the meanings, when not. Larger sizes (Android medium and large, iOS medium
 and large) always show the badges, the meanings fitting the space above them. The numbers read `1.` in bold, in the text's own colour, as the app
-numbers senses; a single meaning has no number. The fit is measured against the widget's size
+numbers senses; a single meaning has no number. A meaning's sense tags (`ENT-058`, from the
+projection's `tags`, `DATA-130`) lead it after its number, in the interface language, as on cards:
+small muted labels on a faint tint of the muted colour (a widget's text cannot draw the cards' outline
+inline); a single sense split into glosses carries its tags on the first. The fit is measured against the widget's size
 (Android: a grid of 16 responsive sizes, the launcher showing the largest that fits, with the text
 measured as a TextView lays it out; iOS a layout that measures each form against the space). The headword grows with the widget (Android
 24 / 29 / 34 sp for compact, medium and large; iOS 24 / 29 / 36 pt for small, medium and large). No

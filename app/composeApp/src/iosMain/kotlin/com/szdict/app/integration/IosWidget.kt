@@ -83,6 +83,8 @@ object IosWidget {
             put("theme", settings.themeMode.stored)
             put("light", palette(if (cantonese) LightDictionaryPalette.forCantonese(false) else LightDictionaryPalette))
             put("dark", palette(if (cantonese) DarkDictionaryPalette.forCantonese(true) else DarkDictionaryPalette))
+            // The interface language, for the sense tags' text in the projection's `labels` (DATA-130).
+            put("lang", strings.lang.tag)
             put("strings", buildJsonObject {
                 for (text in STRINGS) put(text, strings.text(text))
                 put("levels", JsonArray((1..7).map { JsonPrimitive(hskLevelLabel(it)) }))

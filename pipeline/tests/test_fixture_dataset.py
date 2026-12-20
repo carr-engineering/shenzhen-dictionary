@@ -146,8 +146,18 @@ def test_lm_file(built):
     assert not {r[0] for r in ylm.execute("SELECT name FROM sqlite_master")} & {"unigram2", "bigram2", "trigram"}
     assert dict(db(built / "cantonese.db").execute("SELECT key, value FROM meta"))["has_trigram_model"] == "0"
     widget = json.loads((OUT / "mandarin-widget.json").read_text("utf-8"))
-    assert widget["rows"] and set(widget["rows"][0]) == {"id", "key", "levels", "simp", "trad", "reading", "senses"}
-    assert all(isinstance(r["senses"], list) for r in widget["rows"])
+    base = {"id", "key", "levels", "simp", "trad", "reading", "senses"}
+    assert widget["rows"] and all(set(r) in (base, base | {"tags"}) for r in widget["rows"])
+    assert all(isinstance(r["senses"], list) and all(isinstance(t, str) for t in r["senses"]) for r in widget["rows"])
+    # sense tags (DATA-130): parallel to senses, only on rows with a tagged sense, every key labelled
+    tagged = [r for r in widget["rows"] if "tags" in r]
+    assert tagged and all(len(r["tags"]) == len(r["senses"]) and any(r["tags"]) for r in tagged)
+    used = {k for r in tagged for ts in r["tags"] for k in ts}
+    assert set(widget["labels"]) == used
+    assert all(set(v) == {"en", "zh_hans", "zh_hant"} and v["en"] for v in widget["labels"].values())
+    ben = next(r for r in widget["rows"] if r["simp"] == "本")
+    assert ben["tags"][ben["senses"].index("for books, periodicals, files etc")] == ["measure_word"]
+    assert widget["labels"]["measure_word"]["en"] == "Classifier"
 
 
 def test_quality_pass_data(built):

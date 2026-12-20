@@ -696,7 +696,8 @@ levels, and levels received through variants, `DATA-193`) each with **its own** 
 merged across levels — must be readable **with the entry** (one read), not by a second query at
 entry-open time. Only the entry detail screen shows them, each level with its grammatical class
 (`HSK-080`); cards (search results, HSK grid, related rows, sheets, Word of the Day, widget) show the
-level badges only and never read parts of speech; the widget projection (`DATA-130`) carries none.
+level badges only and never read these HSK parts of speech; the widget projection (`DATA-130`) carries
+none (the sense tags it carries are the senses' own, `ENT-058`, as on every card).
 
 `DATA-193` `[MUST]` **HSK levels through variants** (`HSK-097`; built by `PIPE-082`). An entry related
 to an HSK-linked entry by a **plain**, **old** or **erhua** variant relation (`variant_of`,
@@ -748,7 +749,8 @@ single-character entry in each dataset, else the build fails (`DATA-200` gate 8)
 
 `DATA-130` `[MUST]` A separate, tiny **widget projection** (`SET-066`) carrying only what the
 word-of-the-day widget renders: entry id, natural key, levels, both scripts, both readings, header
-notes, senses, notes, for every HSK row (all rows are linked, `DATA-124`). One is emitted per dataset,
+notes, senses with their sense tags (`ENT-058`, as label keys, with the text of every key used in
+the three UI languages — the widget draws them before each sense as cards do), notes, for every HSK row (all rows are linked, `DATA-124`). One is emitted per dataset,
 Mandarin and Cantonese, since the widget follows the dictionary mode (`SET-062`) and the Word of the
 Day card (`SRCH-115`) uses the same deterministic pick (`SET-063`) over it. Reference size about 0.55 MB compressed for 11k
 words. The widget must never open the main dataset. Entries that hold a level only through variants

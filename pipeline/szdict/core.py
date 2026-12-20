@@ -478,6 +478,18 @@ def entry_senses(ds: Dataset, e: dict) -> list[str]:
     return [notes] if notes else []
 
 
+def entry_sense_tags(ds: Dataset, e: dict) -> list[list[str]]:
+    """The sense tags (label keys, DATA-060) of each text `entry_senses` gives, in the same order:
+    a sense's own tags, none for a redirect's own text or an entry's notes."""
+    n = len(entry_senses(ds, e))
+    if e["senses"]:
+        return [list(s["tags"]) for s in e["senses"][:n]]
+    r = e["redirect"]
+    if r and r["resolved"] and n > 1:
+        return [[]] + [list(s["tags"]) for s in ds.entries[r["target"]]["senses"][:n - 1]]
+    return [[] for _ in range(n)]
+
+
 def entry_gloss(ds: Dataset, e: dict) -> str:
     return "; ".join(entry_senses(ds, e))
 

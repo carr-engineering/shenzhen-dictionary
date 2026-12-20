@@ -189,14 +189,25 @@ CREATE TABLE trigram(key INTEGER PRIMARY KEY, block BLOB);
 ## Widget projection (`*-widget.json`)
 
 ```jsonc
-{ "dataset_version": "…", "rows": [ { "id": 1, "key": "natural_key", "levels": [1],
-    "simp": "爱", "trad": "愛", "reading": "ài", "senses": ["to love", "affection"] } ] }
+{ "dataset_version": "…",
+  "labels": { "pos_verb": { "en": "Verb", "zh_hans": "动词", "zh_hant": "動詞" } },
+  "rows": [ { "id": 1, "key": "natural_key", "levels": [1],
+    "simp": "爱", "trad": "愛", "reading": "ài", "senses": ["to love", "affection"],
+    "tags": [["pos_verb"], []] } ] }
 ```
 Rows are in `hsk_row.ord` order, one per HSK row (`DATA-130`). `senses` holds one text per sense of the
 entry, in order, as many as fit a 240-character `; `-joined summary (a first sense longer than that is
 cut with `…`); a sense may itself contain `;`. A redirect gives its own text and then its resolved
 target's senses (200 characters); an entry with only notes, one text of its notes. Readers also accept
 the earlier single `gloss` string, read as one sense.
+
+`tags` (added 2026-12) runs parallel to `senses`: for each text, the label keys (`label.key`,
+`DATA-060`) of that sense's tags, in order — the tags cards and the entry page draw before a sense
+(`ENT-058`); `[]` for an untagged sense, a redirect's own text and notes. It is omitted when no text
+of the row is tagged. `labels` maps every key used by any row to its text in the three UI languages,
+as `contract/labels.json` has it, since the widget never opens the dataset. Both are additive:
+earlier readers ignore them, and a reader treats a missing `tags` (or a projection without
+`labels`) as untagged and shows a key missing from `labels` verbatim.
 
 ## Packs
 
