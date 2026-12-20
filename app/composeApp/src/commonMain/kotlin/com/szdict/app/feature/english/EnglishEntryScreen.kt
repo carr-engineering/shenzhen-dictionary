@@ -48,6 +48,7 @@ import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.entry.EntryFrame
 import com.szdict.app.feature.entry.EntryFrameState
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.i18n.AppStrings
 import com.szdict.app.ui.kit.BandPill
 import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EnglishCardActions
@@ -64,6 +65,7 @@ import com.szdict.app.ui.kit.ipaText
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.EnglishPart
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.SectionKind
 import com.szdict.core.api.SegmentationMode
@@ -152,7 +154,7 @@ fun EnglishEntryScreen(
         title = headword,
         frame = frame,
         titleVisible = titleVisible,
-        action = if (page?.card != null) ({ EntryShareButton(shareUrl, headword) }) else null,
+        action = page?.card?.let { card -> { EntryShareButton(shareUrl, headword, englishShareText(card, strings)) } },
     ) {
         val current = page
         when {
@@ -284,3 +286,23 @@ private fun FormsLine(card: EnglishCard, onWord: (String) -> Unit) {
 /** The term sheet has no passage of its own; this stands in so the request type stays one. */
 private fun emptyPassage(route: DetailRoute.English): AnalysedPassage =
     AnalysedPassage(route.headword, route.mode, SegmentationMode.HANZI, 0, emptyList(), emptyList())
+
+/**
+ * The message shared with an English word's link: the headword and its IPA, then each numbered
+ * definition with its markers in the interface language (`1. Noun 银行、堤、岸`).
+ */
+internal fun englishShareText(card: EnglishCard, strings: AppStrings): String = buildString {
+    append(card.headword)
+    card.ipa?.takeIf { it.isNotBlank() }?.let { append(" /").append(it).append('/') }
+    card.lines.forEachIndexed { i, line ->
+        val body = line.parts.joinToString("") {
+            when (it) {
+                is EnglishPart.Marker -> strings.text(it.key) + " "
+                is EnglishPart.Term -> it.text
+                is EnglishPart.Separator -> it.text
+                is EnglishPart.Plain -> it.text
+            }
+        }.trim()
+        if (body.isNotEmpty()) append('\n').append(if (card.lines.size > 1) "${i + 1}. " else "").append(body)
+    }
+}

@@ -42,7 +42,7 @@ private const val LinkCenterLeadMillis = 50
 
 /** The browser has no share sheet worth opening from a desktop page, so the button copies the link. */
 @Composable
-internal actual fun EntryShareButton(url: String, title: String) {
+internal actual fun EntryShareButton(url: String, title: String, text: String?) {
     val session = LocalSession.current
     val strings = appStrings()
     val label = strings.text("Copy link")

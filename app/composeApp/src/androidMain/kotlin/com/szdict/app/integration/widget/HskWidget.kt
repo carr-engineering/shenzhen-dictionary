@@ -486,9 +486,9 @@ private fun SpannableStringBuilder.appendMeaning(meaning: WidgetMeanings.Meaning
         val start = length
         append(tag.uppercase().replace(' ', '\u00A0'))
         setSpan(RelativeSizeSpan(TAG_SCALE), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         setSpan(ForegroundColorSpan(paint.more), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        append("\u00A0 ")
+        setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        append('\u202F')   // no padding: one narrow space, smaller than a word space, before the meaning
     }
     append(meaning.text)
 }

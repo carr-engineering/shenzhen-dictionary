@@ -611,7 +611,7 @@ private struct MeaningsView: View {
             label.foregroundColor = colors.muted
             label.font = .system(size: size * 0.72, weight: .semibold)
             text += label
-            text += AttributedString("\u{00A0} ")
+            text += AttributedString("\u{202F}")  // no padding: one narrow space before the meaning
         }
         var body = AttributedString(meaning.text)
         body.foregroundColor = colors.fg

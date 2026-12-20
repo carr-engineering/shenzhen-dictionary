@@ -10,10 +10,11 @@ import com.szdict.app.ui.kit.WithTooltip
 
 /**
  * The share action in a loaded entry's app bar, for the word's canonical URL (`GLB-110`). Android and iOS
- * open the system share sheet; Web copies the link, confirming with the copy check and a notice.
+ * open the system share sheet, sending [text] (the word's pronunciation and definitions) above the link
+ * when given; Web copies the link only, confirming with the copy check and a notice.
  */
 @Composable
-internal expect fun EntryShareButton(url: String, title: String)
+internal expect fun EntryShareButton(url: String, title: String, text: String? = null)
 
 /** The app bar's Share button, drawn with the platform's own share glyph. */
 @Composable
