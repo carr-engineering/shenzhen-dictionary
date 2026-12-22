@@ -229,7 +229,8 @@ the tiering rules of `ENT-046`; otherwise it is null and the app opens the disam
 #### 2.4 Redirect (variant expansion)
 
 `DATA-055` `[MUST]` When an entry's only content is a pointer at another entry, the dataset carries a
-redirect record: `kind` (`variant` / `old_variant` / `erhua`), `header_text` with its own parsed
+redirect record: `kind` (`variant` / `old_variant` / `erhua` / `see` / `abbr` / `also_written` /
+`contracted` / `japanese_variant` / `same`), `header_text` with its own parsed
 segments, `target_entry_id` (nullable when ambiguous), and a `resolved` flag.
 
 `DATA-056` `[MUST]` When resolved, the app renders `header_text` plus the **target's** senses
@@ -1651,8 +1652,17 @@ of `ENT-046`, leaving genuinely ambiguous cases unresolved and reporting them.
 `PIPE-027` `[MUST]` Detect redirect prose markers case-insensitively at word boundaries:
 `erhua form of`, `erhua variant of`, `variant of` at top level (the whole sense) produce a redirect;
 the same markers inside a trailing parenthetical produce an **embedded** variant (`DATA-057`).
-Structured note kinds `variant_of` and `old_variant_of` produce a redirect only when the entry has no
-senses of its own and carries exactly one such note with exactly one reference.
+An entry with no senses of its own also redirects by a note that says it **is** the other word. The best
+kind it has counts, in the order variant (`variant_of`, `old_variant_of`, `erhua_variant_of`), `see`,
+`contracted_form`, `japanese_variant_of`, `abbr_for`, `also_written`, `see_also`, and only when that is
+exactly one note with exactly one reference. A **single** sense that says nothing more than such a pointer
+(`same as X`, `(dialect) contracted form of X`, `Taiwan variant of X`, a trailing remark on usage allowed, not one that
+narrows the meaning such as `(classifier for plays)`)
+redirects too, kind `same`; its tags go back in front of the header text. `used in X`, `cf. X`,
+measure words and pointers followed by an explanation never redirect. A target that is itself a redirect is
+followed to the entry that has the definitions; the header still names the word the source names. Only the
+variant kinds pass HSK levels on (`PIPE-082`). In the Cantonese dataset an entry with other content
+keeps the pointer as a note.
 
 `PIPE-028` `[MUST]` Compute merge groups per script (`DATA-080`).
 

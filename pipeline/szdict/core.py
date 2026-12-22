@@ -13,7 +13,7 @@ from pathlib import Path
 from .enc import cjson, delta_list, derive_reading_tokens, plain_list, varint, zjson
 from .norm import en_tokens, fold, is_hanzi, matching_key
 from .roman import key_syllables, key_tones, reading_key
-from .senses import VARIANT_KINDS, labels, plain_text, summarise_list
+from .senses import POINTER_KINDS, POINTER_SENSE_RE, POINTER_TAIL_RE, labels, plain_text, summarise_list
 
 SCHEMA_VERSION = 2
 UNRANKED = 1_000_000
@@ -221,20 +221,51 @@ def iter_refs(e: dict):
 
 
 def make_redirects(ds: Dataset) -> None:
-    """PIPE-027: an entry without senses whose only variant note has one reference redirects."""
+    """PIPE-027: an entry that only points at one other entry redirects: by a note (the best kind it
+    has, when that is one note with one reference), or by its single sense."""
     n = 0
     for e in ds.entries:
-        if e["senses"] or e["redirect"]:
+        if e["redirect"]:
             continue
-        vn = [x for x in e["notes"] if x["kind"] in VARIANT_KINDS]
-        if len(vn) != 1 or len(vn[0]["refs"]) != 1:
+        if e["senses"]:
+            seg = None if e["unihan"] else _pointer_sense(e["senses"])      # Unihan text keeps its block
+            if seg:
+                ref = {k: v for k, v in seg[1].items() if k != "k"}
+                note = {"kind": "see", "label": "see", "refs": [ref], "reading": None, "extra": None, "_seg": seg}
+                e["redirect"] = {"kind": "same", "text": plain_text(seg, ds.script), "seg": seg,
+                                 "target": None, "resolved": False, "_ref": ref, "_note": note}
+                e["senses"], e["blocks"] = [], []
+                n += 1
             continue
-        note = vn[0]
-        e["redirect"] = {"kind": VARIANT_KINDS[note["kind"]], "text": plain_text(note["_seg"], ds.script),
-                         "seg": note["_seg"], "target": None, "resolved": False, "_ref": note["refs"][0]}
+        for kinds in POINTER_KINDS:
+            found = [x for x in e["notes"] if x["kind"] in kinds]
+            if found:
+                break
+        if len(found) != 1 or len(found[0]["refs"]) != 1:
+            continue
+        note = found[0]
+        e["redirect"] = {"kind": kinds[note["kind"]], "text": plain_text(note["_seg"], ds.script),
+                         "seg": note["_seg"], "target": None, "resolved": False, "_ref": note["refs"][0], "_note": note}
         e["notes"] = [x for x in e["notes"] if x is not note]    # DATA-061
         n += 1
     ds.report["redirects"] = n
+
+
+def _pointer_sense(senses: list[dict]) -> list[dict] | None:
+    """The segments of an entry's single sense when it only points at one word, its tags put back in
+    front as the source wrote them; None otherwise."""
+    if len(senses) != 1:
+        return None
+    seg = senses[0]["seg"]
+    if len(seg) not in (2, 3) or [s["k"] for s in seg[:2]] != ["t", "ref"]:
+        return None
+    if not POINTER_SENSE_RE.fullmatch(seg[0]["t"]):
+        return None
+    if len(seg) == 3 and not (seg[2]["k"] == "t" and POINTER_TAIL_RE.fullmatch(seg[2]["t"])):
+        return None
+    source = {r["key"]: r["source"][0] for r in labels().rows if r.get("source")}
+    lead = "".join(f"({source[t]}) " for t in senses[0]["tags"] if t in source)
+    return [{"k": "t", "t": lead + seg[0]["t"]}] + seg[1:]
 
 
 def finish_redirects(ds: Dataset) -> None:
@@ -243,9 +274,15 @@ def finish_redirects(ds: Dataset) -> None:
         r = e["redirect"]
         if not r:
             continue
-        ref = next((s for s in r["seg"] if s["k"] == "ref"), None)
-        tid = ref.get("id") if ref else None
-        if tid is not None and tid != e["id"]:
+        r["_via"] = _pointed_at(e)
+        tid, seen = r["_via"], {e["id"]}
+        # A pointer at a pointer: on to the entry that has the definitions.
+        while tid is not None and tid not in seen and not ds.entries[tid]["senses"] and ds.entries[tid]["redirect"]:
+            seen.add(tid)
+            tid = _pointed_at(ds.entries[tid])
+        if tid is None or tid in seen or not ds.entries[tid]["senses"]:
+            tid = r["_via"]       # nothing further on has definitions: the word it names
+        if tid is not None:
             r["target"], r["resolved"] = tid, True
             res += 1
         else:
@@ -253,6 +290,13 @@ def finish_redirects(ds: Dataset) -> None:
             unres += 1
     ds.report["redirects_resolved"] = res
     ds.report["redirects_unresolved"] = unres
+
+
+def _pointed_at(e: dict) -> int | None:
+    """The entry a redirect's reference names, not the entry itself."""
+    ref = next((s for s in e["redirect"]["seg"] if s["k"] == "ref"), None)
+    tid = ref.get("id") if ref else None
+    return tid if tid != e["id"] else None
 
 
 def count_refs(ds: Dataset) -> None:

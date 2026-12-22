@@ -73,8 +73,13 @@ def make_ref(tr: str, si: str, reading: str | None, rom: str = "pinyin") -> dict
     return ref
 
 
+# CC-CEDICT spaces out `u:` in some references: `吕梁市[Lu : 3 liang2 Shi4]`.
+_SPACED_U_RE = re.compile(r"\b([ln]u) : (?=[1-5]\b|e[1-5]\b)", re.I)
+
+
 def parse_segments(text: str, *, refs: bool = True) -> list[dict]:
     """Split sense text into TEXT / READING / REF segments (DATA-050…DATA-053)."""
+    text = _SPACED_U_RE.sub(r"\1:", text)
     segs: list[dict] = []
     pos = 0
 
@@ -183,6 +188,19 @@ NOTE_PREFIXES = [
     ("used_in", re.compile(r"used in ", re.I)),
 ]
 VARIANT_KINDS = {"variant_of": "variant", "old_variant_of": "old_variant", "erhua_variant_of": "erhua"}
+# Notes that say "this is that other word" and make a redirect of an entry with nothing else
+# (DATA-055), best first. `used in` and `CL:` point at a different word and never do.
+POINTER_KINDS = [VARIANT_KINDS, {"see": "see"}, {"contracted_form": "contracted"},
+                 {"japanese_variant_of": "japanese_variant"}, {"abbr_for": "abbr"},
+                 {"also_written": "also_written"}, {"see_also": "see"}]
+# The same said in a sense: `(dialect) same as 甲[..]`, `variant of 乙[..] (used in given names)`.
+POINTER_SENSE_RE = re.compile(
+    r"(?:same as|see(?: also)?|also (?:called|known as|written(?: as)?)|another (?:name|term|word) for|"
+    r"(?:[a-z]+ )?abbr\. (?:for|of|to)|(?:[a-z]+ ){0,2}(?:variant|equivalent) of|"
+    r"(?:erhua|contracted|alternative|colloquial|short|old) (?:form|name|term) (?:of|for)|"
+    r"(?:PRC|Mandarin|Taiwan) equivalent:) ?", re.I)
+# A remark on usage may follow; one that narrows the meaning (`(classifier for plays)`) is the definition.
+POINTER_TAIL_RE = re.compile(r"\s*(?:\((?![^()]*\b(?:classifier|sense)\b)[^()]*\))?[\s.]*", re.I)
 _SEP_ONLY = re.compile(r"[\s,;、，]*(?:(?:or|and|etc)\b[\s,;.]*)?")
 _PR_RE = re.compile(
     r"(?P<kind>also|Taiwan) pr\.\s*(?P<rd>(?:\[[^\]]+\](?:\s*(?:,|/|or|and)\s*)*)+)(?P<rest>.*)", re.I | re.S)

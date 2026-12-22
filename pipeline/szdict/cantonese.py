@@ -468,15 +468,17 @@ def build_cantonese(man: Dataset, hsk_rows: list[dict], cfg: Config):
         notes = list(p["knotes"])
         redirect = None
         for c in p["clist"]:
-            for n in c["notes"]:
+            single = c["redirect"] and not senses and len(p["clist"]) == 1
+            if single:
+                redirect = copy.deepcopy(c["redirect"])
+            # Beside other content the pointer cannot stand for the entry: it stays a note.
+            for n in c["notes"] + ([c["redirect"]["_note"]] if c["redirect"] and not single else []):
                 if n["kind"] in ("also_pr", "taiwan_pr"):
                     continue                                   # Pinyin readings are not Jyutping keys
                 n2 = copy.deepcopy(n)
                 sig = (n2["kind"], tuple((r["tr"], r["si"]) for r in n2["refs"]))
                 if sig not in {(x["kind"], tuple((r["tr"], r["si"]) for r in x["refs"])) for x in notes}:
                     notes.append(n2)
-            if c["redirect"] and not senses and len(p["clist"]) == 1:
-                redirect = copy.deepcopy(c["redirect"])
         for alt in p["alts"]:
             notes.append({"kind": "also_pr", "label": "also_pr", "refs": [], "reading": alt, "extra": None,
                           "_readings": [alt]})

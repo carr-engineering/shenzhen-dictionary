@@ -78,6 +78,46 @@ def test_indexes(built):
     assert (entry(con, "垃圾")["id"], 2) in lese
 
 
+def test_pointers_redirect():
+    """PIPE-027: what counts as "this is that other word", by note, by sense, and through a chain."""
+    from szdict.core import finish_redirects, make_redirects
+    from szdict.senses import parse_gloss
+
+    class Ds:
+        script, report = "si", {}
+
+    def entry_of(i, *glosses, **more):
+        senses, notes = [], []
+        for g in glosses:
+            s, n = parse_gloss(g, "cedict", "si")
+            senses += s
+            notes += n
+        return {"id": i, "senses": senses, "notes": notes, "blocks": [], "redirect": None, "unihan": False, **more}
+
+    ds = Ds()
+    ds.entries = [
+        entry_of(0, "see 深圳市[Shen1 zhen4 Shi4]"),
+        entry_of(1, "Shenzhen, subprovincial city"),
+        entry_of(2, "used in 㐖毒[Xie2 du2]"),
+        entry_of(3, "see 甲[jia3]", "see 乙[yi3]"),
+        entry_of(4, "(dialect) same as 深圳市[Shen1 zhen4 Shi4]"),
+        entry_of(5, "abbr. for 深圳[Shen1 zhen4]"),
+        entry_of(6, "see 娭姐[ai1 jie3], father's mother"),
+        entry_of(7, "variant of 出[chu1] (classifier for plays)"),
+        entry_of(8, "same as 深圳市[Shen1 zhen4 Shi4]", unihan=True),
+    ]
+    make_redirects(ds)
+    to = {0: 1, 4: 1, 5: 0}
+    for e in ds.entries:
+        for seg in (e["redirect"] or {"seg": []})["seg"]:
+            if seg["k"] == "ref":
+                seg["id"] = to[e["id"]]
+    finish_redirects(ds)
+    got = {e["id"]: (e["redirect"]["kind"], e["redirect"]["target"]) for e in ds.entries if e["redirect"]}
+    assert got == {0: ("see", 1), 4: ("same", 1), 5: ("abbr", 1)}      # 5 through 0 to the definition
+    assert ds.entries[4]["redirect"]["text"].startswith("(dialect) same as ") and not ds.entries[4]["senses"]
+
+
 def test_redirect_and_hsk(built):
     con = db(built / "mandarin.db")
     e = entry(con, "一点儿")
