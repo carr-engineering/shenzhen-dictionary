@@ -184,8 +184,10 @@ contains that member's own source blocks (`ENT-110`).
 #### 4.3 Redirects and variant expansion
 
 `ENT-045` `[MUST]` Many entries have no definition of their own and instead point at another entry.
-Three redirect kinds must be recognised: `variant_of`, `old_variant_of`, `erhua` (from prose
-`erhua form of` / `erhua variant of` / `variant of`).
+Recognised are the variants (`variant_of`, `old_variant_of`, `erhua`, from prose
+`erhua form of` / `erhua variant of` / `variant of`) and every other pointer that says the entry **is**
+that word (`PIPE-027`): `see` (`深圳` → `深圳市`), `abbr. for`, `also written`, `same as`, `contracted
+form of` and the like. `used in` points at a different word and is not one.
 
 `ENT-046` `[MUST]` A redirect is resolved to a **single** target only when exactly one candidate entry
 qualifies at the best matching tier. Tiers, best first:
@@ -241,20 +243,22 @@ Tap targets (`ENT-053`) are unaffected.
 `ENT-053` `[MUST]` Tap targets are rendered in `accent` with an underline. A **long press** enters
 text selection and must not activate the link (`GLB-056`).
 
-`ENT-054` `[MUST]` Tapping a reference opens the word-candidate sheet (`TXT-040`) whose contents are:
-1. every entry exactly matching the reference, ordered by the reference-ranking tiers of `ENT-046`;
-   within a tier, ties are broken by the shared order of `GLB-013` (including where proper-noun
-   readings fall), ending with id; the first is marked as the default;
-2. followed by **every dictionary word contained inside** the referenced text, in the standard
-   sub-span order (`SRCH-034`).
+`ENT-054` `[MUST]` Tapping a reference, or a run of plain Hanzi in a definition, opens the **term sheet**
+of `ENT-155`, the same as a Chinese term of an English card:
+1. every entry exactly matching it; for a reference ordered by the reference-ranking tiers of `ENT-046`
+   (within a tier, ties are broken by the shared order of `GLB-013`, including where proper-noun
+   readings fall, ending with id), the entry it resolved to first;
+2. then, for each character, a group `Words at「c」` of the words starting there within the text.
 
+The arrows step through the Chinese texts of that paragraph; the open one is highlighted. A text with one
+candidate in all (one character, one reading) opens its entry directly.
 This is what makes `variant of 一點|一点[yi1 dian3]` offer both 一点 and 点.
 
 `ENT-055` `[MUST]` A **multi-code-point** reference is one single tap range, not one per character.
 Surrogate-pair characters keep their full range.
 
 `ENT-056` `[MUST]` Selecting an entry from that sheet pushes a **nested** route, so Back returns to
-the referring word with its tab and scroll intact.
+the referring word with its tab and scroll intact, the sheet open again over it (`ENT-155`).
 
 #### 4.5 Notes, labels and tags
 
@@ -569,12 +573,15 @@ need; the current search runs again when it arrives.
 `ENT-151` `[MUST]` **English card.** One card design with the Chinese card (`ENT-070`): the headword
 (bold, Latin), the IPA `/…/` in `accent` where the reading goes, the play button (`MED-090`), the
 redirect line (`ENT-152`) and the numbered definitions; a phrase of
-several words has `+ N more words within` (its words' cards, `SRCH-105` look). Each definition line
+several words has `+ N more words within`: its words' **full** cards as rows (play button, every
+definition, tappable terms). Each definition line
 starts with its **marker** drawn as the small outlined tag of `ENT-058` — part of speech (`n.` → Noun,
 `vt.`/`vi.`/`v.` → Verb, `a.`/`adj.` → Adjective, `adv.`, `prep.`, `conj.`, `pron.`, `int.`…) or field
 (`[医]` → Medicine, `[计]` → Computing, `[化]` → Chemistry, `[网络]` → Internet…), localised — then its
 Chinese **terms**, each its own tap target, larger than body text (21 sp on cards, 23 sp on the page)
-with a dotted underline; `、` separates terms and `；` groups. A trailing `（…）` note stays plain
+with a dotted underline. Terms look like any passage: tone colours (`GLB-066`) and, while pronunciation is
+shown (`GLB-120`), the reading above each character (Pinyin, Jyutping in Cantonese mode), from the same analysis as
+passages (`TXT-010`); hiding it only closes the lines up. `、` separates terms and `；` groups. A trailing `（…）` note stays plain
 text. The header opens the English page: its tap area runs from edge to edge of the card and from the
 card's top (following the rounded corners) to the end of the IPA, the play button keeping its own. Its ripple is the ordinary one, spreading
 from the finger, masked by a vertical gradient: the further from the card's top, the less visible, and gone
@@ -597,8 +604,10 @@ Collins or Oxford badges.
 `ENT-154` `[MUST]` **English page** (route `/en/word/<headword>`, `GLB-110`; the same in both modes):
 one page, no tabs — headword, IPA, play, badge, redirect line, the definitions (`ENT-151`, terms at
 23 sp), `Forms` (each form a link), `Also` (the other cards of the same lookup), `Words within` (a
-phrase's words) and `In Chinese definitions` (the Chinese entries whose glosses use the word — the
-English side of Search for it, by source; `No Chinese definitions use “…”.` when none). In two-pane
+phrase's words), `Appears in phrases` (the headwords of several words that hold this one as whole words, most
+useful first, 25 at a time; `hospital` → `general hospital`) and `In Chinese definitions` (the Chinese entries whose glosses use the word — the
+English side of Search for it, by source; `No Chinese definitions use “…”.` when none). With two or more sections their chips form the sticky row of the entry page's WORDS tab and
+Parts section (`ENT-066`): the section under the row is selected, a tap scrolls to it. In two-pane
 layouts it opens in the side pane like an entry.
 
 `ENT-155` `[MUST]` **Term sheet** `Words at「迷」`. Tapping a Chinese term runs the ordinary Chinese

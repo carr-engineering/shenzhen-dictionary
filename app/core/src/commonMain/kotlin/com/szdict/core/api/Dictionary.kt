@@ -180,7 +180,10 @@ interface Dictionary {
     /** Exact English headword and form matches of [query] (SRCH-140); empty without the pack. */
     suspend fun englishLookup(query: String): List<EnglishCard> = emptyList()
 
-    /** The term sheet of a Chinese term of an English card (ENT-155). */
+    /** Headwords of several words that hold [word] as whole words, most useful first (ENT-154). */
+    suspend fun englishContaining(word: String, offset: Int = 0, limit: Int = 25): EnglishContaining = EnglishContaining(0, emptyList())
+
+    /** The term sheet of a Chinese term, of an English card or a Chinese definition (ENT-155). */
     suspend fun englishTerm(term: String, script: Script): TermLookup = TermLookup(term, emptyList(), emptyList())
 
     // ---- HSK (docs/06) ----

@@ -542,6 +542,7 @@ internal val TraditionalChineseStrings: Map<String, String> = mapOf(
     "Forms" to "詞形",
     "Also" to "另見",
     "Words within" to "其中的詞語",
+    "Appears in phrases" to "含此詞的詞組",
     "In Chinese definitions" to "中文釋義中",
     "No Chinese definitions use “{0}”." to "沒有中文詞條的釋義用到「{0}」。",
     "Sentence" to "句子",

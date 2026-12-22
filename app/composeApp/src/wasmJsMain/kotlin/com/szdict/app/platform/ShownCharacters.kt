@@ -73,6 +73,9 @@ internal class CharacterNotingDictionary(private val inner: Dictionary) : Dictio
     override suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int) = inner.appearsIn(character, script, offset, limit).noted()
     override suspend fun resolveReference(traditional: String, simplified: String, readingCanonical: String?, script: Script) =
         inner.resolveReference(traditional, simplified, readingCanonical, script).noted()
+    override suspend fun englishLookup(query: String) = inner.englishLookup(query).noted()
+    override suspend fun englishContaining(word: String, offset: Int, limit: Int) = inner.englishContaining(word, offset, limit).noted()
+    override suspend fun englishTerm(term: String, script: Script) = inner.englishTerm(term, script).noted()
     override suspend fun analyse(text: String, segmentation: SegmentationMode): AnalysedPassage = inner.analyse(text, segmentation).noted()
     override suspend fun spansAt(passage: AnalysedPassage, offset: Int, script: Script) = inner.spansAt(passage, offset, script).noted()
     override suspend fun filterHandwritingCandidates(raw: List<String>): List<String> = inner.filterHandwritingCandidates(raw).noted()

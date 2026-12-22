@@ -272,4 +272,23 @@ class DetailStackTest {
         assertEquals(0.dp, wordSheetPeekHeight((-8).dp))
     }
 
+
+    /** ENT-155: a page's sheet closes with the page; one that opened the page comes back with Back. */
+    @Test
+    fun poppingAPageClosesItsSheetAndRestoresTheOneItCameFrom() = runTest {
+        val session = session()
+        val passage = AnalysedPassage.empty("一", DictMode.MANDARIN, SegmentationMode.HANZI, 0L)
+        session.openEntry(1)
+        val sheet = WordSheetRequest("entry", passage, 0, DictMode.MANDARIN, nested = true, restoreOnBack = true)
+        session.openWordSheet(sheet)
+        session.openWordSheetEntry(sheet, 2)
+        assertNull(session.wordSheet)
+        session.openWordSheet(sheet.copy(owner = "entry-2"))
+
+        assertTrue(session.popRoute(session.routes.last().key))
+        assertEquals(listOf(1), session.entryIds())
+        assertSame(sheet, session.wordSheet)
+        assertTrue(session.popRoute(session.routes.last().key))
+        assertNull(session.wordSheet)
+    }
 }

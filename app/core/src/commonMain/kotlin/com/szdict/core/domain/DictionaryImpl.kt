@@ -878,6 +878,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     override suspend fun englishLookup(query: String): List<EnglishCard> = guard { english.lookup(query) }
 
+    override suspend fun englishContaining(word: String, offset: Int, limit: Int) = guard { english.containing(word, offset, limit) }
+
     override suspend fun englishTerm(term: String, script: Script): TermLookup = guard { english.term(term, script) }
 
     // ------------------------------------------------------------------ HSK

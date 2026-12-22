@@ -2,6 +2,7 @@ package com.szdict.core.domain
 
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.EnglishContaining
 import com.szdict.core.api.EnglishForm
 import com.szdict.core.api.EnglishLine
 import com.szdict.core.api.EnglishMarkers
@@ -95,6 +96,25 @@ internal class EnglishIndex(private val store: DictionaryStore, private val card
             }
         }
         return withinWords(out)
+    }
+
+    /** Key → ids of the last [containing] scan, so its next pages need none. */
+    private var lastContaining: Pair<String, List<Int>>? = null
+
+    /**
+     * Headwords of several words that hold [word] as whole words (`hospital` → `general hospital`,
+     * ENT-154), by usefulness; spellings with the same key (`seat-belt`, `seat belt`) count once.
+     */
+    suspend fun containing(word: String, offset: Int, limit: Int): EnglishContaining {
+        val key = keyOf(word)
+        if (key.isEmpty() || !hasLatinLetter(key)) return EnglishContaining(0, emptyList())
+        val ids = lastContaining?.takeIf { it.first == key }?.second
+            ?: store.englishContaining(key).also { if (it.isNotEmpty()) lastContaining = key to it }
+        val page = ids.drop(offset).take(limit)
+        if (page.isEmpty()) return EnglishContaining(ids.size, emptyList())
+        // cardsFor may add lemma cards: only the phrases themselves belong here.
+        val cards = cardsFor(page.map { it.toString() to listOf(EnKeyHit(it, 0, "")) }).associateBy { it.id }
+        return EnglishContaining(ids.size, page.mapNotNull { cards[it] })
     }
 
     /** The form of [row] whose key is [key], as the source spells it; else the typed text. */

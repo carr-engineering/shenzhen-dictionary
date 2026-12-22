@@ -359,6 +359,15 @@ class RealDatasetTest {
         assertTrue(dict.search("卡拉OK", s).chinese.sections.first().groups.single().cards.any { it.headword == "卡拉OK" })
     }
 
+    /** ENT-045: `see X` shows X's definitions, as `variant of X` does. */
+    @Test
+    fun seeShowsTheOtherWordsDefinitions() = real { dict ->
+        val card = dict.search("深圳", s).chinese.sections.flatMap { sec -> sec.groups.flatMap { it.cards } + sec.cards }.first { it.headword == "深圳" }
+        println("深圳 -> ${card.redirectHeaders} ${card.definitions}")
+        assertEquals(listOf("see 深圳市"), card.redirectHeaders)
+        assertTrue(card.definitions.isNotEmpty() && card.notes.none { it.kind == "see" })
+    }
+
     /** ECDICT pack (SCHEMA `packs/english.db`): headword and form matches, term sheet. */
     @Test
     fun englishPack() = real { dict ->
@@ -372,6 +381,10 @@ class RealDatasetTest {
         val fan = dict.englishLookup("fan").first()
         println("fan terms -> " + fan.terms.map { it.text })
         assertTrue(fan.terms.isNotEmpty())
+        val hospital = dict.englishContaining("hospital")
+        println("hospital in -> ${hospital.total} " + hospital.cards.map { it.headword })
+        assertTrue(hospital.total > hospital.cards.size && hospital.cards.any { it.headword == "general hospital" })
+        assertEquals(emptySet(), hospital.cards.map { it.id }.toSet() intersect dict.englishContaining("hospital", 25).cards.map { it.id }.toSet())
         val term = dict.englishTerm("银行", s)
         assertTrue(term.exact.any { it.headword == "银行" })
         val r = dict.search("bank", s)

@@ -112,6 +112,9 @@ data class TermLookup(
     val groups: List<TermGroup>,
 )
 
+/** The phrases an English word is a word of (ENT-154 `Appears in`): [total] of them, [cards] the page asked for. */
+data class EnglishContaining(val total: Int, val cards: List<EnglishCard>)
+
 data class TermGroup(val character: String, val cards: List<EntryCard>)
 
 /** Label keys of the markers (`contract/labels.json`-style keys localised by the app). */

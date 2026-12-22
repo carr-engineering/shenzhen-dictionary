@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -200,23 +201,7 @@ fun PassageText(
                         }
                     }
                 }
-                rubyPlan?.let { plan ->
-                    for ((index, item) in plan.items.withIndex()) {
-                        val placement = plan.placements[index]
-                        val scale = placement.scale
-                        val color = when {
-                            item.tone == null -> palette.muted
-                            toneColors && item.tone > 0 -> palette.tone(item.tone)
-                            else -> palette.muted
-                        }
-                        // All readings share one baseline, scaled ones included: a syllable whose tone
-                        // mark comes from a fallback font (taller line) does not sink below its neighbours.
-                        val y = item.top + 1.dp.toPx() + plan.baseline - item.measured.firstBaseline * scale
-                        withTransform({ translate(placement.left, y); scale(scale, scale, pivot = Offset.Zero) }) {
-                            drawText(item.measured, color = color)
-                        }
-                    }
-                }
+                rubyPlan?.let { drawRuby(it, toneColors, palette) }
             }
             .wordHover(passage) { position ->
                 layoutResult?.let { passageOffsetAt(it, passage, position) }?.let { WordLookup(passage, it) }
@@ -248,17 +233,17 @@ internal fun passageOffsetAt(
 }
 
 /** A reading to draw: one syllable over its character ([tone] set) or a whole word's reading ([tone] null). */
-private class RubyItem(val measured: TextLayoutResult, val top: Float, val tone: Int?, val slot: RubySlot)
+internal class RubyItem(val measured: TextLayoutResult, val top: Float, val tone: Int?, val slot: RubySlot)
 
 /** [baseline]: of the readings, below the top of their line's band. */
-private class RubyPlan(val items: List<RubyItem>, val placements: List<RubyPlacement>, val baseline: Float)
+internal class RubyPlan(val items: List<RubyItem>, val placements: List<RubyPlacement>, val baseline: Float)
 
 /**
  * Measures the readings at full size — never cropped — and places them: one syllable centred over
  * each character of a tone-colourable segment, the whole reading centred over the other segments'
  * glyphs on the line where they start.
  */
-private fun rubyPlan(
+internal fun rubyPlan(
     passage: AnalysedPassage,
     text: String,
     layout: TextLayoutResult,
@@ -301,6 +286,25 @@ private fun rubyPlan(
     }
     val baseline = measure("a").firstBaseline
     return RubyPlan(items, placeRuby(items.map { it.slot }, 0f, layout.size.width.toFloat(), gapPx), baseline)
+}
+
+/** Draws the readings of [plan] in the bands above the lines, tone coloured with [toneColors] on. */
+internal fun DrawScope.drawRuby(plan: RubyPlan, toneColors: Boolean, palette: DictionaryPalette) {
+    for ((index, item) in plan.items.withIndex()) {
+        val placement = plan.placements[index]
+        val scale = placement.scale
+        val color = when {
+            item.tone == null -> palette.muted
+            toneColors && item.tone > 0 -> palette.tone(item.tone)
+            else -> palette.muted
+        }
+        // All readings share one baseline, scaled ones included: a syllable whose tone
+        // mark comes from a fallback font (taller line) does not sink below its neighbours.
+        val y = item.top + 1.dp.toPx() + plan.baseline - item.measured.firstBaseline * scale
+        withTransform({ translate(placement.left, y); scale(scale, scale, pivot = Offset.Zero) }) {
+            drawText(item.measured, color = color)
+        }
+    }
 }
 
 /** A reading of [width] pixels at full size, centred over its glyph or word. */

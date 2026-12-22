@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
+import com.szdict.app.SheetTerm
 import com.szdict.app.TermSheet
+import com.szdict.app.lookupTerm
 import com.szdict.core.api.SpanKind
 import com.szdict.core.api.TermLookup
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -113,15 +115,15 @@ fun WordSheet(
     }
     var resolvedLookup by remember { mutableStateOf(lookup.takeIf { initialChoices != null }) }
     // ENT-155: the term sheet runs the ordinary Chinese lookup on the term's text.
-    val termText = request.term?.term?.lookup
-    var termShown by remember { mutableStateOf<TermLookup?>(null) }
-    LaunchedEffect(termText, request.mode, script) {
-        if (termText == null) return@LaunchedEffect
-        if (termShown?.term == termText) return@LaunchedEffect
+    val sheetTerm = request.term?.term
+    var termShown by remember(request.mode, script) { mutableStateOf<Pair<SheetTerm, TermLookup>?>(null) }
+    LaunchedEffect(sheetTerm, request.mode, script) {
+        if (sheetTerm == null) return@LaunchedEffect
+        if (termShown?.first == sheetTerm) return@LaunchedEffect
         loading = true
         error = null
         try {
-            termShown = session.dictionary(request.mode).englishTerm(termText, script)
+            termShown = sheetTerm to session.dictionary(request.mode).lookupTerm(sheetTerm, script)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -130,8 +132,8 @@ fun WordSheet(
             loading = false
         }
     }
-    LaunchedEffect(lookup, request.fixedCards, termText) {
-        if (request.fixedCards != null || termText != null) {
+    LaunchedEffect(lookup, request.fixedCards, sheetTerm) {
+        if (request.fixedCards != null || sheetTerm != null) {
             loading = false
             refreshing = false
             showBar = false
@@ -251,8 +253,8 @@ fun WordSheet(
                         Text(title, style = MaterialTheme.typography.titleMedium, color = palette.fg)
                     }
                     if (term != null) {
-                        // ENT-155: the arrows step through the Chinese terms of the English headword.
-                        val count = term.card.terms.size
+                        // ENT-155: the arrows step through the Chinese terms of the English headword or the definition.
+                        val count = term.terms.size
                         val prevLabel = strings.text("Previous term")
                         val nextLabel = strings.text("Next term")
                         WithTooltip(prevLabel) {
@@ -288,7 +290,7 @@ fun WordSheet(
                 else Spacer(Modifier.height(4.dp))
                 request.headerExtra?.invoke()
             }
-            val termLookup = termShown?.takeIf { request.term != null && it.term == termText }
+            val termLookup = termShown?.takeIf { it.first == sheetTerm }?.second
             val englishCards = if (request.term == null && request.fixedCards == null) shown?.english.orEmpty() else emptyList()
             val cards = when {
                 request.term != null -> termLookup?.exact
@@ -307,6 +309,7 @@ fun WordSheet(
                 },
                 onWord = { session.openWordSheetEnglish(request, it) },
                 audio = { card -> englishAudio(session, card.headword, playing) },
+                readings = TermReadings(session, request.mode),
             )
             val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection)
             LazyColumn(
@@ -329,9 +332,13 @@ fun WordSheet(
                     EntryCardView(
                         card = card,
                         onClick = {
-                            if (request.fixedCards != null || (!loading && (refreshing || resolvedLookup == lookup))) {
-                                session.openWordSheetEntry(request, card.id)
+                            // Only rows of what the sheet shows now, never of the lookup being replaced.
+                            val current = when {
+                                request.fixedCards != null -> true
+                                sheetTerm != null -> !loading && termShown?.first == sheetTerm
+                                else -> !loading && (refreshing || resolvedLookup == lookup)
                             }
+                            if (current) session.openWordSheetEntry(request, card.id)
                         },
                         compact = true,
                         maxDefinitionLines = Int.MAX_VALUE,

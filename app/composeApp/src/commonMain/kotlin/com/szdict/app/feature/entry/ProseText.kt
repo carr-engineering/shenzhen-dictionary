@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
-import com.szdict.core.api.Segment
 import com.szdict.core.api.EnglishWord
 import com.szdict.app.ui.kit.dottedUnderlines
 import androidx.compose.runtime.getValue
@@ -50,7 +49,9 @@ internal fun proseAnnotatedString(
     prose: Prose,
     palette: DictionaryPalette,
     showReadings: Boolean,
-    onRef: ((Segment.Ref) -> Unit)?,
+    terms: List<ProseTerm>,
+    selectedTerm: Int?,
+    onTerm: ((Int) -> Unit)?,
     english: List<EnglishWord> = emptyList(),
     selectedEnglish: Int? = null,
     onEnglish: ((EnglishWord) -> Unit)? = null,
@@ -68,22 +69,16 @@ internal fun proseAnnotatedString(
         )
     }
     val linkStyle = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline)
+    // ENT-053: references and plain Hanzi alike open the term sheet.
+    terms.forEachIndexed { index, term ->
+        val style = if (index == selectedTerm) linkStyle.copy(background = palette.hlBg) else linkStyle
+        if (onTerm == null) addStyle(style, term.start, term.end)
+        else addLink(LinkAnnotation.Clickable("definition-term-$index", TextLinkStyles(style = style)) { onTerm(index) }, term.start, term.end)
+    }
     prose.spans.forEachIndexed { index, span ->
         when (span.kind) {
             ProseSpanKind.NUMBER -> addStyle(SpanStyle(color = palette.fg, fontWeight = FontWeight.Bold), span.start, span.end)
-            ProseSpanKind.LINK -> {
-                val ref = span.ref
-                if (ref != null && onRef != null) {
-                    addLink(
-                        LinkAnnotation.Clickable(
-                            tag = "definition-reference-$index",
-                            styles = TextLinkStyles(style = linkStyle),
-                            linkInteractionListener = { onRef(ref) },
-                        ),
-                        span.start, span.end,
-                    )
-                } else addStyle(linkStyle, span.start, span.end)
-            }
+            ProseSpanKind.LINK -> if (span.ref == null) addStyle(linkStyle, span.start, span.end)
             // GLB-120: not drawn, width kept, so lines wrap identically in both states.
             ProseSpanKind.READING -> if (!showReadings) addStyle(SpanStyle(color = Color.Transparent), span.start, span.end)
             ProseSpanKind.TAG -> addStringAnnotation(INLINE_CONTENT_TAG, "tag-$index", span.start, span.end)
@@ -101,7 +96,10 @@ internal fun ProseText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     color: Color = LocalDictionaryPalette.current.fg,
-    onRef: ((Segment.Ref) -> Unit)? = null,
+    /** The Chinese texts of the paragraph ([proseTerms]), each opening the term sheet through [onTerm]. */
+    terms: List<ProseTerm> = emptyList(),
+    selectedTerm: Int? = null,
+    onTerm: ((Int) -> Unit)? = null,
     selectable: Boolean = true,
     /** English headwords in the text (ENT-059): dotted amber underline, each opens [onEnglish]. */
     english: List<EnglishWord> = emptyList(),
@@ -111,17 +109,17 @@ internal fun ProseText(
     val palette = LocalDictionaryPalette.current
     // Readings inside definitions are always shown: the pronunciation toggle is about passages.
     val showReadings = true
-    val currentOnRef = rememberUpdatedState(onRef)
-    val hasLinks = onRef != null
+    val currentOnTerm = rememberUpdatedState(onTerm)
+    val hasLinks = onTerm != null
     val currentOnEnglish = rememberUpdatedState(onEnglish)
     val linkedEnglish = remember(prose, english) {
         // Never inside a reference, a reading or the sense number.
         english.filter { w -> prose.spans.none { it.kind != ProseSpanKind.TAG && it.start < w.end && w.start < it.end } && w.end <= prose.text.length }
     }
     val hasEnglish = onEnglish != null && linkedEnglish.isNotEmpty()
-    val text = remember(prose, palette, showReadings, hasLinks, linkedEnglish, selectedEnglish, hasEnglish) {
+    val text = remember(prose, palette, showReadings, terms, selectedTerm, hasLinks, linkedEnglish, selectedEnglish, hasEnglish) {
         proseAnnotatedString(
-            prose, palette, showReadings, if (hasLinks) { ref -> currentOnRef.value?.invoke(ref) } else null,
+            prose, palette, showReadings, terms, selectedTerm, if (hasLinks) { i -> currentOnTerm.value?.invoke(i) } else null,
             linkedEnglish, selectedEnglish, if (hasEnglish) { w -> currentOnEnglish.value?.invoke(w) } else null,
         )
     }

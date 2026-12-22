@@ -572,6 +572,7 @@ internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
     "Forms" to "词形",
     "Also" to "另见",
     "Words within" to "其中的词语",
+    "Appears in phrases" to "含此词的词组",
     "In Chinese definitions" to "中文释义中",
     "No Chinese definitions use “{0}”." to "没有中文词条的释义用到“{0}”。",
     "Sentence" to "句子",

@@ -85,7 +85,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
+import com.szdict.app.SheetTerm
+import com.szdict.app.TermSheet
 import com.szdict.app.WordSheetRequest
+import com.szdict.app.lookupTerm
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
@@ -98,7 +101,6 @@ import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Route
 import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
-import com.szdict.core.api.Segment
 import com.szdict.core.api.SegmentationMode
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -332,11 +334,14 @@ internal class EntryActions(
     val session: AppSession,
     val route: DetailRoute.Entry,
     val script: Script,
-    val onRef: (Segment.Ref) -> Unit,
+    /** Opens the term sheet at one of a paragraph's Chinese texts (ENT-054). */
+    val onTerm: (terms: List<SheetTerm>, index: Int) -> Unit,
     val openEntry: (Int) -> Unit,
     /** Opens the word-candidate sheet with fixed rows (ENT-054, ENT-122). */
     val openCards: (title: String, form: String, cards: List<EntryCard>) -> Unit,
-)
+) {
+    val sheetOwner: String get() = "entry-${route.key}"
+}
 
 @Composable
 private fun EntryReady(
@@ -408,24 +413,30 @@ private fun EntryReady(
             session = session,
             route = route,
             script = script,
-            onRef = { ref ->
+            onTerm = { terms, index ->
                 lookupJob[0]?.cancel()
                 lookupStatus = null
-                // ENT-054: a reference always offers its entry plus the words inside it; only a
-                // reference with a single candidate (one character, one reading) opens directly.
+                // ENT-054: the same grouped sheet as a Chinese term of an English card (ENT-155); only
+                // a term with a single candidate (one character, one reading) opens directly.
                 lookupJob[0] = scope.launch {
                     try {
-                        val found = session.dictionary(route.mode)
-                            .resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script)
-                        val resolved = found.matches.firstOrNull { it.id == ref.targetId }
-                        val matches = if (resolved != null) listOf(resolved) + found.matches.filter { it.id != resolved.id } else found.matches
-                        val cards = (matches + found.inside.map { it.card }).distinctBy { it.id }
+                        val term = terms[index]
+                        val dictionary = session.dictionary(route.mode)
+                        val found = dictionary.lookupTerm(term, script)
+                        val cards = (found.exact + found.groups.flatMap { it.cards }).distinctBy { it.id }
                         when {
-                            cards.isEmpty() -> ref.targetId?.let { session.openEntry(it, route.mode, nested = true) }
+                            cards.isEmpty() -> term.ref?.targetId?.let { session.openEntry(it, route.mode, nested = true) }
                                 ?: run { lookupStatus = strings.text("No dictionary entry") }
                             cards.size == 1 -> session.openEntry(cards[0].id, route.mode, nested = true)
                             // ENT-106: never silently pick one of several readings.
-                            else -> openCards(strings.text("Words at 「{0}」", found.form), found.form, cards)
+                            else -> session.openWordSheet(
+                                WordSheetRequest(
+                                    owner = "entry-${route.key}",
+                                    passage = AnalysedPassage.empty(term.text, route.mode, SegmentationMode.HANZI, dictionary.generation),
+                                    offset = 0, mode = route.mode, nested = true,
+                                    term = TermSheet(terms, index), restoreOnBack = true,
+                                ),
+                            )
                         }
                     } catch (e: CancellationException) {
                         throw e

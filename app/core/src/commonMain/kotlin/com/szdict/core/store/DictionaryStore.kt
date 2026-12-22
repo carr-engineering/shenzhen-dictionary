@@ -897,6 +897,21 @@ internal class DictionaryStore private constructor(
         return out
     }
 
+    /** Ids of the headwords whose key holds [key] as whole words among others, one per key, by id (a scan of the keys). */
+    suspend fun englishContaining(key: String): List<Int> {
+        val db = english() ?: return emptyList()
+        val out = ArrayList<Int>()
+        withContext(io) {
+            db.use { c ->
+                c.query(
+                    "SELECT MIN(id) AS i FROM en_key WHERE kind = 0 AND length(key) > length(?1) AND instr(' ' || key || ' ', ' ' || ?1 || ' ') > 0 GROUP BY key ORDER BY i",
+                    { it.bindText(1, key) },
+                ) { out.add(it.getLong(0).toInt()) }
+            }
+        }
+        return out
+    }
+
     /** `en` rows by id, bodies decoded into lines. */
     suspend fun englishRows(ids: Collection<Int>): Map<Int, EnRow> {
         val db = english() ?: return emptyMap()

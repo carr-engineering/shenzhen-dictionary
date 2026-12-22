@@ -164,6 +164,20 @@ class EnglishPackTest {
     }
 
     @Test
+    fun containingListsPhrasesByWholeWord() = with { dict ->
+        for (w in listOf("seat", "Belt")) {
+            val page = dict.englishContaining(w)
+            assertEquals(1, page.total)
+            assertEquals(listOf("seat belt"), page.cards.map { it.headword })
+        }
+        assertEquals(listOf("seat", "belt"), dict.englishContaining("seat").cards.single().wordsWithin)
+        // Not itself, not a part of a word (`bank` in `banked`), nothing past the end.
+        assertEquals(0, dict.englishContaining("seat belt").total)
+        assertEquals(0, dict.englishContaining("bank").total)
+        assertTrue(dict.englishContaining("seat", offset = 1).let { it.total == 1 && it.cards.isEmpty() })
+    }
+
+    @Test
     fun searchPutsExactEnglishFirst() = with { dict ->
         val fan = dict.search("fan", Script.SIMPLIFIED)
         assertEquals(listOf("fan"), fan.englishExact.map { it.headword })

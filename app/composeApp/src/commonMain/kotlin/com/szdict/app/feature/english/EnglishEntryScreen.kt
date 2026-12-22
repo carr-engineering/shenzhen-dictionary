@@ -28,11 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.LinkAnnotation
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
 import com.szdict.app.TermSheet
@@ -58,7 +62,11 @@ import com.szdict.app.ui.kit.EnglishTermSizeLarge
 import com.szdict.app.ui.kit.EntryCardView
 import com.szdict.app.ui.kit.PlayButton
 import com.szdict.app.ui.kit.RedirectLine
+import com.szdict.app.ui.kit.ExpanderToggle
+import com.szdict.app.ui.kit.SectionChip
 import com.szdict.app.ui.kit.SectionLabel
+import com.szdict.app.ui.kit.SectionNav
+import com.szdict.app.ui.kit.TermReadings
 import com.szdict.app.ui.kit.bandLabel
 import com.szdict.app.ui.kit.englishAudio
 import com.szdict.app.ui.kit.ipaText
@@ -70,6 +78,9 @@ import com.szdict.core.api.EntryCard
 import com.szdict.core.api.SectionKind
 import com.szdict.core.api.SegmentationMode
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the English page shows (ENT-150…155). */
 private class EnglishPage(
@@ -79,14 +90,30 @@ private class EnglishPage(
     val within: List<EnglishCard>,
     /** IN CHINESE DEFINITIONS: Chinese entries whose glosses use the word, by source (SRCH-035). */
     val glossSections: List<Pair<SectionKind, List<EntryCard>>>,
-)
+) {
+    /** Appears in: the phrases the word is a word of, a page at a time. */
+    var appearsTotal by mutableIntStateOf(0)
+    val appears = mutableStateListOf<EnglishCard>()
+    var loadingMore by mutableStateOf(false)
+}
 
 private const val GLOSS_ROWS = 30
+
+/** How long a page waits for the English pack before it says there is no entry (it still updates later). */
+private const val PACK_PATIENCE_MS = 20_000L
+private const val APPEARS_PAGE = 25
+
+/** A section of the page: a label item, then [items] more list items. */
+private class PageSection(val key: String, val title: String, val count: Int?, val items: Int, val chip: Boolean = true)
+
+/** List positions before the sections: the head and the chip row. */
+private const val NAV_INDEX = 1
 
 /**
  * The English page (ENT-154): one page, no tabs — headword, IPA, play, frequency badge, redirect
  * line, numbered definitions with markers and Chinese terms (each opens the term sheet, ENT-155),
- * FORMS, WORDS WITHIN (phrases) and IN CHINESE DEFINITIONS.
+ * then the sections FORMS, ALSO, WORDS WITHIN (phrases), APPEARS IN and IN CHINESE DEFINITIONS under the
+ * sticky section chips of the Chinese entry page.
  */
 @Composable
 fun EnglishEntryScreen(
@@ -108,7 +135,19 @@ fun EnglishEntryScreen(
     LaunchedEffect(route.key, script) {
         try {
             val dictionary = session.dictionary(route.mode)
-            val cards = dictionary.englishLookup(route.headword)
+            var cards: List<EnglishCard>
+            while (true) {
+                val seen = dictionary.companionGeneration.value
+                val ready = session.env.appPlatform != AppPlatform.WEB || dictionary.englishAvailable()
+                cards = dictionary.englishLookup(route.headword)
+                if (cards.isNotEmpty() || ready) break
+                // Web fetches the pack on first need (ARCH-143): a page opened by its link waits for it.
+                val arrival = dictionary.companionGeneration
+                if (withTimeoutOrNull(PACK_PATIENCE_MS) { arrival.first { it != seen } } == null) {
+                    page = EnglishPage(null, emptyList(), emptyList(), emptyList())
+                    arrival.first { it != seen }
+                }
+            }
             val main = cards.firstOrNull { it.headword.equals(route.headword, ignoreCase = false) } ?: cards.firstOrNull()
             val within = main?.wordsWithin.orEmpty().mapNotNull { w -> dictionary.englishLookup(w).firstOrNull() }
             val result = dictionary.search(main?.headword ?: route.headword, script)
@@ -116,7 +155,11 @@ fun EnglishEntryScreen(
                 val rows = if (section.refs.isNotEmpty()) dictionary.cards(section.refs.take(GLOSS_ROWS), script) else section.cards.take(GLOSS_ROWS)
                 if (rows.isEmpty()) null else section.kind to rows
             }
-            page = EnglishPage(main, cards.filter { it !== main }, within, gloss)
+            val containing = main?.let { dictionary.englishContaining(it.headword, 0, APPEARS_PAGE) }
+            page = EnglishPage(main, cards.filter { it !== main }, within, gloss).apply {
+                appearsTotal = containing?.total ?: 0
+                appears += containing?.cards.orEmpty()
+            }
             error = null
         } catch (e: CancellationException) {
             throw e
@@ -135,12 +178,15 @@ fun EnglishEntryScreen(
             ),
         )
     }
+    val readings = TermReadings(session, route.mode)
     val actions = EnglishCardActions(
+        readings = readings,
         onOpen = { session.openEnglish(it.headword, nested = true, mode = route.mode) },
         onTerm = { card, part -> openTerm(card, part.index) },
         onWord = { session.openEnglish(it, nested = true, mode = route.mode) },
         audio = { englishAudio(session, it.headword, playing) },
-        highlighted = { card -> sheetTerm?.takeIf { it.card.id == card.id }?.index },
+        highlighted = { card -> sheetTerm?.takeIf { it.cardId == card.id }?.index },
+        within = { word -> session.dictionary(route.mode).englishLookup(word).firstOrNull() },
     )
     // ENT-154: like a Chinese entry, the app bar shows the headword only once the page's own
     // headword has scrolled out of view.
@@ -168,9 +214,27 @@ fun EnglishEntryScreen(
             else -> {
                 val card = current.card
                 val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom + 24.dp)) {
+                val side = Modifier.padding(horizontal = 16.dp)
+                val glossCount = current.glossSections.sumOf { it.second.size }
+                val moreAppears = current.appearsTotal > current.appears.size
+                val sections = buildList {
+                    if (card.forms.isNotEmpty()) add(PageSection("forms", "Forms", null, 0))
+                    if (current.others.isNotEmpty()) add(PageSection("also", "Also", current.others.size, current.others.size))
+                    if (current.within.isNotEmpty()) add(PageSection("within", "Words within", current.within.size, current.within.size))
+                    if (current.appears.isNotEmpty()) add(PageSection("appears", "Appears in phrases", current.appearsTotal, current.appears.size + if (moreAppears) 1 else 0))
+                    val sources = if (current.glossSections.size > 1) current.glossSections.size else 0
+                    add(PageSection("gloss", "In Chinese definitions", glossCount, glossCount + sources, chip = glossCount > 0))
+                }
+                // One chip would have nowhere to jump to: no row at all.
+                val nav = sections.count { it.chip } >= 2
+                @Composable
+                fun Label(key: String) {
+                    val section = sections.first { it.key == key }
+                    SectionLabel(section.title, section.count, side.padding(top = if (nav && section === sections.first()) 4.dp else 20.dp, bottom = 4.dp))
+                }
+                LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
                     item(key = "head") {
-                        Column {
+                        Column(side.padding(top = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(card.headword, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = palette.fg, modifier = Modifier.weight(1f, fill = false))
                                 englishAudio(session, card.headword, playing)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
@@ -187,40 +251,56 @@ fun EnglishEntryScreen(
                             }
                             Spacer(Modifier.height(12.dp))
                             EnglishDefinitions(
-                                card, EnglishTermSizeLarge, sheetTerm?.takeIf { it.card.id == card.id }?.index,
-                                { openTerm(card, it.index) }, stacked = true,
+                                card, EnglishTermSizeLarge, sheetTerm?.takeIf { it.cardId == card.id }?.index,
+                                { openTerm(card, it.index) }, stacked = true, readings = readings,
                             )
                         }
                     }
-                    if (card.forms.isNotEmpty()) {
-                        item(key = "forms") {
-                            Column(Modifier.padding(top = 20.dp)) {
-                                SectionLabel(strings.text("Forms"))
-                                Spacer(Modifier.height(6.dp))
-                                FormsLine(card) { session.openEnglish(it, nested = true, mode = route.mode) }
-                            }
+                    if (nav) stickyHeader(key = "nav") {
+                        val chips = sections.filter { it.chip }
+                        var next = NAV_INDEX + 1
+                        val starts = sections.associate { s -> s.key to next.also { next += 1 + s.items } }
+                        SectionNav(
+                            chips.map { SectionChip(it.key, strings.text(it.title), it.count) },
+                            remember(starts) { IntArray(chips.size) { starts.getValue(chips[it].key) } },
+                            list, NAV_INDEX,
+                        )
+                    }
+                    if (card.forms.isNotEmpty()) item(key = "forms") {
+                        Column {
+                            Label("forms")
+                            Box(side) { FormsLine(card) { session.openEnglish(it, nested = true, mode = route.mode) } }
                         }
                     }
                     if (current.others.isNotEmpty()) {
-                        item(key = "others-h") {
-                            Column(Modifier.padding(top = 20.dp)) { SectionLabel(strings.text("Also"), current.others.size) }
-                        }
-                        items(current.others, key = { "o:" + it.id }) { EnglishCardView(it, actions, compact = true) }
+                        item(key = "others-h") { Label("also") }
+                        items(current.others, key = { "o:" + it.id }) { EnglishCardView(it, actions, side) }
                     }
                     if (current.within.isNotEmpty()) {
-                        item(key = "within-h") {
-                            Column(Modifier.padding(top = 20.dp)) { SectionLabel(strings.text("Words within"), current.within.size) }
+                        item(key = "within-h") { Label("within") }
+                        items(current.within, key = { "w:" + it.id }) { EnglishCardView(it, actions, side) }
+                    }
+                    if (current.appears.isNotEmpty()) {
+                        item(key = "appears-h") { Label("appears") }
+                        items(current.appears.toList(), key = { "a:" + it.id }) { EnglishCardView(it, actions, side) }
+                        if (moreAppears) item(key = "appears-more") {
+                            Box(side.fillMaxWidth().padding(top = 4.dp).alpha(if (current.loadingMore) 0.5f else 1f)) {
+                                ExpanderToggle(
+                                    strings.text("Show {0} more", minOf(current.appearsTotal - current.appears.size, APPEARS_PAGE)),
+                                    expanded = false,
+                                    onToggle = { current.loadMore(session, route) },
+                                )
+                            }
                         }
-                        items(current.within, key = { "w:" + it.id }) { EnglishCardView(it, actions, compact = true, maxLines = 3) }
                     }
                     item(key = "gloss-h") {
-                        Column(Modifier.padding(top = 20.dp)) {
-                            SectionLabel(strings.text("In Chinese definitions"), current.glossSections.sumOf { it.second.size })
+                        Column {
+                            Label("gloss")
                             if (current.glossSections.isEmpty()) {
                                 Text(
                                     strings.text("No Chinese definitions use “{0}”.", card.headword),
                                     style = MaterialTheme.typography.bodyMedium, color = palette.muted,
-                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    modifier = side.padding(vertical = 8.dp),
                                 )
                             }
                         }
@@ -231,13 +311,14 @@ fun EnglishEntryScreen(
                                 Text(
                                     strings.text(sourceLabel(kind)),
                                     style = MaterialTheme.typography.labelLarge, color = palette.muted,
-                                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                                    modifier = side.padding(top = 10.dp, bottom = 2.dp),
                                 )
                             }
                         }
                         items(rows, key = { "g:" + kind.name + ":" + it.id }) { row ->
                             EntryCardView(
                                 card = row,
+                                modifier = side,
                                 onClick = { session.openEntry(row.id, route.mode, nested = true) },
                                 audio = CardAudio(playing == row.id) { session.play(row.id, row.audio, route.mode) },
                             )
@@ -245,6 +326,23 @@ fun EnglishEntryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Fetches the next phrases; a failure leaves the button to be tapped again (GLB-034). */
+private fun EnglishPage.loadMore(session: AppSession, route: DetailRoute.English) {
+    val word = card?.headword ?: return
+    if (loadingMore) return
+    loadingMore = true
+    session.scope.launch {
+        try {
+            appears += session.dictionary(route.mode).englishContaining(word, appears.size, APPEARS_PAGE).cards
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+        } finally {
+            loadingMore = false
         }
     }
 }

@@ -93,7 +93,7 @@ data class WordSheetRequest(
     val nested: Boolean = false,
     /** Extra content under the sheet header, provided by the surface that owns the passage (OCR alternatives). */
     val headerExtra: (@Composable () -> Unit)? = null,
-    /** The term sheet of a Chinese term of an English card (ENT-155) instead of a passage lookup. */
+    /** The term sheet of a Chinese term of an English card or a definition (ENT-155) instead of a passage lookup. */
     val term: TermSheet? = null,
     /** The sheet under this one: its back arrow returns there (a term opened from an English sheet). */
     val previous: WordSheetRequest? = null,
@@ -101,9 +101,26 @@ data class WordSheetRequest(
     val restoreOnBack: Boolean = false,
 )
 
-/** Which term of which English card the term sheet shows; the arrows step through [card]'s terms. */
-data class TermSheet(val card: com.szdict.core.api.EnglishCard, val index: Int) {
-    val term: com.szdict.core.api.EnglishPart.Term? get() = card.terms.getOrNull(index)
+/**
+ * One Chinese text the term sheet shows (ENT-155): [lookup] is what is looked up, [text] what the title
+ * says. [ref]: it is a reference of a Chinese definition, whose reading puts its entry first (ENT-054).
+ */
+data class SheetTerm(val text: String, val lookup: String, val ref: com.szdict.core.api.Segment.Ref? = null)
+
+/** The term sheet's place in [terms], the Chinese terms of one English card ([cardId]) or one definition: the arrows step through them. */
+data class TermSheet(val terms: List<SheetTerm>, val index: Int, val cardId: Int? = null) {
+    constructor(card: com.szdict.core.api.EnglishCard, index: Int) : this(card.terms.map { SheetTerm(it.text, it.lookup) }, index, card.id)
+
+    val term: SheetTerm? get() = terms.getOrNull(index)
+}
+
+/** What the term sheet lists for [term]: its entries, a reference's own one first, then the words at each character. */
+internal suspend fun com.szdict.core.api.Dictionary.lookupTerm(term: SheetTerm, script: com.szdict.core.api.Script): com.szdict.core.api.TermLookup {
+    val found = englishTerm(term.lookup, script)
+    val ref = term.ref ?: return found
+    val matches = resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script).matches
+    if (matches.isEmpty()) return found
+    return found.copy(exact = matches.sortedBy { if (it.id == ref.targetId) 0 else 1 })
 }
 
 /** Detail routes that show a word (Chinese entry or English headword): the side pane hosts them (GLB-125). */
@@ -320,6 +337,8 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun popRoute(key: Long): Boolean {
         if (routes.lastOrNull()?.key != key) return false
         routes.removeAt(routes.lastIndex)
+        // A sheet opened from the page goes with it (the page's own back arrow stays reachable above it).
+        if (wordSheet?.nested == true) closeWordSheet(userDismissed = false)
         // ENT-155: back from a page opened out of a term or English sheet shows that sheet again.
         sheetsUnder.remove(key)?.let { openWordSheet(it) }
         return true

@@ -78,6 +78,7 @@ import com.szdict.core.api.QueryKind
 import com.szdict.core.api.SegmentationMode
 import com.szdict.app.TermSheet
 import com.szdict.app.ui.kit.EnglishCardActions
+import com.szdict.app.ui.kit.TermReadings
 import com.szdict.app.ui.kit.EnglishCardView
 import com.szdict.app.ui.kit.englishAudio
 import com.szdict.core.api.SectionKind
@@ -359,7 +360,8 @@ internal class CardContext(
             },
             onWord = openEnglish,
             audio = { englishAudio(session, it.headword, playing.value) },
-            highlighted = { card -> session.wordSheet?.term?.takeIf { it.card.id == card.id }?.index },
+            highlighted = { card -> session.wordSheet?.term?.takeIf { it.cardId == card.id }?.index },
+            readings = TermReadings(session, holder.linkMode ?: session.mode),
             within = { word -> session.dictionary(holder.linkMode ?: session.mode).englishLookup(word).firstOrNull() },
         )
     }
