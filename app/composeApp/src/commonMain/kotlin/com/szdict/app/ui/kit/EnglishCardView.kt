@@ -1,8 +1,16 @@
 package com.szdict.app.ui.kit
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -185,10 +196,17 @@ private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishC
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val openLabel = strings.text("Open {0}", card.headword)
-    // Clickable outside the padding: the card's own clip rounds the top corners of the tap highlight.
+    val ipa = ipaText(card.ipa)
+    val interactions = remember { MutableInteractionSource() }
+    // Clickable outside the padding: the card's own clip rounds the top corners of the pressed wash.
     Row(
-        Modifier.fillMaxWidth().clickable { actions.onOpen(card) }.semantics { contentDescription = openLabel }.then(contentPadding),
-        verticalAlignment = Alignment.Top,
+        Modifier.fillMaxWidth()
+            .headerWash(interactions, palette.fg)
+            .clickable(interactions, indication = null) { actions.onOpen(card) }
+            .semantics { contentDescription = openLabel }
+            .then(contentPadding),
+        // Without an IPA line the headword is centred on the play button.
+        verticalAlignment = if (ipa.isEmpty()) Alignment.CenterVertically else Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
@@ -198,10 +216,48 @@ private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishC
                 fontWeight = FontWeight.Bold,
                 color = palette.fg,
             )
-            val ipa = ipaText(card.ipa)
             if (ipa.isNotEmpty()) Text(ipa, style = MaterialTheme.typography.bodyMedium, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         actions.audio?.invoke(card)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
+    }
+}
+
+/**
+ * The header's pressed, hovered and focused look (ENT-151): a wash that is solid behind the headword and
+ * fades out over the first definition line, so it has no edge under the play button. It is drawn past the
+ * header's own bounds: behind the definitions, but over the header, so the play button's ring lightens with
+ * the wash instead of vanishing in it. A quick tap still fades fully in before it fades out.
+ */
+@Composable
+private fun Modifier.headerWash(interactions: InteractionSource, color: Color): Modifier {
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(interactions) {
+        val active = mutableListOf<Interaction>()
+        interactions.interactions.collect { change ->
+            when (change) {
+                is PressInteraction.Release -> active.remove(change.press)
+                is PressInteraction.Cancel -> active.remove(change.press)
+                is HoverInteraction.Exit -> active.remove(change.enter)
+                is FocusInteraction.Unfocus -> active.remove(change.focus)
+                is PressInteraction.Press, is HoverInteraction.Enter, is FocusInteraction.Focus -> active.add(change)
+            }
+            val target = when {
+                active.any { it is PressInteraction.Press } -> 0.12f
+                active.isNotEmpty() -> 0.07f
+                else -> 0f
+            }
+            alpha.animateTo(target, tween(if (target > alpha.value) 90 else 220))
+        }
+    }
+    return drawWithContent {
+        drawContent()
+        if (alpha.value == 0f) return@drawWithContent
+        val height = size.height + 30.dp.toPx()
+        drawRect(
+            Brush.verticalGradient(0f to color, 0.45f to color, 1f to color.copy(alpha = 0f), endY = height),
+            size = Size(size.width, height),
+            alpha = alpha.value,
+        )
     }
 }
 

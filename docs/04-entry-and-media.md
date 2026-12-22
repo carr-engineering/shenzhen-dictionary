@@ -576,7 +576,9 @@ starts with its **marker** drawn as the small outlined tag of `ENT-058` — part
 Chinese **terms**, each its own tap target, larger than body text (21 sp on cards, 23 sp on the page)
 with a dotted underline; `、` separates terms and `；` groups. A trailing `（…）` note stays plain
 text. The header opens the English page: its tap area runs from edge to edge of the card and from the
-card's top (following the rounded corners) to the end of the IPA, the play button keeping its own. A term
+card's top (following the rounded corners) to the end of the IPA, the play button keeping its own. Pressed, it shows a wash that is solid behind the
+headword and fades out over the first definition line, with no hard edge. Without an IPA the headword is
+centred vertically on the play button. A term
 opens its term sheet (`ENT-155`). The card as a whole is not one button.
 
 `ENT-152` `[MUST]` **Forms.** A query that is an inflected form shows:
