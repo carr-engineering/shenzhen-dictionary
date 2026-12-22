@@ -500,7 +500,7 @@ a.hsk7:hover { color: var(--h7); }
 .hsk-catalogue > h2 { display: flex; align-items: center; gap: 8px; }
 .hsk-catalogue .filter-row { margin: 12px 0 10px; }
 .catalogue-list .hl-pos { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.catalogue-list .hsk-pill { height: 20px; padding: 0 8px; border-radius: 10px; border-width: 1px; font-size: 11.5px; }
+.catalogue-list .hsk-pill { white-space: pre; height: 20px; padding: 0 8px; border-radius: 10px; border-width: 1px; font-size: 11.5px; }
 .catalogue-more { margin-top: 14px; }
 .catalogue-more[hidden] { display: none; }
 .hsk-catalogue .sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
