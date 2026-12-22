@@ -1,18 +1,14 @@
 package com.szdict.app.ui.kit
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.HoverInteraction
-import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,11 +20,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -198,65 +204,60 @@ private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishC
     val openLabel = strings.text("Open {0}", card.headword)
     val ipa = ipaText(card.ipa)
     val interactions = remember { MutableInteractionSource() }
-    // Clickable outside the padding: the card's own clip rounds the top corners of the pressed wash.
-    Row(
-        Modifier.fillMaxWidth()
-            .headerWash(interactions, palette.fg)
-            .clickable(interactions, indication = null) { actions.onOpen(card) }
-            .semantics { contentDescription = openLabel }
-            .then(contentPadding),
-        // Without an IPA line the headword is centred on the play button.
-        verticalAlignment = if (ipa.isEmpty()) Alignment.CenterVertically else Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                card.headword,
-                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = palette.fg,
-            )
-            if (ipa.isNotEmpty()) Text(ipa, style = MaterialTheme.typography.bodyMedium, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Clickable outside the padding: the card's own clip rounds the top corners of the ripple.
+    Box {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(interactions, indication = null) { actions.onOpen(card) }
+                .semantics { contentDescription = openLabel }
+                .then(contentPadding),
+            // Without an IPA line the headword is centred on the play button.
+            verticalAlignment = if (ipa.isEmpty()) Alignment.CenterVertically else Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    card.headword,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.fg,
+                )
+                if (ipa.isNotEmpty()) Text(ipa, style = MaterialTheme.typography.bodyMedium, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            actions.audio?.invoke(card)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
         }
-        actions.audio?.invoke(card)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
+        HeaderRipple(interactions, palette.fg)
     }
 }
 
 /**
- * The header's pressed, hovered and focused look (ENT-151): a wash that is solid behind the headword and
- * fades out over the first definition line, so it has no edge under the play button. It is drawn past the
- * header's own bounds: behind the definitions, but over the header, so the play button's ring lightens with
- * the wash instead of vanishing in it. A quick tap still fades fully in before it fades out.
+ * The header's ripple (ENT-151): the ordinary ripple of [interactions], spreading from the finger, whose
+ * visibility falls with the distance from the card's top. It reaches past the header, behind the first
+ * definition line, and is gone there, so it has no edge under the play button. Lay it over the header: it
+ * takes no space and no input.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Modifier.headerWash(interactions: InteractionSource, color: Color): Modifier {
-    val alpha = remember { Animatable(0f) }
-    LaunchedEffect(interactions) {
-        val active = mutableListOf<Interaction>()
-        interactions.interactions.collect { change ->
-            when (change) {
-                is PressInteraction.Release -> active.remove(change.press)
-                is PressInteraction.Cancel -> active.remove(change.press)
-                is HoverInteraction.Exit -> active.remove(change.enter)
-                is FocusInteraction.Unfocus -> active.remove(change.focus)
-                is PressInteraction.Press, is HoverInteraction.Enter, is FocusInteraction.Focus -> active.add(change)
-            }
-            val target = when {
-                active.any { it is PressInteraction.Press } -> 0.12f
-                active.isNotEmpty() -> 0.07f
-                else -> 0f
-            }
-            alpha.animateTo(target, tween(if (target > alpha.value) 90 else 220))
-        }
-    }
-    return drawWithContent {
-        drawContent()
-        if (alpha.value == 0f) return@drawWithContent
-        val height = size.height + 30.dp.toPx()
-        drawRect(
-            Brush.verticalGradient(0f to color, 0.45f to color, 1f to color.copy(alpha = 0f), endY = height),
-            size = Size(size.width, height),
-            alpha = alpha.value,
+private fun BoxScope.HeaderRipple(interactions: InteractionSource, color: Color) {
+    // Stronger than the default 10 %, which the mask would leave too faint.
+    val config = remember(color) { RippleConfiguration(color, RippleAlpha(pressedAlpha = 0.18f, focusedAlpha = 0.14f, draggedAlpha = 0.18f, hoveredAlpha = 0.1f)) }
+    CompositionLocalProvider(LocalRippleConfiguration provides config) {
+        Box(
+            Modifier.matchParentSize()
+                .layout { measurable, constraints ->
+                    val height = constraints.maxHeight + 30.dp.roundToPx()
+                    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, height))
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Black, 0.35f to Color.Black.copy(alpha = 0.8f), 0.7f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                .indication(interactions, ripple()),
         )
     }
 }
