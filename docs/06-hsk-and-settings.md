@@ -421,11 +421,14 @@ separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 
 | Control | Type | Options / default |
 |---------|------|-------------------|
+| Widget card | card or row | Android/iOS only (`SET-026`) |
 | Dictionary | segmented | `中文 Mandarin` / `粵語 Cantonese` — default Mandarin |
 | Default script | segmented | `简体` / `繁體` — default Simplified (Mandarin), Traditional (Cantonese) |
 | App language | selector | `System` / `English` / `简体中文` / `繁體中文` — default System (`SET-018`) |
 | Theme | segmented | `Light` / `Dark` / `Auto` — default Auto |
-| Tone coloring | switch | default on |
+| *Characters and tones* group | heading | a live preview card first (`SET-025`), then: |
+| Tone coloring | switch | default on; its line says it applies everywhere in the app |
+| Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
 | Show pronunciation | switch | default on (`SET-017`) |
 | Reading boundaries | switch | default on |
 | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
@@ -507,6 +510,32 @@ mode, script and content; changing it keeps navigation and screen state (`GLB-05
 `SET-019` `[MUST]` `input_method` records the last input method chosen with the input-method button
 (`HW-001`…) for the Search and Reading fields. It has no Settings control.
 
+`SET-023` Retired. Ignore any stored `stroke_part_colors` value. Stroke order and practice
+always use ink. The DICT explorer assigns component colours independently of tone colours.
+
+`SET-024` `[MUST]` `stroke_speed` (`slow` / `normal` / `fast`, default `normal`) sets how fast the
+STROKES tab writes. Normal is `MED-063`'s timing; Slow doubles and Fast halves both each stroke's
+duration (its shortest and longest bounds included) and the pause between strokes. A new speed
+starts the character being written again at that speed.
+
+`SET-025` `[MUST]` The *Characters and tones* group opens with a preview card that writes 山明水秀 one
+character at a time, over and over: a 112 dp stroke canvas beside the idiom (the character being
+written underlined), its reading (`shān míng shuǐ xiù`, or `saan1 ming4 seoi2 sau3` in Cantonese
+mode), a short gloss and a `Replay` button. It follows the tone and speed controls as they change. The idiom has the four Mandarin tones in order, so tone colours show the whole palette.
+
+`SET-026` `[MUST]` On Android and iOS a widget card heads Settings; Web has none (`SET-068`).
+- No widget placed: the small Tone colours widget with today's word, exactly as a new widget would
+  show it (`SET-063`, HSK 1–3), on a miniature home screen, a heading, one line and one button:
+  `Add widget` on Android where the launcher can pin widgets (`requestPinAppWidget`), else `Show me
+  how`, which opens three steps for adding it by hand. There is no dismiss button. Some launchers
+  accept a pin request and show nothing (a vivo with its shortcut permission off), so once `Add
+  widget` or `Add another` has been tapped, `Nothing opened? Show me how` stays under the card.
+- After 5 visits to Settings without a widget, or when a widget was placed before and removed, the
+  card is a one-line row, `Add today's word to your home screen ›`.
+- Widgets placed: a row with their number only (`2 widgets on your home screen`) and `Add another`.
+  Android counts both picker styles; iOS counts every size and Lock Screen widget through WidgetKit,
+  not the shortcut widgets.
+
 ---
 
 ### 3. Theme
@@ -562,6 +591,7 @@ Models, recognition and conversion engines (mobile only unless stated):
 |-----------|------|---------|
 | sherpa-onnx | voice recognition runtime of the Android app (`VOICE-001`…); not listed on iOS or Web | Apache-2.0 |
 | onnxruntime | text recognition on Android and iOS (ONNX Runtime Web on Web); on Android one shared runtime also runs sherpa-onnx | MIT |
+| ONNX Runtime QNN plugin and Qualcomm AI Runtime (`ARCH-201`) | text detection on the NPU or GPU of Qualcomm phones, in add-ons of the Play bundle only; the add-on carries Qualcomm's `NOTICE.txt` | MIT; Qualcomm AI Stack License |
 | Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android: an on-demand Play asset pack in the Play build, packaged in the direct APK (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
 | PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
@@ -638,7 +668,7 @@ system text-selection menu (read-only: the app never returns replacement text). 
 
 `SET-060` `[MUST]` A home-screen widget on Android and iOS shows one HSK word per day, or more
 often (`SET-061`). Responsive
-across three sizes — Android about 180x120, 250x150, 320x210 dp; iOS small, medium, large — showing
+across four sizes — Android about 110x120 (two launcher cells wide), 180x120, 250x150, 320x210 dp; iOS small, medium, large — showing
 progressively more content (headword and reading, then definitions, then more definitions/notes). On
 iOS two Lock Screen-only widgets (iPhone, and iPad in both orientations) show the same word: `HSK
 word · Stacked`, a large headword and reading on their own line with the definition below, all
@@ -676,14 +706,27 @@ definition comes before the level badges: they are shown when every meaning fits
 out, giving their room to the meanings, when not. Larger sizes (Android medium and large, iOS medium
 and large) always show the badges, the meanings fitting the space above them. The numbers read `1.` in bold, in the text's own colour, as the app
 numbers senses; a single meaning has no number. The fit is measured against the widget's size
-(Android: a grid of 16 responsive sizes, the launcher showing the largest that fits, with the text
-measured as a TextView lays it out; iOS a layout that measures each form against the space). The headword grows with the widget (Android
-24 / 29 / 34 sp for compact, medium and large; iOS 24 / 29 / 36 pt for small, medium and large). No
-size leaves out the definition.
+(Android: 16 responsive sizes, the launcher showing the largest that fits and stretching it to the
+widget, the text measured as a TextView lays it out. Two cells wide has five heights, 110 to 230 dp,
+as tall narrow widgets lose most to the steps; 180 and 220 dp wide have three, 110 to 190; 270 dp has
+190; 320 dp has four, 110 to 250. The layout shown is stretched to the widget, whose width lies
+between the size's width and the next one's, so the text is measured at the middle of that range, or
+at the launcher's reported width when wider and still in range (a vivo 2×3 is about 153 dp wide on
+the 110 dp layout and reports 128 dp: measured at 110 dp, its meanings stopped half way down). A
+guess too wide costs only the last line, which ends in an ellipsis. The height is measured at the
+launcher's reported portrait height while that lies between the size's height and the next taller
+one's at its width, or above the tallest (a vivo 3×3 is about 247 dp tall on the 220 × 190 layout),
+else at the size's own. iOS: a layout that measures each form against the space). The headword grows with the widget (Android
+21 / 24 / 29 / 34 sp for narrow (below 160 dp wide), compact, medium and large; iOS 24 / 29 / 36 pt for
+small, medium and large). No size leaves out the definition. The Android widget can be as narrow as two
+launcher cells (`minWidth` and `minResizeWidth` 110 dp); it is placed three cells wide by default where
+the launcher honours `targetCellWidth`.
 
 On iOS the home screen widget carries the headword's first character huge and faint behind the text,
 running off the bottom-right corner: the accent at about 6 % opacity (10 % in dark) in full colour,
-a white etching at about 5 % when the system renders the widget tinted or clear.
+a white etching at about 5 % when the system renders the widget tinted or clear. On the small widget
+it stays in the bottom-right corner (100 pt, about a quarter of the card) rather than filling it; the
+narrow Android size does the same.
 
 `SET-063` `[MUST]` The word is derived **deterministically** from the device-local time slot and
 the level mask, and **no word repeats until every candidate has been shown**:
@@ -768,8 +811,13 @@ must render with a bounded, small memory and time cost inside the widget host's 
 
 `SET-067` `[MUST]` The widget refreshes at the start of each of its slots (`SET-063`), and on date
 change, time set and timezone change. Android schedules one inexact alarm, a few seconds after the
-next slot of the shortest interval among the placed widgets; iOS lays out one timeline entry per
-slot for the coming day. On Android a refresh (the alarm, the system's own update, a settings save)
+next slot of the shortest interval among the placed widgets, addressed to the Big character receiver
+(a receiver the manifest declares, enabled whichever styles are placed). The system's own widget
+update runs every 30 minutes (`updatePeriodMillis`, the shortest Android allows), redraws and
+re-arms the alarm. It is the one trigger that reaches an app some systems have frozen: a vivo on
+Android 16 deletes a frozen app's alarms and holds its jobs, so there the word changes within
+about 50 minutes of the slot starting. iOS lays out one timeline entry per slot for the coming seven days,
+so the word still changes on time when WidgetKit defers its reload. On Android a refresh (the alarm, the system's own update, a settings save)
 draws every placed widget and hands it to the launcher within the same broadcast, finding the widgets
 through the system's widget list, since some systems pause a background app within a second or two;
 each widget keeps the word it picked for its current slot, so a redraw within the slot shows it

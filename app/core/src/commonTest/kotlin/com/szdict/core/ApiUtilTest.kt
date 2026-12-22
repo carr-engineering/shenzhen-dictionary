@@ -47,6 +47,9 @@ class RoutesTest {
             Routes.parse("https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3"))
         assertEquals(Route.WordRef(DictMode.CANTONESE, Script.TRADITIONAL, "唔該", "m4-goi1"), Routes.parse("/yue-hant/word/唔該/m4-goi1"))
         assertEquals(Route.WordRef(DictMode.MANDARIN, Script.TRADITIONAL, "乾", "gan1"), Routes.parse("/zh-hant/word/乾/gan1/"))
+        // A headword without its reading searches for it (GLB-110).
+        assertEquals(Route.Search(DictMode.MANDARIN, "恨不得", null), Routes.parse("https://szdict.com/zh-hans/word/%E6%81%A8%E4%B8%8D%E5%BE%97"))
+        assertEquals(Route.Search(DictMode.CANTONESE, "行", null), Routes.parse("/yue-hant/word/行/"))
         assertEquals(Route.Hsk(DictMode.MANDARIN, null), Routes.parse("/zh/hsk"))
         assertEquals(Route.Hsk(DictMode.CANTONESE, 7), Routes.parse("/yue/hsk/7"))
         assertEquals(Route.Reading, Routes.parse("/reading"))
@@ -65,7 +68,7 @@ class RoutesTest {
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search?q=%20"))
         assertEquals(Route.Home(null), Routes.parse("/fr/word/528f8af3bfdae027"))
-        assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh-hans/word/电脑"))
+        assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh-hans/word"))
         assertEquals(Route.Home(DictMode.CANTONESE), Routes.parse("/yue-hans"))
         assertEquals(Route.Home(null), Routes.parse("/zh-latn/word/电脑/dian4-nao3"))
         assertEquals(Route.Home(null), Routes.parse("/reading/extra"))

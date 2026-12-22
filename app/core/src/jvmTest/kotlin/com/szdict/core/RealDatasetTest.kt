@@ -236,8 +236,11 @@ class RealDatasetTest {
         assertTrue(combos("ngohoujungjinei").first().startsWith("我 好 容易 你")) // `jung` is 容 in Jyutping; 鍾 is zung
         assertTrue(combos("nd").first().startsWith("我/"), combos("nd").toString())
         assertEquals(combos("ngohaijatg"), combos("ngo hai jat g"))
-        assertEquals("我/哦 係 一個", combos("ngo hai jat g").first())
-        assertTrue(combos("ngo hai j").first().startsWith("我/哦 係 "), combos("ngo hai j").toString())
+        // Unihan supplies 喺 hai2. Toneless "hai" offers both 喺 and 係 hai6 in context.
+        assertEquals("我/哦 係/喺 一個", combos("ngo hai jat g").first())
+        assertTrue(combos("ngo hai j").first().startsWith("我/哦 喺/係 "), combos("ngo hai j").toString())
+        val matches = dict.search("hai2", t).chinese.sections.first { it.kind == SectionKind.MATCHES }
+        assertTrue(matches.cards.any { it.headword == "喺" && it.reading.display == "hai2" })
         assertTrue(combos("jyun sing tiu zing").first().let { it.startsWith("完成/") && it.endsWith(" 調整") }, combos("jyun sing tiu zing").toString())
         assertTrue(combos("sing tiu zing").isNotEmpty())
         assertEquals(SearchSide.CHINESE, dict.search("nd", t).forcedSide)

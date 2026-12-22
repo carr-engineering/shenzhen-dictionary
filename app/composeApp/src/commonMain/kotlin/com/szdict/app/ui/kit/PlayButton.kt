@@ -43,7 +43,7 @@ fun PlayButton(
 ) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val label = strings.text(if (playing) "Pronunciation playing" else "Play pronunciation")
+    val label = strings.text(if (!enabled) "Not available" else if (playing) "Pronunciation playing" else "Play pronunciation")
     WithTooltip(label, modifier) {
         OutlinedIconButton(
             onClick = onClick,
@@ -52,7 +52,7 @@ fun PlayButton(
             colors = IconButtonDefaults.outlinedIconButtonColors(
                 containerColor = if (playing) palette.accentSoft else Color.Transparent,
                 contentColor = palette.accent,
-                disabledContentColor = palette.accent.copy(alpha = 0.35f)
+                disabledContentColor = palette.muted.copy(alpha = 0.45f)
             ),
             border = BorderStroke(1.dp, palette.border)
         ) {

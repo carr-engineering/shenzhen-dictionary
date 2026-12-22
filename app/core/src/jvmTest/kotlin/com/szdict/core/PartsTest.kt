@@ -196,6 +196,64 @@ class PartsTest {
     }
 
     @Test
+    fun olderPackStillReturnsReadingsWithoutInventingDefinitions() = with(build()) { dict ->
+        val info = dict.characterInfo(listOf("好"), s).getValue("好")
+        assertNull(info.definition)
+        assertEquals("hao3", info.entries.single().reading.canonical)
+        assertEquals(listOf("女", "子"), info.parts)
+    }
+
+    @Test
+    fun characterMetadataDoesNotMergeReadingsOrReplaceWordSenses() = real { dict ->
+        val info = dict.characterInfo(listOf("钟", "木", "重", "𠃜"), s)
+        assertEquals(setOf("鐘", "鍾"), info.getValue("钟").traditional.toSet())
+        assertEquals("clock; bell", info.getValue("钟").definition)
+        assertTrue(info.getValue("木").entries.size >= 2)
+        assertTrue(info.getValue("重").entries.map { it.reading.display.lowercase() }.containsAll(listOf("zhòng", "chóng")))
+        assertNull(info.getValue("𠃜").definition)
+    }
+
+    @Test
+    fun readingAndPlaybackFollowTheEntryDictionary() {
+        for (mode in listOf(DictMode.MANDARIN, DictMode.CANTONESE)) real(mode) { dict ->
+            val card = dict.characterInfo(listOf("㑴"), s).getValue("㑴").entries.single()
+            assertEquals(mode, card.dictionaryMode)
+            assertEquals(mode == DictMode.MANDARIN, card.noReading)
+            assertEquals(mode == DictMode.CANTONESE, card.canPlayPronunciation)
+            if (mode == DictMode.CANTONESE) assertEquals("cam1", card.reading.display.lowercase())
+        }
+    }
+
+    @Test
+    fun reviewedRadicalsKeepAlternateIndexesAndNamedChildren() = real { dict ->
+        val info = dict.characterInfo(listOf("勗", "亐", "㑙", "㑞", "㐡"), s)
+        assertEquals("力", info.getValue("勗").radical)
+        assertEquals("二", info.getValue("亐").radical)
+        assertEquals(listOf("耳", "乚"), info.getValue("㑙").childParts["𦔮"])
+        assertEquals(listOf("火", "廾"), info.getValue("㑞").childParts["灷"])
+        assertEquals(listOf("而", "大"), info.getValue("㐡").childParts["耎"])
+        for ((c, indexes) in mapOf("勗" to "力日曰", "亐" to "二一")) {
+            for (index in indexes) assertTrue(dict.charactersByRadical(index.toString(), s, limit = 3000)
+                .items.any { it.character == c }, "$c under $index")
+        }
+    }
+
+    @Test
+    fun realRadicalLookup() = real { dict ->
+        val (clothing, initial) = dict.characterParts(listOf("衣", "初"), s)
+        assertTrue(clothing.canBrowseRadical)
+        assertEquals("刀", initial.radical)
+        for (form in listOf("刀", "衣", "衤")) {
+            val page = dict.charactersByRadical(form, s, limit = 3000)
+            assertTrue("初" in page.items.map { it.character }, form)
+            assertEquals(page.total, page.items.distinctBy { it.character }.size)
+            assertEquals(page.items.drop(1).take(2), dict.charactersByRadical(form, s, 1, 2).items)
+        }
+        assertTrue("初" !in dict.appearsIn("衣", s, 0, 3000).items.map { it.character })
+        assertEquals(0, dict.charactersByRadical("好", s).total)
+    }
+
+    @Test
     fun realMadeOf() = real { dict ->
         val (hao, ni) = dict.characterParts(listOf("好", "你"), s)
         val h = assertNotNull(hao.root)
@@ -286,6 +344,7 @@ class PartsTest {
 
     @Test
     fun realCantonese() = real(DictMode.CANTONESE) { dict ->
+        assertTrue(dict.characterInfo(listOf("林"), t).getValue("林").entries.any { it.reading.display.lowercase() == "lam4" })
         val items = dict.appearsIn("女", t).items.map { it.character }
         assertTrue("媽" in items && "妈" !in items, items.toString())
         assertTrue(assertNotNull(dict.characterParts(listOf("好"), t).single().root).children[0].isParentRadical)

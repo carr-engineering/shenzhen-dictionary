@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.InsideWord
 
@@ -189,7 +190,7 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                     }
                 }
                 if (card.noReading) {
-                    Text(strings.text("No Cantonese reading"), style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1)
+                    Text(strings.text(if (card.dictionaryMode == DictMode.CANTONESE) "No Cantonese reading" else "No Mandarin reading"), style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1)
                 } else if (card.mandarinRow == null) {
                     TonedReadingText(reading, prefs.toneColors, MaterialTheme.typography.bodyMedium,
                         color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -202,7 +203,7 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                     }
                 }
             }
-            if (audio != null) PlayButton(enabled = true, playing = audio.playing, onClick = audio.onPlay)
+            if (audio != null) PlayButton(enabled = card.canPlayPronunciation, playing = audio.playing, onClick = audio.onPlay)
         }
         Spacer(Modifier.height(4.dp))
         card.redirectHeaders.forEach { note ->

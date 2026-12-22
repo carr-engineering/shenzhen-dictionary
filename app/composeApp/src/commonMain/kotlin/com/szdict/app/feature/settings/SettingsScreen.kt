@@ -56,12 +56,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
+import com.szdict.app.ui.theme.LocalAppearanceFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Script
+import com.szdict.core.api.Settings
+import com.szdict.core.api.StrokeSpeed
 import com.szdict.core.api.ThemeMode
 import com.szdict.core.api.UiLanguageSetting
 
@@ -79,12 +83,21 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
     val palette = LocalDictionaryPalette.current
     val settings by session.settings.collectAsState()
     val mode = settings.dictionaryMode
+    // GLB-069: a new theme or language fades in; the tapped option changes with the rest of the screen.
+    val fade = LocalAppearanceFade.current
+    val updateSoftly: ((Settings) -> Settings) -> Unit = { transform ->
+        if (transform(settings) != settings) {
+            if (fade == null) session.updateSettings(transform = transform) else fade.change { session.updateSettings(transform = transform) }
+        }
+    }
     var showLicences by rememberSaveable { mutableStateOf(false) }
     val datasetVersion by produceState<String?>(null, mode, session.dataGeneration) {
         value = runCatching { session.dictionary(mode).info().datasetVersion }.getOrNull()
     }
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     val gallery = session.env.services[SETTINGS_SERVICE_NO_GALLERY] != true
+    val widgetShelf = session.env.services[SETTINGS_SERVICE_WIDGETS] as? WidgetShelf
+    val widgetModel = widgetShelf?.let { rememberWidgetCardModel(it, mode) }
 
     RouteScaffold(strings.text("Settings"), onBack, modifier) {
         LazyColumn(
@@ -92,6 +105,9 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (widgetModel != null) {
+                item("widgets") { WidgetCard(widgetModel, settings, ios = session.env.appPlatform == AppPlatform.IOS) }
+            }
             item("dictionary") {
                 SettingBlock(strings.text("Dictionary")) {
                     SegmentedPillRow(
@@ -132,7 +148,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                             ChoiceChip(
                                 label = uiLanguageLabel(option, strings.text("System")),
                                 selected = settings.uiLanguage == option,
-                                onClick = { session.updateSettings { it.copy(uiLanguage = option) } },
+                                onClick = { updateSoftly { it.copy(uiLanguage = option) } },
                             )
                         }
                     }
@@ -147,12 +163,31 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                         minHeight = 48.dp,
                         options = listOf(strings.text("Light"), strings.text("Dark"), strings.text("Auto")),
                         selectedIndex = order.indexOf(settings.themeMode),
-                        onSelect = { index -> session.updateSettings { it.copy(themeMode = order[index]) } },
+                        onSelect = { index -> updateSoftly { it.copy(themeMode = order[index]) } },
                     )
                 }
             }
-            item("tones") {
-                SettingToggle(strings.text("Tone coloring"), settings.toneColors) { on -> session.updateSettings { it.copy(toneColors = on) } }
+            item("characters") {
+                // SET-025: one group for how characters look, under a live preview of all three controls.
+                SettingBlock(strings.text("Characters and tones")) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StrokePreviewCard(settings)
+                        SettingToggle(
+                            strings.text("Tone coloring"), settings.toneColors,
+                            description = strings.text("Readings and characters colored by tone, everywhere in the app"),
+                        ) { on -> session.updateSettings { it.copy(toneColors = on) } }
+                        Text(strings.text("Stroke order speed"), style = MaterialTheme.typography.bodyLarge, color = palette.fg)
+                        val speeds = StrokeSpeed.entries
+                        SegmentedPillRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            equalWidth = true,
+                            minHeight = 48.dp,
+                            options = listOf(strings.text("Slow"), strings.text("Normal"), strings.text("Fast")),
+                            selectedIndex = speeds.indexOf(settings.strokeSpeed),
+                            onSelect = { index -> session.updateSettings { it.copy(strokeSpeed = speeds[index]) } },
+                        )
+                    }
+                }
             }
             item("pronunciation") {
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.

@@ -44,6 +44,20 @@ class OcrGeometryTest {
     }
 
     @Test
+    fun aBentLineCoversItsBandAndNotItsRectangle() {
+        // An arch: 0..80 across, its ends 30 lower than its middle, 10 thick.
+        fun top(i: Int) = (i - 4) * (i - 4) * 30f / 16
+        val outline = (0..8).map { Point(it * 10f, top(it)) } + (8 downTo 0).map { Point(it * 10f, top(it) + 10f) }
+        val arch = line("你好").copy(box = box(0f, 0f, 80f, 40f), outline = outline)
+        assertTrue(arch.covers(40f, 5f) && arch.covers(2f, 32f))
+        assertFalse(arch.covers(40f, 30f) || arch.covers(2f, 5f))
+        val wider = arch.copy(outline = paddedCurveOutline(outline.map { Offset(it.x, it.y) }, 3f).map { Point(it.x, it.y) })
+        assertEquals(outline.size, wider.outline.size)
+        for (p in outline) assertTrue(wider.covers(p.x, p.y), "$p")
+        assertFalse(wider.covers(40f, 30f))
+    }
+
+    @Test
     fun aPointInsideAGlyphSelectsItOnWhateverLine() {
         val lines = listOf(line("你好", y = 0f), line("我们", y = 40f))
         assertEquals(CharRef(0, 1), hitTestChar(lines, 15f, 5f, 0f))

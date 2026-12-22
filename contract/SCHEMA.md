@@ -222,6 +222,9 @@ CREATE TABLE part_of(part TEXT PRIMARY KEY,  -- a component: a character or a sy
                                            -- sub-sequences flattened, '？' never listed), as one string of
                                            -- code points in ascending order. Optional (added 2026-11, see
                                            -- note 23): a pack without it has no reverse index.
+CREATE TABLE radical_index(number INTEGER PRIMARY KEY, chars TEXT NOT NULL); -- Unicode radical number → sorted characters
+CREATE TABLE radical_alias(form TEXT NOT NULL, number INTEGER NOT NULL,
+  PRIMARY KEY(form, number)) WITHOUT ROWID; -- headings and written forms, including shared forms
 CREATE TABLE radical_form(form TEXT NOT NULL,  -- a row glyph written for a Kangxi radical other than
   radical TEXT NOT NULL,                   -- itself: 亻→人, 扌→手, 耂→老, 月→肉, 阝→阜 and 阝→邑
   PRIMARY KEY(form, radical)) WITHOUT ROWID;  -- (radical = the unified ideograph, as `decomp.radical`).
@@ -243,7 +246,9 @@ change it. The app reads what is described here.
 1. **`entry.body` omits defaults** — see "Omitted defaults" above (schema change).
 2. **`natural_key`** hashes the reading *with the source capitalisation* (CC-CEDICT `Wang2` / `wang2`),
    because `reading_canonical` is lowercase and 王 `Wang2` / 王 `wang2` would otherwise collide in the
-   unique index. Cantonese: the Jyutping canonical reading (`''` for `reading_source` none). The app
+   unique index. Cantonese uses the Jyutping canonical reading. Entries without a reading and
+   dictionary entries backfilled from Unihan keep the original empty reading for key generation
+   so saved links survive the upgrade. Unihan-only entries keep their normal keys. The app
    never computes a natural key; it only looks stored keys up.
 3. **`entry.syllables` / `tones`** keep one token per source reading token, including punctuation
    tokens (`,`, `·`) and Latin/digit tokens (lowercased, tone 0), so they stay aligned with the
@@ -354,6 +359,12 @@ change it. The app reads what is described here.
     under 好, not under 女). The pack's sha256 changes with the table, so `asset_packs` /
     `decomposition_hashes` of a dataset built before the pack are stale until the next dataset build
     (the app reads neither; the Web manifest hashes the pack when it is staged).
+
+    The optional `radical_index` and `radical_alias` tables support a separate “By radical” view.
+    Each character is indexed under every `kRSUnicode` number for itself and its normalized form.
+    Residual stroke counts and simplified forms of one number do not duplicate a result.
+    Readers merge all numbers for the selected form, remove duplicates and the query itself,
+    then apply the same script and ranking rules as “Appears in”. Older packs omit this view.
 
 24. **Sequence choice and `radical_form`** (decomposition pack, 2026-11). A character's `ids` is
     BabelStone IDS.TXT's sequence for the preferred region (G for characters of simplified

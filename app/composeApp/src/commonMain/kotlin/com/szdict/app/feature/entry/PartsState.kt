@@ -11,7 +11,7 @@ import com.szdict.core.api.CharacterParts
 import com.szdict.core.api.PartNode
 import kotlin.coroutines.cancellation.CancellationException
 
-/** "Made of" read state of the DICT tab's Parts section. */
+/** Parts read state of the DICT tab's Parts section. */
 internal sealed interface PartsLoad {
     data object Loading : PartsLoad
     /** The decomposition pack is absent or could not be fetched (Web offline): the section says so. */
@@ -57,10 +57,24 @@ internal class PartsState(
     private val loadParts: suspend (List<String>) -> List<CharacterParts>,
     private val loadAppears: suspend (character: String, offset: Int, limit: Int) -> AppearsInPage,
     private val pageSize: Int = PAGE_SIZE,
+    private val loadRadical: suspend (String, Int, Int) -> AppearsInPage = loadAppears,
 ) {
+    val explorers = characters.associateWith(::ExplorerState)
     var made by mutableStateOf<PartsLoad>(PartsLoad.Loading)
         private set
     val appears: Map<String, AppearsInSection> = characters.associateWith { AppearsInSection(it) }
+    private val radicals = characters.associateWith { AppearsInSection(it) }
+    private var byRadical by mutableStateOf<Set<String>>(emptySet())
+
+    fun showingRadical(character: String) = character in byRadical
+    fun results(character: String) = if (showingRadical(character)) radicals[character] else appears[character]
+
+    suspend fun selectRadical(character: String, selected: Boolean) {
+        byRadical = if (selected) byRadical + character else byRadical - character
+        val section = results(character) ?: return
+        if (!section.loaded && !section.loadingMore) fetch(section)
+    }
+
     var expanded by mutableStateOf<Set<String>>(emptySet())
         private set
 
@@ -89,7 +103,7 @@ internal class PartsState(
     }
 
     suspend fun loadMore(character: String) {
-        val section = appears[character] ?: return
+        val section = results(character) ?: return
         if (!section.hasMore || section.loadingMore) return
         fetch(section)
     }
@@ -97,7 +111,9 @@ internal class PartsState(
     private suspend fun fetch(section: AppearsInSection) {
         section.loadingMore = true
         try {
-            section.append(loadAppears(section.character, section.items.size, pageSize))
+            val load = if (section === radicals[section.character]) loadRadical else loadAppears
+            section.unavailable = false
+            section.append(load(section.character, section.items.size, pageSize))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -145,8 +161,8 @@ internal object PartsStates {
 
 // ---- Place in the DICT list and navigation chips (pure, tested) ----
 
-/** One block per character: its heading, its "Made of" and its "Appears in" items. */
-internal enum class PartsSection { HEAD, MADE_OF, APPEARS_IN }
+/** One block per character: its focus card and its "Appears in" items. */
+internal enum class PartsSection { HEAD, APPEARS_IN }
 
 /**
  * The Parts section is the end of the DICT list ([dictTabItems]): after the senses and Examples
@@ -203,27 +219,27 @@ internal object PartsLayout {
     fun key(characterIndex: Int, section: PartsSection): String = "parts-${section.name.lowercase()}-$characterIndex"
 
     /**
-     * The chip row: one chip per (character, section) worth jumping to — "Made of" for a character
+     * The chip row: one chip per (character, section) worth jumping to — Parts for a character
      * with parts, "Appears in" for one used in other characters — in reading order. Fewer than two
      * chips means no row at all.
      */
     fun chips(hasMadeOf: List<Boolean>, hasAppearsIn: List<Boolean>): List<PartsChip> = buildList {
         for (i in hasMadeOf.indices) {
-            if (hasMadeOf[i]) add(PartsChip(i, PartsSection.MADE_OF))
+            if (hasMadeOf[i]) add(PartsChip(i, PartsSection.HEAD))
             if (hasAppearsIn.getOrElse(i) { false }) add(PartsChip(i, PartsSection.APPEARS_IN))
         }
     }
 
-    /** The chip of the block at the top of the list (a heading counts as its "Made of"): the last chip at or before it. */
+    /** The chip of the block at the top of the list (a heading counts as its Parts): the last chip at or before it. */
     fun selectedChip(chips: List<PartsChip>, at: Pair<Int, PartsSection>): Int {
         fun order(c: Int, s: PartsSection) = c * 2 + if (s == PartsSection.APPEARS_IN) 1 else 0
         val here = order(at.first, at.second)
         return chips.indexOfLast { order(it.character, it.section) <= here }.coerceAtLeast(0)
     }
 
-    /** DICT list item a chip scrolls to (just under the stuck row): a "Made of" chip brings its character's heading. */
+    /** DICT list item a chip scrolls to (just under the stuck row): a Parts chip brings its character's heading. */
     fun chipTarget(chip: PartsChip, extras: List<Int>): Int =
-        itemIndex(chip.character, if (chip.section == PartsSection.APPEARS_IN) PartsSection.APPEARS_IN else PartsSection.HEAD, extras)
+        itemIndex(chip.character, chip.section, extras)
 }
 
 /** One chip of the Parts chip row ([PartsLayout.chips]). */

@@ -147,6 +147,7 @@ import com.szdict.app.ui.kit.WordHoverState
 import com.szdict.app.ui.kit.WordSheet
 import com.szdict.app.ui.kit.imeVisible
 import com.szdict.app.ui.kit.startBarPadding
+import com.szdict.app.ui.theme.AppearanceFadeHost
 import com.szdict.app.ui.theme.DictionaryTheme
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
@@ -154,9 +155,14 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
  * App shell: theme, primary navigation (PROD-050), the list-detail layout (GLB-125), the detail
  * route stack host (ENT-010…), the word and handwriting sheets, and back precedence (PROD-056).
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun App(session: AppSession) {
+    AppearanceFadeHost { AppContent(session) }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun AppContent(session: AppSession) {
     val settings by session.settings.collectAsState()
     val lang = settings.uiLanguage.resolve(session.env.systemLocaleTag())
     val strings = remember(lang) { AppStrings(lang) }

@@ -417,6 +417,14 @@ passages, the Search passage card, the OCR text view and the voice transcript �
 text (`GLB-009`), where they follow the segmentation of the displayed text. Neither is removed or
 weakened on any of these surfaces; each setting switches its effect everywhere at once.
 
+`GLB-069` `[SHOULD]` **A new theme or app language fades in.** Choosing one in Settings (`SET-018`,
+`SET-020`) crossfades the whole app from the old look to the new in 400 ms. The choice is applied once,
+underneath a picture of the old screen that fades out and takes no input; if no picture can be taken,
+the change is immediate. The fade starts once the new look is drawn and does not skip ahead after a
+late frame. Android's widget refresh and per-app language write wait until it is over (the language is
+written at once if the app stops first). On Android the activity handles locale changes itself
+(`configChanges="locale|layoutDirection"`): a restart would cut the fade off.
+
 `GLB-067` `[SHOULD]` Content is constrained to a maximum readable width (~900 dp) and centred on
 wide viewports; in two-pane layouts the limit applies per pane (`GLB-125`). The word-candidate sheet
 caps at ~720 dp.
@@ -584,6 +592,7 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/{mode}` | Search, empty state (`SRCH-110`), in that mode | all |
 | `/{mode}/search?q=…&side=en\|zh` | Search with that query and side, in that mode | all |
 | `/{mode}-{script}/word/{headword}/{reading}` | The word: Search with its entry pushed on the detail stack, or Search for the headword when it names several (see **Word URLs** below). On Web, also the indexable word page (`GLB-113`) | all |
+| `/{mode}-{script}/word/{headword}` | Search for the headword (a word URL without its reading, typed or shortened by hand). On Web, the page answers `301` to the word when the headword is one word in that script, else lists its words (`GLB-113`) | all |
 | `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
 | `/` | Search, empty state, in the persisted mode | all |
@@ -686,8 +695,11 @@ needs it. The pages are a separate, deliberately small renderer, not a second UI
 to read, and every feature stays in the app. Architecture: `ARCH-146`.
 - **Pages.** The home pages (`/` in Mandarin, `/yue`), `/reading`, `/ocr`, `/zh/hsk` and
   `/zh/hsk/{level}`, `/credits`, and one page per word at its word URL (`GLB-110`), for every word of
-  both datasets. `/privacy` is `GLB-114`. Routes without a page (`/{mode}/search`, `/settings`) are the
-  app shell.
+  both datasets. `/privacy` is `GLB-114`. A headword URL without its reading answers `301` to its word,
+  or lists the words written that way (one card each, `noindex`) when several readings share it.
+  `/{mode}/search?q=` is that mode's home page, which runs the search (asking before a download as
+  below). Only routes without any page (`/settings`, `/voice`, `/yue/hsk`) are the app shell; any other
+  unknown path is the 404 page.
 - **One page, one scroll.** No app bars or menus: everything on a page is reached by scrolling, in the
   order of the app's screen (approved mock, 2026-12-09). A word page has the header (headword in the
   page's script with the other form, reading, audio, HSK level and part of speech), senses, examples
@@ -697,7 +709,8 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   the level cards with their character walls, a search over the lists (no dictionary download needed)
   and each level's word and character lists (HSK 3.0, 2026 update; a word counts at every level it
   belongs to). Every page ends with the features section (Reading, OCR, HSK, handwriting and voice)
-  and the footer `Shenzhen Dictionary 2026 · Entries from …` with a link to `/credits`.
+  and the footer `Shenzhen Dictionary 2026 · Entries from …` with a link to `/credits`. "Words up to
+  HSK N" counts each word once, however many of levels 1–N list it.
 - **Language and canonical.** `lang` follows the page's script (`zh-Hans`, `zh-Hant`, `yue-Hant`,
   `yue-Hans`), with Chinese spans tagged per `GLB-008` and English `en`. A word page in the mode's
   default script (`PROD-044`) is canonical. A word page in the other script is canonical too when its
@@ -705,6 +718,10 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   alternates; when the headword is the same in both scripts it names the default-script page as
   canonical. A page loaded by a visitor whose script mode is the other one replaces itself with the
   alternate page when there is one. Each word page carries schema.org `DefinedTerm` JSON-LD.
+- **Script switch.** Word pages, headword pages and the home pages show `简 Simplified | 繁 Traditional`
+  beside the logo, marking the page's script. On a word page it opens the same word in the other
+  script; on a home page it switches the words shown in place. The choice is saved as the visitor's
+  script setting for that mode (`szdict.setting.script.*`), which the Web app reads too.
 - **Sitemaps.** `/sitemap.xml` is a sitemap index listing gzipped sitemaps of at most 50,000 canonical
   URLs each, generated per release; `robots.txt` names it and disallows `/zh/search` and
   `/yue/search`. App-shell responses are not indexed.
@@ -718,11 +735,17 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   or on a phone that reports nothing (all of iOS). Otherwise using one of those features asks first,
   with the download's size (a panel under the search field; a sheet on phones, a dialog on desktop for
   Reading and OCR); once it runs, the same place shows its progress.
-- **Into the app.** The app replaces the page only on the visitor's action that needs it (a search, a
-  tap on Reading or OCR, or a link into the app), never while they read, and then opens with that action
-  done (the same URL with `?app=1` is the app shell). Once the service worker controls the browser and
-  the dataset is stored, it answers every navigation with the app shell. Where the native app is
-  installed, links open it through App Links / Universal Links (`GLB-111`).
+- **Into the app: the upgrade point is the stored dictionary.** Until the visitor's dictionary for the
+  mode is stored, every page they open is a static page, and the dictionary downloads alongside (on
+  its own where allowed, else when they ask). The page they are reading is never replaced: the app
+  takes over on their next step — the next link they follow (the service worker answers it with the
+  app shell from then on), or at once when that step needs the app (a search, Reading or OCR), which
+  then opens with it done. The "Web app" button (beside the store buttons) opens the app at once, at
+  the page's place, whatever is stored. From then on the visitor stays in the app: returning visitors
+  whose dictionary is stored open straight into it, as do the installed Web app (start URL
+  `/?app=1`) and a reload of a tab where the app is open. The same URL with `?app=1` is the app shell.
+  Search engines and first visits never get the shell. Where the native app is installed, links open
+  it through App Links / Universal Links (`GLB-111`).
 - **Privacy.** No third-party requests, cookies, analytics or request logs (`GLB-090`).
 
 `GLB-114` `[MUST]` **Privacy policy route.** There is exactly one privacy policy, at the route `/privacy`

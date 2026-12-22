@@ -1,17 +1,60 @@
 package com.szdict.app.feature.entry
 
 import androidx.compose.runtime.Composable
-import com.szdict.app.ui.kit.codePointStrings
+import com.szdict.core.api.EntryCard
+import engineering.carr.hanzianimator.codec.PackedCharacter
+import engineering.carr.hanzianimator.core.Stroke
 import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.hanzianimator.data.PackedStrokeOrderProvider
+import engineering.carr.hanzianimator.data.StrokeDataSource
 import engineering.carr.hanzianimator.data.StrokeOrderProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * The app-wide stroke-graphics provider (shenzhen-hanzi-animator bundled dataset, MED-061/071): one
- * instance for the process so its bounded caches are shared by every entry (MED-081).
+ * The app-wide stroke-graphics provider (the animator's stroke pack `strokes/strokes.hzp`,
+ * MED-061/071): one instance for the process so its bounded cache is shared by every entry (MED-081).
  */
 @Composable
 internal expect fun rememberStrokeProvider(): StrokeOrderProvider
+
+/**
+ * Draws characters from the pack [source] reads: the file stays packed in memory (about 1 MB) and
+ * each character is built when it is asked for. The scope lives as long as the process.
+ */
+internal fun packedStrokes(source: StrokeDataSource): StrokeOrderProvider {
+    val pack = PackedStrokeOrderProvider(source, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    return object : StrokeOrderProvider {
+        override suspend fun strokeOrder(character: String): StrokeOrder? = pack.character(character)?.byShownParts()
+    }
+}
+
+/**
+ * The strokes grouped as the Parts section names them (ENT-128): by direct child (九 + 耎), except
+ * that a child without a character of its own (`⿱冖儿`) opens into its smallest parts, and a
+ * smallest part, a radical, is never split between children (囗 stays whole).
+ */
+internal fun PackedCharacter.byShownParts(): StrokeOrder {
+    val leaves = order.components ?: return order
+    val leafOf = order.strokes.map { it.componentIndex ?: return order }
+    val split = leafOf.indices.groupBy({ leafOf[it] }, { childOfStroke[it] }).values
+        .map { it.toSet() }.filter { it.size > 1 }.flatten().toSet()
+    val shown = children.indices.filter { it !in split && FocusPart(children[it].label, emptyList()).hasGlyph }.toSet()
+    val slots = LinkedHashMap<Pair<Boolean, Int>, Int>()
+    val labels = ArrayList<String>()
+    val strokes = order.strokes.mapIndexed { i, s ->
+        val child = childOfStroke[i]
+        val whole = child in shown
+        val slot = slots.getOrPut(whole to if (whole) child else leafOf[i]) {
+            labels += if (whole) children[child].label else leaves[leafOf[i]]
+            labels.lastIndex
+        }
+        Stroke(s.index, s.outline, s.median, s.isRadical, slot)
+    }
+    return StrokeOrder(order.character, strokes, labels)
+}
 
 /**
  * Stroke graphics of each character that has a valid record (stroke count > 0, MED-070). Reading
@@ -32,21 +75,5 @@ internal suspend fun loadStrokeOrders(provider: StrokeOrderProvider, characters:
     return out
 }
 
-/** One STROKES card: a character of the displayed headword and its other-script form, if different (MED-062). */
-internal data class StrokeCharacter(val character: String, val alternate: String?, val displayedIsSimplified: Boolean)
-
-/**
- * Pairs each [characters] entry with the character at the same position of the other-script headword
- * (CC-CEDICT simplified and traditional headwords align by code point). A length mismatch or an
- * identical form gives no alternate.
- */
-internal fun strokeCharacters(characters: List<String>, simplified: String, traditional: String, displayedIsSimplified: Boolean): List<StrokeCharacter> {
-    val shown = codePointStrings(if (displayedIsSimplified) simplified else traditional)
-    val other = codePointStrings(if (displayedIsSimplified) traditional else simplified)
-    val aligned = shown.size == other.size
-    return characters.map { c ->
-        val index = shown.indexOf(c)
-        val alt = if (aligned && index >= 0) other[index].takeIf { it != c } else null
-        StrokeCharacter(c, alt, displayedIsSimplified)
-    }
-}
+internal fun contextualForms(glyph: String, word: EntryCard): List<String> =
+    wordForms(glyph, word.headword, listOf(word.simplified, word.traditional) + word.alternateForms)

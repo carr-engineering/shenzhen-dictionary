@@ -230,6 +230,14 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
         }
     }
 
+    override suspend fun charactersByRadical(radical: String, script: Script, offset: Int, limit: Int): AppearsInPage {
+        val heading = if (radical == "亻") "人" else radical
+        val all = fakeRadicals.filterValues { it == heading }.keys.map { c ->
+            AppearsInItem(c, entries.firstOrNull { it.simp == c }?.let { card(it, script) })
+        }
+        return AppearsInPage(radical, all.size, offset, all.drop(offset).take(limit))
+    }
+
     override suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int): AppearsInPage {
         val all = fakeParts.filter { (c, split) -> character in split.second && entries.any { it.simp == c } }.keys
             .map { c -> entries.filter { it.simp == c }.sortedWith(rank).first() }.sortedWith(rank)

@@ -20,6 +20,7 @@ app/tools/publish-animator.sh        # stroke-order library (Android, JVM, Wasm,
 (cd app && ./gradlew :recognition:fetchOcr2Models)   # shared OCR models (16 MB; downloads 31 MB from ModelScope, needs uv)
 sh app/recognition/tools/fetch_ort_web.sh   # ONNX Runtime Web for OCR (~15 MB)
 app/tools/fetch-voice-model.sh       # Android Voice: sherpa-onnx library + voice model (~280 MB)
+app/tools/fetch-qualcomm.sh          # optional: Qualcomm NPU/GPU add-ons of the Play bundle (86 MB)
 (cd app && uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)   # iOS/Android interface font with rare characters (below)
 ```
 
@@ -37,7 +38,7 @@ cd app
   `cls.onnx`, `rec.onnx` and `rec-labels.txt` into `recognition/src/androidMain/assets/models/ocr2/`
   (pinned URLs and SHA-256; the recogniser is repacked with float16 weight storage, byte-identical
   to the evaluated file). Android packages them as assets and runs them with
-  `com.microsoft.onnxruntime:onnxruntime-android` 1.23.2 (19 MB of native code, arm64); iOS gets them
+  `com.microsoft.onnxruntime:onnxruntime-android` 1.24.3 (arm64); iOS gets them
   through `stageIosAssets` and runs them on the statically linked onnxruntime xcframework. The
   Web build serves the same models with ONNX Runtime Web. The browser downloads them on first
   use of OCR. Without the models the mobile apps build with a warning and OCR fails
@@ -49,8 +50,8 @@ cd app
   writes `recognition/ort/ios.config` (the OCR models) and `recognition/ort/android.config` (OCR
   and the speech model), from the graphs as shipped and as ONNX Runtime optimises them; rerun it
   whenever a model changes (the workflow checks it). `.github/workflows/onnxruntime.yml` builds the
-  runtimes from those configs with `ci/build-onnxruntime.sh` — a static xcframework without the
-  CoreML and XNNPACK providers for iOS, and for Android the Java AAR (CPU and XNNPACK) plus
+  runtimes from those configs with `ci/build-onnxruntime.sh` — a static xcframework with the CPU and
+  Core ML providers for iOS, and for Android the Java AAR (CPU and XNNPACK) plus
   sherpa-onnx's JNI library linked against it, so the APK carries one runtime instead of two — and
   publishes them to the `onnxruntime-reduced` release. Pinning the assets in `ci/onnxruntime.lock`
   switches the builds over: `fetch_ios_frameworks.sh` restores the reduced xcframework and
@@ -61,6 +62,19 @@ cd app
   3.12 with `flatbuffers`, then `JAVA_HOME=<JDK 17> ANDROID_HOME=… ANDROID_NDK_HOME=…
   CMAKE_POLICY_VERSION_MINIMUM=3.5 ci/build-onnxruntime.sh android <out>` (about 20 minutes on an
   M4); upload them to the release and pin their names and SHA-256 sums. Never replace a pinned asset.
+- **NPU and GPU (`ARCH-201`).** The text detector moves to a faster processor where the phone has one
+  the app can use; everything else, and every phone without one, stays on the CPU.
+  - *iPhone and iPad:* ONNX Runtime's Core ML provider, already in the linked framework. Nothing to set up.
+  - *Android:* `tools/fetch-qualcomm.sh` restores Qualcomm's libraries (86 MB) into the add-on modules
+    `qualcomm/{runtime,npu,v73,v75,v79,v81}`; with them in place the Play bundle carries six add-ons,
+    which Google Play installs only on the chips of `composeApp/device_targeting_config.xml`. Without
+    them the app builds as before. A new chip needs a line there and in `QualcommChips.HEXAGON`, and a
+    new generation its own module.
+  - The direct APK never contains the add-ons. To try them on a phone, add its set to the installed
+    direct APK of the same version: `adb install-multiple -r -p engineering.carr.szdict <runtime, npu and
+    v73 APKs>`, from `./gradlew :composeApp:assembleDirectRelease :qualcomm_runtime:assembleDirectRelease …`.
+    Installing the direct APK alone afterwards removes them. `adb logcat -s OcrDetector` shows what the app decided.
+  - `ocr-baseline/tools/pack_npu_detector.py` makes the NPU's detector from `det.onnx`.
 - **Rare characters on Android.** Android's system CJK font (AOSP's Noto Sans CJK) has no glyph for
   2,435 of the 25,451 characters in the datasets, packs and interface text (the same set as the Web
   rare tier; `gen3` → 𫖱), and the system fallback never reaches a font the app brings, so — as on
@@ -255,6 +269,12 @@ sudo systemctl enable --now szdict-pages
 curl -sI http://127.0.0.1:8766/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3   # 200
 ```
 
+Practice sheets (MED-090) also need reportlab and fontTools: `sudo apt install python3-reportlab
+python3-fonttools`. Without them the service logs `practice sheets off` and answers 404 for
+`…/practice.pdf`; with them it draws each sheet on the first request (about 0.1 s) and keeps it
+in `/var/cache/szdict-pages` (the unit's `CacheDirectory`; after changing the unit, reinstall it
+as above and `sudo systemctl restart szdict-pages`).
+
 Then replace the site's routing in `/etc/caddy/Caddyfile` (the `@spa` rewrite, the word preview
 rules and the `try_files`/`file_server` lines) with one `route` block, which runs in the order
 written. Keep the global options, `encode`, the `@aasa` content type and the existing headers
@@ -266,15 +286,17 @@ route {
 	@hidden path /pages /pages/* /_renderer /_renderer/*
 	error @hidden 404
 
-	# The handover (GLB-113): a route that has a page, asked with ?app, is the app shell.
+	# The app opens only when asked (GLB-113): a route that has a page, asked with ?app, is the app
+	# shell ("Web app", a page handing over, the installed app's start URL).
 	@handover {
 		query app=*
-		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+)/?$
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)/search|(zh|yue)-(hans|hant)/word/[^/]+(/[^/]+)?|(zh|yue)/word/[0-9a-f]{16})/?$
 	}
 	rewrite @handover /index.html
 
-	# Word pages, and earlier word links (301): the word page service.
-	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16})/?$
+	# Word pages, headwords without a reading (301 to the word, or a page listing its words),
+	# practice sheets (PDF, MED-090) and earlier word links (301): the word page service.
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+(/[^/]+)?|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+/practice[.]pdf|(zh|yue)/word/[0-9a-f]{16})/?$
 	reverse_proxy @words 127.0.0.1:8766 {
 		# Holds requests while the service restarts on a new release (about 10 s).
 		lb_try_duration 20s
@@ -285,17 +307,17 @@ route {
 	@wordImage path_regexp ^/share/word/(zh|yue)/[0-9a-f]{16}[.]png$
 	reverse_proxy @wordImage 127.0.0.1:8765
 
+	# The app's search route without ?app: the mode's home page, which runs the search.
+	@search path_regexp search ^/(zh|yue)/search/?$
+	rewrite @search /pages/{re.search.1}.html
+
 	rewrite /privacy /privacy.html
 	rewrite / /pages/index.html
 	try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}
 
-	# Every other path without an extension (/zh/search, /settings, /yue/hsk/3, unknown routes) is the
-	# app shell, which falls back itself (GLB-112). Missing files with an extension stay 404.
-	@spa {
-		not path *.*
-		not file
-	}
-	rewrite @spa /index.html
+	# The app's routes without any page are the app shell; every other missing path is the 404 page.
+	@appOnly path_regexp ^/(settings|voice|yue/hsk(/[1-7])?)/?$
+	rewrite @appOnly /index.html
 	file_server {
 		precompressed br gzip
 	}

@@ -132,6 +132,10 @@ kotlin {
             implementation("androidx.camera:camera-extensions:1.5.3")
             implementation("androidx.camera:camera-lifecycle:1.5.3")
             implementation("androidx.camera:camera-view:1.5.3")
+            // camera-view (through appcompat 1.1.0) and Play services ask only for fragment 1.1.0, which
+            // Play Console reports as outdated; the app itself uses no fragments. 1.8.9 needs nothing
+            // newer than activity and lifecycle already resolve to.
+            implementation("androidx.fragment:fragment:1.8.9")
             implementation("androidx.exifinterface:exifinterface:1.4.1")
             implementation("androidx.datastore:datastore-preferences:1.2.1")
             implementation("androidx.glance:glance-appwidget:1.1.1")
@@ -172,6 +176,12 @@ android {
         create("direct") { dimension = "distribution" }
     }
     assetPacks += ":voicepack"
+    // ARCH-201: the add-ons for Qualcomm phones (settings.gradle.kts) and the chips that get them.
+    val qualcomm = rootProject.childProjects.keys.filter { it.startsWith("qualcomm_") }
+    if (qualcomm.isNotEmpty()) {
+        dynamicFeatures += qualcomm.map { ":$it" }
+        bundle { deviceTargetingConfig = file("device_targeting_config.xml") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -380,14 +390,15 @@ val stageWebOpencc by tasks.registering(Sync::class) {
     }
 }
 
-// Stroke graphics of the animator library's browser reader (`strokes/<shard>.hzb`).
+// Stroke graphics: the app's pack (`strokes/strokes.hzp`) and the shards of the site's word pages
+// and practice sheets (`strokes/<shard>.hzb`).
 val strokeWebData by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
 }
 dependencies { add(strokeWebData.name, "engineering.carr:shenzhen-hanzi-animator-bundled-data:0.1.0:web-data@zip") }
 val stageWebStrokes by tasks.registering(Sync::class) {
-    from({ strokeWebData.files.map { zipTree(it) } }) { include("strokes/*.hzb", "licenses/**") }
+    from({ strokeWebData.files.map { zipTree(it) } }) { include("strokes/*.hzp", "strokes/*.hzb", "licenses/**") }
     into(webStaticRoots[2])
 }
 
@@ -669,7 +680,7 @@ val stageWebPwa by tasks.registering {
   "short_name": "$shortName",
   "description": "Offline Chinese–English dictionary for Mandarin and Cantonese",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?app=1",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FAF7F1",

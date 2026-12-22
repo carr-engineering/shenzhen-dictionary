@@ -65,7 +65,10 @@
 <noscript>Shenzhen Dictionary needs JavaScript and WebAssembly.</noscript>
 <script>
 (function () {
-    // A static page hands over with `?app` (GLB-113): the app gets the route without it.
+    // A static page hands over with `?app` (GLB-113): the app gets the route without it. The tab
+    // remembers that the app is open, so reloading it opens the app again rather than the page
+    // (the pages' head script); the installed app always opens the app.
+    try { sessionStorage.setItem('szdict.inApp', '1'); } catch (e) {}
     try {
         var here = new URL(location.href);
         if (here.searchParams.has('app')) {

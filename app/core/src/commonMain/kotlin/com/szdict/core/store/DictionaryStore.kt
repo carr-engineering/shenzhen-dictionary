@@ -1,5 +1,6 @@
 package com.szdict.core.store
 
+import com.szdict.core.api.CharacterInfo
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.async.prepare
@@ -862,6 +863,31 @@ internal class DictionaryStore private constructor(
         return out
     }
 
+    suspend fun unicodeInfo(chars: Collection<String>): Map<String, CharacterInfo> {
+        if (chars.isEmpty()) return emptyMap()
+        val db = pack(decompPath, decompDb) { decompDb = it } ?: return emptyMap()
+        val out = HashMap<String, CharacterInfo>()
+        withContext(io) {
+            db.use { c ->
+                // Older offline packs only have the structural table.
+                var available = false
+                c.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_info'", {}) { available = true }
+                if (available) {
+                    val list = ListSerializer(String.serializer())
+                    c.query("SELECT ch, definition, simplified, traditional FROM character_info WHERE ch IN (SELECT value FROM json_each(?))",
+                        { it.bindText(1, Codec.jsonArray(chars)) }) {
+                        out[it.getText(0)] = CharacterInfo(
+                            definition = if (it.isNull(1)) null else it.getText(1),
+                            simplified = Codec.json.decodeFromString(list, it.getText(2)),
+                            traditional = Codec.json.decodeFromString(list, it.getText(3)),
+                        )
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     /** Decomposition rows, one level per call (DATA-191). Null when the pack is absent. */
     suspend fun decompositions(chars: Collection<String>): Map<String, DecompRow>? {
         val db = pack(decompPath, decompDb) { decompDb = it } ?: return null
@@ -917,17 +943,36 @@ internal class DictionaryStore private constructor(
         }
     }
 
+    /** Older packs have no radical index, so they expose only direct component lookup. */
+    suspend fun browsableRadicals(chars: Collection<String>): Set<String> {
+        val db = pack(decompPath, decompDb) { decompDb = it } ?: return emptySet()
+        return withContext(io) {
+            db.use { c ->
+                var present = false
+                c.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'radical_alias'", {}) { present = true }
+                val result = mutableSetOf<String>()
+                if (present) c.query("SELECT form FROM radical_alias WHERE form IN (SELECT value FROM json_each(?))",
+                    { it.bindText(1, Codec.jsonArray(chars)) }) { result.add(it.getText(0)) }
+                result
+            }
+        }
+    }
+
     /** `part_of.chars` of [component] (SCHEMA note 23), `""` without a row; null when the pack or the table is absent. */
-    suspend fun partOf(component: String): String? {
+    suspend fun partOf(component: String, byRadical: Boolean = false): String? {
         val db = pack(decompPath, decompDb) { decompDb = it } ?: return null
         return withContext(io) {
             db.use { c ->
                 var table = false
-                c.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'part_of'", {}) { table = true }
+                val name = if (byRadical) "radical_index" else "part_of"
+                c.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", { it.bindText(1, name) }) { table = true }
                 if (!table) return@use null
-                var chars = ""
-                c.query("SELECT chars FROM part_of WHERE part = ?", { it.bindText(1, component) }) { chars = it.getText(0) }
-                chars
+                val sql = if (byRadical)
+                    "SELECT chars FROM radical_index JOIN radical_alias USING(number) WHERE form = ? ORDER BY number"
+                else "SELECT chars FROM part_of WHERE part = ?"
+                val chars = StringBuilder()
+                c.query(sql, { it.bindText(1, component) }) { chars.append(it.getText(0)) }
+                chars.toString()
             }
         }
     }

@@ -102,10 +102,13 @@ import com.szdict.core.api.Segment
 import com.szdict.core.api.SegmentationMode
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import com.szdict.app.feature.entry.practice.buildPracticeSheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The word page (docs/04): one route of the detail stack. Loads the entry for the route's mode,
@@ -355,12 +358,12 @@ private fun EntryReady(
 
     // ---- optional assets: stroke graphics of the displayed headword (ENT-030, ENT-108) ----
     val provider = rememberStrokeProvider()
-    // Each character with its other-script form, so a STROKES card can switch script (MED-062).
-    val strokePairs = remember(detail.characters, detail.card.simplified, detail.card.traditional, detail.script) {
-        strokeCharacters(detail.characters, detail.card.simplified, detail.card.traditional, detail.script == Script.SIMPLIFIED)
+    // Align all forms of a merged headword by Unicode scalar. Additional Unihan forms load
+    // when a card comes into view, so opening a definition never waits on decomposition data.
+    val strokeKeys = remember(detail.characters, detail.card) {
+        detail.characters.flatMap { contextualForms(it, detail.card) }.distinct()
     }
-    val strokeKeys = remember(strokePairs) { strokePairs.flatMap { listOfNotNull(it.character, it.alternate) }.distinct() }
-    var strokes by remember(route.key) { mutableStateOf(cache.strokes.takeIf { cache.strokesFor == strokeKeys }) }
+    var strokes by remember(route.key, strokeKeys) { mutableStateOf(cache.strokes.takeIf { cache.strokesFor == strokeKeys }) }
     LaunchedEffect(strokeKeys) {
         if (cache.strokesFor == strokeKeys && cache.strokes != null) {
             strokes = cache.strokes
@@ -371,8 +374,8 @@ private fun EntryReady(
         cache.strokesFor = strokeKeys
         strokes = loaded
     }
-    val strokeCards = remember(strokes, strokePairs) {
-        strokePairs.filter { (strokes?.get(it.character)?.strokeCount ?: 0) > 0 }
+    val strokeCards = remember(strokes, detail.characters) {
+        detail.characters.filter { it in strokes.orEmpty() }
     }
     val tabs = remember(strokeCards.isNotEmpty()) { entryTabs(strokeCards.isNotEmpty()) }
     // The DICT tab's Parts section: none for a headword without Hanzi (Latin-only entries).
@@ -381,6 +384,7 @@ private fun EntryReady(
             characters = detail.characters,
             loadParts = { session.dictionary(route.mode).characterParts(it, script, detail.id) },
             loadAppears = { c, offset, limit -> session.dictionary(route.mode).appearsIn(c, script, offset, limit) },
+            loadRadical = { c, offset, limit -> session.dictionary(route.mode).charactersByRadical(c, script, offset, limit) },
         )
     }
 
@@ -459,13 +463,33 @@ private fun EntryReady(
     val shareUrl = remember(route.mode, detail.script, detail.card.id) {
         Routes.url(Routes.word(route.mode, detail.script, detail.card.simplified, detail.card.traditional, detail.card.reading.canonical))
     }
+    // MED-092: the practice sheet, drawn on the device from its own dictionary and strokes (no
+    // network); Web, with no printer service, opens szdict.com's.
+    val printSheet: () -> Unit = {
+        val printer = session.env.services[ENTRY_SERVICE_PRACTICE_SHEET] as? PracticeSheetPrinter
+        val locale = session.env.systemLocaleTag()
+        if (printer == null) {
+            session.env.links.open(practiceSheetUrl(shareUrl, locale))
+        } else {
+            val orders = strokes.orEmpty()
+            scope.launch {
+                val sheet = withContext(Dispatchers.Default) {
+                    buildPracticeSheet(detail, orders, session.dictionary(route.mode), shareUrl)
+                }
+                if (sheet != null) printer.print(sheet, sheetPaper(locale))
+            }
+        }
+    }
     EntryFrame(
         title = detail.card.headword,
         frame = frame,
         titleVisible = titleVisible,
         action = { EntryShareButton(shareUrl, detail.card.headword) },
     ) {
-        Box(Modifier.fillMaxSize().clipToBounds()) {
+        // The header also scrolls with what the tab lists leave: mouse wheel and trackpad deltas reach a
+        // list only while it can scroll itself, so at its top they would never expand a part-collapsed
+        // header through the list's nested scroll (ENT-022).
+        Box(Modifier.fillMaxSize().clipToBounds().then(scrollableHeader)) {
             Column(Modifier.collapsingHeader(headerState)) {
                 EntryHeader(
                     session = session,
@@ -505,10 +529,15 @@ private fun EntryReady(
                         verticalAlignment = Alignment.Top,
                     ) { page ->
                         when (tabs.getOrNull(page)) {
-                            EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList, appearsColumns) }
+                            EntryTab.DICT -> TabPage(dictList, headerState) { dictTabItems(detail, derived, parts, actions, dictList, appearsColumns, strokes.orEmpty()) }
                             EntryTab.STROKES -> TabPage(strokesList, headerState) {
                                 item(key = "strokes") {
-                                    StrokesTab(strokeCards, strokes.orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                                    if (parts != null) StrokesTab(
+                                        cards = strokeCards.map { parts.explorers.getValue(it) },
+                                        word = detail.card, actions = actions, orders = strokes.orEmpty(),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                        onPrint = printSheet,
+                                    )
                                 }
                             }
                             EntryTab.WORDS -> TabPage(wordsList, headerState) { wordsTabItems(derived, actions, strings, wordsList) }

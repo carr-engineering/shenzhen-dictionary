@@ -1,6 +1,7 @@
 package com.szdict.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -15,8 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.os.LocaleListCompat
 import com.szdict.app.integration.AndroidIntegrations
+import com.szdict.app.integration.AppLanguage
 import com.szdict.app.platform.AndroidAudioPlayer
 import com.szdict.app.platform.AndroidClipboard
 import com.szdict.app.platform.AndroidLinkOpener
@@ -60,7 +61,7 @@ object AppGraph {
             links = AndroidLinkOpener(context),
             services = PlatformServices.create(context),
             voiceAvailable = true,
-            systemLocaleTag = { LocaleListCompat.getAdjustedDefault()[0]?.toLanguageTag() ?: "en" },
+            systemLocaleTag = { AppLanguage.deviceLocaleTag(context) },
             appVersion = BuildConfig.VERSION_NAME,
         )
         return AppSession(env, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
@@ -124,6 +125,15 @@ class MainActivity : ComponentActivity() {
         AndroidIntegrations.onNewIntent(this, session, intent)
     }
 
+    /**
+     * The manifest keeps the activity through a locale change (GLB-069): on Android 13+ choosing a
+     * language in Settings is one, and a restart would cut off the fade to it.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.onConfigurationChanged(this, session)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
@@ -134,6 +144,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         session.flushNow()
+        AppLanguage.flush(applicationContext, session)
         session.stopPlayback()
         super.onStop()
     }

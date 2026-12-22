@@ -69,7 +69,10 @@ internal class CharacterNotingDictionary(private val inner: Dictionary) : Dictio
     override suspend fun insideWords(id: Int, script: Script) = inner.insideWords(id, script).noted()
     override suspend fun examples(id: Int, script: Script, offset: Int, limit: Int) = inner.examples(id, script, offset, limit).noted()
     override suspend fun decompose(characters: List<String>, script: Script, headwordEntryId: Int?) = inner.decompose(characters, script, headwordEntryId).noted()
+    override suspend fun characterInfo(glyphs: List<String>, script: Script) = inner.characterInfo(glyphs, script).noted()
     override suspend fun characterParts(characters: List<String>, script: Script, headwordEntryId: Int?) = inner.characterParts(characters, script, headwordEntryId).noted()
+    override suspend fun charactersByRadical(radical: String, script: Script, offset: Int, limit: Int) =
+        inner.charactersByRadical(radical, script, offset, limit).noted()
     override suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int) = inner.appearsIn(character, script, offset, limit).noted()
     override suspend fun resolveReference(traditional: String, simplified: String, readingCanonical: String?, script: Script) =
         inner.resolveReference(traditional, simplified, readingCanonical, script).noted()

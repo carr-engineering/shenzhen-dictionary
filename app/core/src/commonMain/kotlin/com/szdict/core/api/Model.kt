@@ -149,7 +149,11 @@ data class EntryCard(
     val audio: AudioPlan,
     /** HSK recognition level of this single-character headword, independent of its readings and word levels. */
     val hskCharacterLevel: Int? = null,
+    val dictionaryMode: DictMode = DictMode.MANDARIN,
 ) {
+    val canPlayPronunciation: Boolean
+        get() = !noReading && !reading.isEmpty && (audio.hasRecording || audio.ttsText.isNotBlank())
+
     /** One-line summary of the definitions. */
     val gloss: String get() = definitions.joinToString("; ")
     val ref: RowRef get() = RowRef(id, matchedAlt?.ordinal ?: -1, null, mandarinRow != null, mandarinRow?.sense ?: -1)

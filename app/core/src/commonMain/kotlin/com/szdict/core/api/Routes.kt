@@ -55,9 +55,14 @@ object Routes {
         val segs = path.split('/').filter { it.isNotEmpty() }.map { decode(it, false) }
         if (segs.isEmpty()) return Route.Home(null)
         scriptSegment(segs[0])?.let { (mode, script) ->
-            return if (segs.size == 4 && segs[1] == "word" && segs[2].isNotEmpty() && segs[3].isNotEmpty()) {
-                Route.WordRef(mode, script, segs[2], segs[3])
-            } else Route.Home(mode)
+            return when {
+                segs.size == 4 && segs[1] == "word" && segs[2].isNotEmpty() && segs[3].isNotEmpty() ->
+                    Route.WordRef(mode, script, segs[2], segs[3])
+                // A headword without its reading (typed or shortened by hand): Search for it, where every
+                // word written that way is listed (GLB-110).
+                segs.size == 3 && segs[1] == "word" && segs[2].isNotBlank() -> Route.Search(mode, segs[2], null)
+                else -> Route.Home(mode)
+            }
         }
         val mode = DictMode.entries.firstOrNull { it.routeSegment == segs[0] }
         if (mode == null) {

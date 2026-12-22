@@ -35,6 +35,22 @@ fun Quad.hasArea(): Boolean {
     return abs(twiceArea) > 1e-3f
 }
 
+/** Whether ([x], [y]) lies on the line: inside its outline when it bends, its box otherwise. */
+fun OcrLine.covers(x: Float, y: Float): Boolean {
+    if (outline.isEmpty()) return box.hasArea() && box.contains(x, y)
+    var inside = false
+    var previous = outline.last()
+    for (p in outline) {
+        if ((p.y > y) != (previous.y > y) && x < (previous.x - p.x) * (y - p.y) / (previous.y - p.y) + p.x) inside = !inside
+        previous = p
+    }
+    return inside
+}
+
+/** Whether at least half of [other]'s symbols lie on this line. */
+fun OcrLine.coversMostOf(other: OcrLine): Boolean =
+    other.chars.count { c -> c.box.center.let { covers(it.x, it.y) } } * 2 >= other.chars.size
+
 /**
  * The selectable symbol at ([x], [y]) in image pixels (CAM-065): a point inside a symbol's quad
  * wins at once (convex containment with the quad's own winding, so rotated text works); otherwise
@@ -63,7 +79,7 @@ internal fun tapCandidates(lines: List<OcrLine>, point: Offset, slop: Float): Li
     data class Hit(val ref: CharRef, val exact: Boolean, val distance: Float)
 
     val hits = lines.mapIndexedNotNull { lineIndex, line ->
-        val coversPoint = line.box.hasArea() && line.box.contains(point.x, point.y)
+        val coversPoint = line.covers(point.x, point.y)
         var nearest: Hit? = null
         for ((charIndex, char) in line.chars.withIndex()) {
             if (firstSelectableOffset(char.text) == null || !char.box.hasArea()) continue
@@ -147,6 +163,27 @@ internal fun paddedLineOutline(line: List<Offset>, glyph: Rect, gap: Float): Lis
         across * right + down * bottom,
         across * left + down * bottom,
     )
+}
+
+/** The [outline] of a line that bends (upper edge, then back along the lower one), [gap] wider on every side. */
+internal fun paddedCurveOutline(outline: List<Offset>, gap: Float): List<Offset> {
+    val n = outline.size / 2
+    fun unit(o: Offset) = o.getDistance().let { if (it > 0f) o / it else Offset.Zero }
+    val upper = ArrayList<Offset>(n)
+    val lower = ArrayList<Offset>(n)
+    for (i in 0 until n) {
+        val top = outline[i]
+        val bottom = outline[outline.size - 1 - i]
+        val up = unit(top - bottom) * gap
+        val end = when (i) {
+            0 -> unit(outline[0] - outline[1]) * gap
+            n - 1 -> unit(outline[n - 1] - outline[n - 2]) * gap
+            else -> Offset.Zero
+        }
+        upper += top + up + end
+        lower += bottom - up + end
+    }
+    return upper + lower.asReversed()
 }
 
 /**

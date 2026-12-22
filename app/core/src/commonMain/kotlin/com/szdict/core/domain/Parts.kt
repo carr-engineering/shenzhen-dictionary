@@ -38,10 +38,12 @@ internal class PartsIndex(
         trees.forEach { t -> t.root?.let(::collect) }
         val rows = store.decompositions(glyphs) ?: throw missing
         val forms = store.radicalForms(glyphs)
+        val browsable = store.browsableRadicals(characters)
         val marked = trees.map { t ->
             val root = t.root
-            if (!t.available || root == null) CharacterParts(t.character, false, rows[t.character]?.radical, null)
-            else CharacterParts(t.character, true, rows[t.character]?.radical, mark(root, rows, forms, rows[t.character]?.radical))
+            val heading = rows[t.character]?.radical
+            val tree = if (t.available && root != null) mark(root, rows, forms, heading) else null
+            CharacterParts(t.character, tree != null, heading, tree, canBrowseRadical = t.character in browsable)
         }
         // A radical none of the listed parts stands for is shown as a part of its own (SCHEMA note 24).
         val unlisted = marked.filter { c -> c.radical != null && c.root != null && c.root.children.isNotEmpty() && !listsRadical(c.root) }
@@ -76,18 +78,18 @@ internal class PartsIndex(
     private val memoLock = Mutex()
     private val memo = LinkedHashMap<String, List<Ordered>>()
 
-    suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int): AppearsInPage {
-        val all = ordered(character, script)
+    suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int, byRadical: Boolean = false): AppearsInPage {
+        val all = ordered(character, script, byRadical)
         val from = offset.coerceIn(0, all.size)
         val page = all.subList(from, minOf(all.size, from + limit.coerceAtLeast(0)))
         val built = cards.build(page.mapNotNull { it.entryId }.map { RowRef(it) }, script, merge = false, exactInside = false).associateBy { it.id }
         return AppearsInPage(character, all.size, from, page.map { AppearsInItem(it.character, it.entryId?.let(built::get)) })
     }
 
-    private suspend fun ordered(character: String, script: Script): List<Ordered> {
-        val key = "${script.name}|$character"
+    private suspend fun ordered(character: String, script: Script, byRadical: Boolean): List<Ordered> {
+        val key = "${script.name}|$byRadical|$character"
         memoLock.withLock { memo.remove(key)?.let { memo[key] = it; return it } }
-        val chars = store.partOf(character)?.cps()?.map(::cpToString)?.filter { it != character } ?: throw missing
+        val chars = store.partOf(character, byRadical)?.cps()?.map(::cpToString)?.distinct()?.filter { it != character } ?: throw missing
         val forms = store.headwordForms(chars)
         val order = Ranking.projComparator(cantonese)
         val withEntry = ArrayList<Pair<String, Proj>>()

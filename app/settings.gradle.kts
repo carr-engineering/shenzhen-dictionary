@@ -57,6 +57,16 @@ include(":recognition")
 include(":voice")
 // The voice model as an on-demand Play asset pack (VOICE-095).
 include(":voicepack")
+// Add-ons that Google Play installs on Qualcomm phones only (ARCH-201); all share one build script. Left
+// out where tools/fetch-qualcomm.sh was not run: the app then reads on the CPU everywhere.
+val qualcomm = file("qualcomm")
+if (qualcomm.resolve("runtime/src/main/jniLibs/arm64-v8a/libonnxruntime_providers_qnn.so").isFile) {
+    for (addon in listOf("runtime", "npu", "v73", "v75", "v79", "v81")) {
+        include(":qualcomm_$addon")
+        project(":qualcomm_$addon").projectDir = qualcomm.resolve(addon)
+        project(":qualcomm_$addon").buildFileName = "../addon.gradle.kts"
+    }
+}
 include(":speech")
 // Evaluation harness (ML Kit baseline against the own recogniser); not part of any app.
 include(":ocr-baseline")

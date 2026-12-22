@@ -183,7 +183,9 @@ object HskWidgetUpdater {
                 shortest = minOf(shortest, interval(interval))
                 updateAppWidgetState(app, id) { it[WidgetRefreshTickKey] = System.currentTimeMillis() }
                 val widget = HskWidget(placed.first { it.first == glance.getAppWidgetId(id) }.second)
-                runCatching { manager.updateAppWidget(glance.getAppWidgetId(id), widget.compose(app, id)) }
+                // With the launcher's options: the meanings are measured at the width it reports (fitWidth).
+                val appWidgetId = glance.getAppWidgetId(id)
+                runCatching { manager.updateAppWidget(appWidgetId, widget.compose(app, id, options = manager.getAppWidgetOptions(appWidgetId))) }
                     .onFailure { widget.update(app, id) }
             }
             if (ids.isNotEmpty()) {
@@ -208,9 +210,12 @@ object HskWidgetUpdater {
     }
 
     /**
-     * SET-067: the date-changed broadcast is not reliably delivered to manifest receivers, so an
-     * inexact alarm (no permission needed) refreshes shortly after the next slot starts: the next
-     * local midnight for daily widgets, the next whole multiple of the shortest interval otherwise.
+     * SET-067: the date-changed broadcast is not delivered to manifest receivers, so an inexact
+     * alarm (no permission needed) refreshes shortly after the next slot starts: the next local
+     * midnight for daily widgets, the next whole multiple of the shortest interval otherwise. Some
+     * systems delete a frozen background app's alarms, and hold its jobs too (a vivo on Android 16
+     * logs `Reason=frozen` within a minute of the app leaving the screen); there the system's own
+     * half-hourly widget update (`updatePeriodMillis`) is what changes the word.
      */
     fun scheduleNext(context: Context) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
@@ -227,9 +232,14 @@ object HskWidgetUpdater {
         runCatching { context.getSystemService(AlarmManager::class.java)?.cancel(refreshIntent(context)) }
     }
 
+    /**
+     * Addressed to a receiver the manifest declares: an explicit broadcast to the abstract
+     * [HskWidgetReceiver] has no component to start, so the alarm fired into nothing. The Big
+     * character receiver is always enabled, whichever styles are placed, and refreshes them all.
+     */
     private fun refreshIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context, 0,
-        Intent(context, HskWidgetReceiver::class.java).setAction(ACTION_REFRESH),
+        Intent(context, HskBigCharacterWidgetReceiver::class.java).setAction(ACTION_REFRESH),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

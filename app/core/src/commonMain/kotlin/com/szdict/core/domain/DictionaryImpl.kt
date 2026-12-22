@@ -1,5 +1,6 @@
 package com.szdict.core.domain
 
+import com.szdict.core.api.CharacterInfo
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.AudioPlan
 import com.szdict.core.api.BlockKind
@@ -673,7 +674,35 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         decomposer.decompose(characters, script, headwordEntryId?.let { store.entry(it) })
     }
 
+    override suspend fun characterInfo(glyphs: List<String>, script: Script) = guard {
+        val keys = glyphs.distinct()
+        val info = store.unicodeInfo(keys)
+        val structure = store.decompositions(keys).orEmpty()
+        val children = structure.values.flatMap { it.parts }.distinct().filterNot { it in structure }
+        val nested = if (children.isEmpty()) structure else structure + store.decompositions(children).orEmpty()
+        val hits = store.headwordExact(keys)
+        val ids = hits.values.flatten().map { it.proj.id }.distinct()
+        val byId = cards.build(ids.map { RowRef(it) }, script, merge = false, exactInside = false).associateBy { it.id }
+        val rank = Ranking.projComparator(cantonese)
+        keys.associateWith { ch ->
+            val row = structure[ch]
+            val op = row?.ids?.firstOrNull()?.code
+            val entries = hits[ch].orEmpty().map { it.proj }.distinctBy { it.id }.sortedWith(rank)
+            (info[ch] ?: CharacterInfo()).copy(
+                radical = row?.radical, strokes = row?.strokes, parts = row?.parts.orEmpty(),
+                positions = if (row == null || op == null) emptyList() else row.parts.indices.map { Ids.position(op, it) },
+                entries = entries.mapNotNull { byId[it.id] },
+                childParts = row?.parts.orEmpty().mapNotNull { key ->
+                    nested[key]?.parts?.takeIf { it.size >= 2 }?.let { key to it }
+                }.toMap(),
+            )
+        }
+    }
+
     override suspend fun characterParts(characters: List<String>, script: Script, headwordEntryId: Int?) = guard { parts.parts(characters, script, headwordEntryId) }
+
+    override suspend fun charactersByRadical(radical: String, script: Script, offset: Int, limit: Int) =
+        guard { parts.appearsIn(radical, script, offset, limit, byRadical = true) }
 
     override suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int) = guard { parts.appearsIn(character, script, offset, limit) }
 

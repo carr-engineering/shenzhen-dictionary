@@ -106,6 +106,10 @@ class OcrStateHolder(
     var recognitionError: Pair<String, String?>? by mutableStateOf(null)
         private set
 
+    /** CAM-056: the time limit ended the recognition with some lines read; true for a few seconds. */
+    var incomplete: Boolean by mutableStateOf(false)
+        private set
+
     /** CAM-054: nothing recognised contains Hanzi. */
     var noChinese: Boolean by mutableStateOf(false)
         private set
@@ -187,7 +191,10 @@ class OcrStateHolder(
     private class ConvertedLine(val source: String, val pair: ConversionPair, val text: String, val passage: AnalysedPassage?)
     private class RecognitionTimeout : Exception("timeout")
 
-    private val recognition = LatestOnly<OcrCapture, OcrResult>(session.scope, ::recognise, ::onRecognised)
+    /** @property complete false when the time limit ended the recognition. */
+    private class Recognised(val result: OcrResult, val complete: Boolean)
+
+    private val recognition = LatestOnly<OcrCapture, Recognised>(session.scope, ::recognise, ::onRecognised)
 
     private val jobs: List<Job> = listOf(
         // A shared image is consumed once (CAM-043, SET-055).
@@ -304,9 +311,23 @@ class OcrStateHolder(
 
     val modelDownload: ModelDownload? get() = platform?.modelDownload
 
+    /** The destination was opened: models are fetched (Web) and loaded, so the first photograph does not wait for them. */
     fun prepareRecognizer() {
-        platform?.prepareRecognizer()
+        val platform = platform ?: return
+        platform.prepareRecognizer()
+        session.scope.launch {
+            try {
+                engine().prepare()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // The recognition reports it.
+            }
+        }
     }
+
+    private fun engine(): TextRecognizer =
+        recognizer ?: (platform?.createRecognizer() ?: error("Text recognition is unavailable")).also { recognizer = it }
 
     fun retryModelDownload() {
         platform?.retryModelDownload()
@@ -336,6 +357,7 @@ class OcrStateHolder(
         inputError = null
         recognising = false
         recognitionError = null
+        incomplete = false
         noChinese = false
         pendingLines = emptyList()
         linePassages = emptyList()
@@ -361,17 +383,23 @@ class OcrStateHolder(
 
     // ---- recognition (CAM-050…CAM-056): latest-only, 20 s timeout ----
 
-    private suspend fun recognise(target: OcrCapture): OcrResult {
-        val engine = recognizer ?: (platform?.createRecognizer() ?: error("Text recognition is unavailable")).also { recognizer = it }
+    private suspend fun recognise(target: OcrCapture): Recognised {
+        val engine = engine()
         // A model download is not recognition time (CAM-051): the image waits for it, however long it takes.
         platform?.awaitRecognizer()
-        return withTimeoutOrNull(recognitionTimeoutMs) {
+        var latest: OcrResult? = null
+        val complete = withTimeoutOrNull(recognitionTimeoutMs) {
             val image = withContext(workContext) { target.image.toOcrImage() }
-            engine.recognize(image)
-        } ?: throw RecognitionTimeout()
+            engine.recognize(image) { partial ->
+                latest = partial
+                // From a background thread; dropped when it arrives after the final result.
+                session.scope.launch { if (capture === target && recognising) show(partial) }
+            }
+        }
+        return Recognised(complete ?: latest ?: throw RecognitionTimeout(), complete != null)
     }
 
-    private fun onRecognised(target: OcrCapture, result: Result<OcrResult>) {
+    private fun onRecognised(target: OcrCapture, result: Result<Recognised>) {
         if (capture !== target) return
         recognising = false
         val value = result.getOrNull()
@@ -384,12 +412,66 @@ class OcrStateHolder(
             }
             return
         }
+        show(value.result)
+        if (!value.complete) {
+            incomplete = true
+            session.scope.launch {
+                delay(INCOMPLETE_NOTICE_MS)
+                if (capture === target) incomplete = false
+            }
+        }
+    }
+
+    /** Puts a partial or final [result] on screen; the lines shown so far give way to its lines in one step. */
+    private fun show(result: OcrResult) {
         // CAM-054: lines with no characters are dropped.
-        val recognised = value.lines.filter { it.chars.isNotEmpty() && it.text.isNotEmpty() }.map { CorrectedLine(it) }
-        noChinese = recognised.none { it.hasHanzi }
-        pendingLines = recognised
-        lines = recognised
-        if (recognised.isNotEmpty()) rebuild()
+        val next = keepingLinesInUse(result.lines.filter { it.chars.isNotEmpty() && it.text.isNotEmpty() }.map { CorrectedLine(it) })
+        noChinese = next.none { it.hasHanzi }
+        val shown = pendingLines
+        if (next.size == shown.size && next.indices.all { next[it].original == shown[it].original }) return
+        pendingLines = next
+        if (shown.isEmpty()) lines = next   // plain text until the first analysis completes
+        if (next.isNotEmpty()) {
+            rebuild()
+        } else {
+            textGeneration++
+            rebuildJob?.cancel()
+            busy = false
+            linePassages = emptyList()
+            convertedLines = emptyList()
+            lines = emptyList()
+            review = null
+            convertedReview = null
+        }
+    }
+
+    /**
+     * [next] with the lines the user has corrected or is looking up left as they are: such a line
+     * replaces the new lines at its place. It gives way only to a longer line that contains it.
+     */
+    private fun keepingLinesInUse(next: List<CorrectedLine>): List<CorrectedLine> {
+        val lookedUp = selected?.let { lines.getOrNull(it.line) }?.original
+        val out = next.toMutableList()
+        for (line in pendingLines) {
+            if (!line.corrected && line.original !== lookedUp) continue
+            val replaced = out.indices.filter { out[it].original == line.original || line.original.coversMostOf(out[it].original) }
+            if (replaced.isNotEmpty()) {
+                out[replaced.first()] = line
+                for (i in replaced.drop(1).asReversed()) out.removeAt(i)
+            } else if (out.none { it.original.coversMostOf(line.original) }) {
+                val y = line.original.box.center.y
+                val below = out.indexOfFirst { it.original.box.center.y > y }
+                out.add(if (below < 0) out.size else below, line)
+            }
+        }
+        return out
+    }
+
+    /** Position of the [line] on screen in [target], where a later update may have moved it; null when it is gone. */
+    private fun indexIn(target: List<CorrectedLine>, line: CorrectedLine?): Int? {
+        val original = line?.original ?: return null
+        return target.indexOfFirst { it.original === original }.takeIf { it >= 0 }
+            ?: target.indexOfFirst { it.original == original }.takeIf { it >= 0 }
     }
 
     // ---- analysis, corrections and conversion ----
@@ -411,16 +493,17 @@ class OcrStateHolder(
         val generation = ++textGeneration
         val target = pendingLines
         val applied = conversion.applied
-        val oldPassages = linePassages
-        val oldConverted = convertedLines
+        // By text: a later partial result may have moved the lines.
+        val oldPassages = linePassages.filterNotNull().associateBy { it.text }
+        val oldConverted = convertedLines.filterNotNull().associateBy { it.source }
         busy = true
         rebuildJob?.cancel()
         rebuildJob = session.scope.launch {
             val rebuilt = try {
                 val dictionary = session.dictionary()
                 withContext(workContext) {
-                    val passages = target.mapIndexed { i, line ->
-                        oldPassages.getOrNull(i)?.takeIf { it.text == line.text && it.generation == dictionary.generation && it.mode == dictionary.mode }
+                    val passages = target.map { line ->
+                        oldPassages[line.text]?.takeIf { it.generation == dictionary.generation && it.mode == dictionary.mode }
                             ?: analyse(dictionary, line.text)
                     }
                     val detected = try {
@@ -435,9 +518,9 @@ class OcrStateHolder(
                     if (applied != null) {
                         try {
                             // Each line is converted separately so line boundaries are kept (CAM-135).
-                            converted = target.mapIndexed { i, line ->
-                                val old = oldConverted.getOrNull(i)
-                                if (old != null && old.source == line.text && old.pair == applied &&
+                            converted = target.map { line ->
+                                val old = oldConverted[line.text]
+                                if (old != null && old.pair == applied &&
                                     old.passage?.let { it.generation == dictionary.generation && it.mode == dictionary.mode } == true
                                 ) old
                                 else {
@@ -478,11 +561,17 @@ class OcrStateHolder(
     private fun apply(target: List<CorrectedLine>, rebuilt: Rebuilt) {
         val previous = review
         val previousSelection = selected
+        val previousLines = lines
         val dictionary = rebuilt.dictionary
         val next = ReviewText(target.map { it.text }, rebuilt.passages, dictionary.mode, dictionary.generation)
         linePassages = rebuilt.passages
         lines = target
         review = next
+        if (rankedAlternatives.isNotEmpty() && previousLines.indices.any { previousLines[it].original !== target.getOrNull(it)?.original }) {
+            val ranked = rankedAlternatives.toMap()
+            rankedAlternatives.clear()
+            for ((ref, texts) in ranked) indexIn(target, previousLines.getOrNull(ref.line))?.let { rankedAlternatives[CharRef(it, ref.char)] = texts }
+        }
 
         var selection = conversion.withDetection(rebuilt.detected)
         if (rebuilt.notice == ConversionNotice.FAILED) selection = selection.showingOriginal()   // GLB-034
@@ -497,10 +586,11 @@ class OcrStateHolder(
         // Keep the word sheet on the same character of the re-analysed line.
         val sheet = session.wordSheet
         if (sheet != null && sheet.owner === this) {
-            if (previous != null && sheet.passage === previous.passage && previousSelection != null) {
-                val line = target[previousSelection.line]
-                val offset = next.lineStart(previousSelection.line) + (line.selectableOffset(previousSelection.char) ?: line.charStart(previousSelection.char))
-                session.openWordSheet(sheet.copy(passage = next.passage, offset = offset))
+            val index = previousSelection?.let { indexIn(target, previousLines.getOrNull(it.line)) }
+            if (previous != null && sheet.passage === previous.passage && previousSelection != null && index != null) {
+                val line = target[index]
+                val offset = next.lineStart(index) + (line.selectableOffset(previousSelection.char) ?: line.charStart(previousSelection.char))
+                session.openWordSheet(sheet.copy(passage = next.passage, offset = offset, onSelectionChanged = { moved -> onStepped(next, moved) }))
             } else {
                 session.closeWordSheetOf(this)
             }
@@ -649,10 +739,11 @@ class OcrStateHolder(
      * undoes the correction). The line is re-analysed and the selection stays on that position.
      */
     fun pickAlternative(ref: CharRef, text: String) {
-        val line = pendingLines.getOrNull(ref.line) ?: return
+        val index = indexIn(pendingLines, lines.getOrNull(ref.line)) ?: return
+        val line = pendingLines[index]
         val next = line.withPick(ref.char, text)
         if (next === line) return
-        pendingLines = pendingLines.toMutableList().also { it[ref.line] = next }
+        pendingLines = pendingLines.toMutableList().also { it[index] = next }
         noChinese = pendingLines.none { it.hasHanzi }
         rebuild()
     }
@@ -770,6 +861,7 @@ class OcrStateHolder(
 
     companion object {
         private const val NOTICE_MS = 3_000L
+        private const val INCOMPLETE_NOTICE_MS = 6_000L
         const val MAX_ALTERNATIVES = 10
         private var current: OcrStateHolder? = null
 

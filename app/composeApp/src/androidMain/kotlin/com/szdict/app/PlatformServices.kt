@@ -15,5 +15,7 @@ object PlatformServices {
             com.szdict.app.feature.handwriting.HandwritingPlatform { com.szdict.recognition.Recognizers.handwriting(context) },
         )
         put(com.szdict.app.feature.voice.VoiceServices.KEY, com.szdict.app.feature.voice.AndroidVoice.services(context))
+        put(com.szdict.app.feature.entry.ENTRY_SERVICE_PRACTICE_SHEET, com.szdict.app.integration.AndroidPracticeSheet(context))
+        put(com.szdict.app.feature.settings.SETTINGS_SERVICE_WIDGETS, com.szdict.app.integration.widget.AndroidWidgetShelf(context))
     }
 }

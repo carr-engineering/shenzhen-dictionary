@@ -152,12 +152,18 @@ interface Dictionary {
      */
     suspend fun characterParts(characters: List<String>, script: Script, headwordEntryId: Int? = null): List<CharacterParts>
 
+    /** Exact, unmerged entries in this dictionary and optional Unicode character data. */
+    suspend fun characterInfo(glyphs: List<String>, script: Script): Map<String, CharacterInfo> = emptyMap()
+
     /**
      * Parts section "Appears in": characters built directly from [character], written in [script], in
      * projection order (GLB-013), without an entry last. Throws [DictError.AssetMissing] when the
      * pack or its `part_of` index (SCHEMA note 23) is absent.
      */
     suspend fun appearsIn(character: String, script: Script, offset: Int = 0, limit: Int = 30): AppearsInPage
+
+    /** Unicode radical lookup, including secondary headings and written forms. Independent of direct components. */
+    suspend fun charactersByRadical(radical: String, script: Script, offset: Int = 0, limit: Int = 30): AppearsInPage
 
     /** Candidates for a tapped definition link (ENT-054, ENT-046 tiering). */
     suspend fun resolveReference(traditional: String, simplified: String, readingCanonical: String?, script: Script): ReferenceCandidates

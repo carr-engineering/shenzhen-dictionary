@@ -854,7 +854,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `lm` (per dataset) | first-letter index, bigram blocks | about 2.5 to 3.5 MB | key / left word id |
 | `audio-syllables` | per-syllable recordings | about 13 MB, 1707 clips | canonical syllable (`MED-007`) |
 | `audio-words` | full-word recordings | about 52 MB, 6657 clips | canonical word key (`MED-005`) |
-| `strokes` | outlines, medians, radical indices | about 30 MB | code point |
+| `strokes` | outlines, medians, radical indices, parts | 1.03 MB, 22,926 characters | code point |
 | `sentences` | Mandarin example pairs plus a word index | about 5.5 MB | simplified headword |
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |
@@ -959,8 +959,13 @@ readings file ("R", Jyutping only, no definitions) and CC-CEDICT ("C").
 - A headword present in CC-Canto but absent from CC-CEDICT still becomes an entry.
 - A CC-CEDICT headword with a Jyutping from K or R but no Cantonese gloss still becomes an entry,
   carrying only the `mandarin` block (`PROD-045`).
-- **No Jyutping** (decided: `Q-115` option (a)): a CC-CEDICT headword with
-  no Jyutping in K or R — 19,905 headwords in the current release — is kept as **one entry per
+- **Character reading fallback**. After joining K and R, a single-character entry still missing
+  Jyutping gets validated `kCantonese` readings for forms without a dictionary reading.
+  The traditional form comes first. Distinct additional readings become searchable `also_pr`
+  notes. The reading source is `unihan`, while the dictionary senses and original empty-reading
+  natural key stay intact. This rule never synthesizes readings for compounds.
+- **No Jyutping** (`Q-115` option (a)). A CC-CEDICT headword still missing a reading after
+  the character fallback is kept as **one entry per
   (traditional, simplified)** with `reading_source` `none`, empty reading fields, only the `mandarin`
   block (expanded) and the `no_cantonese_reading` label (`ENT-116`). No Jyutping is ever guessed or
   generated. It is findable by Hanzi and English, not by Jyutping, and is excluded from `abbr_idx`
@@ -1261,17 +1266,17 @@ The `decomposition` pack (`DATA-170`), shared by both datasets, holds for each c
   ideograph's entry plus a **curated radical name** in the UI languages (氵 → 三点水 / 三點水, "water"),
   from a committed, reviewed data file. `〾X` (variation indicator) links to X. Overlay (⿻), subtraction
   (㇯) and mirror operators are stored as such; the app shows their parts without positional claims.
-- **Character metadata**: radical number and residual strokes (`kRSUnicode`) and total strokes
-  (`kTotalStrokes`, `DATA-190`); for a component that has no entry in a dataset, its Unihan readings
-  (`kMandarin`, `kCantonese`).
+- **Character metadata** includes the indexing radical and stroke count. The additive
+  `character_info(ch, definition, simplified, traditional)` table stores an optional Unihan
+  `kDefinition` and JSON arrays from `kSimplifiedVariant` and `kTraditionalVariant`.
+  Older packs without this table still supply structure.
 
-Coverage: every character of either dataset's headwords, every Unihan-only entry and, recursively,
-every component reached from them. Readings and short definitions of parts are **not** duplicated in
-the pack: the app looks each encoded part up in the active dataset's headword index (one batched
-lookup per expansion level, `ARCH-020`) and shows the part's reading and first sense from its
-CC-CEDICT, CC-Canto, HSK parser patch or Unihan entry; a part with no entry (no `kDefinition` and no
-dictionary entry) shows its glyph and, when Unihan has one, its reading from the pack, and is not
-tappable. Licences: the pack carries the BabelStone terms, the Unicode licence for the UCD-derived
+The build also includes characters from the animator’s base archive, Cantonese recipes and
+approved expansions. A decomposition card uses only the Unicode gloss, omitting it when
+absent. Its readings and candidate entries come from the active dictionary’s exact headword
+index. Distinct entries can share a displayed reading. The form menu prioritizes this word’s
+aligned spellings and requires artwork for each selectable form. Its presence has no effect
+on the senses or spelling of the headword. Licences: the pack carries the BabelStone terms, the Unicode licence for the UCD-derived
 mappings and metadata, and CC BY-SA 4.0 for the project's radical names and SVG glyphs; the
 `decomposition-matches` file carries LGPL-3.0 and the Make Me a Hanzi notice (`PIPE-018`). On Web the
 pack, the matches file and the stroke records it uses are stored offline after first use (`DATA-215`).
@@ -1389,7 +1394,7 @@ is used only to resolve its Pleco-style references (`PIPE-079`).
 keyed (traditional, simplified, Pinyin) and joined on (traditional, normalised Pinyin) for
 single-reading headwords only (`DATA-182`, `PIPE-053`). The file is **stale**: 4,977 of its headwords
 have since left CC-CEDICT, and 24,931 current CC-CEDICT entries find no reading in it, so together
-with CC-Canto 19,905 current headwords have no Jyutping at all (`Q-115`). Its gaps are reported, never
+with CC-Canto 19,905 headwords lacked Jyutping before the Unihan fallback (`Q-115`). Its gaps are reported, never
 filled by inference (`PIPE-078`).
 
 `PIPE-015` `[MUST]` CC-CEDICT itself is a Cantonese source too: its English glosses remain useful for
@@ -1460,7 +1465,7 @@ pull request raises the baseline explicitly. Classes and counts in the pinned re
 | Duplicate lines | count per source | collapse to one; report |
 | Malformed line (one in K, `陳慧琳`) | 1 | repair via override or quarantine |
 | R headwords no longer in CC-CEDICT | 4,977 | produce no entry unless K defines them (`DATA-182`); report |
-| C headwords without any Jyutping | 19,905 | `reading_source` `none` per `Q-115` (`DATA-182`); report |
+| C headwords without Jyutping from K or R | 19,905 | Check single characters against Unihan before assigning `none` (`DATA-182`) |
 
 Readings are never inferred to fill a gap: in particular, no Pinyin → Jyutping mapping is derived from
 R for single characters (`DATA-182`).

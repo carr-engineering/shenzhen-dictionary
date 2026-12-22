@@ -9,6 +9,7 @@ import com.szdict.core.api.Dictionary
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.Route
 import com.szdict.core.api.ScoredText
+import com.szdict.recognition.OcrResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -196,6 +197,81 @@ class OcrStateHolderTest {
         settle()
         assertNull(f.holder.recognitionError)
         assertEquals("你好", f.holder.review?.text)
+    }
+
+    @Test
+    fun theTimeLimitKeepsTheLinesReadSoFar() = runTest {
+        val f = OcrFixture(this, timeoutMs = 1_000)
+        f.recognizer.partial = listOf(OcrResult(100, 4, listOf(line("你好"))))
+        f.recognizer.delayMs = 3_000
+        f.holder.onCameraCaptured(byteArrayOf(1))
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertFalse(f.holder.recognising)
+        assertNull(f.holder.recognitionError)
+        assertTrue(f.holder.incomplete)
+        settle()
+        assertEquals("你好", f.holder.review?.text)
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertFalse(f.holder.incomplete)
+    }
+
+    @Test
+    fun aPartialResultIsUsableAndLaterLinesJoinIt() = runTest {
+        val f = OcrFixture(this)
+        val big = line("你好", y = 40f)
+        f.recognizer.partial = listOf(OcrResult(100, 4, listOf(big)))
+        f.recognizer.delayMs = 5_000
+        f.result(100, line("小字", y = 0f), big.copy(), line("我们", y = 80f))
+        f.holder.onCameraCaptured(byteArrayOf(1))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(f.holder.recognising)
+        assertEquals("你好", f.holder.review?.text)
+        f.holder.tapChar(CharRef(0, 1))
+        f.holder.loadAlternatives(CharRef(0, 1))
+        runCurrent()
+        assertEquals(CharRef(0, 1), f.holder.selected)
+
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertFalse(f.holder.recognising)
+        assertEquals("小字\n你好\n我们", f.holder.review?.text)
+        // The open sheet moved with its line, which was not analysed again.
+        assertEquals(CharRef(1, 1), f.holder.selected)
+        assertSame(f.holder.review?.passage, f.session.wordSheet?.passage)
+        assertEquals(listOf("你好", "小字", "我们"), f.dictionary.analysed)
+    }
+
+    @Test
+    fun aCorrectedLineSurvivesTheFinalResult() = runTest {
+        val f = OcrFixture(this)
+        f.recognizer.partial = listOf(OcrResult(100, 4, listOf(line("我水", y = 20f, alternatives = mapOf(1 to listOf("们"))), line("X天", y = 60f))))
+        f.recognizer.delayMs = 5_000
+        // The final result splits the corrected line in two, reads the other one better and adds a line.
+        f.result(100, line("大", y = 0f), line("我", y = 20f), line("木", x = 10f, y = 20f), line("今天", y = 60f))
+        f.holder.onCameraCaptured(byteArrayOf(1))
+        advanceTimeBy(1_000)
+        runCurrent()
+        f.holder.pickAlternative(CharRef(0, 1), "们")
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals("大\n我们\n今天", f.holder.review?.text)
+        assertTrue(f.holder.lines[1].corrected)
+    }
+
+    @Test
+    fun aPartialResultOfADiscardedCaptureIsDropped() = runTest {
+        val f = OcrFixture(this)
+        f.recognizer.partial = listOf(OcrResult(100, 4, listOf(line("你好"))))
+        f.recognizer.delayMs = 5_000
+        f.holder.onCameraCaptured(byteArrayOf(1))
+        runCurrent()
+        f.holder.backToInput()
+        settle()
+        assertTrue(f.holder.lines.isEmpty())
+        assertNull(f.holder.review)
     }
 
     @Test

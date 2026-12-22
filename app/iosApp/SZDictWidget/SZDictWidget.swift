@@ -186,21 +186,26 @@ struct HskWordProvider<Intent: HskWidgetIntent>: AppIntentTimelineProvider {
         entries(for: configuration, family: context.family, at: [.now])[0]
     }
 
-    /// The current word, then one entry at the start of every slot over the next day (24 for an
-    /// hourly widget, one at midnight for a daily one); WidgetKit asks again after the last. Time
-    /// and time-zone changes while the app runs also reload the widget (SZDictApp.swift).
+    /// The current word, then one entry at the start of every slot over the next [timelineDays]
+    /// days (one each midnight for a daily widget, 24 a day for an hourly one); WidgetKit asks again
+    /// after the last. Several days, not one, so the word still changes on time when WidgetKit puts
+    /// off the reload or the app isn't opened for a while. Time and time-zone changes while the app
+    /// runs also reload the widget (SZDictApp.swift).
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<HskWordEntry> {
         let now = Date.now
         let calendar = Calendar.current
         let hours = configuration.interval.rawValue
         var dates = [now]
         var next = calendar.dateInterval(of: .hour, for: now)?.start ?? now
-        while dates.count <= DailyPick.dayHours / hours {
+        while dates.count <= Self.timelineDays * DailyPick.dayHours / hours {
             next = calendar.date(byAdding: .hour, value: 1, to: next) ?? next.addingTimeInterval(3_600)
             if calendar.component(.hour, from: next) % hours == 0 { dates.append(next) }
         }
         return Timeline(entries: entries(for: configuration, family: context.family, at: dates), policy: .atEnd)
     }
+
+    /// How far ahead the timeline reaches.
+    static var timelineDays: Int { 7 }   // computed: a generic type cannot store a static
 
     /// The projection is read once for all the dates, so a long timeline costs one parse.
     private func entries(for configuration: Intent, family: WidgetFamily, at dates: [Date]) -> [HskWordEntry] {
@@ -443,17 +448,18 @@ private struct WordContent: View {
     }
 
     /// The headword's first character, huge and faint, running off the bottom-right corner: the
-    /// accent at low strength in full colour, a faint white etching on tinted and clear glass.
+    /// accent at low strength in full colour, a faint white etching on tinted and clear glass. On
+    /// the small widget it stays in the bottom-right corner, about a quarter of the card.
     private func watermark(_ word: String) -> some View {
         let glyph = word.first.map(String.init) ?? ""
-        let side: CGFloat = large ? 260 : 150
+        let side: CGFloat = large ? 260 : small ? 100 : 150
         let color: Color = renderingMode == .fullColor ? colors.accent.opacity(dark ? 0.10 : 0.06) : Color.white.opacity(0.05)
         return Text(glyph)
             .font(.system(size: side, weight: .bold))
             .foregroundStyle(color)
             .lineLimit(1)
             .fixedSize()
-            .offset(x: side * 0.2, y: side * 0.22)
+            .offset(x: side * (small ? 0.26 : 0.2), y: side * (small ? 0.28 : 0.22))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

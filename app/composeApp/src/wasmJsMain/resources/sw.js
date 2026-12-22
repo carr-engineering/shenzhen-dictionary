@@ -19,10 +19,12 @@
 // this build.
 //
 // Static pages (GLB-113): szdict.com answers navigations with indexable HTML pages, which store the
-// dataset ahead of the app and then hand over to it. A navigation to an app route gets the app shell
-// only once the route's dataset is stored (the store worker's pointer file in OPFS names it) or when
-// the page hands over explicitly (`?app`); otherwise it goes to the network, which serves the static
-// page. Routes outside the route table without a file extension (/credits) are always the network's.
+// dataset ahead of the app and then hand over to it. Once the visitor has the app, they stay in it: a
+// navigation to an app route gets the app shell when the route's dataset is stored (the store
+// worker's pointer file in OPFS names it), with `?app` (the page's "Web app" button, a page handing
+// over, the installed app's start URL), or offline. Before that it goes to the network, which serves
+// the static page (or the shell for the routes without a page, /settings and /voice). Routes outside
+// the route table (/credits) are always the network's.
 //
 // The distribution task replaces the next line with this build's version and shell file list.
 // Left as it is (the development server), the worker caches nothing and only passes requests on.
@@ -38,7 +40,8 @@ const FONT_HOSTS = ['cdn.jsdelivr.net'];
 const START_FILES = ['data/packs/audio/catalog.json'];
 const scope = new URL(self.registration.scope);
 // The routes of the route table (GLB-110), relative to the scope.
-const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+\/[^/]+|reading|ocr|voice|settings|privacy)\/?$/;
+const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|reading|ocr|voice|settings|privacy)\/?$/;
+
 const POINTER_FILE = 'szdict-datasets.json';
 
 /** The dataset files the store worker has installed (sqlite-worker.js), or none when OPFS cannot say. */
@@ -53,17 +56,17 @@ async function storedDatasets() {
   }
 }
 
-/** Whether a navigation to an app route opens the app: its mode's dataset is stored, or the page hands over. */
+/** Whether a navigation to an app route opens the app: the page hands over, or its mode's dataset is stored. */
 async function opensApp(url, path) {
   if (url.searchParams.has('app')) return true;
   const stored = await storedDatasets();
-  const mode = path.split('/')[0];
+  const mode = path.split(/[/-]/)[0];
   if (mode === 'zh') return stored.has('data/mandarin.db');
   if (mode === 'yue') return stored.has('data/cantonese.db');
   return stored.has('data/mandarin.db') || stored.has('data/cantonese.db');
 }
 
-/** The app shell, or the static page from the network (the shell when offline). */
+/** The app shell once the visitor has the app (opensApp), else the static page from the network (the shell when offline). */
 async function appOrPage(event, url, path) {
   const shell = new URL('index.html', scope).href;
   if (await opensApp(url, path)) {

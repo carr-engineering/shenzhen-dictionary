@@ -797,13 +797,16 @@ without a webcam) or access is denied, the camera area shows the permission or u
 
 `CAM-050` `[MUST]` Recognition runs on a background thread against the upright working image, with a
 **20 s timeout**. While it runs, the review phase shows a linear progress indicator along the
-top edge of the image frame. The header and view toggle remain usable.
+top edge of the image frame. The header and view toggle remain usable. Lines are shown
+and usable as they are read: an update never closes the word sheet of a line that is still there, and
+never replaces a line the user has corrected unless a longer line contains it.
 
 `CAM-051` `[MUST]` The recogniser must be a **Chinese-capable, on-device, offline** text recogniser;
 images and recognised text never leave the device. Android and iOS: the PP-OCRv4 mobile text
 detector, the PP-OCR text-line orientation classifier and the PP-OCRv6 Small recogniser (weights
 stored as 16-bit floats), **bundled** (models inside the app, never downloaded at runtime; mobile
-builds have no network permission, `ARCH-104`) and run on the CPU with ONNX Runtime; the apps depend
+builds have no network permission, `ARCH-104`) and run with ONNX Runtime on the CPU, the detector also
+on the NPU or GPU of phones where that proves faster (`ARCH-201`); the apps depend
 on neither ML Kit nor Apple Vision. Every recognised character carries the recogniser's next-best
 readings (up to 8, best first), which the review offers as alternatives for that character. Web:
 the same PP-OCR ONNX models run locally in a worker with ONNX Runtime Web.
@@ -816,6 +819,8 @@ download.
   joins elements with spaces and would desynchronise character offsets from geometry.
 - `quad` — four corner points in clockwise order from top-left, in upright-image pixels (falls back to
   the axis-aligned bounding box when corner points are unavailable).
+- `outline` — for a line that bends (print around a bottle), the closed polygon around it; `quad` is then
+  the straight rectangle around the whole line. Such a line is flattened along its curve before it is read.
 - `chars` — one entry per recognised symbol: its text (usually one Hanzi, possibly a surrogate pair or
   rarely a multi-glyph cluster), its UTF-16 start offset into `text`, and its quad.
 - `hasHanzi` — whether the line contains any Hanzi (`GLB-001`).
@@ -832,7 +837,9 @@ characters are tappable. Analysis failure for one line leaves that line untappab
 muted text) without failing the whole capture.
 
 `CAM-056` `[MUST]` Recognition failure shows `Unable to recognize text` (plus detail) and, for a
-timeout, `Text recognition timed out. Try a smaller or clearer image.` The image stays on screen.
+timeout with nothing read, `Text recognition timed out. Try a smaller or clearer image.` The image
+stays on screen. A timeout after some lines were read keeps them and shows `Stopped at the time limit.
+Small text may be missing.` for six seconds.
 
 `CAM-057` `[MUST]` Because analyses are scoped to a data generation (`GLB-044`, `TXT-016`), replacing
 the dataset while a capture is on screen must **re-run** the analysis against the new dataset (the
@@ -880,7 +887,8 @@ Dropping or pasting an image during review replaces the capture (`CAM-130`).
 
 `CAM-062` `[MUST]` The image is displayed fit-centre on black, with the recognition overlay drawn in
 the same transform:
-- each line uses a black outer stroke and a white inner stroke. Idle lines are composited at 50%
+- each line uses a black outer stroke and a white inner stroke along its box, or its outline when it
+  bends. Idle lines are composited at 50%
   opacity. Hovered and selected lines are fully opaque, and the selected line has additional padding
   around the original line and the selected character's outline.
 - the selected character has a rounded, fully opaque black-and-white outline with a clear interior.

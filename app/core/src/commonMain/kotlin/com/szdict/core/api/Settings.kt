@@ -2,6 +2,9 @@ package com.szdict.core.api
 
 enum class ThemeMode(val stored: String) { SYSTEM("system"), LIGHT("light"), DARK("dark") }
 
+/** SET-024: how fast the stroke order animation writes (MED-063); Normal is the library's own timing. */
+enum class StrokeSpeed(val stored: String) { SLOW("slow"), NORMAL("normal"), FAST("fast") }
+
 enum class UiLanguageSetting(val stored: String) {
     SYSTEM("system"), EN("en"), ZH_HANS("zh-Hans"), ZH_HANT("zh-Hant");
 
@@ -55,6 +58,7 @@ data class Settings(
     val voiceLanguage: VoiceLanguage = VoiceLanguage.forDictionary(dictionaryMode),
     /** Where the person last dragged the floating word window (ENT-150); null until they do. */
     val wordWindowPlace: WordWindowPlace? = null,
+    val strokeSpeed: StrokeSpeed = StrokeSpeed.NORMAL,
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
@@ -98,6 +102,7 @@ object SettingsKeys {
     const val UI_LANGUAGE = "ui_language"
     const val THEME_MODE = "theme_mode"
     const val TONE_COLORS = "tone_colors"
+    const val STROKE_SPEED = "stroke_speed"
     const val SHOW_PRONUNCIATION = "show_pronunciation"
     const val SHOW_BOUNDARIES = "show_boundaries"
     const val INPUT_METHOD = "input_method"
@@ -113,7 +118,7 @@ object SettingsKeys {
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
-        WORD_WINDOW_PLACE,
+        WORD_WINDOW_PLACE, STROKE_SPEED,
     )
 }
 
@@ -132,6 +137,7 @@ object SettingsCodec {
             uiLanguage = UiLanguageSetting.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.UI_LANGUAGE]?.trim(), true) } ?: d.uiLanguage,
             themeMode = ThemeMode.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.THEME_MODE]?.trim(), true) } ?: d.themeMode,
             toneColors = bool(stored[SettingsKeys.TONE_COLORS]) ?: d.toneColors,
+            strokeSpeed = StrokeSpeed.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.STROKE_SPEED]?.trim(), true) } ?: d.strokeSpeed,
             showPronunciation = bool(stored[SettingsKeys.SHOW_PRONUNCIATION]) ?: d.showPronunciation,
             showBoundaries = bool(stored[SettingsKeys.SHOW_BOUNDARIES]) ?: d.showBoundaries,
             inputMethod = InputMethod.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.INPUT_METHOD]?.trim(), true) } ?: d.inputMethod,
@@ -153,6 +159,7 @@ object SettingsCodec {
         SettingsKeys.UI_LANGUAGE to s.uiLanguage.stored,
         SettingsKeys.THEME_MODE to s.themeMode.stored,
         SettingsKeys.TONE_COLORS to s.toneColors.toString(),
+        SettingsKeys.STROKE_SPEED to s.strokeSpeed.stored,
         SettingsKeys.SHOW_PRONUNCIATION to s.showPronunciation.toString(),
         SettingsKeys.SHOW_BOUNDARIES to s.showBoundaries.toString(),
         SettingsKeys.INPUT_METHOD to s.inputMethod.stored,

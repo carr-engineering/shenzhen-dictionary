@@ -1,16 +1,11 @@
 package com.szdict.app.feature.entry
 
 import androidx.compose.runtime.Composable
-import engineering.carr.hanzianimator.data.BundledStrokeOrderProvider
 import engineering.carr.hanzianimator.data.StrokeOrderProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import engineering.carr.hanzianimator.data.browserBundledDataSource
 
-// Page lifetime: stroke blocks are fetched from `strokes/` on demand and its caches are bounded.
-private val shared: StrokeOrderProvider by lazy {
-    BundledStrokeOrderProvider(CoroutineScope(SupervisorJob() + Dispatchers.Default))
-}
+// `strokes/strokes.hzp` is fetched once, with the first character drawn.
+private val shared: StrokeOrderProvider by lazy { packedStrokes(browserBundledDataSource()) }
 
 @Composable
 internal actual fun rememberStrokeProvider(): StrokeOrderProvider = shared

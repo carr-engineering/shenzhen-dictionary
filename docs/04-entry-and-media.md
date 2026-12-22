@@ -408,25 +408,24 @@ and for single- and multi-character headwords alike. It is not collapsible.
   Examples never wait for it, and the section shows its own loading state in place (`ENT-125`).
 - Expanded parts are route-scoped state.
 
-`ENT-121` `[MUST]` **Character heading.** The character large (`displaySmall`, tone-coloured per
-`GLB-066`); for a multi-character headword also its reading (accent), the provenance tag of a
-Unihan-only or HSK-patch entry (`ENT-126`) and its first sense (muted), and the heading is a tap target
-opening the character's entry (one entry pushed as a nested route, several offered in the
-word-candidate sheet, `ENT-054`), marked by a trailing chevron. A single-character headword's heading
-repeats none of the page header. Beneath, in muted `bodySmall`: the structure in words (`left to
-right`, `surrounding`…; IDS operators are not in every bundled font), `radical X` and `N strokes`, and,
-for a character that is itself a radical, its curated name as a muted tag. Announced as one heading.
+`ENT-121` `[MUST]` **Character heading.** Each stacked card begins with a 48 dp glyph
+target with rounded hover and focus feedback. A unique entry opens directly. Several exact
+entries open the candidate sheet, even when their pronunciations coincide. Show distinct
+dictionary readings for the active mode, the occurrence stroke count, the indexing radical and
+the Unihan kDefinition if present. Word senses remain unchanged.
 
-`ENT-122` `[MUST]` **Made of.** The character's immediate components as cards, in IDS order: glyph,
-reading, position (`left`, `right`, `top`, `bottom`, `middle`, `outer`, `inner`, `part`; label table),
-radical marks (the character's own indexing radical in accent) and curated component name, and the
-first sense. A card with an entry opens it. A component that can be split further has a
-`+ N more parts within` footer expanding its parts beneath it, level by level, indented behind a 2 dp
-`border` bar. When no listed part is the character's radical, the radical is named in a quiet card of
-its own. Radical forms show `= ` and the ideograph they map to (⻌ `= 辵`) and link as it; a `〾X` part
-links as X; **unencoded components** show a placeholder tile and their description (`Component
-without a character of its own`); **unknown parts** read `Unknown part`. An indivisible character says
-so; a character without a record says `No parts data for this character`.
+The root picker starts in the displayed script. List aligned forms from this word (including merged
+entries) first, then other Unihan simplified and traditional forms. Only include successfully loaded
+drawings. Hide the picker with fewer than two choices or while inside a component. Use a thin
+outline and the panel colour for the menu. The choice is local to the character and shared by
+DICT and STROKES. It leaves the entry and global script preference unchanged.
+
+`ENT-122` `[MUST]` **Made of.** Tap a stroke or the equivalent component tile to zoom into the
+original drawing, fading the siblings and transitioning the colours. Each tile shows the glyph,
+position, original stroke ranges and an optional short Unicode meaning. Mark the indexing radical
+with plain text. Use two columns on phones and up to three on wider cards. Repeated components
+have independent occurrence IDs. Back returns one level, and a leaf offers a return to the full
+character. Keep the text tree as a fallback when the root lacks a drawable split.
 
 `ENT-123` `[MUST]` **Appears in.** The characters built directly from this one, with their count, as
 tiles (glyph, reading, first sense; tiles share a row's height, two columns on a phone, more as the
@@ -452,8 +451,12 @@ the script and mode (G for Simplified, T for Traditional in Mandarin mode, H in 
 falling back to the default sequence, `DATA-191`), so changing script refreshes the section
 (`ENT-092`). A route saved on the former `PARTS` tab restores to `DICT` (`ENT-034`).
 
-`ENT-128`, `ENT-129` *Withdrawn:* the glyph panel with component-coloured strokes and regions is not
-part of v1.
+`ENT-128` The DICT drawing uses the animator’s explicit membership for each stroke. The parts of a
+character are its direct children (㐡 = 九 + 耎). A child that has no character of its own opens into
+its smallest parts (売 = 士 + 冖 + 儿), and a radical is never split between children. To reuse
+a standalone child split, check that each child’s strokes can be matched by normalized position
+within that occurrence. Stop drilling when evidence is insufficient. A stroke permutation inside
+one child preserves its membership. Keep the original numbering throughout.
 
 #### 4.9 Grammar (v2, not in v1)
 
@@ -851,20 +854,16 @@ completed strokes must all share that one transform.
 `MED-062` `[MUST]` Two modes per card: **Animation** and **Practice**. Every card starts animating as
 soon as the tab is shown, all at once; there is no static preview mode. Animation shows **Replay** and,
 when the character supports practice (`MED-070`), a labelled **Practice** button; Practice shows hint,
-reset, outline and a **Watch** button that returns to the animation and replays it. When the character
-differs between scripts (the other-script headword's character at the same position), the card's
-header line (character, stroke count) ends with a compact text switch, `Trad. 聽` / `Simp. 听`, that
-swaps the card to the other form; its end is aligned with the card's content edge rather than adding
-the button's own end padding to the card padding.
+reset, outline and a **Watch** button that returns to the animation and replays it. The header shows the glyph
+and stroke count followed by the same root form picker as DICT (`ENT-121`). Changing characters
+restarts playback or the current quiz with the selected drawing.
 
 `MED-063` `[MUST]` Animation reveals each stroke's real filled outline progressively by masking it with
 its median, in stroke order, with a configurable inter-stroke delay (default 120 ms) and a per-stroke
 duration derived from the median's length. Replay restarts from the first stroke, also while an
-animation is still playing. In both modes each stroke
-takes the colour of the component it belongs to, in component-tree order, from the Ink & brick
-palette (ink, brick, stone, rose, sepia, indigo-grey; light: `#221F1A #A53A2B #7D766A #C77B6A #7A5A24
-#5A6478`; dark: `#EAE4D8 #D46A58 #A69E8F #E8A091 #C49A4E #97A0B4`). Unmapped strokes stay in ink; a character with no component mapping
-keeps radical colouring.
+animation is still playing. Both modes use monochrome ink throughout, including the
+radical, trace and hint. Speed follows `SET-024`. Only the DICT decomposition view assigns
+component colours from the Ink & brick palette, with distinct colours for repeated occurrences.
 
 `MED-064` `[MUST]` Practice is a **touch-first guided quiz**: the user traces the expected stroke; the
 attempt is accepted or rejected; accepted strokes stay drawn; the expected index advances; completing
@@ -897,8 +896,7 @@ expected median (about 520 ms). Mistake count and hint reset when the stroke is 
 practice. Outline visibility is independently toggleable per character.
 
 `MED-069` `[MUST]` Intentional boundaries: one difficulty level, no saved history, no scores, no
-component shortcuts (the stroke-to-part matches of `DATA-197` are not used to judge practice; they only colour
-strokes per `MED-063`).
+component shortcuts. Stroke recognition operates independently of decomposition.
 
 `MED-070` `[MUST]` Malformed medians must not drop the stroke outlines: a stroke with an unusable
 median still renders and is skipped for practice. A record with no stroke paths at all is rejected and
@@ -906,7 +904,44 @@ the `STROKES` tab does not appear for that character.
 
 `MED-071` `[SHOULD]` Stroke data (delivered per `MED-084`; size in `DATA-170`) should be stored as a
 compact binary geometry format with one record per character rather than JSON shards that must be
-fully parsed to read one character (`DATA-171`).
+fully parsed to read one character (`DATA-171`). The app reads one stroke pack, `strokes.hzp`: it stays
+packed in memory, each character is built when it is drawn, and nothing is unpacked to disk.
+
+#### Practice sheets
+
+`MED-090` `[MUST]` Every word page has a stroke order practice sheet, a PDF drawn by the word page
+service on the first request and kept: `/{mode}-{script}/word/{headword}/{reading}/practice.pdf`,
+A4, or US Letter with `?paper=letter`. Per distinct character with strokes: the character in a
+24 mm box; beside it its reading in its tone colour, a gloss cut to one line, the stroke count and,
+when it has two or more, its parts drawn from their own strokes (`纟 + 且`); a numbered strip of
+every stroke, the strokes so far in grey, the new one in ink with a ring at its start and an arrow
+beside it; then three rows of ten 18 mm 米字格 boxes: traced, fading out (100, 100, 100, 70, 45, 22 %,
+then empty), one model then empty. After them the whole word in groups: traced, one model per row,
+then from memory. Page one opens with the word drawn from its strokes, its tone-coloured reading, one
+badge for HSK level and part of speech (`HSK 3 · Verb & Noun`) and the definition in two lines at
+most. Every page ends with a footer: the black-and-white logo, `Shenzhen Dictionary`, `Stroke order
+practice · {word} {reading}` (`· page i of n` when there are several) and a 13 mm QR code to the word
+page with `Watch it written / Scan to open {word} in Shenzhen Dictionary`. No header, no date, no
+name line.
+
+`MED-091` `[MUST]` Pagination never splits a character's block. The word rows go on the last page,
+one to four of them as room allows; when even one does not fit there, the last character moves to a
+new page with them, except that a one-page word drops them rather than take a second page. Room left
+on a page becomes more empty recall rows, given out one at a time from the last block up.
+
+`MED-092` `[MUST]` The STROKES tab ends with `Print practice sheet`. On Android and iOS the sheet
+is drawn on the device, offline, from what the app already carries: the entry and each character's
+own entry from the dictionary, the bundled stroke data and the bundled Source Sans 3; the layout is
+the word page service's, shared Kotlin code (`feature/entry/practice`) with a QR encoder of its own.
+Android draws it with `PdfDocument` and opens the system print dialog (print or save as PDF; a
+change of paper size there draws it again for that size); iOS draws it in memory with
+`UIGraphicsPDFRenderer` and opens the print sheet. The paper starts as Letter where the system region
+prints on it (US, Canada, Mexico, the Philippines and Letter countries of Latin America) and A4
+elsewhere. The app keeps no file: Android writes the PDF into the print framework's file, iOS hands
+it over from memory. It adds no data, only code: 16 KB to the Android APK and about 220 KB of machine code to the iOS
+binary (before the App Store's compression), as measured on 2026-12-17. Web opens
+szdict.com's sheet (`MED-090`) in a new tab. The word page has the same link as `Print a practice
+sheet` under its stroke order.
 
 ---
 

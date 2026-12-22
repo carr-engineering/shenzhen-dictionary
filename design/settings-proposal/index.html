@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanzi settings proposal</title>
+<meta name="claude:search" content="A design proposal for a dictionary app: a live stroke-order and tone-colour preview inside Settings, a home-screen widget card for Android and iOS that shows a realistic widget, and a printable hanzi practice sheet with a definition, QR code and minimal branding. Interactive phone mock-ups let you switch platform, widget state, stroke colours and stroke order speed.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#FAF7F1,#17140F);--soft:light-dark(#F2EEE5,#242019);--panel:light-dark(#FFFDF8,#1E1A14);
+--ink:light-dark(#221F1A,#EAE4D8);--muted:light-dark(#6F695E,#A69E8F);--line:light-dark(#DDD6C8,#3C362B);
+--acc:light-dark(#A53A2B,#D46A58);--accsoft:light-dark(#F3E4DF,#43241D);--onacc:light-dark(#fff,#1B0E0B);
+--t1:light-dark(#B3382C,#E0685A);--t2:light-dark(#B07514,#D99C2E);--t3:light-dark(#33803F,#63AC70);--t4:light-dark(#2B5F9E,#6F9FD6);--t5:light-dark(#8A857C,#9C968B);
+--c0:light-dark(#221F1A,#EAE4D8);--c1:light-dark(#A53A2B,#D46A58);--c2:light-dark(#7D766A,#A69E8F);--c3:light-dark(#C77B6A,#E8A091);
+--l2:light-dark(#1F7F74,#4FAB9E);--wm:light-dark(#F3E4DF,#2E211B);
+--guide:light-dark(#E4DDCF,#332E25);--wall1:light-dark(#9FC0D8,#1F3242);--wall2:light-dark(#D9E6C9,#2C3A26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3","Segoe UI",system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.12;margin:0 0 10px}
+h3{font-size:18px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--acc)}
+.lede{font-size:18px;max-width:62ch}
+.muted{color:var(--muted)}.small{font-size:14px}
+.nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:15px}
+.nav a{text-decoration:none;font-weight:600}
+.alt{background:var(--soft)}
+.grid2{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+ul.tight{padding-left:20px;margin:6px 0 12px}ul.tight li{margin:4px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 16px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--ink);padding:0 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.phone{width:100%;max-width:380px;border-radius:38px;padding:10px;background:light-dark(#1d1b18,#000);box-shadow:0 24px 50px -24px rgba(0,0,0,.45)}
+.screen{border-radius:30px;background:var(--bg);overflow:hidden;height:740px;position:relative;display:flex;flex-direction:column}
+.status{height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600}
+.topbar{display:flex;align-items:center;gap:12px;padding:6px 16px 10px;font-size:20px;font-weight:600}
+.topbar i{font-style:normal;font-size:22px}
+.scrollarea{overflow:auto;flex:1;padding:0 16px 20px}
+.label{font-size:13px;font-weight:600;color:var(--muted);margin:18px 2px 8px}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 2px}
+.row .t{flex:1}.row .t div:first-child{font-size:15px}.row .t div+div{font-size:12.5px;color:var(--muted);line-height:1.35}
+.sw{width:46px;height:28px;border-radius:999px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:21px}
+.mseg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;width:100%}
+.mseg button{flex:1;font:inherit;font-size:13.5px;border:0;background:var(--panel);color:var(--ink);min-height:40px;cursor:pointer}
+.mseg button+button{border-left:1px solid var(--line)}
+.mseg button[aria-pressed=true]{background:var(--accsoft);color:var(--acc);font-weight:600}
+.dim{opacity:.45}
+.pv{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center}
+.pv svg.glyph{width:112px;height:112px;display:block;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.pv .hw{font-size:29px;line-height:1.1;font-weight:500;white-space:nowrap}
+.pv .hw span{border-bottom:2px solid transparent}.pv .hw span.on{border-color:var(--line)}
+.pv .py{font-size:16px;margin-top:3px;white-space:nowrap}
+.pv .gl{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.pv .rp{margin-top:8px;font:inherit;font-size:13px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:0 12px;min-height:34px;cursor:pointer}
+/* the real HSK word widget, Tone colours / Big character style (SET-069) */
+.wd{position:relative;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 26px -12px rgba(0,0,0,.4);text-align:left;color:var(--ink)}
+.wd .wm{position:absolute;right:-13%;bottom:-22%;font-size:64%;line-height:1;color:var(--wm);font-weight:500;pointer-events:none}
+.wd .in{position:absolute;inset:7.5% 7%}
+.wd .hw{font-size:.205em;font-weight:600;line-height:1.1;letter-spacing:.02em}
+.wd .py{font-size:.096em;margin-top:.02em}
+.wd .df{font-size:.083em;margin-top:.12em;line-height:1.3}
+.wd .spk{position:absolute;top:6.5%;right:6.5%;width:17%;aspect-ratio:1;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.wd .spk svg{width:45%;height:45%}
+.wd .lv{position:absolute;left:7%;bottom:7%;font-size:.07em;font-weight:600;color:var(--l2);border:1.5px solid var(--l2);border-radius:.6em;padding:.05em .55em}
+.wc{border-radius:20px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.wc .art{height:206px;position:relative;background:linear-gradient(165deg,var(--wall1),var(--wall2))}
+.wc .body{padding:14px 16px}
+.wc h4{margin:0 0 4px;font-size:16px}
+.wc p{font-size:13.5px;color:var(--muted);margin:0 0 12px}
+.b1,.b2{font:inherit;font-size:14px;font-weight:600;border-radius:999px;min-height:40px;padding:0 16px;cursor:pointer}
+.b1{background:var(--acc);color:var(--onacc);border:0}.b2{background:none;color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.wrow{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.wrow .t{flex:1;font-size:14px}.wrow .t div+div{font-size:12.5px;color:var(--muted)}
+.wrow button{font:inherit;font-size:13.5px;font-weight:600;color:var(--acc);background:none;border:0;min-height:40px;cursor:pointer}
+.app{position:absolute;width:40px;height:40px;border-radius:12px;background:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.12))}
+.sheet{position:absolute;inset:auto 0 0 0;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -14px 40px -12px rgba(0,0,0,.35);padding:16px 16px 22px;transform:translateY(105%);transition:transform .25s}
+.sheet.open{transform:none}
+.sheet h4{margin:0 0 10px;font-size:17px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.steps div{font-size:12px;text-align:center;color:var(--muted)}
+.steps svg{width:100%;height:auto;display:block;margin-bottom:6px;border-radius:10px}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin-top:0}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--accsoft);color:var(--acc);margin-left:6px;vertical-align:2px}
+.mini{display:flex;gap:10px;align-items:flex-end;margin:10px 0 12px}
+.mini div{border:2px solid var(--ink);border-radius:12px;background:var(--bg);position:relative}
+.mini .ph{width:70px;height:130px}.mini .tb{width:190px;height:130px}
+.mini i{position:absolute;left:8px;right:8px;height:7px;border-radius:4px;background:var(--line)}
+.mini b{position:absolute;border-radius:6px;background:var(--accsoft);border:1px solid var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td:first-child{font-weight:600}
+.scroll{overflow-x:auto}
+.sheets{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:760px){.sheets{grid-template-columns:minmax(0,1fr)}}
+.sheets img{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 12px 34px -16px rgba(0,0,0,.35);background:#fff}
+figure{margin:0}figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+ol.flow{counter-reset:s;list-style:none;padding:0;margin:12px 0;display:grid;gap:10px}
+ol.flow li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+ol.flow li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px;font-weight:700}
+.decide{display:grid;gap:10px}
+.decide div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+@media(max-width:640px){.decide div{grid-template-columns:minmax(0,1fr)}}
+.decide b{font-size:15px}.decide span{font-size:14.5px}
+.decide em{font-style:normal;color:var(--acc);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.sheet,.sw::after{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Writing, tones and widgets in Settings, plus a printable practice sheet</h1>
+<p class="lede">Recommendation: put a live preview card in the main Settings page, above three controls (tone colours, part colours in stroke order, stroke order speed). That way no extra page or dialog is needed. Above the settings list, a widget card shows a realistic widget and helps people add their first one, then shrinks to a one-line count. The STROKES tab gets a printer button that opens a PDF practice sheet: one page for most words, two that are filled edge to edge for longer ones.</p>
+<p class="muted small">Revision 4. A proposal for review: nothing has been built in the app. The phone below works: change the settings in it, or switch platform and widget state above it.</p>
+<nav class="nav"><a href="#preview">Settings preview</a><a href="#widgets">Widget card</a><a href="#sheet">Practice sheet</a><a href="#decide">Decisions for you</a></nav>
+</div>
+</header>
+
+<section class="band alt" id="preview">
+<div class="wrap grid2">
+<div>
+<div class="ctl">
+<span class="muted">Platform</span>
+<div class="seg" id="plat"><button aria-pressed="true" data-v="android">Android</button><button aria-pressed="false" data-v="ios">iOS</button><button aria-pressed="false" data-v="web">Web</button></div>
+<span class="muted">Widgets</span>
+<div class="seg" id="wstate"><button aria-pressed="true" data-v="0">None yet</button><button aria-pressed="false" data-v="2">2 placed</button></div>
+</div>
+<div class="phone"><div class="screen" id="screen">
+<div class="status"><span>9:41</span><span>●●● ▮</span></div>
+<div class="topbar"><i aria-hidden="true">←</i>Settings</div>
+<div class="scrollarea">
+<div id="wslot"></div>
+<div class="label">Dictionary</div>
+<div class="mseg dim"><button aria-pressed="true">中文 Mandarin</button><button aria-pressed="false">粵語 Cantonese</button></div>
+<div class="label">Characters and tones</div>
+<div class="pv">
+<svg class="glyph" id="glyph" viewBox="0 0 1024 1024" aria-label="Stroke order animation"></svg>
+<div><div class="hw" id="hw"></div><div class="py" id="py"></div><div class="gl">enchanting scenery</div>
+<button class="rp" id="replay">↻ Replay</button></div>
+</div>
+<div class="row"><div class="t"><div>Tone colours</div><div>Pinyin and characters coloured by tone, everywhere in the app</div></div><button class="sw" role="switch" aria-checked="true" id="tones" aria-label="Tone colours"></button></div>
+<div class="row"><div class="t"><div>Colour parts in stroke order</div><div>Strokes tab only: the radical and other parts each get a colour</div></div><button class="sw" role="switch" aria-checked="true" id="parts" aria-label="Colour parts in stroke order"></button></div>
+<div class="row" style="flex-wrap:wrap"><div class="t" style="flex-basis:100%"><div>Stroke order speed</div></div>
+<div class="mseg" id="speed"><button aria-pressed="false" data-v="0.5">Slow</button><button aria-pressed="true" data-v="1">Normal</button><button aria-pressed="false" data-v="2">Fast</button></div></div>
+<div class="label">Display</div>
+<div class="row dim"><div class="t"><div>Show pronunciation</div></div><span class="sw" aria-checked="true" style="background:var(--acc)"></span></div>
+<div class="row dim"><div class="t"><div>Reading boundaries</div></div><span class="sw" aria-checked="true" style="background:var(--acc)"></span></div>
+</div>
+<div class="sheet" id="howto" aria-hidden="true">
+<h4>Add SZ Dict to your Home Screen</h4>
+<div class="steps">
+<div><svg viewBox="0 0 90 120"><rect width="90" height="120" fill="var(--wall1)"/><g fill="var(--panel)" opacity=".7"><rect x="10" y="14" width="18" height="18" rx="5"/><rect x="36" y="14" width="18" height="18" rx="5"/><rect x="62" y="14" width="18" height="18" rx="5"/><rect x="10" y="42" width="18" height="18" rx="5"/><rect x="36" y="42" width="18" height="18" rx="5"/></g><circle cx="58" cy="82" r="13" fill="var(--acc)" opacity=".25"/><circle cx="58" cy="82" r="6" fill="var(--acc)"/></svg>Touch and hold an empty spot</div>
+<div><svg viewBox="0 0 90 120"><rect width="90" height="120" fill="var(--wall1)"/><rect x="8" y="8" width="26" height="14" rx="7" fill="var(--panel)"/><text x="21" y="18" font-size="8" text-anchor="middle" fill="var(--ink)" font-weight="700">Edit</text><rect x="6" y="28" width="48" height="26" rx="6" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.5"/><text x="30" y="44" font-size="7" text-anchor="middle" fill="var(--ink)">Add Widget</text><g fill="var(--panel)" opacity=".7"><rect x="10" y="66" width="18" height="18" rx="5"/><rect x="36" y="66" width="18" height="18" rx="5"/></g></svg>Tap Edit, then Add Widget</div>
+<div><svg viewBox="0 0 90 120"><rect width="90" height="120" fill="var(--soft)"/><rect x="8" y="8" width="74" height="14" rx="7" fill="var(--panel)"/><text x="16" y="18" font-size="7.5" fill="var(--muted)">SZ Dict</text><rect x="12" y="32" width="66" height="66" rx="14" fill="var(--bg)" stroke="var(--line)"/><text x="52" y="104" font-size="38" fill="var(--wm)">旅</text><text x="19" y="55" font-size="15" fill="var(--t3)">旅</text><text x="35" y="55" font-size="15" fill="var(--t2)">游</text><text x="19" y="67" font-size="7" fill="var(--t3)">lǚ<tspan fill="var(--t2)">yóu</tspan></text><text x="19" y="77" font-size="5.5" fill="var(--ink)">to travel; tourism</text></svg>Search SZ Dict, pick a size</div>
+</div>
+<div class="btns" style="margin-top:14px"><button class="b1" id="howclose">Got it</button></div>
+</div>
+</div></div>
+</div>
+
+<div>
+<h2>Live preview card inside Settings, so no separate page is needed</h2>
+<p>The three controls that change how characters look sit right under a small card that shows their effect. The card writes 山明水秀 shān míng shuǐ xiù one character at a time. The idiom uses all four tones in order, so tone colours show the full palette at a glance. Changes apply to the stroke being drawn: switching part colours recolours it on the spot, and a new speed takes over mid-stroke. Nothing restarts.</p>
+<h3>The new controls</h3>
+<ul class="tight">
+<li><b>Colour parts in stroke order</b> (switch, default on). The name and the line under it say this only touches the STROKES tab's animation and practice. When it's off, every stroke is ink there. The Parts section's highlighting (ENT-120) and tone colours elsewhere are unaffected.</li>
+<li><b>Stroke order speed</b> (Slow / Normal / Fast, default Normal). It scales both stroke duration and the pause between strokes, which is 120 ms today (MED-063): ×2, ×1 and ×0.5 of each.</li>
+<li><b>Tone colours</b> moves into this group from the general list, and its line now says it applies everywhere. In Cantonese mode the card shows the same idiom with saan1 ming4 seoi2 sau3 in the six-tone palette.</li>
+</ul>
+<h3>Why not a separate page or dialog</h3>
+<p>Each control is a single tap, and a preview tucked behind another tap gets used less. The card costs about 150 dp of height, and on wide screens Settings is already a single readable-width column (SET-005), so the same card fits there unchanged. The page-or-dialog pattern (option B below) is worth having once there are more look options than fit inline, such as a choice of palettes.</p>
+<p class="muted small">The mock-up uses the app's Ink &amp; brick colours and real stroke data. It follows your light or dark theme.</p>
+</div>
+</div>
+
+<div class="wrap">
+<div class="opt">
+<div class="card"><h3>A · Inline card <span class="tag">recommended</span></h3>
+<div class="mini"><div class="ph"><i style="top:10px"></i><b style="left:6px;right:6px;top:24px;height:34px"></b><i style="top:64px"></i><i style="top:76px"></i><i style="top:88px"></i></div><div class="tb"><i style="top:10px;left:40px;right:40px"></i><b style="left:40px;right:40px;top:24px;height:34px"></b><i style="top:64px;left:40px;right:40px"></i><i style="top:76px;left:40px;right:40px"></i></div></div>
+<p class="small">Same layout on every width. No navigation, and every change shows at once.</p></div>
+<div class="card"><h3>B · Row that opens a preview</h3>
+<div class="mini"><div class="ph"><i style="top:10px"></i><b style="left:0;right:0;top:0;bottom:0;border-radius:10px;opacity:.9"></b></div><div class="tb"><i style="top:10px;left:40px;right:40px"></i><b style="left:30px;right:30px;top:18px;bottom:18px"></b></div></div>
+<p class="small">"Characters and tones ›" opens a full page on compact widths and a dialog on medium and expanded ones. Keep this for later.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="widgets">
+<div class="wrap">
+<h2>The widget card: the real widget, one clear action, then a count</h2>
+<p>The card sits above the settings list. While there are no widgets, it shows the actual Tone colours widget: today's word in the person's own tone colours and theme, the speaker button, the HSK badge, and the faint first character in the bottom-right corner, as on the small widget. It sits on a small home-screen scene with one button. Once a widget is placed, the card shrinks to a single row that says how many there are, and offers to add another. It doesn't list their styles or sizes. Switch the platform and widget state above the phone to see each version.</p>
+
+<h3>What each platform can tell us</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th></th><th>Android</th><th>iOS / iPadOS</th><th>Web</th></tr></thead>
+<tbody>
+<tr><td>How many widgets now</td><td>Exact, per style: <code>AppWidgetManager.getAppWidgetIds()</code> for each provider</td><td>Yes: <code>WidgetCenter.shared.getCurrentConfigurations</code> lists the placed widgets with their family, Lock Screen included</td><td>None</td></tr>
+<tr><td>Ever had one</td><td>Not from the system. We record it the first time a count is above 0</td><td>Not from the system. The widget's timeline provider writes a "placed once" flag to the App Group the first time it runs</td><td>None</td></tr>
+<tr><td>Add from the app</td><td>One tap: <code>requestPinAppWidget()</code> opens the launcher's own "Add to home screen" sheet with a preview (when <code>isRequestPinAppWidgetSupported</code>)</td><td>Not possible. Show a short 3-step guide</td><td>No card</td></tr>
+<tr><td>Fallback</td><td>When the launcher can't pin, the same 3-step guide in Android words. Test on the vivo and the Xiaomi, since some OEM launchers show their own sheet or refuse</td><td>None needed</td><td></td></tr>
+</tbody></table></div>
+
+<h3>Rules without a Not now button</h3>
+<ul class="tight">
+<li>The card has one action and no dismiss. Settings isn't a main destination, so it's seen only when someone goes there.</li>
+<li>After the card has been seen on 5 visits to Settings without a widget being added, it shrinks to the one-line row ("Add today's word to your home screen ›"), which stays.</li>
+<li>Someone who placed a widget before and removed it gets the one-line row straight away.</li>
+<li>The widget in the scene draws today's word from the same pick as a new widget would (SET-063), with the same style, palette, theme and font, so the picture is exactly what they get.</li>
+</ul>
+</div>
+</section>
+
+<section class="band alt" id="sheet">
+<div class="wrap">
+<h2>The practice sheet, revision 4: no header bar, the brand in the footer, full pages</h2>
+<p>The page opens straight on the word: drawn large from its own strokes, with tone-coloured pinyin, one badge for level and part of speech ("HSK 3 · Verb &amp; Noun"), and a definition in a fixed two-line box. Each character's gloss shortens itself so the stroke count and parts stay whole. The brand moved to a footer signature on every page: the black-and-white card logo, <b>Shenzhen Dictionary</b>, "Stroke order practice", the word and page number. A 13 mm QR code with "Watch it written" sits at the right. The "print at 100 %" note is gone.</p>
+<p>Words with three or more characters run to a second page. Characters are never split across pages. Space a page would otherwise leave empty goes to extra practice rows: on the last page first up to four rows for the whole word, then more recall rows for the characters, starting with the one next to the gap. The word rows never sit alone on the last page while a character can move over to join them. A two-character word that only just misses one page drops its word rows rather than start a second page for them.</p>
+<div class="sheets">
+<figure><img src="sheet-a4.png" alt="A4 practice sheet for 意思: headword, definition, stroke order strips, tracing rows, word rows, and a footer with the logo and QR code"><figcaption>意思 on A4. Its long definition stops at two lines; 意's gloss shortens before "13 strokes · 音 + 心".</figcaption></figure>
+<div>
+<figure><img src="sheet-detail.png" alt="Close-up of the sheet header: headword, tone-coloured pinyin, HSK 3 · Verb &amp; Noun badge, definition"><figcaption>The header up close. The headword is drawn from stroke outlines, so the PDF needs no CJK font.</figcaption></figure>
+<figure style="margin-top:18px"><img src="sheet-footer.png" alt="Sheet footer: black-and-white logo, Shenzhen Dictionary, Stroke order practice with the word, and a QR code with Watch it written"><figcaption>The footer signature, on every page.</figcaption></figure>
+<figure style="margin-top:18px"><img src="sheet-letter.png" alt="Letter practice sheet for 練習 in traditional characters"><figcaption>練習 on Letter, traditional. 15-stroke 練 wraps into two even lines. When the word rows don't fit, they're left out instead of starting a near-empty second page.</figcaption></figure>
+</div>
+</div>
+<div class="sheets" style="margin-top:22px">
+<figure><img src="sheet-multi-1.png" alt="Page 1 of 2 for 图书馆: header, 图 and 书 blocks with extra recall rows"><figcaption>图书馆, page 1 of 2. 图 and 书 each get two extra recall rows to fill the page.</figcaption></figure>
+<figure><img src="sheet-multi-2.png" alt="Page 2 of 2 for 图书馆: 馆 block with extra rows and four rows of the whole word"><figcaption>Page 2. 馆, then four rows of the whole word; leftover space becomes more rows for 馆.</figcaption></figure>
+</div>
+
+<h3>Pet peeves people raise, and how the sheet answers them</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Complaint</th><th>What the sheet does</th></tr></thead>
+<tbody id="peeves"></tbody></table></div>
+<p class="muted small">Sources: <a href="https://chinese-forums.com/forums/topic/59009-handwriting-practice-sheet-generator-oc">Chinese Forums: practice sheet generator</a>, <a href="https://chinese-forums.com/forums/topic/36263-introducing-hanzi-grids-a-tool-for-creating-printable-worksheets-for-handwriting-practice/page/3">Chinese Forums: Hanzi Grids</a>, <a href="https://community.wanikani.com/t/make-your-own-kanji-worksheets/47777">WaniKani community: kanji worksheets</a>, <a href="https://languagelog.ldc.upenn.edu/nll/?p=61312">Language Log: Grids galore</a>, <a href="https://loqu8.pages.dev/blog/chinese-character-worksheet-generator/">Loqu8: worksheet generator guide</a>, <a href="https://www.an2.net/en/qa">an2.net FAQ</a>.</p>
+
+<h3>The printer button, per platform</h3>
+<ol class="flow">
+<li><div><b>Where it sits.</b> An icon button at the end of the STROKES tab's first card header, labelled "Practice sheet (PDF)". One sheet covers every character of the word.</div></li>
+<li><div><b>Web.</b> A real link, <code>/zh-hans/word/意思/yisi/practice.pdf</code>, with <code>target="_blank"</code>, which the browser's own PDF viewer opens. The static word page carries the same link, so crawlers find it.</div></li>
+<li><div><b>Android.</b> Download the PDF to the cache, then <code>ACTION_VIEW</code> through a FileProvider into the default PDF app. With no PDF app, fall back to the system print dialog (<code>PrintManager</code>).</div></li>
+<li><div><b>iOS / iPadOS.</b> Download, then show it in <code>QLPreviewController</code>: the native viewer, with print, share and "Open in GoodNotes" built in.</div></li>
+<li><div><b>Offline.</b> Phase 1 needs a connection and says so in a snackbar. Phase 2 renders on the device from the bundled stroke data, checked against the same golden vectors.</div></li>
+</ol>
+
+<h3>Server: render on request and cache, rather than pre-generating everything</h3>
+<p>A crawler finds a PDF through a link and fetches it on demand, so pre-building every word doesn't help indexing. What helps is a stable URL, the link on the static word page, a fast first response and good PDF metadata (title "意思 yìsi · stroke order practice", language, a link back). Render on first request, cache on disk keyed by word, script, paper and dataset version, and warm the cache for the roughly 11k HSK words listed in the sitemap.</p>
+</div>
+</section>
+
+<section class="band" id="decide">
+<div class="wrap">
+<h2>Decisions for you</h2>
+<p class="muted">My pick is in brick. Once these are settled I'll write the spec IDs (SET-0xx, MED-07x) before building anything.</p>
+<div class="decide" id="decisions"></div>
+</div>
+</section>
+
+<script>
+{
+const DATA = {"\u5c71":{"s":["M 536 209 Q 546 407 552 587 Q 556 633 562 664 Q 569 691 574 710 Q 578 723 554 740 Q 512 762 484 767 Q 465 771 456 760 Q 447 751 457 734 Q 488 688 489 655 Q 499 444 488 200 C 487 170 534 179 536 209 Z","M 796 244 Q 657 232 536 209 L 488 200 Q 379 182 284 155 Q 256 148 263 180 Q 267 253 272 329 Q 275 357 263 373 Q 220 416 190 409 Q 178 403 188 382 Q 224 309 215 236 Q 211 166 182 133 Q 161 112 170 96 Q 183 78 203 66 Q 219 57 230 67 Q 243 83 283 99 Q 440 151 606 182 Q 757 210 789 197 C 819 193 826 247 796 244 Z","M 789 197 Q 783 166 774 145 Q 756 118 785 55 Q 795 36 809 49 Q 837 73 846 173 Q 868 386 890 427 Q 900 443 889 460 Q 867 479 831 501 Q 816 510 802 503 Q 793 499 796 484 Q 823 435 796 244 L 789 197 Z"],"m":[[[472,748],[525,700],[514,235],[493,208]],[[196,398],[217,379],[239,340],[243,263],[233,126],[282,127],[380,155],[575,197],[710,218],[772,221],[788,237]],[[810,490],[826,477],[849,433],[798,57]]],"c":[1,0,0]},"\u660e":{"s":["M 191 698 Q 190 699 189 700 Q 161 721 144 713 Q 137 709 143 696 Q 144 687 149 678 Q 177 630 156 403 Q 132 315 168 267 L 170 265 Q 180 252 191 265 Q 198 277 205 323 L 206 358 Q 206 425 207 493 L 208 524 Q 209 641 212 651 Q 213 663 212 670 C 212 683 212 683 191 698 Z","M 322 335 Q 346 304 363 275 Q 370 259 381 260 Q 396 261 410 290 Q 426 324 423 366 Q 416 460 412 634 Q 411 662 426 681 Q 433 691 426 701 Q 410 719 363 740 Q 347 747 333 740 Q 291 719 191 698 C 162 692 182 665 212 670 Q 227 671 247 677 Q 343 696 351 691 Q 375 670 359 376 Q 358 373 358 369 Q 357 363 354 360 C 346 331 304 359 322 335 Z","M 207 493 Q 268 502 312 511 Q 334 515 326 528 Q 314 543 288 545 Q 248 548 208 524 C 182 509 177 489 207 493 Z","M 205 323 Q 211 323 219 324 Q 253 331 322 335 C 352 337 376 340 354 360 Q 347 367 334 375 Q 318 385 287 376 Q 244 366 206 358 C 177 352 175 322 205 323 Z","M 586 396 Q 586 400 587 403 Q 597 469 602 551 L 604 581 Q 610 711 613 724 C 616 753 616 753 608 757 Q 604 761 599 763 Q 550 788 535 785 Q 514 781 531 759 Q 568 690 545 442 Q 538 340 484 220 Q 444 127 324 16 Q 309 3 306 -4 Q 305 -11 316 -10 Q 362 -10 454 91 Q 553 203 581 369 L 586 396 Z","M 613 724 Q 617 727 625 728 Q 682 740 737 753 Q 759 757 764 746 Q 782 701 789 376 Q 790 115 778 95 Q 774 88 754 93 Q 720 103 684 114 Q 663 121 664 111 Q 731 54 769 13 Q 782 -8 799 -12 Q 809 -16 818 -6 Q 860 52 858 103 Q 842 311 834 648 Q 831 709 846 736 Q 858 757 845 768 Q 823 787 783 802 Q 764 809 747 801 Q 693 771 608 757 C 579 751 584 717 613 724 Z","M 602 551 Q 626 545 732 566 Q 748 570 751 572 Q 758 579 755 586 Q 748 596 723 602 Q 705 605 637 587 Q 619 586 604 581 C 575 572 572 556 602 551 Z","M 581 369 Q 608 360 733 381 Q 752 385 755 388 Q 762 395 759 402 Q 752 412 727 418 Q 702 424 676 414 Q 654 407 631 402 Q 609 398 586 396 C 556 393 552 376 581 369 Z"],"m":[[[152,704],[170,688],[185,658],[188,538],[176,353],[181,270]],[[201,698],[220,688],[350,718],[376,704],[390,687],[391,368],[379,327],[381,276]],[[215,501],[225,514],[270,525],[316,522]],[[212,329],[229,345],[346,359]],[[536,772],[576,735],[581,666],[572,468],[547,318],[503,205],[460,133],[388,51],[335,7],[313,-3]],[[618,730],[624,743],[760,779],[792,764],[806,742],[820,210],[818,88],[806,60],[794,52],[767,59],[674,108]],[[606,558],[652,573],[744,581]],[[586,375],[599,382],[708,399],[748,397]]],"c":[0,0,0,0,1,1,1,1]},"\u6c34":{"s":["M 535 506 Q 538 699 560 762 Q 578 793 520 817 Q 486 836 465 830 Q 447 823 463 799 Q 485 771 486 736 Q 490 697 478 121 Q 477 97 463 88 Q 454 81 432 88 Q 407 94 382 99 Q 348 111 351 100 Q 352 93 373 78 Q 440 24 457 -5 Q 476 -41 493 -42 Q 508 -43 524 -7 Q 543 41 541 117 Q 531 294 534 470 L 535 506 Z","M 154 501 Q 141 501 139 492 Q 138 485 153 477 Q 199 452 227 461 Q 333 489 343 489 Q 359 486 347 456 Q 296 326 249 262 Q 201 190 114 119 Q 99 106 110 103 Q 120 102 141 113 Q 217 153 281 224 Q 342 288 419 454 Q 429 478 441 489 Q 456 501 447 511 Q 437 524 399 537 Q 378 549 336 530 Q 270 509 154 501 Z","M 590 446 Q 630 476 766 584 Q 787 603 814 615 Q 838 627 825 647 Q 809 666 779 681 Q 752 696 738 692 Q 723 691 729 675 Q 735 639 659 553 Q 620 508 577 459 C 557 436 566 428 590 446 Z","M 577 459 Q 555 484 535 506 C 515 528 516 494 534 470 Q 756 161 817 160 Q 898 169 967 175 Q 995 178 996 185 Q 997 192 964 205 Q 810 253 753 295 Q 690 346 590 446 L 577 459 Z"],"m":[[[473,814],[500,795],[521,770],[508,455],[507,91],[485,42],[442,56],[371,91],[369,98],[358,98]],[[147,491],[209,482],[354,512],[381,505],[392,495],[384,459],[353,387],[280,261],[187,160],[113,110]],[[737,682],[750,671],[766,637],[721,583],[591,461],[590,452]],[[539,500],[550,465],[618,387],[729,271],[782,229],[820,207],[990,185]]],"c":[0,null,null,null]},"\u79c0":{"s":["M 510 731 Q 565 752 631 758 Q 647 757 652 763 Q 656 773 647 785 Q 593 833 563 834 Q 556 831 553 821 Q 547 785 315 711 Q 308 710 302 707 Q 296 700 301 696 Q 316 692 424 713 Q 443 717 461 719 L 510 731 Z","M 537 602 Q 619 612 731 613 Q 792 610 800 622 Q 804 632 788 646 Q 731 686 683 670 Q 623 658 534 641 L 478 632 Q 354 614 208 594 Q 187 591 203 575 Q 216 562 234 557 Q 255 553 270 557 Q 352 581 447 592 L 537 602 Z","M 534 641 Q 535 662 549 689 Q 555 698 544 711 Q 528 724 510 731 C 483 743 449 746 461 719 Q 476 691 478 632 L 479 556 Q 479 489 474 460 Q 473 450 489 410 Q 499 395 513 403 Q 526 415 523 492 Q 523 537 525 578 L 534 641 Z","M 447 592 Q 420 538 321 461 Q 227 400 167 366 Q 149 356 164 354 Q 174 350 211 362 Q 263 374 313 404 Q 416 473 474 549 Q 475 553 479 556 C 512 601 469 631 447 592 Z","M 525 578 Q 717 383 762 375 Q 852 375 920 392 Q 938 395 939 400 Q 940 407 926 411 Q 725 477 723 479 Q 626 536 537 602 C 513 620 502 601 525 578 Z","M 445 335 Q 503 351 551 359 Q 572 363 577 356 Q 583 349 575 332 Q 553 262 525 234 Q 515 227 518 213 Q 522 192 534 185 Q 546 179 558 188 Q 601 213 643 218 Q 665 221 670 212 Q 679 199 676 174 Q 669 110 645 59 Q 638 41 623 35 Q 611 35 536 73 Q 509 89 528 57 Q 565 2 590 -45 Q 605 -66 625 -56 Q 679 -29 704 40 Q 737 163 757 186 Q 773 202 763 215 Q 750 228 709 251 Q 687 261 664 253 Q 616 240 604 240 Q 583 241 596 268 Q 629 332 656 353 Q 683 368 676 380 Q 672 392 619 414 Q 601 423 584 413 Q 518 377 280 344 Q 270 344 268 338 Q 265 331 293 313 Q 320 294 348 308 Q 378 318 406 325 L 445 335 Z","M 406 325 Q 415 307 362 179 Q 359 178 359 174 Q 311 74 214 -9 Q 207 -13 204 -19 Q 198 -29 209 -29 Q 245 -32 327 42 Q 328 45 332 47 Q 398 119 458 249 Q 462 259 469 267 Q 482 277 479 293 Q 469 314 445 335 C 423 356 404 355 406 325 Z"],"m":[[[644,769],[579,789],[462,740],[304,701]],[[206,584],[261,578],[388,602],[697,643],[739,641],[792,627]],[[468,716],[509,691],[499,454],[505,413]],[[471,589],[427,526],[336,445],[266,402],[198,367],[169,359]],[[533,594],[543,577],[681,468],[763,420],[933,401]],[[276,337],[326,326],[573,383],[602,382],[613,374],[606,337],[566,247],[566,227],[604,224],[657,236],[693,228],[716,197],[693,103],[666,30],[639,1],[620,-9],[544,59],[526,68]],[[413,324],[437,298],[438,284],[360,121],[289,34],[238,-8],[213,-21]]],"c":[0,0,0,0,0,1,1]}};
+const $ = s => document.querySelector(s);
+const state = {plat:"android", w:0, tones:true, parts:true, speed:1};
+const WORD = [["山","shān",1],["明","míng",2],["水","shuǐ",3],["秀","xiù",4]];
+
+/* ---------- stroke animation: median-masked outlines (MED-063); colour and speed apply live ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const glyph = $("#glyph");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let run = 0;
+function plen(m){let l=0;for(let i=1;i<m.length;i++)l+=Math.hypot(m[i][0]-m[i-1][0],m[i][1]-m[i-1][1]);return l}
+function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e}
+function colour(comp){return state.parts&&comp!=null?`var(--c${comp%4})`:"var(--c0)"}
+function recolour(){glyph.querySelectorAll("polyline[data-c]").forEach(p=>p.setAttribute("stroke",colour(p.dataset.c===""?null:+p.dataset.c)))}
+function draw(ch){
+  const g0=el("g",{stroke:"var(--guide)","stroke-width":"6","stroke-dasharray":"18 14"});
+  g0.append(el("line",{x1:0,y1:512,x2:1024,y2:512}),el("line",{x1:512,y1:0,x2:512,y2:1024}));
+  glyph.replaceChildren(g0);
+  const rec=DATA[ch], g=el("g",{transform:"scale(1,-1) translate(0,-900)"}), parts=[];
+  rec.s.forEach((d,i)=>{
+    const id=`c${ch.charCodeAt(0)}_${i}`;
+    const cp=el("clipPath",{id}); cp.append(el("path",{d})); g.append(cp);
+    g.append(el("path",{d,fill:"var(--guide)"}));
+    const m=rec.m[i], L=plen(m)+140, comp=rec.c[i];
+    const p=el("polyline",{points:m.map(q=>q.join(",")).join(" "),fill:"none",stroke:colour(comp),"stroke-width":"150","stroke-linecap":"round","stroke-linejoin":"round","clip-path":`url(#${id})`,"stroke-dasharray":`${L} ${L}`,"stroke-dashoffset":L,"data-c":comp==null?"":comp});
+    g.append(p); parts.push({p,L});
+  });
+  glyph.append(g);
+  return parts;
+}
+/* time runs at the current speed, so a change takes over in the middle of a stroke or a pause */
+function play(ms,me,each){return new Promise(r=>{let done=0,last=performance.now();const f=t=>{if(me!==run)return r();done+=(t-last)*state.speed;last=t;const k=Math.min(1,done/ms);each&&each(k);k<1?requestAnimationFrame(f):r()};requestAnimationFrame(f)})}
+async function loop(){
+  const me=++run;
+  while(me===run){
+    for(let w=0;w<WORD.length;w++){
+      mark(w);
+      const parts=draw(WORD[w][0]);
+      if(reduce){parts.forEach(({p})=>p.setAttribute("stroke-dashoffset",0));await new Promise(r=>setTimeout(r,1800));if(me!==run)return;continue}
+      await play(300,me);
+      for(const {p,L} of parts){
+        await play((L+600)/3,me,k=>p.setAttribute("stroke-dashoffset",L*(1-k)));
+        await play(120,me);
+        if(me!==run)return;
+      }
+      await play(900,me);
+      if(me!==run)return;
+    }
+  }
+}
+
+/* ---------- tones ---------- */
+let current=0;
+function mark(w){current=w;document.querySelectorAll("#hw span").forEach((s,i)=>s.classList.toggle("on",i===w))}
+function word(){
+  const c=n=>state.tones?`style="color:var(--t${n})"`:"";
+  $("#hw").innerHTML=WORD.map(([h,,t],i)=>`<span ${c(t)} class="${i===current?"on":""}">${h}</span>`).join("");
+  $("#py").innerHTML=WORD.map(([,p,t])=>`<span ${c(t)}>${p}</span>`).join(" ");
+}
+
+/* ---------- the real widget (Tone colours style) ---------- */
+const SPK=`<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="var(--acc)"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round"/></svg>`;
+function widgetHTML(px,style){
+  const c=n=>state.tones?`style="color:var(--t${n})"`:"";
+  return `<div class="wd" style="width:${px}px;height:${px}px;font-size:${px}px;${style||""}" aria-label="HSK word widget">
+<div class="wm" aria-hidden="true">旅</div>
+<div class="in"><div class="hw"><span ${c(3)}>旅</span><span ${c(2)}>游</span></div>
+<div class="py"><span ${c(3)}>lǚ</span><span ${c(2)}>yóu</span></div>
+<div class="df">to travel; tourism; trip</div></div>
+<span class="spk">${SPK}</span><span class="lv">HSK 2</span></div>`;
+}
+const apps=[[16,18],[66,18],[16,68],[66,68],[16,118],[66,118],[16,168],[66,168]].map(([x,y])=>`<span class="app" style="left:${x}px;top:${y}px"></span>`).join("");
+function widget(){
+  const slot=$("#wslot");
+  if(state.plat==="web"){slot.innerHTML=`<p class="small muted" style="margin:6px 2px 0">No widget card on Web.</p>`;return}
+  const ios=state.plat==="ios", home=ios?"Home Screen":"home screen";
+  if(state.w>0){
+    slot.innerHTML=`<div class="wrow">${widgetHTML(48,"border-radius:11px;box-shadow:none")}<div class="t"><div>2 widgets on your ${home}</div></div><button id="addmore">Add another</button></div>`;
+    $("#addmore").onclick=()=>ios?openHow():pin();
+    return;
+  }
+  slot.innerHTML=`<div class="wc"><div class="art" aria-hidden="true">${apps}${widgetHTML(172,"position:absolute;right:18px;top:17px")}</div><div class="body"><h4>Today's word on your ${home}</h4><p>One HSK word a day, with audio, in your tone colours. Tap it to open the entry.</p><div class="btns"><button class="b1" id="wadd">${ios?"Show me how":"Add widget"}</button></div></div></div>`;
+  $("#wadd").onclick=()=>ios?openHow():pin();
+}
+function pin(){
+  const s=$("#screen");s.querySelector(".pin")?.remove();
+  const d=document.createElement("div");d.className="sheet open pin";
+  d.innerHTML=`<h4>Add to home screen?</h4><p class="small muted" style="margin:0 0 12px">The launcher's own sheet, opened by requestPinAppWidget().</p><div style="display:grid;place-items:center;padding:14px;background:var(--soft);border-radius:16px">${widgetHTML(150)}</div><div class="btns" style="margin-top:14px;justify-content:flex-end"><button class="b2" data-x>Cancel</button><button class="b1" data-y>Add</button></div>`;
+  s.append(d);
+  d.querySelector("[data-x]").onclick=()=>d.remove();
+  d.querySelector("[data-y]").onclick=()=>{d.remove();setSeg("#wstate","2");state.w=2;widget()};
+}
+function openHow(){const h=$("#howto");h.classList.add("open");h.setAttribute("aria-hidden","false");$("#howclose").focus()}
+$("#howclose").onclick=()=>{const h=$("#howto");h.classList.remove("open");h.setAttribute("aria-hidden","true")};
+
+/* ---------- controls ---------- */
+function setSeg(sel,v){document.querySelectorAll(sel+" button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)))}
+function seg(sel,fn){document.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{setSeg(sel,b.dataset.v);fn(b.dataset.v)})}
+seg("#plat",v=>{state.plat=v;$("#howto").classList.remove("open");document.querySelector(".pin")?.remove();widget()});
+seg("#wstate",v=>{state.w=+v;widget()});
+seg("#speed",v=>{state.speed=+v});
+function sw(id,key,after){const b=$(id);b.onclick=()=>{state[key]=!state[key];b.setAttribute("aria-checked",String(state[key]));after()}}
+sw("#tones","tones",()=>{word();widget()});
+sw("#parts","parts",recolour);
+$("#replay").onclick=loop;
+
+/* ---------- content tables ---------- */
+const peeves=[
+["The model is a printed typeface, not how people write it","Models are the app's Kai-style stroke outlines, never a system font. They look the same on every device, with no font licence and no Song-style shapes that nobody writes by hand."],
+["No stroke order, or only the finished character","A numbered step for every stroke. Earlier strokes are grey, the new one is ink, and a start ring and an arrow beside it show where and which way."],
+["Gridlines and the example on separate sheets","Every box carries guides: 米字格 in the practice rows and the lighter 田字格 in the step boxes."],
+["Guides so dark or busy they fight your writing","Thin dashed centre lines and dotted diagonals in warm light grey. No extra 九宫格 or 回宫格 lines, which confuse beginners."],
+["Tracing characters too dark to see your own ink, or too faint to print","Tracing is about 20 % ink, which survives toner-saving modes. A fade row takes it from full trace to nothing."],
+["Examples too small for complex characters","A 24 mm model and 18 mm boxes. Tested with 15-stroke 練 and 16-stroke 學."],
+["Copying without recalling","Every block ends in empty boxes, and the word rows end blank too."],
+["Single characters only, never the word","Word rows practise the characters together, and the definition says what the word means."],
+["Wasted ink: dark headers, logos, coloured fills","No fills. The logo is a black-and-white line version. Colour goes only on the tone-coloured pinyin, the HSK badge and the stroke arrows."],
+["The print dialog pops up before you can look","The PDF opens in a viewer and the person prints from there."],
+["Fit to page shrinks the boxes, or the paper is wrong","A4 and Letter are laid out separately, chosen by region, with margins inside the printer's safe area, so a 100 % print fits without scaling."],
+["A character split across pages, or a nearly empty page 2","Character blocks never break across pages. Word rows shrink from 3 rows to 1, and are left out rather than start a page alone."],
+["Settings lost or confusing before you can print","Nothing to set. The sheet follows the word and script on screen."],
+["No way back to how it moves","A 13 mm QR code in the footer opens the word in Shenzhen Dictionary, where the stroke order plays."]
+];
+$("#peeves").innerHTML=peeves.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+
+const decisions=[
+["Where the writing and tone controls live","<em>Inline preview card in Settings</em> (A). Keep the page-or-dialog pattern (B) for when look options grow."],
+["Names of the new controls","<em>Colour parts in stroke order</em> and <em>Stroke order speed</em>, each with a line saying it's the Strokes tab only."],
+["Stroke order speed","<em>Slow / Normal / Fast</em> at ×0.5, ×1, ×2. Or add a fourth step, Instant, that shows the finished character with no animation."],
+["Widget card when none are placed","<em>The real widget on a home-screen scene and one button</em>: Add widget (Android) or Show me how (iOS). No Not now. It shrinks to a row after 5 visits."],
+["Practice sheet, phase 1","<em>Server-rendered and cached.</em> Apps download it and open it in the native viewer; it needs a connection. Offline rendering is phase 2."],
+["Where the QR code goes","<em>The word's page on szdict.com</em>, which opens the app through App Links where it's installed. A #strokes anchor that opens the STROKES tab would be a small addition."],
+["Sheet options in v1","<em>None.</em> Paper by region, script from the screen. A box-size choice (14/18/22 mm) can come later if people ask."]
+];
+$("#decisions").innerHTML=decisions.map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("");
+
+word(); widget(); loop();
+}
+</script>
+</body>
+</html>

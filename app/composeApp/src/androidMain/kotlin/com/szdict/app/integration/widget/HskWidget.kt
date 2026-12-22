@@ -44,6 +44,7 @@ import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -97,12 +98,43 @@ internal val MediumWidgetSize = DpSize(250.dp, 150.dp)
 /**
  * Sizes the widget is laid out for; Android 12+ shows the largest that fits the widget's real
  * size (and stretches it to that size, so the text is measured against at most the space it has).
- * At most 16 (RemoteViews' limit).
+ * At most 16 (RemoteViews' limit). Every pixel between the size shown and the real size stays
+ * empty, so the heights are closest where widgets are tall for their width: two cells wide (a
+ * 2×3 on a vivo is about 196 dp tall inside, and fell back to the 150 dp layout with 46 dp
+ * unused). A 270 dp wide widget under 190 dp tall uses the 220 dp layout.
  */
 private val ResponsiveSizes: Set<DpSize> = buildSet {
-    for (w in listOf(180, 220, 270, 320)) for (h in listOf(110, 150, 200, 260)) add(DpSize(w.dp, h.dp))
+    for (h in listOf(110, 140, 165, 190, 230)) add(DpSize(110.dp, h.dp))
+    for (w in listOf(180, 220)) for (h in listOf(110, 150, 190)) add(DpSize(w.dp, h.dp))
+    add(DpSize(270.dp, 190.dp))
+    for (h in listOf(110, 150, 190, 250)) add(DpSize(320.dp, h.dp))
 }
 
+
+/**
+ * The width the meanings are measured at. The layout shown is stretched to the widget's real width,
+ * which lies somewhere between [bucket] and the next wider layout's; text measured narrower than it
+ * is drawn wraps into fewer lines than counted and leaves the bottom empty (a vivo 2×3 is 154 dp
+ * wide on the 110 dp layout, and reports 128 dp). So it is measured at the middle of that range, or
+ * at the reported width when that is wider and still in range. A guess too wide only costs the last
+ * line: the text view stops at the lines the height holds and ends in an ellipsis.
+ */
+internal fun fitWidth(bucket: Dp, reported: Dp): Dp {
+    val next = ResponsiveSizes.map { it.width }.filter { it > bucket }.minOrNull() ?: (bucket + 40.dp)
+    val middle = bucket + (next - bucket) / 2
+    return maxOf(middle, reported.takeIf { it < next } ?: bucket)
+}
+
+/**
+ * The height the meanings are measured at: the launcher's reported portrait height while it lies
+ * between this layout's height and the next taller one's at the same width (any height above the
+ * tallest), else the layout's own. Without it a widget taller than the tallest size of its width (a
+ * vivo 3×3 is about 247 dp tall on the 220 × 190 layout) leaves lines empty under its meanings.
+ */
+internal fun fitHeight(bucket: DpSize, reported: Dp): Dp {
+    val next = ResponsiveSizes.filter { it.width == bucket.width && it.height > bucket.height }.minOfOrNull { it.height }
+    return if (reported > bucket.height && (next == null || reported < next)) reported else bucket.height
+}
 
 /**
  * HSK word-of-the-day widget (SET-060…068). Each instance keeps its own level mask; the word is
@@ -258,15 +290,21 @@ private fun MessageContent(text: String, colors: WidgetColors, configureWidgetId
  * SET-062: what each size shows. Medium and up always show the level badges; compact shows them
  * only when every meaning still fits, since the definition comes first.
  */
-private enum class Tier(val head: Int, val reading: Int, val meaning: Int, val padding: Dp, val speaker: Dp, val alwaysBadges: Boolean) {
-    COMPACT(24, 14, 13, 12.dp, 36.dp, alwaysBadges = false),
-    MEDIUM(29, 16, 15, 16.dp, 44.dp, alwaysBadges = true),
-    LARGE(34, 17, 16, 16.dp, 44.dp, alwaysBadges = true);
+private enum class Tier(
+    val head: Int, val reading: Int, val meaning: Int, val padding: Dp, val speaker: Dp, val alwaysBadges: Boolean,
+    val watermark: Float,
+) {
+    // Two launcher cells wide: smaller type, and the watermark kept to the bottom-right corner.
+    NARROW(21, 13, 12, 10.dp, 32.dp, alwaysBadges = false, watermark = 0.62f),
+    COMPACT(24, 14, 13, 12.dp, 36.dp, alwaysBadges = false, watermark = 0.95f),
+    MEDIUM(29, 16, 15, 16.dp, 44.dp, alwaysBadges = true, watermark = 0.95f),
+    LARGE(34, 17, 16, 16.dp, 44.dp, alwaysBadges = true, watermark = 0.95f);
 
     companion object {
         fun of(size: DpSize): Tier = when {
+            size.width < 160.dp -> NARROW
             size.width < 200.dp || size.height < 130.dp -> COMPACT
-            size.width >= 300.dp && size.height >= 200.dp -> LARGE
+            size.width >= 300.dp && size.height >= 190.dp -> LARGE
             else -> MEDIUM
         }
     }
@@ -298,7 +336,7 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
         // Both styles: the first character, huge and faint, running off the bottom-right corner behind the text.
         run {
             val first = codePoints(primary).firstOrNull().orEmpty()
-            val side = (minOf(size.height, size.width) - inset * 2).value * 0.95f
+            val side = (minOf(size.height, size.width) - inset * 2).value * tier.watermark
             AndroidRemoteViews(
                 remoteViews = RemoteViews(context.packageName, R.layout.hsk_widget_watermark).apply {
                     setTextViewText(R.id.hsk_widget_watermark, first)
@@ -332,9 +370,12 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
             }
             Spacer(GlanceModifier.height(GlossGap))
             val paint = remember(style, settings.themeMode, settings.dictionaryMode) { meaningPaint(context, style, settings.themeMode, settings.dictionaryMode) }
-            val fitted = remember(row, size, tier, readingShown, primary, paint) {
+            val options = LocalAppWidgetOptions.current
+            val reportedWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).dp
+            val reportedHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).dp
+            val fitted = remember(row, size, reportedWidth, reportedHeight, tier, readingShown, primary, paint) {
                 val density = context.resources.displayMetrics.density
-                val widthPx = ((size.width - inset * 2 - tier.padding * 2).value * density).toInt() - (2 * density).toInt()
+                val widthPx = ((fitWidth(size.width, reportedWidth) - inset * 2 - tier.padding * 2).value * density).toInt() - (2 * density).toInt()
                 // Line heights as measured on a device: Glance's text is tighter than a TextView's default.
                 val scale = context.resources.configuration.fontScale
                 val header = density * maxOf(
@@ -342,17 +383,17 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
                     tier.head * 0.95f * scale + (if (readingShown) ReadingGap.value + tier.reading * 1.1f * scale else 0f),
                 )
                 val badges = density * (BadgeGap.value + 11 * 1.15f * scale + 2 * BorderWidth.value)
-                val heightPx = (size.height - inset * 2 - tier.padding * 2).value * density - header - GlossGap.value * density - 2 * density
+                val heightPx = (fitHeight(size, reportedHeight) - inset * 2 - tier.padding * 2).value * density - header - GlossGap.value * density - 2 * density
                 val meanings = WidgetMeanings.of(row)
                 val more = { n: Int -> strings.text("+{0} more", n) }
                 val withBadges = fitMeanings(context, meanings, widthPx, (heightPx - badges).toInt(), tier.meaning, paint, more)
                 // The definition comes before the badges: a compact widget whose meanings do not all
                 // fit with the badge row gives that row's room to them; medium and up keep the badges.
-                if (tier.alwaysBadges || withBadges.complete) {
+                (if (tier.alwaysBadges || withBadges.complete) {
                     withBadges.also { it.badges = true }
                 } else {
                     fitMeanings(context, meanings, widthPx, heightPx.toInt(), tier.meaning, paint, more).also { it.badges = false }
-                }
+                }).also { android.util.Log.w("SZWidgetSize", "bucket=$size rw=$reportedWidth rh=$reportedHeight opts=$options tier=$tier w=${widthPx / density} h=${heightPx / density} shown=${it.shown} list=${it.text.contains('\n')}") } // DEBUG-SIZE
             }
             AndroidRemoteViews(
                 remoteViews = RemoteViews(context.packageName, R.layout.hsk_widget_meanings).apply {
@@ -457,7 +498,7 @@ private fun fitMeanings(
         return FittedMeanings(only, lines, meanings.size, complete = fits(only))
     }
     val list = numberedList(meanings, text)
-    if (fits(list)) return FittedMeanings(list, Int.MAX_VALUE, meanings.size, complete = true)
+    if (fits(list)) return FittedMeanings(list, lines, meanings.size, complete = true)
     // All of them running on one after another, then as many as fit with `+N more`.
     for (k in meanings.size downTo 1) {
         val inline = numberedInline(meanings, k, paint, more)

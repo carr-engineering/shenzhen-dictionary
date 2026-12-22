@@ -100,6 +100,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         MainViewControllerKt.setEdgeBars(bars: EdgeBarRegions.shared)
         // SET-015 / SET-067: the widget follows appearance settings, the date and the time zone.
         MainViewControllerKt.setWidgetReloader { WidgetCenter.shared.reloadAllTimelines() }
+        // SET-026: the Settings widget card says how many HSK word widgets are placed.
+        MainViewControllerKt.setWidgetCounter(counter: WidgetCountBridge())
         // SET-065: the widget speaker trace — when the process starts, locks, unlocks and is interrupted.
         MainViewControllerKt.widgetAudioLog(text: "launch state=\(application.applicationState.rawValue) protectedData=\(application.isProtectedDataAvailable)")
         let traced: [(Notification.Name, String)] = [
@@ -161,5 +163,15 @@ final class EdgeBarRegions: NSObject, EdgeBars {
         values.set(index: 2, value: insets.bottom)
         values.set(index: 3, value: insets.trailing)
         return values
+    }
+}
+
+/// SET-026: counts the placed HSK word widgets (every size and Lock Screen kind; not the shortcut widgets).
+final class WidgetCountBridge: NSObject, WidgetCounter {
+    func count(done: WidgetCountCallback) {
+        WidgetCenter.shared.getCurrentConfigurations { result in
+            let placed = (try? result.get())?.filter { $0.kind.hasPrefix("HskWord") }.count ?? 0
+            DispatchQueue.main.async { done.done(count: Int32(placed)) }
+        }
     }
 }

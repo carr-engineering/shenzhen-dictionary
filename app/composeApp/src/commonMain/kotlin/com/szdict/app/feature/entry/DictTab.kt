@@ -1,5 +1,6 @@
 package com.szdict.app.feature.entry
 
+import engineering.carr.hanzianimator.core.StrokeOrder
 import com.szdict.app.ui.kit.bleedHorizontally
 import androidx.compose.ui.draw.clip
 import com.szdict.app.ui.kit.WordLookup
@@ -84,6 +85,7 @@ internal fun LazyListScope.dictTabItems(
     actions: EntryActions,
     list: LazyListState,
     appearsColumns: Int,
+    orders: Map<String, StrokeOrder>,
 ) {
     item(key = "dict-senses") {
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -93,7 +95,7 @@ internal fun LazyListScope.dictTabItems(
     }
     item(key = "dict-examples") { ExamplesSection(detail, derived, actions, Modifier.padding(horizontal = 16.dp)) }
     // ENT-127 (v2): a Grammar section slots in here, between Examples and Parts.
-    if (parts != null) partsSectionItems(parts, actions, list, appearsColumns)
+    if (parts != null) partsSectionItems(parts, actions, list, appearsColumns, detail.card, orders)
 }
 
 /** One section per member with definitions (ENT-042…044); a non-merged entry has exactly one. */

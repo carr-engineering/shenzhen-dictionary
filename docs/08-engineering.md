@@ -404,7 +404,7 @@ per platform, injected at the app layer:
 | Port | Android | iOS | Web |
 |------|---------|-----|-----|
 | `CameraController` (preview, capture, focus point, flash) | CameraX | AVFoundation | `getUserMedia` (rear camera preferred); flash only where the `torch` constraint is supported, focus point only where supported (`ARCH-197`) |
-| `TextRecognizer` | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime C API | same Kotlin pipeline and ONNX models; ONNX Runtime Web in a worker, fetched on first use, cached offline and versioned (`ARCH-197`) |
+| `TextRecognizer` | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime; detector on Qualcomm NPUs and GPUs (`ARCH-201`) | shared Kotlin PP-OCR pipeline; bundled ONNX models via ONNX Runtime C API; detector through Core ML (`ARCH-201`) | same Kotlin pipeline and ONNX models; ONNX Runtime Web in a worker, fetched on first use, cached offline and versioned (`ARCH-197`) |
 | `HandwritingRecognizer` (`ARCH-093`) | ML Kit Digital Ink, bundled model | ML Kit Digital Ink, bundled model | repackaged web model, lazily loaded |
 | `AudioCapture` (`ARCH-094`) | AudioRecord | AVAudioEngine | absent |
 | `SpeechRecognizer` (`ARCH-095`) | sherpa-onnx (AAR, JNI) | Apple `SpeechAnalyzer` through a Swift adapter | absent |
@@ -496,6 +496,28 @@ int8 Mandarin–English streaming Paraformer. iOS bridges `SpeechAnalyzer` to Ko
   are stopped when OCR is left or the page is hidden.
 - Images and recognised text are never logged or uploaded (`GLB-092`); the model download carries no
   user data (`GLB-090`).
+
+`ARCH-201` `[MUST]` **Text detection on the phone's NPU or GPU.** Finding the lines is the step that
+gains most from other processors, so only the detector moves; the classifier and the recogniser stay on
+the CPU (on the Snapdragon 8s Gen 3 the recogniser is 3 to 9 times slower on the GPU).
+- **The CPU always works.** Engines are optional and only run the input sizes 1280 × 960, 960 × 1280,
+  2560 × 1920 and 1920 × 2560; the rest of the canvas is the image continued mirrored. They load in the
+  background, and until then, for larger images and after any failure, the CPU reads.
+- **Tried before used** (`DetectorEngines`). On the first photograph of each size with enough text an
+  engine runs next to the CPU, whose result is shown. It is used for that size from then on only if the
+  text pixels overlap by at least 90 % and it takes at most 80 % of the CPU's time; otherwise the next
+  engine is tried. The outcome is kept until the app or the system is updated. An engine that fails, or
+  crashes the app, three times in a row is given up, and so is a size it cannot load.
+- **iOS and iPadOS:** ONNX Runtime's Core ML provider on the GPU, with the bundled detector. No extra
+  download; the system compiles it once per size (about 9 MB each in the caches directory).
+- **Android:** Qualcomm chips only, through ONNX Runtime's QNN plugin. The NPU runs a detector in 16-bit
+  whole numbers (`ocr-baseline/tools/pack_npu_detector.py`), compiled once per size on the phone; the
+  GPU runs the bundled one. The libraries are **add-on modules** (`app/qualcomm`) which Google Play
+  installs with the app on the chips of `composeApp/device_targeting_config.xml` (Android 12 and later)
+  and on no other phone; each phone gets the code of its own chip generation only. The direct APK has
+  no add-ons and reads on the CPU.
+- Qualcomm's libraries may be distributed inside an app in object code only, with their notices
+  (`ci/qualcomm.lock`).
 
 ---
 
@@ -760,7 +782,12 @@ new directory adds.
 - **Handover.** The pages' script (`site/assets/site.js`) drives the app's own workers to store the
   dataset (the store worker's install request, the recognition worker's model fetch), registers the
   service worker, and navigates to the same URL with `?app=1` when the visitor's action needs the app
-  and what it needs is stored.
+  and what it needs is stored, or when they tap "Web app". The service worker answers a navigation to
+  an app route with the app shell for `?app`, once the route's dataset is stored (the store worker's
+  pointer file in OPFS), or offline; otherwise with the network's static page. The app shell marks its
+  tab in session storage so a reload reopens the app even before the service worker controls it.
+- **Headword URLs** (`/{mode}-{script}/word/{headword}`) go to the same service, which answers `301`
+  to the word or renders the list of words sharing the headword (`render_headword`).
 - **Rejected.** Pre-rendering every word page (about 460,000 files, about 9 GB) for the disk and the
   upload it costs on every release; an edge Worker with a page table, because the host already runs
   Python services (`word-preview`) and the page needs the dataset's own indexes.
@@ -1220,6 +1247,7 @@ time; split into rows, the 90th-percentile frame while opening entries went from
 | Play AAB — base module (arm64-v8a split) | core app, OCR model, sherpa-onnx + onnxruntime | 60 MB | 80 MB |
 | Play AAB — install-time asset packs | both datasets with LM and Unihan data, audio, strokes, sentences, handwriting models, OpenCC dictionaries, decomposition data, fallback font | 180 MB | 180 MB |
 | Play AAB — as installed from the store | base + install-time packs, without the voice model | 240 MB | 260 MB |
+| Play AAB — add-ons for Qualcomm phones (`ARCH-201`), on the listed chips only | NPU and GPU libraries, the NPU detector | 65 MB | 150 MB |
 | Play AAB — on-demand voice pack (`ARCH-142`, `VOICE-095`) | voice model | 240 MB | 240 MB |
 | Direct APK (one per ABI; arm64-v8a measured) | everything, voice model included | 480 MB | 500 MB |
 | iOS (App Store, thinned for the device) | everything; PP-OCR bundled; no voice model (system speech models, `VOICE-020`) | 200 MB (measured 2026-12-06: ~195 MB) | 320 MB (measured 2026-12-06: ~310 MB) |

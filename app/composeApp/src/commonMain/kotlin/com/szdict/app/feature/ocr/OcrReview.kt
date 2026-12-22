@@ -184,6 +184,7 @@ internal fun ReviewPhase(
             val message = when {
                 error != null -> strings.text(error.first) + (error.second?.let { ": $it" } ?: "")
                 holder.noChinese && !holder.recognising -> strings.text("No Chinese text found. Retake to try again.")
+                holder.incomplete -> strings.text("Stopped at the time limit. Small text may be missing.")
                 else -> null
             }
             if (message != null) {
@@ -551,10 +552,13 @@ private fun OcrImageViewer(
                     bounds.inflate(maxOf(5.dp.toPx() / zoom, minOf(bounds.width, bounds.height) * 0.06f))
                 }
                 fun drawLineOutline(lineIndex: Int, active: Boolean) {
-                    val points = lines[lineIndex].original.box.points.map { map(it.x, it.y) }
-                    val outline = if (lineIndex == selected?.line && glyphBounds != null) {
-                        paddedLineOutline(points, glyphBounds, 5 * outlineUnit)
-                    } else points
+                    val line = lines[lineIndex].original
+                    val points = line.outline.ifEmpty { line.box.points }.map { map(it.x, it.y) }
+                    val outline = when {
+                        lineIndex != selected?.line || glyphBounds == null -> points
+                        line.outline.isEmpty() -> paddedLineOutline(points, glyphBounds, 5 * outlineUnit)
+                        else -> paddedCurveOutline(points, 5 * outlineUnit + 5.dp.toPx() / zoom)
+                    }
                     val path = Path().apply {
                         moveTo(outline[0].x, outline[0].y)
                         for (i in 1 until outline.size) lineTo(outline[i].x, outline[i].y)

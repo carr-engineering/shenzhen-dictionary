@@ -7,10 +7,15 @@ import android.net.Uri
 import androidx.core.content.IntentCompat
 import com.szdict.app.AppSession
 import com.szdict.app.integration.widget.HskWidgetUpdater
+import com.szdict.app.ui.theme.AfterAppearanceFadeMillis
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Android platform integration (docs/06, Settings and platform integration): incoming intents —
@@ -90,7 +95,11 @@ object AndroidIntegrations {
                 .map { listOf(it.dictionaryMode, it.scriptMandarin, it.scriptCantonese, it.toneColors, it.themeMode, it.uiLanguage) }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { HskWidgetUpdater.refreshAll(context) }
+                .collectLatest {
+                    // A change soon after this one replaces it: one refresh for both.
+                    delay(AfterAppearanceFadeMillis)
+                    withContext(NonCancellable) { HskWidgetUpdater.refreshAll(context) }
+                }
         }
     }
 }

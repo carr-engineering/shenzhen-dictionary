@@ -37,16 +37,32 @@ data class CharacterParts(
      * tab still names it. Null when a listed part is the radical, or the character has no parts.
      */
     val radicalPart: PartNode? = null,
+    /** This character can itself be used to browse the pack's radical index. */
+    val canBrowseRadical: Boolean = false,
 )
 
-/** A character built directly from the component; [card] null = no dictionary entry (not tappable). */
+/** A result of a component or radical lookup; [card] null = no dictionary entry (not tappable). */
 data class AppearsInItem(val character: String, val card: EntryCard?)
 
 /**
- * One page of the characters that use a component directly (`part_of`, SCHEMA note 23), in the
+ * One page from the component or radical index, in the
  * projection order of their standing entries (GLB-013), characters without an entry last.
  * [total] counts every character shown for the script, not only this page.
  */
 data class AppearsInPage(val character: String, val total: Int, val offset: Int, val items: List<AppearsInItem>) {
     val hasMore: Boolean get() = offset + items.size < total
 }
+
+/** Unihan metadata is for character exploration only. Word senses stay with their entries. */
+data class CharacterInfo(
+    val definition: String? = null,
+    val simplified: List<String> = emptyList(),
+    val traditional: List<String> = emptyList(),
+    val radical: String? = null,
+    val strokes: Int? = null,
+    val parts: List<String> = emptyList(),
+    val positions: List<PartPosition> = emptyList(),
+    val entries: List<EntryCard> = emptyList(),
+    /** Immediate IDS operands of named children, for aligning flat artwork with the tree. */
+    val childParts: Map<String, List<String>> = emptyMap(),
+)

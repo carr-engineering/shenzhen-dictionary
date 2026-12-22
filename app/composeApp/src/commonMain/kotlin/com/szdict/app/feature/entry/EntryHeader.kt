@@ -23,6 +23,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.szdict.core.api.DictMode
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
 import com.szdict.app.i18n.appStrings
@@ -82,13 +83,13 @@ internal fun EntryHeader(
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayButton(
-                enabled = card.audio.hasRecording || card.audio.ttsText.isNotBlank(),   // MED-001
+                enabled = card.canPlayPronunciation,   // MED-001
                 playing = playing == card.id,
                 onClick = { session.play(card.id, card.audio, route.mode) },
             )
             Row(Modifier.weight(1f)) {
                 if (card.noReading) {
-                    Text(strings.text("No Cantonese reading"), style = MaterialTheme.typography.titleMedium, color = palette.muted)   // ENT-116
+                    Text(strings.text(if (card.dictionaryMode == DictMode.CANTONESE) "No Cantonese reading" else "No Mandarin reading"), style = MaterialTheme.typography.titleMedium, color = palette.muted)   // ENT-116
                 } else {
                     SelectionContainer {
                         TonedReadingText(card.reading, prefs.toneColors, MaterialTheme.typography.titleMedium, color = palette.accent, fontWeight = FontWeight.Medium)

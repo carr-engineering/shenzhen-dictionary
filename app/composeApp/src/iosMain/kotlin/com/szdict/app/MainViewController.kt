@@ -72,6 +72,8 @@ internal object IosAppGraph {
                 put(OcrPlatform.KEY, IosOcrPlatform())
                 put(HandwritingPlatform.KEY, HandwritingPlatform { Recognizers.handwriting(IosBundle.path("models")) })
                 if (voice != null) put(VoiceServices.KEY, voice)
+                put(com.szdict.app.feature.entry.ENTRY_SERVICE_PRACTICE_SHEET, com.szdict.app.integration.IosPracticeSheet())
+                put(com.szdict.app.feature.settings.SETTINGS_SERVICE_WIDGETS, com.szdict.app.integration.IosWidgetShelf())
             },
             voiceAvailable = voice != null,
             systemLocaleTag = { NSLocale.preferredLanguages.firstOrNull() as? String ?: "en" },
@@ -145,6 +147,11 @@ fun setEdgeBars(bars: EdgeBars) {
 /** Installed by the Swift host: reloads the WidgetKit timelines when the widget's appearance changes (SET-015). */
 fun setWidgetReloader(reload: () -> Unit) {
     IosHost.reloadWidgets = reload
+}
+
+/** Installed by the Swift host: counts the placed HSK word widgets for the Settings widget card (SET-026). */
+fun setWidgetCounter(counter: com.szdict.app.integration.WidgetCounter) {
+    com.szdict.app.integration.IosWidgetShelf.counter = counter
 }
 
 /** The widget's speaker button (SET-065), run in the app's process by its audio-playback intent. */

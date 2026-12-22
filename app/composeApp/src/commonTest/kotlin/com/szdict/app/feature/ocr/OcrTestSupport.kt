@@ -55,8 +55,16 @@ class FakeRecognizer : TextRecognizer {
     var fail = false
     var closed = false
 
-    override suspend fun recognize(image: OcrImage): OcrResult {
+    /** Reported one after the other, [partialEveryMs] apart, before the result. */
+    var partial = emptyList<OcrResult>()
+    var partialEveryMs = 100L
+
+    override suspend fun recognize(image: OcrImage, onPartial: (OcrResult) -> Unit): OcrResult {
         started += image.width
+        for (result in partial) {
+            delay(partialEveryMs)
+            onPartial(result)
+        }
         if (delayMs > 0) delay(delayMs)
         if (fail) throw IllegalStateException("model broke")
         finished += image.width

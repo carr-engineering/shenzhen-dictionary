@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -36,13 +36,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.LocalSession
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.ui.theme.LocalIsDark
 import engineering.carr.hanzianimator.compose.StrokeOrderCanvas
@@ -60,7 +61,10 @@ import engineering.carr.hanzianimator.compose.StrokeOrderDefaults
 import engineering.carr.hanzianimator.compose.StrokeOrderMode
 import engineering.carr.hanzianimator.compose.StrokeOrderStyle
 import engineering.carr.hanzianimator.compose.rememberStrokeOrderController
+import engineering.carr.hanzianimator.core.StrokeAnimationConfig
 import engineering.carr.hanzianimator.core.StrokeOrder
+import com.szdict.core.api.EntryCard
+import com.szdict.core.api.StrokeSpeed
 
 /** The two modes of a stroke card (MED-062): it opens animating; practice is entered from a button. */
 internal enum class StrokePaneMode { ANIMATION, PRACTICE }
@@ -78,11 +82,12 @@ internal fun strokeCanvasCap(windowHeight: Dp): Dp =
 
 /**
  * STROKES tab (ENT-066, MED-060…070): one card per distinct character with stroke data. Every card
- * starts animating at once; practice is the guided quiz of shenzhen-hanzi-animator. A card whose
- * character differs between scripts can switch to the other form.
+ * starts animating at once; practice is the guided quiz of shenzhen-hanzi-animator. Each card shares
+ * the available drawings and the active form with its DICT explorer.
  */
 @Composable
-internal fun StrokesTab(cards: List<StrokeCharacter>, orders: Map<String, StrokeOrder>, modifier: Modifier = Modifier) {
+internal fun StrokesTab(cards: List<ExplorerState>, word: EntryCard, actions: EntryActions, orders: Map<String, StrokeOrder>, modifier: Modifier = Modifier, onPrint: (() -> Unit)? = null) {
+    val strings = appStrings()
     val density = LocalDensity.current
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     val canvasCap = strokeCanvasCap(windowHeight)
@@ -91,51 +96,63 @@ internal fun StrokesTab(cards: List<StrokeCharacter>, orders: Map<String, Stroke
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             cards.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { card -> StrokePane(card, orders, canvasCap, Modifier.weight(1f)) }
+                    row.forEach { card -> StrokePane(card, word, actions, orders, canvasCap, Modifier.weight(1f)) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            // MED-092: a printable practice sheet of the whole word.
+            if (onPrint != null && cards.isNotEmpty()) PaneTextButton(Icons.Rounded.Print, strings.text("Print practice sheet"), onPrint)
         }
     }
 }
 
-/** Ink & brick (MED-063): ink, brick, stone, rose, sepia, indigo-grey — part 1 first. */
-internal val LightStrokePartColors = listOf(
-    Color(0xFF221F1A), Color(0xFFA53A2B), Color(0xFF7D766A), Color(0xFFC77B6A), Color(0xFF7A5A24), Color(0xFF5A6478),
-)
-
-/** Ink & brick for dark surfaces, in the same part order. */
-internal val DarkStrokePartColors = listOf(
-    Color(0xFFEAE4D8), Color(0xFFD46A58), Color(0xFFA69E8F), Color(0xFFE8A091), Color(0xFFC49A4E), Color(0xFF97A0B4),
-)
-
+/** Stroke playback and practice always use ink, including the indexing radical. */
 @Composable
-private fun strokeStyle(): StrokeOrderStyle {
+internal fun strokeStyle(): StrokeOrderStyle {
     val palette = LocalDictionaryPalette.current
+    val ink = palette.fg.copy(alpha = 0.92f)
     return StrokeOrderDefaults.style(
         dark = LocalIsDark.current,
         outlineColor = palette.muted.copy(alpha = 0.16f),
-        completedStrokeColor = palette.fg.copy(alpha = 0.92f),
-        activeStrokeColor = palette.fg.copy(alpha = 0.92f),
-        radicalStrokeColor = palette.accent,
-        hintColor = palette.accent.copy(alpha = 0.58f),
-        traceColor = palette.tone(3),
+        completedStrokeColor = ink,
+        activeStrokeColor = ink,
+        radicalStrokeColor = ink,
+        hintColor = ink.copy(alpha = 0.58f),
+        traceColor = ink,
+        errorColor = ink.copy(alpha = 0.45f),
         gridColor = palette.border.copy(alpha = 0.6f),
-        // MED-063: strokes take the colour of their component (Ink & brick palette, component-tree
-        // order); characters without a component mapping keep radical colouring.
-        componentColors = if (LocalIsDark.current) DarkStrokePartColors else LightStrokePartColors,
+        componentColors = emptyList(),
     )
 }
 
+/**
+ * SET-024: the animation timing for [speed]. The library's speed multiplier is clamped by its
+ * shortest and longest stroke, so those bounds and the pause between strokes scale with it.
+ */
+internal fun strokeAnimationConfig(speed: StrokeSpeed): StrokeAnimationConfig = when (speed) {
+    StrokeSpeed.NORMAL -> NormalStrokeTiming
+    StrokeSpeed.SLOW -> scaledTiming(0.5f)   // every stroke and pause takes twice as long
+    StrokeSpeed.FAST -> scaledTiming(2f)     // half as long
+}
+
+private val NormalStrokeTiming = StrokeAnimationConfig()
+
+private fun scaledTiming(factor: Float): StrokeAnimationConfig = StrokeAnimationConfig(
+    minStrokeDurationMillis = (NormalStrokeTiming.minStrokeDurationMillis / factor).toLong(),
+    maxStrokeDurationMillis = (NormalStrokeTiming.maxStrokeDurationMillis / factor).toLong(),
+    speedMultiplier = factor,
+    delayBetweenStrokesMillis = (NormalStrokeTiming.delayBetweenStrokesMillis / factor).toLong(),
+)
+
 @Composable
-private fun StrokePane(card: StrokeCharacter, orders: Map<String, StrokeOrder>, canvasCap: Dp, modifier: Modifier = Modifier) {
+private fun StrokePane(card: ExplorerState, word: EntryCard, actions: EntryActions, orders: Map<String, StrokeOrder>, canvasCap: Dp, modifier: Modifier = Modifier) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val alternateOrder = card.alternate?.let { orders[it] }?.takeIf { it.strokeCount > 0 }
-    var showAlternate by rememberSaveable(card.character) { mutableStateOf(false) }
-    val order = if (showAlternate && alternateOrder != null) alternateOrder else orders.getValue(card.character)
-    val controller = rememberStrokeOrderController(order)
-    var mode by rememberSaveable(card.character) { mutableStateOf(StrokePaneMode.ANIMATION) }
+    val order = orders[card.form] ?: card.extra[card.form] ?: orders.getValue(card.original)
+    val settings by LocalSession.current.settings.collectAsState()
+    // A new speed makes a new controller, which starts the character again at that speed.
+    val controller = rememberStrokeOrderController(order, strokeAnimationConfig(settings.strokeSpeed))
+    var mode by rememberSaveable(card.original) { mutableStateOf(StrokePaneMode.ANIMATION) }
     val canPractice = order.supportsPractice   // MED-070: unusable medians still render, without practice
 
     LaunchedEffect(controller, mode, canPractice) {
@@ -149,15 +166,8 @@ private fun StrokePane(card: StrokeCharacter, orders: Map<String, StrokeOrder>, 
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(order.character, style = MaterialTheme.typography.headlineSmall, color = palette.fg)
-                Text(strings.text("{0} strokes", order.strokeCount), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
-                Spacer(Modifier.weight(1f))
-                if (alternateOrder != null) {
-                    ScriptSwitch(
-                        toTraditional = card.displayedIsSimplified != showAlternate,
-                        target = if (showAlternate) card.character else alternateOrder.character,
-                        onClick = { showAlternate = !showAlternate },
-                    )
-                }
+                Text(strings.text("{0} strokes", order.strokeCount), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+                FormPicker(card, word, orders, actions)
             }
             Spacer(Modifier.height(4.dp))
             val canvasLabel = strings.text("Stroke order of {0}", order.character)
@@ -193,25 +203,6 @@ private fun StrokePane(card: StrokeCharacter, orders: Map<String, StrokeOrder>, 
             }
         }
     }
-}
-
-/**
- * Compact text switch to the other script's form, e.g. `Trad. 聽` (MED-062). Its end is pulled into
- * the card padding by the button's own end padding, so the label lines up with the card's content edge.
- */
-@Composable
-private fun ScriptSwitch(toTraditional: Boolean, target: String, onClick: () -> Unit) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    val label = if (toTraditional) strings.text("Trad. {0}", target) else strings.text("Simp. {0}", target)
-    val description = if (toTraditional) strings.text("Show traditional form {0}", target) else strings.text("Show simplified form {0}", target)
-    val endPadding = 8.dp
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 40.dp).offset(x = endPadding).semantics { contentDescription = description },
-        contentPadding = PaddingValues(start = 10.dp, end = endPadding),
-        colors = ButtonDefaults.textButtonColors(contentColor = palette.accent),
-    ) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** Status line under the canvas (MED-064, MED-067). */

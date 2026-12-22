@@ -398,6 +398,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
         } else null
         val ordered = listOf(e) + members.filter { it.id != e.id }
         return EntryCard(
+            dictionaryMode = store.mode,
             id = e.id, naturalKey = e.naturalKey, simplified = e.simp, traditional = e.trad, headword = head,
             alternateForms = alternates, reading = e.reading(),
             toneColourable = e.syllables.isNotEmpty() && e.syllables.size == e.charCount, noReading = e.noReading,
