@@ -50,6 +50,7 @@ class WebHistory(private val session: AppSession) {
     private sealed interface Spec {
         data class Entry(val entryId: Int, val mode: DictMode, val generation: Long) : Spec
         data class English(val headword: String, val mode: DictMode) : Spec
+        data class Lesson(val lessonId: String, val slug: String) : Spec
         data object Settings : Spec
         data object Privacy : Spec
         data object Attribution : Spec
@@ -90,6 +91,7 @@ class WebHistory(private val session: AppSession) {
             url
         }
         is DetailRoute.English -> Routes.build(Route.EnglishWord(top.headword))
+        is DetailRoute.Lesson -> Routes.build(Route.Lesson(top.lessonId, top.slug))
         is DetailRoute.Privacy -> Routes.build(Route.Privacy)
         is DetailRoute.SettingsRoute, is DetailRoute.Attribution -> Routes.build(Route.Settings)
         null -> when (session.destination) {
@@ -177,6 +179,7 @@ class WebHistory(private val session: AppSession) {
         when (route) {
             is DetailRoute.Entry -> Spec.Entry(route.entryId, route.mode, route.generation)
             is DetailRoute.English -> Spec.English(route.headword, route.mode)
+            is DetailRoute.Lesson -> Spec.Lesson(route.lessonId, route.slug)
             is DetailRoute.SettingsRoute -> Spec.Settings
             is DetailRoute.Privacy -> Spec.Privacy
             is DetailRoute.Attribution -> Spec.Attribution
@@ -200,6 +203,7 @@ class WebHistory(private val session: AppSession) {
                 // The first entry of a stack is a selection; the ones over it were opened from inside it.
                 is Spec.Entry -> session.openEntry(spec.entryId, spec.mode, nested = session.routes.isNotEmpty())
                 is Spec.English -> session.openEnglish(spec.headword, nested = session.routes.isNotEmpty(), mode = spec.mode)
+                is Spec.Lesson -> session.openLesson(spec.lessonId, spec.slug, nested = session.routes.isNotEmpty())
                 Spec.Settings -> session.openSettings()
                 Spec.Privacy -> session.openPrivacy()
                 Spec.Attribution -> session.openAttribution()

@@ -246,6 +246,42 @@
     });
   });
 
+  // ---- Grammar lessons: Simplified or Traditional in place (GLB-117). The page is in Simplified; its
+  // Chinese carries the Traditional text (data-hant). Chosen here, else the app's setting, else the
+  // interface language.
+  (function () {
+    var box = $(".g-script"), KEY = "szdict.lesson.script", current = "hans";
+    if (!box) return;
+    function set(script) {
+      if (script === current) return;
+      current = script;
+      $$("[data-hant]").forEach(function (x) {
+        if (x._hans == null) x._hans = x.textContent;
+        x.textContent = script === "hant" ? x.getAttribute("data-hant") : x._hans;
+        x.lang = script === "hant" ? "zh-Hant" : "zh-Hans";
+      });
+      $$("[data-hant-href]").forEach(function (a) {
+        if (a._hans == null) a._hans = a.getAttribute("href");
+        a.setAttribute("href", script === "hant" ? a.getAttribute("data-hant-href") : a._hans);
+      });
+      UI.localize(document);
+      $$("[data-script-set]", box).forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-script-set") === script));
+      });
+    }
+    var saved = "";
+    try { saved = localStorage.getItem(KEY) || localStorage.getItem("szdict.setting.script.mandarin") || ""; } catch (e) {}
+    set(/^(hant|trad)/i.test(saved) || (!saved && UI.lang === "zh-Hant") ? "hant" : "hans");
+    $$("[data-script-set]", box).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var script = b.getAttribute("data-script-set");
+        try { localStorage.setItem(KEY, script); } catch (e) {}
+        set(script);
+      });
+    });
+    box.hidden = false;
+  })();
+
   // ---- Word of the Day: the page carries the picks of the days around its build; show the visitor's day.
   (function () {
     var box = $("[data-wotd]"), picks = $("[data-wotd-picks]");

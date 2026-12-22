@@ -14,6 +14,7 @@ import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Example
+import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.RelatedKind
 import com.szdict.core.api.RelatedPage
 import engineering.carr.hanzianimator.core.StrokeOrder
@@ -51,6 +52,7 @@ internal class RelatedSection(first: RelatedPage) {
 /** Everything derived from one [EntryDetail] instance; replaced when the entry is re-fetched (ENT-092). */
 @Stable
 internal class EntryDerived(val detail: EntryDetail) {
+    var grammar by mutableStateOf<List<GrammarLessonRef>?>(null)
     var examples by mutableStateOf<List<Example>?>(null)
     val passages = HashMap<Int, AnalysedPassage>()
     var related by mutableStateOf<List<RelatedSection>?>(null)

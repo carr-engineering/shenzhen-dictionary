@@ -566,6 +566,7 @@ ICONS = {
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
     "play": '<path d="M8 5v14l11-7z"/>',
     "signal": '<path d="M2 20h3v-4H2zM8 20h3v-8H8zM14 20h3V8h-3zM20 20h3V4h-3z"/>',
+    "chevron": '<path d="M9 6l6 6-6 6"/>',
     "arrow": '<path d="M5 12h14M13 6l6 6-6 6"/>',
 }
 
@@ -954,14 +955,15 @@ def word_entries(ds: Dataset, script: str, head: str, slug: str) -> list[Entry]:
     return [e for e in ds.all_for(head, script) if e.slug == slug]
 
 
-def render_word(ds: Dataset, script: str, head: str, slug: str, lang: str = ui.DEFAULT) -> str | None:
+def render_word(ds: Dataset, script: str, head: str, slug: str, lang: str = ui.DEFAULT,
+                grammar: "GrammarDataset | None" = None) -> str | None:
     """The page of a word URL in interface language `lang`, or None when no entry has that headword
     and reading."""
     entries = word_entries(ds, script, head, slug)
     if not entries:
         return None
     with ui.language(lang):
-        return word_page(ds, script, head, slug, entries)
+        return word_page(ds, script, head, slug, entries, grammar)
 
 
 def word_languages(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry]):
@@ -990,7 +992,8 @@ def word_languages(ds: Dataset, script: str, head: str, slug: str, entries: list
     return canonical, lang, alternates(canonical) if canonical == url else {}
 
 
-def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry]) -> str:
+def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry],
+              grammar: "GrammarDataset | None" = None) -> str:
     """The page of a word: `head` in `script` read `slug`. Usually one entry; when several share the
     headword and reading (乾 and 干 are both 干 gān in Simplified), each gets its own block."""
     mode = ds.mode
@@ -1060,8 +1063,13 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
         f'<div class="word-list">{"".join(word_card(x, script=script) for x in items)}</div></section>'
         for key, items in related)
 
+    # The lessons about the word, under its definitions (ENT-127); they teach Mandarin.
+    lessons = grammar.of_words([e.key for e in entries]) if grammar and mode.code == "zh" else []
+    grammar_html = (f'<section class="section" aria-labelledby="gr-h"><h2 id="gr-h">{t("word.grammar")} '
+                    f'<span class="count">{len(lessons)}</span></h2>{lesson_rows(lessons, script, shown=LESSONS_SHOWN)}</section>'
+                    ) if lessons else ""
     examples = examples_html(ds, first, script, lang)
-    body = (f'<article class="word">{top}{meanings}{examples}'
+    body = (f'<article class="word">{top}{meanings}{grammar_html}{examples}'
             f'{parts_section}{strokes_section}<div class="related-grid">{related_html}</div></article>{app_card()}')
     all_senses = "; ".join(s["t"] for b in bodies for s in _senses(b)) or first.gloss
     description = f"{head} ({first.display}): {short(all_senses, 140)}"
@@ -1321,6 +1329,240 @@ def english_page(en: EnglishDataset, row: EnRow) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
+# Grammar points and lessons (packs/grammar.db; contract/SCHEMA.md "packs/grammar.db"; GLB-117)
+
+LESSON_ID = re.compile(r"(?:^|-)([0-9a-z]{6})$")
+LESSONS_SHOWN = 3     # rows before "more lessons" on a word page, as in the app
+PATTERNS_SHOWN = 3
+POINTS_SHOWN = 2
+
+
+@dataclass(frozen=True)
+class GrammarPoint:
+    id: int
+    level: int
+    category: tuple[str, str, str]
+    hans: str
+    hant: str
+    gloss: tuple[str, str, str]
+    lessons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Lesson:
+    id: str
+    slug: str
+    title: list          # runs
+    levels: tuple[int, ...]
+
+    @property
+    def url(self) -> str:
+        return f"/zh/grammar/{self.slug}-{self.id}" if self.slug else f"/zh/grammar/{self.id}"
+
+
+class GrammarDataset:
+    """The grammar pack: points, titles and word links read once, the text of a lesson per page."""
+
+    def __init__(self, path: Path):
+        db = _connect(path)
+        self.zdict = body_dict(db)
+        self.meta = dict(db.execute("SELECT key, value FROM meta"))
+        categories = {i: texts for i, *texts in db.execute("SELECT id, en, hans, hant FROM category")}
+        taught: dict[int, list[str]] = {}
+        for point, lesson in db.execute("SELECT point, lesson FROM point_lesson ORDER BY point, ord"):
+            taught.setdefault(point, []).append(lesson)
+        self.points = [
+            GrammarPoint(i, level, tuple(categories[cat]), hans, hant, (en, gs, gt), tuple(taught.get(i, ())))
+            for i, level, cat, hans, hant, en, gs, gt in db.execute(
+                "SELECT id, level, category, hans, hant, gloss_en, gloss_hans, gloss_hant FROM point ORDER BY level, ord")]
+        self.lessons = {i: Lesson(i, slug, json.loads(title), tuple(json.loads(levels)))
+                        for i, slug, title, levels in db.execute("SELECT id, slug, title, levels FROM lesson ORDER BY id")}
+        self.by_word: dict[str, list[str]] = {}
+        for key, lesson in db.execute("SELECT key, lesson FROM word_lesson ORDER BY key, ord"):
+            self.by_word.setdefault(bytes(key).hex(), []).append(lesson)
+        self._db, self._lock = db, threading.Lock()
+
+    def of_level(self, level: int) -> list[GrammarPoint]:
+        return [p for p in self.points if p.level == level]
+
+    def of_words(self, keys: list[str]) -> list[Lesson]:
+        return [self.lessons[i] for i in dict.fromkeys(x for k in keys for x in self.by_word.get(k, ()))]
+
+    def body(self, lesson: Lesson) -> dict:
+        with self._lock:
+            (raw,) = self._db.execute("SELECT body FROM lesson WHERE id = ?", (lesson.id,)).fetchone()
+        return unzjson(raw, self.zdict)
+
+    def resolve(self, segment: str) -> Lesson | None:
+        """The lesson of a /zh/grammar/{segment}: its id ends the segment, whatever the words before it."""
+        m = LESSON_ID.search(segment)
+        return self.lessons.get(m.group(1)) if m else None
+
+
+def run_text(runs: list, script: str = "hans") -> str:
+    """The runs as plain text."""
+    return "".join((r["h"] if script == "hant" else r["w"]) if "w" in r else r["t"] for r in runs)
+
+
+def both_scripts(hans: str, hant: str, tag: str = "span", cls: str = "", script: str = "hans", swap: bool = False) -> str:
+    """Chinese in `script`; with `swap` it also carries the Traditional text, for the lesson's switch."""
+    attrs = f' class="{cls}"' if cls else ""
+    if swap:
+        attrs += f' data-hant="{h(hant)}"'
+    return f'<{tag}{attrs} lang="{SCRIPT_LANG[script]}">{h(hant if script == "hant" else hans)}</{tag}>'
+
+
+def runs_html(runs: list, ds: Dataset | None, script: str = "hans", swap: bool = False) -> str:
+    """Runs as HTML. With `ds`, dictionary words link to their page and links stay links; without it
+    (a title inside a link) both are plain text."""
+    out = []
+    for r in runs:
+        if "w" in r:
+            entry = ds.by_key(r["k"]) if ds and r.get("k") else None
+            html = both_scripts(r["w"], r["h"], script=script, swap=swap)
+            if entry:
+                other = f' data-hant-href="{h(entry.url_in("hant"))}"' if swap else ""
+                html = f'<a class="gw" href="{h(entry.url_in(script))}"{other}>{html}</a>'
+        elif "u" in r and ds:
+            html = f'<a href="{h(r["u"])}">{h(r["t"])}</a>'
+        else:
+            html = h(r["t"])
+        style = r.get("s", 0)
+        if style & 2:
+            html = f"<em>{html}</em>"
+        if style & 1:
+            html = f"<strong>{html}</strong>"
+        out.append(html)
+    return "".join(out)
+
+
+def lesson_levels(levels: tuple[int, ...]) -> str:
+    """`HSK 3`, `HSK 3–5`, `HSK 6–9`, or nothing for a lesson outside the syllabus."""
+    if not levels:
+        return ""
+    label = hsk_level_label(levels[0]) if len(levels) == 1 else f"HSK {levels[0]}–{9 if levels[-1] == 7 else levels[-1]}"
+    return f'<span class="gl-level hsk{levels[0]}">{h(label)}</span>'
+
+
+def lesson_rows(lessons: list[Lesson], script: str = "hans", swap: bool = False, shown: int | None = None) -> str:
+    """Links to lessons in one card; those after the first `shown` behind "more lessons"."""
+    rows = [f'<a class="g-row" href="{l.url}"><span>{runs_html(l.title, None, script, swap)}</span>{lesson_levels(l.levels)}'
+            f'{icon("chevron", 18)}</a>' for l in lessons]
+    return f'<div class="card g-card">{folded(rows, shown, "lesson.more_lessons")}</div>'
+
+
+def folded(items: list[str], shown: int | None, label: str) -> str:
+    """The items, those after the first `shown` in a <details>; one item too many is just shown."""
+    if shown is None or len(items) <= shown + 1:
+        return "".join(items)
+    return (f'{"".join(items[:shown])}<details class="g-more"><summary>{t(label, n=str(len(items) - shown))}</summary>'
+            f'{"".join(items[shown:])}</details>')
+
+
+def grammar_section(grammar: GrammarDataset, level: int) -> str:
+    """The grammar points of a level (HSK-103), under their categories in syllabus order."""
+    points = grammar.of_level(level)
+    blocks, category = [], None
+    for p in points:
+        if p.category != category:
+            if category is not None:
+                blocks.append("</ul>")
+            category = p.category
+            blocks.append(ui.own(f"g.cat.{category[0]}", category, "h3", cls="g-cat") + '<ul class="g-points">')
+        links = "".join(f'<a href="{l.url}">{runs_html(l.title, None)}</a>' for l in (grammar.lessons[i] for i in p.lessons))
+        blocks.append(f'<li id="g{p.id}"><div class="g-point">{both_scripts(p.hans, p.hant, cls="g-zh")}'
+                      f'{ui.own(f"g.point.{p.id}", p.gloss, cls="g-gloss")}</div><div class="g-lessons">{links}</div></li>')
+    blocks.append("</ul>")
+    return (f'<section class="section hsk-grammar hsk-tint{level}" id="grammar" aria-labelledby="grammar-h">'
+            f'<h2 id="grammar-h">{t("hsk.level_grammar", level=h(hsk_level_label(level)))} '
+            f'<span class="count">{len(points):,}</span></h2>{"".join(blocks)}</section>')
+
+
+def lesson_examples(items: list, incorrect: bool = False) -> str:
+    out = []
+    for hans, hant, pinyin, english in items:
+        mark = f'<p class="g-bad-mark">✕ {t("lesson.incorrect")}</p>' if incorrect else ""
+        play = "" if incorrect else (
+            f'<button class="row-audio" type="button"{ta(("aria-label", "lesson.play"))} data-audio="" data-tts="{h(hans)}" '
+            f'data-tts-lang="zh-CN">{icon("audio", 20)}</button>')
+        out.append(f'<li><div>{mark}{both_scripts(hans, hant, "p", "ex-zh", swap=True)}'
+                   f'{f"""<p class="g-py" lang="zh-Latn-pinyin">{h(pinyin)}</p>""" if pinyin else ""}'
+                   f'{f"""<p class="ex-en">{h(english)}</p>""" if english else ""}</div>{play}</li>')
+    return f'<ul class="card g-examples{" g-bad" if incorrect else ""}">{"".join(out)}</ul>'
+
+
+def lesson_block(block: dict, ds: Dataset) -> str:
+    def text(runs: list) -> str:
+        return runs_html(runs, ds, swap=True)
+
+    kind = block["b"]
+    if kind == "h":
+        tag = "h3" if block["l"] <= 1 else "h4"
+        return f"<{tag}>{text(block['r'])}</{tag}>"
+    if kind == "p":
+        return f"<p>{text(block['r'])}</p>"
+    if kind == "pat":
+        return f'<p class="g-pattern">{text(block["r"])}</p>'
+    if kind == "ex":
+        return lesson_examples(block["x"], "bad" in block)
+    if kind in ("ul", "ol"):
+        return f"<{kind}>{''.join(f'<li>{text(i)}</li>' for i in block['i'])}</{kind}>"
+    if kind == "tab":
+        head = "".join(f"<th>{text(c)}</th>" for c in block["h"])
+        rows = "".join(f"<tr>{''.join(f'<td>{text(c)}</td>' for c in row)}</tr>" for row in block["c"])
+        return f'<div class="card table-wrap"><table class="g-table"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
+    return ""
+
+
+def render_lesson(ds: Dataset, grammar: GrammarDataset, lesson: Lesson, lang: str = ui.DEFAULT) -> str:
+    with ui.language(lang):
+        return lesson_page(ds, grammar, lesson)
+
+
+def lesson_page(ds: Dataset, grammar: GrammarDataset, lesson: Lesson) -> str:
+    """A lesson (GLB-117). One URL for both scripts: the page is in Simplified and its switch (site.js)
+    puts in the Traditional text every Chinese element carries."""
+    body = grammar.body(lesson)
+    level = lesson.levels[0] if lesson.levels else 0
+    pills = "".join(f'<a class="hsk-pill hsk{l}" href="/zh/hsk/{l}#grammar">{h(hsk_level_label(l))}</a>' for l in lesson.levels)
+    switch = (f'<div class="g-script" role="group"{ta(("aria-label", "lesson.script"))} hidden>'
+              f'<button type="button" data-script-set="hans" aria-pressed="true">{t("script.hans")}</button>'
+              f'<button type="button" data-script-set="hant" aria-pressed="false">{t("script.hant")}</button></div>')
+
+    def section(key: str, html: str, count: int | None = None) -> str:
+        if not html:
+            return ""
+        number = f' <span class="count">{count}</span>' if count is not None else ""
+        return f'<section class="section"><h2>{t(key)}{number}</h2>{html}</section>'
+
+    patterns = [f'<p class="g-pattern">{runs_html(r, ds, swap=True)}</p>' for r in body.get("pat", [])]
+    points = [p for p in grammar.points if lesson.id in p.lessons]
+    point_rows = [f'<a class="g-row" href="/zh/hsk/{p.level}#g{p.id}"><span class="hsk-pill hsk{p.level}">{h(hsk_level_label(p.level))}</span>'
+                  f'<span class="g-point">{both_scripts(p.hans, p.hant, cls="g-zh", swap=True)}'
+                  f'{ui.own(f"g.point.{p.id}", p.gloss, cls="g-gloss")}</span></a>' for p in points]
+    related = [grammar.lessons[i] for i in body.get("see", []) if i in grammar.lessons]
+    examples = body.get("ex", [])
+    article = "".join((
+        f'<header class="g-head"><h1>{runs_html(lesson.title, None, swap=True)}</h1>'
+        f'<div class="g-meta"><div class="pills">{pills}</div>{switch}</div></header>',
+        section("lesson.patterns", f'<div class="g-patterns">{folded(patterns, PATTERNS_SHOWN, "lesson.more_patterns")}</div>' if patterns else ""),
+        section("lesson.explanation", f'<div class="g-text">{"".join(lesson_block(b, ds) for b in body.get("x", []))}</div>' if body.get("x") else ""),
+        section("lesson.examples", lesson_examples(examples) if examples else "", len(examples)),
+        section("lesson.points", f'<div class="card g-card">{folded(point_rows, POINTS_SHOWN, "lesson.more_points")}</div>' if point_rows else "", len(points)),
+        section("lesson.related", lesson_rows(related, swap=True) if related else "", len(related)),
+        section("lesson.source", f'<p class="note" lang="en">{runs_html(body.get("src", []), ds)}</p>' if body.get("src") else ""),
+        f'<p class="open-app"><a class="btn btn-outline" href="{lesson.url}?app=1" data-open-app>{t("en.open")}</a></p>'))
+    title = run_text(lesson.title)
+    summary = short(next((run_text(b["r"]) for b in body.get("x", []) if b["b"] == "p"), title), 155)
+    ld = {"@context": "https://schema.org", "@type": "LearningResource", "name": title, "description": summary,
+          "learningResourceType": "Lesson", "inLanguage": "en", "teaches": "Chinese grammar", "isAccessibleForFree": True,
+          "educationalLevel": [hsk_level_label(l) for l in lesson.levels], "url": absolute(lesson.url)}
+    return page(lesson.url, ("lesson.title", {"title": title}), summary,
+                f'<article class="lesson hsk-tint{level}">{article}</article>{app_card()}',
+                extra_head=f'<script type="application/ld+json">{script_json(ld)}</script>', current="hsk")
+
+
+# ---------------------------------------------------------------------------------------------
 # Home, feature and list pages
 
 
@@ -1428,7 +1670,7 @@ def hsk_search_box(key: str, scope: str, **args) -> str:
             f'enterkeyhint="search" data-hsk-search="{scope}"></label>')
 
 
-def hsk_index(ds: Dataset) -> str:
+def hsk_index(ds: Dataset, grammar: GrammarDataset | None = None) -> str:
     counts, chars = ds.hsk_counts(), ds.hsk_char_counts()
     total = 0
     cards = []
@@ -1438,15 +1680,18 @@ def hsk_index(ds: Dataset) -> str:
         label = hsk_level_label(lvl)
         wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[lvl][:160])
         sample = "、".join(simp for simp, _, _ in ds.hsk_words[lvl][:5])
+        points = len(grammar.of_level(lvl)) if grammar else 0
         cards.append(
             f'<article class="card level-card hsk{lvl}"><a class="wall" href="/zh/hsk/{lvl}#characters" lang="zh-Hans"'
             f'{ta(("aria-label", "hsk.chars_of"), level=label)}>{wall}</a>'
             f'<div class="lc-head"><h2><a href="/zh/hsk/{lvl}">{h(label)}</a></h2>'
             f'{t("hsk.total", cls="note", n=f"{total:,}")}</div>'
-            f'<p class="lc-counts">{t("hsk.words_b", n=f"{n:,}")}{t("hsk.chars_b", n=f"{chars.get(lvl, 0):,}")}</p>'
+            f'<p class="lc-counts">{t("hsk.words_b", n=f"{n:,}")}{t("hsk.chars_b", n=f"{chars.get(lvl, 0):,}")}'
+            f'{t("hsk.grammar_b", n=str(points)) if points else ""}</p>'
             f'<p class="lc-sample" lang="zh-Hans">{h(sample)} …</p>'
             f'<div class="lc-links"><a class="chip" href="/zh/hsk/{lvl}">{t("hsk.word_list")}</a>'
-            f'<a class="chip" href="/zh/hsk/{lvl}#characters">{t("hsk.characters")}</a></div></article>')
+            f'<a class="chip" href="/zh/hsk/{lvl}#characters">{t("hsk.characters")}</a>'
+            + (f'<a class="chip" href="/zh/hsk/{lvl}#grammar">{t("hsk.grammar")}</a>' if points else "") + '</div></article>')
     word_total, char_total = sum(counts.values()), sum(chars.values())
     w, c = f"{word_total:,}", f"{char_total:,}"
     body = f"""<section class="hero">{t("hsk.h1", "h1")}
@@ -1457,7 +1702,7 @@ def hsk_index(ds: Dataset) -> str:
     return page("/zh/hsk", ("hsk.title", {}), ("hsk.description", {"words": w, "chars": c}), body, current="hsk")
 
 
-def hsk_level_page(ds: Dataset, level: int) -> str:
+def hsk_level_page(ds: Dataset, level: int, grammar: GrammarDataset | None = None) -> str:
     counts, char_counts = ds.hsk_counts(), ds.hsk_char_counts()
     rows = []
     for simp, pos_tokens, entry_id in ds.hsk_words[level]:
@@ -1494,11 +1739,13 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
     label = hsk_level_label(level)
     band = "Elementary" if level <= 3 else "Intermediate" if level <= 6 else "Advanced"
     wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[level][:60])
+    points = len(grammar.of_level(level)) if grammar else 0
+    points_stat = f'<a href="#grammar"><b>{points:,}</b>{t("hsk.grammar_l")}</a>' if points else ""
     body = f"""<section class="hero level-hero hsk{level}">
 <div class="lh-wall" aria-hidden="true" lang="zh-Hans">{wall}</div>
 {t("band." + band, "p", cls="lh-band")}
 <h1>{h(label)}</h1>
-<div class="lh-stats"><a href="#words"><b>{n_words:,}</b>{t("hsk.words")}</a><a href="#characters"><b>{n_chars:,}</b>{t("hsk.characters_l")}</a>
+<div class="lh-stats"><a href="#words"><b>{n_words:,}</b>{t("hsk.words")}</a><a href="#characters"><b>{n_chars:,}</b>{t("hsk.characters_l")}</a>{points_stat}
 <span><b>{through:,}</b>{t("hsk.up_to", level=h(label))}</span></div>
 <nav class="level-nav"{ta(("aria-label", "hsk.levels"))}>{nav}</nav></section>
 <section class="section hsk-words" id="words" aria-labelledby="words-h"><h2 id="words-h">{t("hsk.level_words", level=h(label))} <span class="count">{n_words:,}</span></h2>
@@ -1507,7 +1754,8 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
 <p class="note" data-filter-count hidden></p>
 <ol class="hsk-list">{"".join(rows)}</ol></section>
 <section class="section hsk-chars" id="characters" aria-labelledby="chars-h" style="--lc: var(--h{level})"><h2 id="chars-h">{t("hsk.level_chars", level=h(label))} <span class="count">{n_chars:,}</span></h2>
-<div class="char-tiles">{"".join(tiles)}</div></section>"""
+<div class="char-tiles">{"".join(tiles)}</div></section>
+{grammar_section(grammar, level) if points else ""}"""
     args = {"level": label, "words": f"{n_words:,}", "chars": f"{n_chars:,}"}
     return page(f"/zh/hsk/{level}", ("hsk.level_title", args), ("hsk.level_description", args), body, current="hsk")
 
@@ -1751,6 +1999,8 @@ def main() -> None:
     zh, yue = Dataset(args.data, MODES["zh"]), Dataset(args.data, MODES["yue"])
     english_db = args.data / "packs" / "english.db"
     english = EnglishDataset(english_db) if english_db.is_file() else None
+    grammar_db = args.data / "packs" / "grammar.db"
+    grammar = GrammarDataset(grammar_db) if grammar_db.is_file() else None
     today = args.today
     main_urls = []
     sources = []
@@ -1775,9 +2025,9 @@ def main() -> None:
         shutil.copy2(page_file(root, "/"), page_file(root, "/zh"))
         put("/reading", reading_page, zh)
         put("/ocr", ocr_page, zh)
-        put("/zh/hsk", hsk_index, zh)
+        put("/zh/hsk", hsk_index, zh, grammar)
         for level in HSK_LEVELS:
-            put(f"/zh/hsk/{level}", hsk_level_page, zh, level)
+            put(f"/zh/hsk/{level}", hsk_level_page, zh, level, grammar)
         put("/credits", credits_page, credits, sources)
         with ui.language(lang):
             write(root, "/404", not_found_page())
@@ -1789,6 +2039,8 @@ def main() -> None:
             lists.append((f"{ds.mode.code}-{script}", urls, dataset_date(ds.version, today)))
     if english:
         lists.append(("en", [en_word_url(w) for w in english.sitemap_words()], dataset_date(english.version, today)))
+    if grammar:
+        lists.append(("grammar", [l.url for l in grammar.lessons.values()], today.isoformat()))
     count = sitemaps(out, lists)
     (out / "robots.txt").write_text(
         "User-agent: *\nDisallow: /zh/search\nDisallow: /yue/search\nAllow: /\n\n"

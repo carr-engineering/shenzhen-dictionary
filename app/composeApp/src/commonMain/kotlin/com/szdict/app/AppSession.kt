@@ -70,6 +70,8 @@ sealed interface DetailRoute {
     data class Entry(override val key: Long, val entryId: Int, val mode: DictMode, val generation: Long) : DetailRoute
     /** An English headword (ENT-154): one page, the same in both modes. */
     data class English(override val key: Long, val headword: String, val mode: DictMode) : DetailRoute
+    /** A grammar lesson (ENT-160). Lessons are Mandarin, whatever the user's mode; [slug] is for the address only. */
+    data class Lesson(override val key: Long, val lessonId: String, val slug: String) : DetailRoute
     data class SettingsRoute(override val key: Long) : DetailRoute
     data class Privacy(override val key: Long) : DetailRoute
     data class Attribution(override val key: Long) : DetailRoute
@@ -123,8 +125,8 @@ internal suspend fun com.szdict.core.api.Dictionary.lookupTerm(term: SheetTerm, 
     return found.copy(exact = matches.sortedBy { if (it.id == ref.targetId) 0 else 1 })
 }
 
-/** Detail routes that show a word (Chinese entry or English headword): the side pane hosts them (GLB-125). */
-val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English
+/** Detail routes about the dictionary's content (Chinese entry, English headword, grammar lesson): the side pane hosts them (GLB-125). */
+val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English || this is DetailRoute.Lesson
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -244,7 +246,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
             return
         }
         if (destination in sidePaneDestinations) {
-            val entries = routes.filterIsInstance<DetailRoute.Entry>()
+            val entries = routes.filter { it is DetailRoute.Entry || it is DetailRoute.Lesson }
             if (entries.isNotEmpty()) retainedEntryStacks[destination] = entries
         }
         val retained = retainedEntryStacks.remove(target)
@@ -257,7 +259,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
 
     // ---- detail route stack (state, not a navigator: ARCH-042) ----
     val routes = mutableStateListOf<DetailRoute>()
-    private val retainedEntryStacks = mutableStateMapOf<Destination, List<DetailRoute.Entry>>()
+    private val retainedEntryStacks = mutableStateMapOf<Destination, List<DetailRoute>>()
     private var nextRouteKey = 1L
 
     /** Visits in either the active stack or a side pane the user can return to. */
@@ -311,6 +313,20 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         }
     }
 
+    /** Opens a grammar lesson (ENT-160): pushed over the current page when [nested], else replacing the stack like [openEntry]. */
+    fun openLesson(lessonId: String, slug: String, nested: Boolean = false) {
+        val top = routes.lastOrNull()
+        if (top is DetailRoute.Lesson && top.lessonId == lessonId && (nested || routes.size == 1)) return
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val route = DetailRoute.Lesson(nextRouteKey++, lessonId, slug)
+        if (nested || routes.isEmpty()) routes += route
+        else {
+            routes[0] = route
+            if (routes.size > 1) routes.removeRange(1, routes.size)
+        }
+    }
+
     /**
      * Whether [route] shows a navigate-up arrow. Single pane: always. Two panes: only when there is
      * something under it in the side panel — a lone selection has the close button alone.
@@ -322,6 +338,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun routeMode(): DictMode = when (val top = routes.lastOrNull()) {
         is DetailRoute.Entry -> top.mode
         is DetailRoute.English -> top.mode
+        is DetailRoute.Lesson -> DictMode.MANDARIN
         else -> mode
     }
 

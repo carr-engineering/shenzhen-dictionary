@@ -155,10 +155,11 @@ internal enum class PartsSection { HEAD, MADE_OF, APPEARS_IN }
  */
 internal object PartsLayout {
     const val SENSES_INDEX = 0
-    const val EXAMPLES_INDEX = 1
-    const val LABEL_INDEX = 2
+    const val GRAMMAR_INDEX = 1
+    const val EXAMPLES_INDEX = 2
+    const val LABEL_INDEX = 3
     /** The chip row's item (a sticky header, a hairline when there is no row). */
-    const val NAV_INDEX = 3
+    const val NAV_INDEX = 4
 
     /**
      * Items each character adds after its "Appears in" block: one per row of tiles, then its end

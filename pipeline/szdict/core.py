@@ -612,7 +612,7 @@ def entry_ulp(ds: "Dataset", e: dict) -> int:
 
 def flags_of(e: dict) -> int:
     return (1 if e["proper"] else 0) | (2 if e["segmentable"] else 0) | (4 if e["unihan"] else 0) | (
-        8 if e["canto"] else 0) | (min(e.get("rrank", 0), 15) << 4)
+        8 if e["canto"] else 0) | (min(e.get("rrank", 0), 15) << 4) | (256 if e.get("grammar") else 0)
 
 
 def unihan_reading_order(fields: dict[str, str] | None, mandarin: bool) -> list[str]:

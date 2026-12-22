@@ -13,7 +13,7 @@ standard library only (3.9+).
 - **`server.py`** renders word pages on request, `/{mode}-{script}/word/{headword}/{reading}`
   (GLB-110), from the release's datasets, and answers earlier `/{mode}/word/{natural key}` links with
   a 301, and English word pages `/en/word/{headword}` (GLB-116) from `data/packs/english.db` when the
-  release has it. On the host it runs from `current/pages/_renderer/` (`ci/szdict-pages.service`, Caddy rules
+  release has it, and grammar lessons `/zh/grammar/{slug}-{id}` (GLB-117) from `data/packs/grammar.db`. On the host it runs from `current/pages/_renderer/` (`ci/szdict-pages.service`, Caddy rules
   in `app/README.md`, "Static pages").
 - **`ui.py`**: the interface labels in English, Simplified and Traditional Chinese (GLB-115), the
   `?hl=` rule, and the English pack's marker tables (n. → Noun, [医] → Medicine …).
@@ -42,6 +42,10 @@ page carries the labels it used in all three languages (`<script id="ui-labels">
 versions as `hreflang` alternates (word pages: see `word_languages` in `generate.py`). To add a label,
 add its three texts to `ui.LABELS` (same `{arguments}` in each; `LabelsTest` checks).
 
+**Grammar (GLB-117).** `GrammarDataset` reads `packs/grammar.db`. A lesson page is written in Simplified and its
+Chinese elements carry the Traditional text (`data-hant`), which the page's switch puts in place; the level
+pages list the points (`#grammar`). Descriptions in three languages go through `ui.own`.
+
 **English word pages (GLB-116).** `/en/word/{headword}` — the pack's `en.word` percent-encoded (space
 `%20`, case kept), so the segment decodes to the headword; `en_word_url` writes it, and another
 spelling of the same `en_key` or an inflected form answers 301 to it. Audio:
@@ -56,9 +60,9 @@ release's data and must stay before the app-shell fallback):
 	@hidden path /pages /pages/* /_renderer /_renderer/* /_hl /_hl/*
 	@handover {
 		query app=*
-		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+)/?$
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+|zh/grammar/[^/]+)/?$
 	}
-	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+)/?$
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+|zh/grammar/[^/]+)/?$
 	@hlRoot {
 		query hl=zh-Hans hl=zh-Hant
 		path /

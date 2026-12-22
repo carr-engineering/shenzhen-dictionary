@@ -162,8 +162,9 @@ provider. Key the pager subtree on the immutable tab list.
    An entry whose only source is Unihan (or the HSK parser patch) shows its single labelled block
    (`ENT-126`);
 3. **structured notes** joined by ` • `, muted, also with tappable references (`ENT-057`);
-4. **Examples** section (`MED-040`; Cantonese mode `MED-048`);
-5. the **Parts** section (`ENT-120`), always last and not collapsible.
+4. **Grammar** section, for a word with lessons (`ENT-127`);
+5. **Examples** section (`MED-040`; Cantonese mode `MED-048`);
+6. the **Parts** section (`ENT-120`), always last and not collapsible.
 
 `ENT-041` `[MUST]` Senses are never truncated in the DICT tab.
 
@@ -468,15 +469,31 @@ falling back to the default sequence, `DATA-191`), so changing script refreshes 
 `ENT-128`, `ENT-129` *Withdrawn:* the glyph panel with component-coloured strokes and regions is not
 part of v1.
 
-#### 4.9 Grammar (v2, not in v1)
+#### 4.9 Grammar
 
-`ENT-127` `[SHOULD]` *v2 note, not part of v1.* In v2 an entry whose word is linked to grammar points
-(`linked_word_ids` of the grammar data, `ARCH-198`, `PIPE-083`) shows a **Grammar** section in the DICT
-tab, between Examples and Characters, listing those points (title in the UI language, HSK level,
-pattern) and opening the point or its lesson; discovery per level lives in the HSK destination
-(`HSK-099`). Only reviewed content is shown. v1 builds nothing for it beyond keeping the DICT tab's
-section list open to one more section and the entry read (`ENT-080`) open to an optional linked-points
-field.
+`ENT-127` `[MUST]` **Grammar section** (decided 2026-12-23). In Mandarin mode an entry whose word is taught by
+grammar lessons (`packs/grammar.db`, `word_lesson`) shows a **Grammar** section in the DICT tab directly
+below its definitions and notes, above Examples: a `SectionLabel` with the count and one row per lesson
+(title, HSK levels as `HSK 3–5` in the first level's colour, chevron). Three rows show, the rest behind
+`{0} more lessons`; a single extra row is shown instead of the button. A row pushes the lesson
+(`ENT-160`). An entry without lessons shows nothing, and never reads the pack: the dataset flags the
+words that have some (`DATA-219`). Cantonese entries have no section.
+
+`ENT-160` `[MUST]` **Lesson screen.** A lesson is a detail route like an entry (`GLB-125`): it opens in the
+side pane or over the list, is pushed over the page it was opened from, and has back, share
+(`GLB-117`) and the title in the bar once the page's own title has scrolled away. Its mode is always
+Mandarin, whatever the persisted mode.
+
+`ENT-161` `[MUST]` **Lesson content**, in one scroll: title (28 sp) and HSK badges; **Patterns** on the
+level's tint (three, then `{0} more patterns`); **Explanation** (headings, paragraphs, patterns, examples,
+lists, tables that scroll sideways when wider than the page); **Examples**; **HSK points this lesson
+teaches** (two, then `{0} more points`; a tap shows the point in the HSK list, `HSK-102`); **Related
+lessons**; **Source**, with the licence of that lesson.
+- Dictionary words in the text open their entry; a character of an example opens the word sheet
+  (`MED-043`). Text can be selected (`GLB-056`).
+- An example shows the sentence in the active script, its pinyin and its translation, with a play
+  button. An incorrect example is marked `✕ Incorrect`, struck through and has no play button.
+- The explanations are in English in every interface language.
 
 ---
 

@@ -201,7 +201,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     everything = set()
     for name in ('mandarin.db', 'cantonese.db', 'packs/sentences.db', 'packs/sentences-yue.db', 'packs/decomposition.db',
-                 'packs/english.db'):
+                 'packs/english.db', 'packs/grammar.db'):
         path = os.path.join(OUT, name)
         if os.path.isfile(path):
             everything |= all_characters(path)

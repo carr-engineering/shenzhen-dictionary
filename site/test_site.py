@@ -286,8 +286,101 @@ class EnglishTest(unittest.TestCase):
             self.assertIn("sitemap-en-1.xml.gz", (root / "sitemap.xml").read_text())
 
 
+def make_grammar_db(path: Path) -> None:
+    """A tiny packs/grammar.db after contract/SCHEMA.md ("packs/grammar.db"): two points of HSK 3, one
+    lesson with every kind of block, one outside the syllabus."""
+    ba = {"w": "从来", "h": "從來", "k": "00000000000000aa"}
+    body = {"pat": [[{"t": f"Pattern {n} + "}, ba] for n in range(1, 6)],
+            "x": [{"b": "p", "r": [{"t": "Use "}, ba, {"t": " with <care>", "s": 1}]}, {"b": "h", "l": 1, "r": [{"t": "Heading"}]},
+                  {"b": "pat", "r": [{"t": "Subj. + "}, ba]},
+                  {"b": "ex", "bad": 1, "x": [["从来吃", "從來吃", "cónglái chī", "wrong"]]},
+                  {"b": "tab", "h": [[{"t": "A"}], [{"t": "B"}]], "c": [[[{"t": "a1"}], [{"t": "b1"}]]]},
+                  {"b": "ol", "i": [[{"t": "one"}], [{"t": "two"}]]}],
+            "ex": [["他从来不吃肉。", "他從來不吃肉。", "Tā cónglái bù chī ròu.", "He never eats meat."]],
+            "see": ["bbbbb2"], "src": [{"t": "Adapted from "}, {"t": "a wiki", "u": "https://example.org/x"}]}
+
+    def deflate(value) -> bytes:
+        c = zlib.compressobj(9, zlib.DEFLATED, -15)
+        return c.compress(json.dumps(value, ensure_ascii=False).encode()) + c.flush()
+
+    db = sqlite3.connect(path)
+    db.executescript("""CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
+        CREATE TABLE category(id INTEGER PRIMARY KEY, en TEXT, hans TEXT, hant TEXT);
+        CREATE TABLE point(id INTEGER PRIMARY KEY, level INTEGER, ord INTEGER, category INTEGER, hans TEXT, hant TEXT,
+          gloss_en TEXT, gloss_hans TEXT, gloss_hant TEXT);
+        CREATE TABLE lesson(id TEXT PRIMARY KEY, slug TEXT, title TEXT, levels TEXT, body BLOB);
+        CREATE TABLE point_lesson(point INTEGER, ord INTEGER, lesson TEXT, PRIMARY KEY(point, ord)) WITHOUT ROWID;
+        CREATE TABLE word_lesson(key BLOB, ord INTEGER, lesson TEXT, PRIMARY KEY(key, ord)) WITHOUT ROWID;
+        INSERT INTO category VALUES(1, 'Word classes', '词类', '詞類');
+        INSERT INTO point VALUES(1, 3, 0, 1, '从来', '從來', 'Always', '一直', '一直'), (2, 3, 1, 1, '把', '把', 'Object first', '处置', '處置');
+        INSERT INTO point_lesson VALUES(1, 0, 'aaaaa1'), (2, 0, 'aaaaa1'), (2, 1, 'bbbbb2');""")
+    db.execute("INSERT INTO lesson VALUES('aaaaa1', 'always-with-conglai', ?, '[3]', ?)",
+               (json.dumps([{"t": "Always with "}, ba], ensure_ascii=False), deflate(body)))
+    db.execute("INSERT INTO lesson VALUES('bbbbb2', 'other', ?, '[3, 7]', ?)", (json.dumps([{"t": "Other"}]), deflate({"x": []})))
+    db.execute("INSERT INTO word_lesson VALUES(?, 0, 'aaaaa1')", (bytes.fromhex("00000000000000aa"),))
+    db.commit()
+    db.close()
+
+
+class NoWords:
+    """A dataset without the words the lessons name: they stay plain text."""
+
+    def by_key(self, key: str):
+        return None
+
+
+class GrammarTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        g.Assets.version = "test"
+        cls.tmp = tempfile.TemporaryDirectory()
+        path = Path(cls.tmp.name) / "grammar.db"
+        make_grammar_db(path)
+        cls.grammar = g.GrammarDataset(path)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_resolve(self):
+        lesson = self.grammar.lessons["aaaaa1"]
+        self.assertEqual("/zh/grammar/always-with-conglai-aaaaa1", lesson.url)
+        for segment in ("always-with-conglai-aaaaa1", "aaaaa1", "renamed-aaaaa1"):
+            self.assertIs(lesson, self.grammar.resolve(segment))
+        for segment in ("aaaaa", "always-with-conglai", "xaaaaa1", "zzzzz9"):
+            self.assertIsNone(self.grammar.resolve(segment))
+        self.assertEqual([lesson], self.grammar.of_words(["00000000000000aa", "00000000000000aa", "00000000000000bb"]))
+
+    def test_lesson_page(self):
+        html = g.render_lesson(NoWords(), self.grammar, self.grammar.lessons["aaaaa1"])
+        self.assertIn("<title>Always with 从来 | Chinese grammar | Shenzhen Dictionary</title>", html)
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh/grammar/always-with-conglai-aaaaa1">', html)
+        self.assertIn('<span data-hant="從來" lang="zh-Hans">从来</span>', html)
+        self.assertIn("<strong> with &lt;care&gt;</strong>", html)
+        self.assertIn("2 more patterns", html)                      # five patterns, three shown
+        self.assertIn('<ul class="card g-examples g-bad">', html)
+        self.assertEqual(1, html.count('data-tts="'))               # an incorrect sentence is not played
+        self.assertIn("<ol><li>one</li><li>two</li></ol>", html)
+        self.assertIn('href="/zh/hsk/3#g2"', html)
+        self.assertIn('<span class="gl-level hsk3">HSK 3–9</span>', html)
+        self.assertIn('<a href="https://example.org/x">a wiki</a>', html)
+        labels = json.loads(re.search(r'<script type="application/json" id="ui-labels">(.*?)</script>', html).group(1))
+        self.assertEqual(["Always", "一直", "一直"], labels["labels"]["g.point.1"])
+        for key in set(re.findall(r'data-t="([^"]+)"', html)):
+            self.assertIn(key, labels["labels"])
+
+    def test_level_section(self):
+        with ui.language("zh-Hans"):
+            html = g.grammar_section(self.grammar, 3)
+        self.assertIn('<h2 id="grammar-h"><span data-t="hsk.level_grammar"', html)
+        self.assertIn('<span class="count">2</span>', html)
+        self.assertEqual(1, html.count('class="g-cat"'))
+        self.assertIn(">词类</h3>", html)
+        self.assertEqual(2, html.count('href="/zh/grammar/always-with-conglai-aaaaa1"'))
+
+
 class ServerTest(unittest.TestCase):
-    """The service's routes for English words and languages, on a release with only english.db."""
+    """The service's routes for English words, lessons and languages, on a release with only those packs."""
 
     @classmethod
     def setUpClass(cls):
@@ -300,6 +393,9 @@ class ServerTest(unittest.TestCase):
         release = server.Release.__new__(server.Release)
         release.root, release.name, release.datasets = root, "test", {}
         release.english = g.EnglishDataset(root / "data" / "packs" / "english.db")
+        make_grammar_db(root / "data" / "packs" / "grammar.db")
+        release.grammar = g.GrammarDataset(root / "data" / "packs" / "grammar.db")
+        release.datasets["zh"] = NoWords()
         release.not_found = {"en": b"NOT FOUND", "zh-Hans": "未找到".encode()}
         release.etag = '"test-test"'
         handler = type("H", (server.Handler,), {"release": release, "preview": False})
@@ -338,6 +434,17 @@ class ServerTest(unittest.TestCase):
         r, body = self.get("/en/word/nowhere?hl=zh-Hans")
         self.assertEqual((404, "未找到"), (r.status, body))
         r, body = self.get("/en/word/bank?app=1")
+        self.assertEqual((200, "APP SHELL"), (r.status, body))
+
+    def test_lesson_routes(self):
+        r, body = self.get("/zh/grammar/always-with-conglai-aaaaa1?hl=zh-Hant")
+        self.assertEqual(200, r.status)
+        self.assertIn('<html lang="zh-Hant"', body)
+        r, _ = self.get("/zh/grammar/aaaaa1?hl=zh-Hans")
+        self.assertEqual((301, "/zh/grammar/always-with-conglai-aaaaa1?hl=zh-Hans"), (r.status, r.getheader("Location")))
+        r, _ = self.get("/zh/grammar/nothing-zzzzz9")
+        self.assertEqual(404, r.status)
+        r, body = self.get("/zh/grammar/always-with-conglai-aaaaa1?app=1")
         self.assertEqual((200, "APP SHELL"), (r.status, body))
 
 

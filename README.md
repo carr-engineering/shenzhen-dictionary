@@ -44,8 +44,7 @@ Cross-references use the ID, e.g. "see `GLB-014`".
 Desktop-native targets, user accounts, cloud sync, user-curated data (search history list,
 favourites, saved words, notes), SRS/flashcards, a system-wide input method and pronunciation scoring
 are out of scope for v1. The screen-assistant integration has been removed from the product;
-character origins are deferred to a later release (character decomposition ships in v1); grammar
-lessons are designed for v2. See `PROD-030` and `PROD-017`.
+character origins are deferred to a later release (character decomposition ships in v1). See `PROD-030` and `PROD-017`.
 
 ## Licence
 

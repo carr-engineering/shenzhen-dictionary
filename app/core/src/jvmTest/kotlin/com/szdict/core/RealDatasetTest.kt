@@ -7,6 +7,7 @@ import com.szdict.core.api.EntryCard
 import com.szdict.core.api.QueryKind
 import com.szdict.core.api.RelatedKind
 import com.szdict.core.api.Script
+import com.szdict.core.api.plainText
 import com.szdict.core.api.SearchSide
 import com.szdict.core.api.SectionKind
 import com.szdict.core.api.SegmentationMode
@@ -389,6 +390,24 @@ class RealDatasetTest {
         assertTrue(term.exact.any { it.headword == "银行" })
         val r = dict.search("bank", s)
         assertTrue(r.englishFirst && r.englishExact.first().headword == "bank")
+    }
+
+    /** Grammar pack (SCHEMA `packs/grammar.db`): every lesson reads, and a word's page finds its lessons. */
+    @Test
+    fun grammarPack() = real { dict ->
+        if (dir == null || !File(dir, "packs/grammar.db").isFile) return@real println("SKIPPED: no packs/grammar.db")
+        val points = dict.grammarPoints()
+        assertEquals(593, points.size)
+        assertTrue(points.all { it.lessons.isNotEmpty() && it.gloss.en.isNotEmpty() })
+        val lessons = points.flatMap { it.lessons }.distinctBy { it.id }
+        for (ref in lessons) {
+            val lesson = dict.grammarLesson(ref.id)!!
+            assertTrue(lesson.blocks.isNotEmpty() && lesson.source.isNotEmpty() && lesson.points.isNotEmpty(), ref.id)
+        }
+        val ba = dict.resolveReference("把", "把", "ba3", s).matches.first()
+        val of = dict.grammarOf(dict.entryDetail(ba.id, s))
+        println("把 -> " + of.map { it.title.plainText(s) })
+        assertTrue(of.any { it.id == "ao4j4x" })
     }
 
     @Test

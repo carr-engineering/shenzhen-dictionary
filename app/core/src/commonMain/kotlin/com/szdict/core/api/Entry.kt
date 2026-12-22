@@ -137,6 +137,8 @@ data class EntryDetail(
     val characters: List<String>,
     /** Number of example sentences available (MED-040), 0 when the pack is absent. */
     val exampleCount: Int,
+    /** Natural keys of the entries of this page that grammar lessons are about (ENT-127). */
+    val grammarKeys: List<String> = emptyList(),
 ) {
     val id: Int get() = card.id
     val naturalKey: String get() = card.naturalKey

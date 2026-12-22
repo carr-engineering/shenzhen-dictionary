@@ -53,6 +53,9 @@ else
   [ "$(curl -fsS "$BASE$word?app=1" | sha)" = "$index" ] || fail "$word?app=1 does not serve index.html"
   [ "$(status "$BASE/zh-hans/word/%E7%94%B5%E8%84%91/dian4")" = 404 ] || fail "an unknown word URL did not return 404"
   [ "$(status "$BASE/zh/word/ffffffffffffffff")" = 404 ] || fail "an unknown natural key did not return 404"
+  # Grammar lessons (GLB-117) need their path in the host's rules (app/README.md); until then the app shell answers.
+  curl -fsSL "$BASE/zh/grammar/ao4j4x" | grep -qF '<link rel="canonical" href="https://szdict.com/zh/grammar/' ||
+    echo "::warning::/zh/grammar/ is not routed to the page service yet: apply app/README.md, \"Static pages\", on the host"
   for path in /pages/index.html /pages/_renderer/generate.py /_renderer/server.py; do
     [ "$(status "$BASE$path")" = 404 ] || fail "$path is served"
   done

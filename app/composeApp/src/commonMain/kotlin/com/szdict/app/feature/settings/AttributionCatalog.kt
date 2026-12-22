@@ -85,6 +85,15 @@ internal val DataSourceCredits: List<Credit> = listOf(
         match = listOf("tatoeba"),
     ),
     Credit(
+        "AllSet Learning Chinese Grammar Wiki", "Mandarin grammar lessons (adapted; every lesson names its source)", "CC BY-NC-SA 3.0",
+        listOf(CreditLink("Chinese Grammar Wiki", "https://resources.allsetlearning.com/chinese/grammar/")),
+    ),
+    Credit(
+        "Open-access grammar articles and courses", "Mandarin grammar lessons adapted from MIT OpenCourseWare, Everflow Mandarin, Wikipedia and linguistics journals; every lesson names its source and licence",
+        "CC BY 4.0; CC BY-SA 4.0; CC BY-NC-SA 4.0",
+        listOf(CreditLink("MIT OpenCourseWare", "https://ocw.mit.edu/courses/res-21g-003-learning-chinese-a-foundation-course-in-mandarin-spring-2011/"), CreditLink("Everflow Mandarin", "https://www.colorado.edu/project/everflowmandarin/")),
+    ),
+    Credit(
         "OpenCC", "Simplified and Traditional Chinese conversion data", "Apache-2.0",
         listOf(CreditLink("OpenCC", "https://github.com/BYVoid/OpenCC")),
         match = listOf("opencc"),

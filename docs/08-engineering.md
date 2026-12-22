@@ -775,6 +775,8 @@ new directory adds.
 - **English word pages** (`GLB-116`) come from `packs/english.db` (`contract/SCHEMA.md`), read on
   request (a few rows a page, no index in memory). `/en/word/{headword}` is routed to the same service;
   the sitemaps list the first 50,000 rows of the pack's usefulness order.
+- **Grammar lesson pages** (`GLB-117`) come from `packs/grammar.db`: points and titles in memory, the lesson
+  read on request. `/zh/grammar/{slug}-{id}` is routed to the same service.
 
 ---
 
@@ -904,49 +906,25 @@ Further mistakes:
 
 Deferred (post-v1): architecture for character origins (`PROD-030`); no `ARCH` or `PERF` IDs depend on
 it. Character **decomposition** is v1 and is not part of origins (`ENT-120`…, `DATA-191`). Grammar
-lessons are v2; the readiness rules are `ARCH-198`.
+lessons: `ARCH-198`.
 
 ---
 
-### 18. v2 readiness: grammar lessons
+### 18. Grammar lessons
 
-`ARCH-198` `[REC]` **Grammar lessons are not in v1** (`PROD-030`, `ENT-127`, `HSK-099`). This section
-records the v2 design so v1 does not block it; no v1 module, table or UI depends on it.
-- **Data model sketch** (built by `PIPE-083`; schema owned by the data contract when v2 starts):
-  - `GrammarPoint` — id; `hsk_level`; optional `cefr`; `category` / `subcategory` / `detail` (the HSK
-    3.0 grammar rules per level, as output by the pinned HSK parser repository — `REL-042` — form the
-    skeleton); `topic_key` + `stage` (staged topics such as
-    比较句1–5); `kind` (`pattern` | `word_list` | `concept`); title per UI language; `patterns` (typed
-    slots Subj / V / N / Adj / Num / MW / Clause, literal word links, optional parts, alternatives);
-    explanations per UI language (Markdown); examples; related points (similar / contrast /
-    prerequisite); `linked_word_ids`; `sources[]`; provenance (`imported` | `authored` | `generated` with
-    model and date); `review_status` (`draft` | `machine_generated` | `reviewed` | `approved`, with
-    reviewer and date); `version`.
-  - `Example` — zh-Hans, zh-Hant, reading, tokens → word ids, highlight spans, translations per
-    language, source. `Lesson` — id, level, titles, ordered point ids, prerequisites. `SourceRef` —
-    name, URL, SPDX licence, attribution. `GrammarTopic` groups the stages of one topic.
-  - Word links use the natural key (`DATA-014`), never `entry_id`, so they survive dataset versions.
-    Grammar sense indices (都1, 了1) are distinct from vocabulary homograph indices.
-- **Sources.** The grammar rules per level and the integration of external grammar-lesson sources per
-  level come from the HSK parser repository (`https://github.com/Punpuf/hsk-syllabus-vocabulary-parser`)
-  at its pinned version (`REL-042`); `PIPE-083` consumes its outputs and does not re-implement the
-  syllabus parsing or the lesson-source matching.
-- **Licensing.** Imported content (the HSK list, AllSet Chinese Grammar Wiki under CC BY-NC-SA 3.0, and
-  other sources) ships as **separately licensed data files** with source and licence **per item**, never
-  merged into the CC BY-SA dataset file; each source feeds the attribution source (`REL-052`). A **build
-  flag** excludes every non-commercial (NC) item, so forks and commercial builds can ship without it;
-  CI builds both variants. Our own explanations (en, zh-Hans, zh-Hant) and generated examples pass the
-  review status before shipping; `machine_generated` items are hidden unless reviewed.
-- **Integration points (v2).** A `feature-grammar` module; discovery from the HSK destination per level
-  and a "Grammar" section on entry detail for linked words; grammar routes would be added to the route
-  table (`GLB-110`). v1 keeps these open by: versioned dataset schema that admits new tables
-  (`DATA-003`), an extensible entry-detail section list, and per-item licences in the attribution
-  source.
-- **Flashcards later (v2+).** Card types recognition / production / cloze (from highlight spans);
-  stable card ids derived from point and example ids; FSRS state per card (due, stability, difficulty,
-  elapsed and scheduled days, reps, lapses, state, last review) plus an append-only review log. This
-  needs **user-data storage**, which v1 deliberately excludes (`PROD-017`), so it waits for that
-  decision.
+`ARCH-198` `[MUST]` **Grammar** (`HSK-100`…, `ENT-127`, `ENT-160`…, `GLB-117`; built 2026-12).
+- **Core.** `GrammarIndex` reads `packs/grammar.db`: points, titles and levels once per process, a lesson's
+  body on demand. `Dictionary` exposes `grammarPoints()`, `grammarOf(entry)` and `grammarLesson(id)`; a build
+  without the pack reports it missing and entries show no section.
+- **App.** `feature/grammar` holds the lesson screen and the rows and cards shared with `feature/hsk` (the
+  Grammar view) and `feature/entry` (the word section). A lesson is `DetailRoute.Lesson`.
+- **Web app.** The pack is fetched on first use and kept like the other packs (`ARCH-145`).
+- **Site.** `site/generate.py` writes the level lists; `site/server.py` renders lesson pages per request, from
+  the pack of the live release.
+- **Links** use the natural key (`DATA-014`), never `entry_id`, so they survive dataset versions.
+- **Licences.** The pack is a separate file and every lesson shows its own source and licence
+  (`PIPE-083`); the attributions list the main sources (`SET-040`).
+- **Flashcards later (v2+)** need user-data storage, which v1 deliberately excludes (`PROD-017`).
 
 ## Performance Targets
 
@@ -1484,4 +1462,4 @@ required), **Unicode** (Unihan and UCD files, Unicode License v3 notice), **Open
 Apache-2.0, via `opencc-kmp`), **Make Me a Hanzi** (stroke → component `matches`, LGPL-3.0), the
 **HSK syllabus vocabulary parser** (MIT; its CEDICT patch CC BY-SA 4.0), and the Web OCR model alongside
 the Android one. The source supports
-per-item licences, so v2 grammar content can be attributed item by item (`ARCH-198`).
+per-item licences, and each grammar lesson names its own (`ARCH-198`).

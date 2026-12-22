@@ -186,6 +186,17 @@ interface Dictionary {
     /** The term sheet of a Chinese term, of an English card or a Chinese definition (ENT-155). */
     suspend fun englishTerm(term: String, script: Script): TermLookup = TermLookup(term, emptyList(), emptyList())
 
+    // ---- Grammar (HSK-100…, ENT-160…; Mandarin only) ----
+
+    /** Every HSK grammar point with its lessons, by level and syllabus order; throws [DictError.AssetMissing] without the pack. */
+    suspend fun grammarPoints(): List<GrammarPoint> = emptyList()
+
+    /** The lessons about [entry]'s word (ENT-127); reads nothing unless [EntryDetail.grammarKeys] says there are some. */
+    suspend fun grammarOf(entry: EntryDetail): List<GrammarLessonRef> = emptyList()
+
+    /** One lesson with its text, or null when [id] names none; throws [DictError.AssetMissing] without the pack. */
+    suspend fun grammarLesson(id: String): GrammarLesson? = null
+
     // ---- HSK (docs/06) ----
 
     suspend fun hskLevels(): List<HskLevelInfo>

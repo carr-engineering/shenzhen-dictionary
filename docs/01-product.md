@@ -123,12 +123,8 @@ versions of Chrome/Edge/Safari/Firefox.
 **Deferred (post-v1)**
 - Character origins (see the Deferred list in [04 — Entry and media](04-entry-and-media.md)).
   Character **decomposition** is not deferred: it ships in v1 (`ENT-120`…`ENT-125`).
-- **Grammar lessons — v2.** Grammar points per HSK level plus lessons from other sources (both to be
-  provided per level by the HSK syllabus parser repository, `PROD-095`), shipped as separately licensed data files with per-item source and licence; own
-  explanations and examples pass a review status before shipping. Discovery in the HSK destination
-  (per level) and an entry's Grammar section. v1 only keeps its architecture from blocking them
-  (`ARCH-198`, `ENT-127`, `HSK-099`, `PIPE-083`). Flashcards built on them come later still and
-  require user-data storage beyond `PROD-017`.
+- **Flashcards** on the grammar lessons (`ARCH-198`): they require user-data storage beyond `PROD-017`. The
+  lessons themselves ship (`HSK-100`, `ENT-127`).
 - An iOS share extension (sharing images or text into the app is Android only in v1; `Q-042`).
 - Fuzzy pinyin matching beyond a missing final `g` (`Q-105`, `SRCH-055`).
 

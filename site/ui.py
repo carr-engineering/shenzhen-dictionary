@@ -258,6 +258,10 @@ LABELS: dict[str, tuple[str, str, str]] = {
     "hsk.levels": ("HSK levels", "HSK 等级", "HSK 等級"),
     "hsk.level_words": ("{level} words", "{level} 词语", "{level} 詞語"),
     "hsk.level_chars": ("{level} characters", "{level} 汉字", "{level} 漢字"),
+    "hsk.level_grammar": ("{level} grammar", "{level} 语法", "{level} 語法"),
+    "hsk.grammar": ("Grammar", "语法", "語法"),
+    "hsk.grammar_l": ("grammar points", "语法点", "語法點"),
+    "hsk.grammar_b": ("<b>{n}</b> grammar points", "<b>{n}</b> 个语法点", "<b>{n}</b> 個語法點"),
     "hsk.filter": ("Filter {level}", "筛选 {level}", "篩選 {level}"),
     "hsk.pos": ("Part of speech", "词性", "詞性"),
     "band.Elementary": ("Elementary · HSK 3.0 (2026)", "初等 · HSK 3.0（2026）", "初等 · HSK 3.0（2026）"),
@@ -277,6 +281,22 @@ LABELS: dict[str, tuple[str, str, str]] = {
                               "part of speech, meanings and audio.",
                               "{level}（HSK 3.0，2026 年版）全部 {words} 个词语和 {chars} 个汉字，附拼音、词性、释义和发音。",
                               "{level}（HSK 3.0，2026 年版）全部 {words} 個詞語和 {chars} 個漢字，附拼音、詞性、釋義和發音。"),
+    # Grammar lessons (GLB-117) and the grammar section of a word page
+    "word.grammar": ("Grammar", "语法", "語法"),
+    "lesson.more_lessons": ("{n} more lessons", "还有 {n} 课", "還有 {n} 課"),
+    "lesson.more_patterns": ("{n} more patterns", "还有 {n} 个句型", "還有 {n} 個句型"),
+    "lesson.more_points": ("{n} more points", "还有 {n} 个语法点", "還有 {n} 個語法點"),
+    "lesson.patterns": ("Patterns", "句型", "句型"),
+    "lesson.explanation": ("Explanation", "讲解", "講解"),
+    "lesson.examples": ("Examples", "例句", "例句"),
+    "lesson.incorrect": ("Incorrect", "错误", "錯誤"),
+    "lesson.points": ("HSK points this lesson teaches", "本课讲解的 HSK 语法点", "本課講解的 HSK 語法點"),
+    "lesson.related": ("Related lessons", "相关课程", "相關課程"),
+    "lesson.source": ("Source", "来源", "來源"),
+    "lesson.play": ("Play the sentence", "播放句子", "播放句子"),
+    "lesson.script": ("Chinese characters", "汉字字体", "漢字字體"),
+    "lesson.title": ("{title} | Chinese grammar | Shenzhen Dictionary", "{title} | 汉语语法 | 深圳词典",
+                     "{title} | 漢語語法 | 深圳詞典"),
     # 404
     "404.h1": ("No page at this address", "此地址没有页面", "此網址沒有頁面"),
     "404.lede": ("The word may be written differently, or have changed in a newer edition of the dictionary. "
@@ -449,6 +469,15 @@ def t(key: str, tag: str = "span", *, cls: str | None = None, id: str | None = N
     attrs = (f' class="{cls}"' if cls else "") + (f' id="{id}"' if id else "")
     data = f' data-a="{escape(json.dumps(args, ensure_ascii=False), quote=True)}"' if args else ""
     return f'<{tag}{attrs} data-t="{key}"{data}>{body}</{tag}>'
+
+
+def own(key: str, texts: tuple[str, str, str], tag: str = "span", *, cls: str | None = None) -> str:
+    """Content with its own three texts (a grammar point's description), switched like a label.
+    `key` must be unique on the page and not a key of LABELS."""
+    ui = _ui()
+    ui.used[key] = texts
+    attrs = f' class="{cls}"' if cls else ""
+    return f'<{tag}{attrs} data-t="{key}">{escape(texts[ui.index], quote=False)}</{tag}>'
 
 
 def tx(key: str, **args) -> str:

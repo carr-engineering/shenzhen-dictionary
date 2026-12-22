@@ -2,15 +2,21 @@ package com.szdict.app.feature.hsk
 
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
+import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.HskCard
 import com.szdict.core.api.HskCharCard
 import com.szdict.core.api.HskLevelInfo
+import com.szdict.core.api.Label
 import com.szdict.core.api.Script
 
-/** The two views of the HSK destination (HSK-016). */
-enum class HskSection { WORDS, CHARACTERS }
+/** The views of the HSK destination (HSK-016). */
+enum class HskSection { WORDS, CHARACTERS, GRAMMAR }
 
-/** A level of the selector and its header count (HSK-011, HSK-021): syllabus words or characters. */
+/** The views offered in [mode]: grammar lessons teach Mandarin, so Cantonese has none (HSK-100). */
+fun hskSections(mode: DictMode): List<HskSection> =
+    HskSection.entries.filter { it != HskSection.GRAMMAR || mode == DictMode.MANDARIN }
+
+/** A level of the selector and its header count (HSK-011, HSK-021): syllabus words, characters or grammar points. */
 data class HskLevelCount(val level: Int, val count: Int)
 
 /** What a grid model was built for; a load is the latest only for its identity (HSK-062). */
@@ -26,6 +32,17 @@ sealed interface HskGridItem {
     }
 
     data class Entry(override val key: String, override val level: Int, val card: EntryCard) : HskGridItem
+
+    /** A syllabus category over the grammar points that follow it (HSK-101). */
+    data class Category(override val key: String, override val level: Int, val name: Label) : HskGridItem
+
+    data class Point(override val level: Int, val point: GrammarPoint) : HskGridItem {
+        override val key: String get() = keyOf(point.id)
+
+        companion object {
+            fun keyOf(pointId: Int) = "g-$pointId"
+        }
+    }
 }
 
 /** A stop of the A–Z rail (HSK-017): an initial and the first grid item to show for it. */
@@ -53,9 +70,9 @@ class HskGridModel(
     fun levelAt(index: Int): Int? = items.getOrNull(index)?.level ?: levels.firstOrNull()?.level
 }
 
-/** Selector levels for a section; levels with nothing to show are omitted (HSK-081). */
+/** Selector levels of the words or characters view; levels with nothing to show are omitted (HSK-081). */
 fun hskLevelCounts(infos: List<HskLevelInfo>, section: HskSection): List<HskLevelCount> =
-    infos.map { HskLevelCount(it.level, if (section == HskSection.WORDS) it.wordCount else it.charCount) }
+    infos.map { HskLevelCount(it.level, if (section == HskSection.CHARACTERS) it.charCount else it.wordCount) }
         .filter { it.count > 0 && it.level in 1..7 }
         .sortedBy { it.level }
 
@@ -65,6 +82,17 @@ fun hskWordItems(cards: List<HskCard>): List<HskGridItem.Entry> =
 fun hskCharItems(cards: List<HskCharCard>): List<HskGridItem.Entry> =
     cards.map { HskGridItem.Entry("c-${it.level}-${it.character}", it.level, it.card) }
 
+fun grammarLevelCounts(points: List<GrammarPoint>): List<HskLevelCount> =
+    points.groupingBy { it.level }.eachCount().map { (level, count) -> HskLevelCount(level, count) }.sortedBy { it.level }
+
+/** The points of one level in syllabus order, each run of one category under its name (HSK-101). */
+fun grammarItems(points: List<GrammarPoint>): List<HskGridItem> = buildList {
+    points.forEachIndexed { i, point ->
+        if (i == 0 || points[i - 1].category != point.category) add(HskGridItem.Category("gc-${point.id}", point.level, point.category))
+        add(HskGridItem.Point(point.level, point))
+    }
+}
+
 /**
  * Groups [loaded] entries under their level headers. A level that is loaded but empty gets no
  * header (HSK-081); a level not loaded yet is simply absent until its rows arrive. A repeated key
@@ -73,7 +101,7 @@ fun hskCharItems(cards: List<HskCharCard>): List<HskGridItem.Entry> =
 fun buildHskGrid(
     identity: HskIdentity,
     levels: List<HskLevelCount>,
-    loaded: Map<Int, List<HskGridItem.Entry>>,
+    loaded: Map<Int, List<HskGridItem>>,
 ): HskGridModel {
     val items = ArrayList<HskGridItem>()
     val headers = LinkedHashMap<Int, Int>()
@@ -85,8 +113,9 @@ fun buildHskGrid(
         val header = items.size
         headers[level.level] = header
         // Rows are already alphabetical (HSK-030); the first letter also brings the level's header.
-        letters[level.level] = entries.withIndex().distinctBy { hskInitial(it.value.card) }
-            .mapIndexed { n, (i, entry) -> HskLetterStop(hskInitial(entry.card), if (n == 0) header else header + 1 + i) }
+        letters[level.level] = entries.withIndex().mapNotNull { (i, item) -> (item as? HskGridItem.Entry)?.let { hskInitial(it.card) to i } }
+            .distinctBy { it.first }
+            .mapIndexed { n, (letter, i) -> HskLetterStop(letter, if (n == 0) header else header + 1 + i) }
         items += HskGridItem.LevelHeader(level.level, level.count)
         items += entries
     }

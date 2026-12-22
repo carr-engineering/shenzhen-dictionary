@@ -4,6 +4,7 @@ import com.szdict.app.AppEnv
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
 import com.szdict.app.DetailRoute
+import com.szdict.app.feature.hsk.HskSection
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.reading.ReadingInbox
 import com.szdict.app.integration.IncomingAction
@@ -152,6 +153,18 @@ class IncomingRouterTest {
         assertTrue(session.routes.isEmpty())
         IncomingRouter.dispatch(session, IncomingAction.Open(Route.Word(DictMode.MANDARIN, "ffffffffffffffff"), fromWidget = true))
         assertEquals(IncomingRouter.UNKNOWN_ENTRY_ID, (session.routes.single() as DetailRoute.Entry).entryId)
+    }
+
+    @Test
+    fun lessonUrlOpensTheGrammarViewWithTheLesson() = runTest {
+        drain()
+        val session = session()
+        val action = IncomingRouter.classify(view("https://szdict.com/zh/grammar/using-ba-sentences-ao4j4x"))
+        assertEquals(IncomingAction.Open(Route.Lesson("ao4j4x", "using-ba-sentences")), action)
+        IncomingRouter.dispatch(session, action)
+        assertEquals(Destination.HSK, session.destination)
+        assertEquals(HskSection.GRAMMAR, HskStates.of(session).section)
+        assertEquals("ao4j4x", (session.routes.single() as DetailRoute.Lesson).lessonId)
     }
 
     @Test

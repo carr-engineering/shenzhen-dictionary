@@ -27,12 +27,13 @@ object DatasetInstaller {
     private val lock = Mutex()
 
     /** The files a mode opens (`DictionaryStore`): its dataset, its language model and the packs. */
-    private fun files(mode: DictMode): List<String> = listOf(
+    private fun files(mode: DictMode): List<String> = listOfNotNull(
         "${mode.datasetName}.db",
         "${mode.datasetName}-lm.db",
         "packs/decomposition.db",
         if (mode == DictMode.MANDARIN) "packs/sentences.db" else "packs/sentences-yue.db",
         "packs/english.db",   // English → Chinese, shared by both modes (SCHEMA `packs/english.db`)
+        "packs/grammar.db".takeIf { mode == DictMode.MANDARIN },   // lessons teach Mandarin
     )
 
     private val allFiles: Set<String> get() = DictMode.entries.flatMap(::files).toSet()

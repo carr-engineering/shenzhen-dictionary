@@ -192,7 +192,7 @@ def main():
     os.makedirs(args.fonts, exist_ok=True)
     everything = set()
     for name in ('mandarin.db', 'cantonese.db', 'packs/sentences.db', 'packs/sentences-yue.db', 'packs/decomposition.db',
-                 'packs/english.db'):
+                 'packs/english.db', 'packs/grammar.db'):
         path = os.path.join(web.OUT, name)
         if os.path.isfile(path):
             everything |= web.all_characters(path)

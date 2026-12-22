@@ -15,6 +15,9 @@ import com.szdict.core.api.Dictionary
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.EnglishCard
 import com.szdict.core.api.EnglishSegment
+import com.szdict.core.api.GrammarLesson
+import com.szdict.core.api.GrammarLessonRef
+import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.TermLookup
 import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Example
@@ -115,6 +118,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     private val decomposer = Decomposer(store, cards)
     private val parts = PartsIndex(store, cards, decomposer, cantonese)
     private val english = EnglishIndex(store, cards, cantonese)
+    private val grammar = GrammarIndex(store)
     private var closed = false
 
     // Small bounded memos, valid for this generation only.
@@ -591,7 +595,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             HskBadge(level, tokens, tokens.map { pos[it] ?: Label.missing(it) })
         }
         val chars = card.headword.cps().filter { isHanzi(it) }.distinct().map { cpToString(it) }
-        EntryDetail(mode, script, card, cards.altReadings(e, labels), badges, sections, merged, relatedJob?.await().orEmpty(), chars, examplesJob?.await() ?: 0)
+        EntryDetail(mode, script, card, cards.altReadings(e, labels), badges, sections, merged, relatedJob?.await().orEmpty(), chars, examplesJob?.await() ?: 0,
+            grammarKeys = if (cantonese) emptyList() else (listOf(e) + sections.mapNotNull { entries[it.entryId] }).distinctBy { it.id }.filter { it.hasGrammar }.map { it.naturalKey })
     }
 
     // ------------------------------------------------------------------ related / inside words
@@ -881,6 +886,15 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     override suspend fun englishContaining(word: String, offset: Int, limit: Int) = guard { english.containing(word, offset, limit) }
 
     override suspend fun englishTerm(term: String, script: Script): TermLookup = guard { english.term(term, script) }
+
+    // ------------------------------------------------------------------ grammar
+
+    override suspend fun grammarPoints(): List<GrammarPoint> = if (cantonese) emptyList() else guard { grammar.points() }
+
+    override suspend fun grammarOf(entry: EntryDetail): List<GrammarLessonRef> =
+        if (entry.grammarKeys.isEmpty()) emptyList() else guard { grammar.lessonsOf(entry.grammarKeys) }
+
+    override suspend fun grammarLesson(id: String): GrammarLesson? = if (cantonese) null else guard { grammar.lesson(id) }
 
     // ------------------------------------------------------------------ HSK
 

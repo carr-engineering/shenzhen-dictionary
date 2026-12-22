@@ -4,7 +4,7 @@
 # ///
 """Build the companion asset packs (contract/SCHEMA.md "Packs").
 
-    uv run pipeline/packs/build_packs.py [--only sentences|decomposition|audio|english]
+    uv run pipeline/packs/build_packs.py [--only sentences|decomposition|audio|english|grammar]
 
 Outputs (pipeline/out/packs/, gitignored):
     sentences.db        Mandarin example sentences, keyed by simplified headword
@@ -14,6 +14,7 @@ Outputs (pipeline/out/packs/, gitignored):
                         index (part_of), written forms of radicals (radical_form)
     audio/              cmn-syl/, cmn-word/, yue-syl/ + catalog.json
     english.db          English -> Chinese (ECDICT), the most useful rows within 20 MB gzipped
+    grammar.db          HSK grammar points and the lessons that teach them
     en/audio-words.txt  the English headwords, one per line in id order (web clip generator)
     packs-report.json   counts and coverage of the run
 
@@ -40,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import english  # noqa: E402
+import grammar  # noqa: E402
 from radical_names import COMPONENT_NAMES, RADICAL_NAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1527,10 +1529,51 @@ def build_english(budget: int = english.BUDGET_BYTES) -> dict:
 
 
 # --------------------------------------------------------------------------------------
+# HSK grammar, contract/SCHEMA.md "packs/grammar.db", DATA-217...DATA-219, PIPE-083
+# --------------------------------------------------------------------------------------
+
+GRAMMAR_SOURCES = ROOT / "pipeline" / "sources-pinned" / "grammar"
+
+
+def mandarin_entry_keys():
+    """(traditional, simplified, cased reading, natural key) of the Mandarin dataset's CC-CEDICT entries,
+    parsed and hashed by the dataset's own code."""
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    from szdict.cedict import read_cedict as read_entries
+    from szdict.core import natural_key
+    from szdict.roman import parse_pinyin
+    seen = set()
+    for path in (REFS / "cedict_ts.u8", ROOT / "pipeline" / "sources-pinned" / "hsk" / "cedict_patch.u8"):
+        for _n, trad, simp, reading, _glosses in read_entries(path, {}):
+            cased = parse_pinyin(reading)[6]
+            key = natural_key(trad, simp, cased)
+            if key not in seen:
+                seen.add(key)
+                yield trad, simp, cased, key
+
+
+def build_grammar() -> dict:
+    path = OUT / "grammar.db"
+    db = open_db(path)
+    stats = grammar.build(db, GRAMMAR_SOURCES, grammar.Words(mandarin_entry_keys()))
+    write_meta(db, {
+        "pack_version": str(grammar.PACK_VERSION),
+        "source_url": "https://github.com/Punpuf/hsk-syllabus-vocabulary-parser",
+        "source_sha256": grammar.input_sha256(GRAMMAR_SOURCES),
+        "point_count": str(stats["points"]), "lesson_count": str(stats["lessons"]),
+        "licences": stats["licences"],
+    })
+    close_db(db)
+    stats["installed_bytes"] = path.stat().st_size
+    log("grammar.db: " + jdump(stats))
+    return stats
+
+
+# --------------------------------------------------------------------------------------
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--only", choices=["sentences", "decomposition", "audio", "english"])
+    ap.add_argument("--only", choices=["sentences", "decomposition", "audio", "english", "grammar"])
     ap.add_argument("--audio-format", choices=["opus", "aac"], default="opus",
                     help="opus: Ogg Opus copied as-is (default); aac: AAC-LC in .m4a")
     ap.add_argument("--audio-ext", default=None,
@@ -1552,6 +1595,8 @@ def main() -> None:
         update_report("audio", build_audio(args.audio_format, ext))
     if args.only in (None, "english"):
         update_report("english", build_english())
+    if args.only in (None, "grammar"):
+        update_report("grammar", build_grammar())
 
 
 if __name__ == "__main__":
