@@ -503,6 +503,7 @@ class VoiceStateHolder(
             text = display,
             segments = passage.segments.filter { it.end <= cut },
             coveredOffsets = passage.coveredOffsets.filter { it < cut },
+            english = passage.english.filter { it.end <= cut },
         )
         return VoiceUtterance(current.id, text, display, kept, settled = false)
     }
@@ -751,6 +752,7 @@ class VoiceStateHolder(
         val text = StringBuilder()
         val segments = ArrayList<PassageSegment>()
         val covered = ArrayList<Int>()
+        val english = ArrayList<com.szdict.core.api.EnglishSegment>()
         var targetBase = 0
         for ((index, each) in lines.withIndex()) {
             if (index > 0) text.append('\n')
@@ -763,8 +765,9 @@ class VoiceStateHolder(
             } ?: continue
             for (s in passage.segments) segments += if (base == 0) s else s.copy(start = s.start + base)
             for (o in passage.coveredOffsets) covered += o + base
+            for (e in passage.english) english += e.shifted(base)
         }
-        return AnalysedPassage(text.toString(), template.mode, template.segmentation, template.generation, segments, covered) to targetBase
+        return AnalysedPassage(text.toString(), template.mode, template.segmentation, template.generation, segments, covered, english) to targetBase
     }
 
     fun close() {

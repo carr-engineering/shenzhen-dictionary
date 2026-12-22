@@ -78,6 +78,46 @@ def test_indexes(built):
     assert (entry(con, "垃圾")["id"], 2) in lese
 
 
+def test_pointers_redirect():
+    """PIPE-027: what counts as "this is that other word", by note, by sense, and through a chain."""
+    from szdict.core import finish_redirects, make_redirects
+    from szdict.senses import parse_gloss
+
+    class Ds:
+        script, report = "si", {}
+
+    def entry_of(i, *glosses, **more):
+        senses, notes = [], []
+        for g in glosses:
+            s, n = parse_gloss(g, "cedict", "si")
+            senses += s
+            notes += n
+        return {"id": i, "senses": senses, "notes": notes, "blocks": [], "redirect": None, "unihan": False, **more}
+
+    ds = Ds()
+    ds.entries = [
+        entry_of(0, "see 深圳市[Shen1 zhen4 Shi4]"),
+        entry_of(1, "Shenzhen, subprovincial city"),
+        entry_of(2, "used in 㐖毒[Xie2 du2]"),
+        entry_of(3, "see 甲[jia3]", "see 乙[yi3]"),
+        entry_of(4, "(dialect) same as 深圳市[Shen1 zhen4 Shi4]"),
+        entry_of(5, "abbr. for 深圳[Shen1 zhen4]"),
+        entry_of(6, "see 娭姐[ai1 jie3], father's mother"),
+        entry_of(7, "variant of 出[chu1] (classifier for plays)"),
+        entry_of(8, "same as 深圳市[Shen1 zhen4 Shi4]", unihan=True),
+    ]
+    make_redirects(ds)
+    to = {0: 1, 4: 1, 5: 0}
+    for e in ds.entries:
+        for seg in (e["redirect"] or {"seg": []})["seg"]:
+            if seg["k"] == "ref":
+                seg["id"] = to[e["id"]]
+    finish_redirects(ds)
+    got = {e["id"]: (e["redirect"]["kind"], e["redirect"]["target"]) for e in ds.entries if e["redirect"]}
+    assert got == {0: ("see", 1), 4: ("same", 1), 5: ("abbr", 1)}      # 5 through 0 to the definition
+    assert ds.entries[4]["redirect"]["text"].startswith("(dialect) same as ") and not ds.entries[4]["senses"]
+
+
 def test_redirect_and_hsk(built):
     con = db(built / "mandarin.db")
     e = entry(con, "一点儿")
@@ -146,8 +186,18 @@ def test_lm_file(built):
     assert not {r[0] for r in ylm.execute("SELECT name FROM sqlite_master")} & {"unigram2", "bigram2", "trigram"}
     assert dict(db(built / "cantonese.db").execute("SELECT key, value FROM meta"))["has_trigram_model"] == "0"
     widget = json.loads((OUT / "mandarin-widget.json").read_text("utf-8"))
-    assert widget["rows"] and set(widget["rows"][0]) == {"id", "key", "levels", "simp", "trad", "reading", "senses"}
-    assert all(isinstance(r["senses"], list) for r in widget["rows"])
+    base = {"id", "key", "levels", "simp", "trad", "reading", "senses"}
+    assert widget["rows"] and all(set(r) in (base, base | {"tags"}) for r in widget["rows"])
+    assert all(isinstance(r["senses"], list) and all(isinstance(t, str) for t in r["senses"]) for r in widget["rows"])
+    # sense tags (DATA-130): parallel to senses, only on rows with a tagged sense, every key labelled
+    tagged = [r for r in widget["rows"] if "tags" in r]
+    assert tagged and all(len(r["tags"]) == len(r["senses"]) and any(r["tags"]) for r in tagged)
+    used = {k for r in tagged for ts in r["tags"] for k in ts}
+    assert set(widget["labels"]) == used
+    assert all(set(v) == {"en", "zh_hans", "zh_hant"} and v["en"] for v in widget["labels"].values())
+    ben = next(r for r in widget["rows"] if r["simp"] == "本")
+    assert ben["tags"][ben["senses"].index("for books, periodicals, files etc")] == ["measure_word"]
+    assert widget["labels"]["measure_word"]["en"] == "Classifier"
 
 
 def test_quality_pass_data(built):

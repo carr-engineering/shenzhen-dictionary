@@ -191,6 +191,7 @@ internal class DictionaryStore private constructor(
     val sentencesPath: String get() = "$dir/packs/" + if (mode == DictMode.MANDARIN) "sentences.db" else "sentences-yue.db"
     val decompPath: String get() = "$dir/packs/decomposition.db"
     val audioCatalogPath: String get() = "$dir/packs/audio/catalog.json"
+    val englishPath: String get() = "$dir/packs/english.db"
 
     fun metaBool(key: String, default: Boolean): Boolean = when (meta[key]?.lowercase()) {
         "1", "true" -> true
@@ -204,6 +205,7 @@ internal class DictionaryStore private constructor(
         lm?.close()
         sentencesDb?.close()
         decompDb?.close()
+        englishDb?.close()
     }
 
     private suspend fun <T> read(block: suspend (Conn) -> T): T = withContext(io) { main.use(block) }
@@ -822,6 +824,121 @@ internal class DictionaryStore private constructor(
         return out
     }
 
+    // ---- English pack (SCHEMA `packs/english.db`) ----
+
+    @kotlin.concurrent.Volatile
+    private var englishDb: Db? = null
+    private var englishDict: ByteArray? = null
+    private var englishLoading = false
+    private var englishRetryAfter: kotlin.time.TimeMark? = null
+    private var englishFailed = false
+
+    private suspend fun openEnglish(): Db? {
+        val db = runCatching { Db.open(englishPath, 2) }.getOrNull() ?: return null
+        val ok = runCatching {
+            db.use { c ->
+                var tables = 0
+                c.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('en', 'en_key')", {}) { tables = it.getLong(0).toInt() }
+                if (tables < 2) return@use false
+                var dict: ByteArray? = null
+                runCatching { c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { dict = it.getBlob(0) } }
+                englishDict = dict
+                true
+            }
+        }.getOrDefault(false)
+        if (!ok) {
+            db.close()
+            return null
+        }
+        return db
+    }
+
+    /**
+     * The English pack, or null while it is absent. Where packs are fetched on first need (Web,
+     * ARCH-143) a null answer also starts the fetch in the background; [lmGeneration] bumps once it
+     * arrived so the current search runs again (ARCH-026).
+     */
+    suspend fun english(): Db? {
+        englishDb?.let { return it }
+        if (lazyCompanionFiles) {
+            if (englishLoading || englishRetryAfter?.hasPassedNow() == false) return null
+            englishLoading = true
+            background.launch {
+                val opened = openEnglish()
+                if (opened != null) {
+                    englishDb = opened
+                    lmArrivals.value++
+                } else {
+                    englishRetryAfter = kotlin.time.TimeSource.Monotonic.markNow() + ENGLISH_RETRY
+                }
+                englishLoading = false
+            }
+            return null
+        }
+        if (englishFailed) return null
+        return packLock.withLock {
+            englishDb ?: if (!fileExists(englishPath)) null else withContext(io) { openEnglish() }.also {
+                if (it == null) englishFailed = true else englishDb = it
+            }
+        }
+    }
+
+    /** `en_key` rows of [keys]: key → (id, kind, form codes), in (kind, id) order. */
+    suspend fun englishKeys(keys: Collection<String>): Map<String, List<EnKeyHit>> {
+        val db = english() ?: return emptyMap()
+        if (keys.isEmpty()) return emptyMap()
+        val out = HashMap<String, MutableList<EnKeyHit>>()
+        withContext(io) {
+            db.use { c ->
+                c.query("SELECT key, id, kind, form FROM en_key WHERE key IN (SELECT value FROM json_each(?)) ORDER BY key, kind, id", { it.bindText(1, Codec.jsonArray(keys)) }) {
+                    out.getOrPut(it.getText(0)) { ArrayList(2) }.add(EnKeyHit(it.getLong(1).toInt(), it.getLong(2).toInt(), if (it.isNull(3)) "" else it.getText(3)))
+                }
+            }
+        }
+        return out
+    }
+
+    /** Ids of the headwords whose key holds [key] as whole words among others, one per key, by id (a scan of the keys). */
+    suspend fun englishContaining(key: String): List<Int> {
+        val db = english() ?: return emptyList()
+        val out = ArrayList<Int>()
+        withContext(io) {
+            db.use { c ->
+                c.query(
+                    "SELECT MIN(id) AS i FROM en_key WHERE kind = 0 AND length(key) > length(?1) AND instr(' ' || key || ' ', ' ' || ?1 || ' ') > 0 GROUP BY key ORDER BY i",
+                    { it.bindText(1, key) },
+                ) { out.add(it.getLong(0).toInt()) }
+            }
+        }
+        return out
+    }
+
+    /** `en` rows by id, bodies decoded into lines. */
+    suspend fun englishRows(ids: Collection<Int>): Map<Int, EnRow> {
+        val db = english() ?: return emptyMap()
+        if (ids.isEmpty()) return emptyMap()
+        val out = HashMap<Int, EnRow>()
+        val dict = englishDict
+        withContext(io) {
+            db.use { c ->
+                c.query(
+                    "SELECT id, word, rank, band, phon, pos, forms, lemma, lemma_forms, body FROM en WHERE id IN (SELECT value FROM json_each(?))",
+                    { it.bindText(1, Codec.jsonIntArray(ids)) },
+                ) {
+                    val blob = it.getBlob(9)
+                    val text = runCatching { if (blob.isEmpty()) "" else com.szdict.core.engine.inflateRaw(blob, dict).decodeToString() }.getOrDefault("")
+                    fun str(i: Int) = if (it.isNull(i)) null else it.getText(i).takeIf { s -> s.isNotEmpty() }
+                    val id = it.getLong(0).toInt()
+                    out[id] = EnRow(
+                        id, it.getText(1), if (it.isNull(2)) null else it.getLong(2).toInt(), it.getLong(3).toInt(), str(4), str(5), str(6), str(7), str(8),
+                        text.split('\n').map { l -> l.trim() }.filter { l -> l.isNotEmpty() },
+                    )
+                }
+            }
+        }
+        return out
+    }
+
     // ---- packs ----
 
     private suspend fun pack(path: String, current: Db?, set: (Db) -> Unit): Db? {
@@ -999,6 +1116,7 @@ internal class DictionaryStore private constructor(
         const val WORD_BITS = 17
         private const val MIN_SCHEMA_VERSION = 1
         private val LM_RETRY = kotlin.time.Duration.parse("20s")
+        private val ENGLISH_RETRY = kotlin.time.Duration.parse("30s")
 
         /** The companion at [path], or null when it was built against another dataset version (DATA-006). */
         private suspend fun openCompanion(path: String, datasetVersion: String?): Db? {

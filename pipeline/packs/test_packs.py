@@ -261,3 +261,125 @@ def test_animation_coverage_and_unihan_metadata():
     for ch, simp, trad in db.execute("SELECT ch, simplified, traditional FROM character_info"):
         for items in map(json.loads, (simp, trad)):
             assert ch not in items and len(set(items)) == len(items) and all(len(c) == 1 for c in items)
+
+
+# --------------------------------------------------------------------------------------
+# packs/english.db (contract/SCHEMA.md "packs/english.db", DATA-174...DATA-179, PIPE-067)
+# --------------------------------------------------------------------------------------
+
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import english  # noqa: E402
+
+
+@pytest.mark.parametrize("raw, key", [
+    ("Seat-Belt", "seat belt"),
+    ("seat belt", "seat belt"),
+    ("rock ’n’ roll", "rock 'n' roll"),
+    ("rock `n` roll", "rock 'n' roll"),
+    ("  Café \t au   lait ", "café au lait"),
+    ("x--ray", "x ray"),
+    ("covid-19", "covid-19"),
+    ("-ism", "-ism"),
+    ("ﬁne", "fine"),  # NFKC
+])
+def test_english_key(raw, key):
+    assert english.norm_key(raw) == key
+
+
+@pytest.mark.parametrize("raw, ipa", [
+    ("'æplz", "ˈæplz"),
+    (",skrɑ:vən'hɑ:ɡə", "ˌskrɑːvənˈhɑːɡə"),
+    ("әˈbaʊt", "əˈbaʊt"),
+    ("/bæŋk/", "bæŋk"),
+    ("", None),
+])
+def test_english_phonetic(raw, ipa):
+    assert english.norm_phon(raw) == ipa
+
+
+def test_english_lines_and_scores():
+    assert english.translation_lines("n. 银行, 堤, 岸\\n\\n [医] 库 \\r") == ["n. 银行, 堤, 岸", "[医] 库"]
+    assert english.parse_exchange("0:bank/1:dp/p:banked") == {"0": "bank", "1": "dp", "p": "banked"}
+    assert english.order_codes("dp") == "pd" and english.order_codes("s3") == "3s"
+    assert english.phrase_score("bank", 5.0) == 5.0
+    assert english.phrase_score("seat belt", 4.0) == pytest.approx(2.8)
+    assert english.phrase_score("in the", 4.0) == pytest.approx(0.8)
+    assert english.phrase_score("a b c d", 1.0) == 0.3       # the floor for a seen phrase
+    assert english.phrase_score("never seen", 0.0) == 0.0
+    assert [english.band(r) for r in (None, 1, 1000, 1001, 5000, 20000, 20001)] == [0, 1, 1, 2, 2, 3, 0]
+
+
+def _english():
+    db = _db("english.db")
+    zdict = db.execute("SELECT dict FROM body_dict WHERE id = 1").fetchone()[0]
+    return db, zdict
+
+
+def _en(db, word):
+    row = db.execute("SELECT id, word, rank, band, phon, pos, forms, lemma, lemma_forms, body "
+                     "FROM en WHERE word = ?", (word,)).fetchone()
+    assert row, f"{word} is not in the pack"
+    return dict(zip(("id", "word", "rank", "band", "phon", "pos", "forms", "lemma", "lemma_forms", "body"), row))
+
+
+def test_english_bank():
+    db, zdict = _english()
+    bank = _en(db, "bank")
+    assert bank["band"] == 1 and bank["rank"] <= 1000 and bank["phon"] == "bæŋk"
+    assert "p:banked" in bank["forms"] and "d:banked" in bank["forms"] and "i:banking" in bank["forms"]
+    assert bank["pos"] and "n:" in bank["pos"]
+    lines = english.inflate(bank["body"], zdict).split("\n")
+    assert lines[0] == "n. 银行, 堤, 岸"
+    keys = db.execute("SELECT kind, id, form FROM en_key WHERE key = 'bank'").fetchall()
+    assert (0, bank["id"], None) in keys
+
+
+def test_english_banked_is_a_headword_and_a_form():
+    db, zdict = _english()
+    bank, banked = _en(db, "bank"), _en(db, "banked")
+    assert banked["lemma"] == "bank" and banked["lemma_forms"] == "pd"
+    assert banked["forms"] is None  # its own spurious p:banked is dropped
+    rows = set(db.execute("SELECT kind, id, form FROM en_key WHERE key = 'banked'").fetchall())
+    assert (0, banked["id"], None) in rows
+    assert (1, bank["id"], "pd") in rows
+    assert english.inflate(banked["body"], zdict).startswith("a. ")
+
+
+def test_english_plural_and_phrase():
+    db, _ = _english()
+    apples = _en(db, "apples")
+    assert apples["lemma"] == "apple" and apples["lemma_forms"] == "s"
+    apple = _en(db, "apple")
+    assert ("s",) in db.execute("SELECT form FROM en_key WHERE key = 'apples' AND kind = 1 AND id = ?",
+                                (apple["id"],)).fetchall()
+    seat = _en(db, "seat belt")
+    assert db.execute("SELECT 1 FROM en_key WHERE key = 'seat belt' AND kind = 0 AND id = ?",
+                      (seat["id"],)).fetchone()
+
+
+def test_english_order_meta_and_audio_list():
+    db, zdict = _english()
+    meta = dict(db.execute("SELECT key, value FROM meta"))
+    n = int(meta["entry_count"])
+    assert meta["licence"] == "MIT" and "Linwei" in meta["attribution"]
+    assert len(meta["source_commit"]) == 40 and meta["rank_source"].startswith("wordfreq ")
+    assert db.execute("SELECT count(*), min(id), max(id) FROM en").fetchone() == (n, 1, n)
+    assert int(meta["gzip_bytes"]) <= int(meta["download_budget_bytes"]) == 20_000_000
+    assert int(meta["installed_bytes"]) == (PACKS / "english.db").stat().st_size
+    assert db.execute("PRAGMA page_size").fetchone()[0] == 4096
+    # most useful first: the ranked core words lead
+    first = [w for (w,) in db.execute("SELECT word FROM en ORDER BY id LIMIT 50")]
+    assert "the" in first[:5]
+    assert _en(db, "bank")["id"] < 2000
+    # every body decodes, no English definitions, no empty lines
+    for (body,) in db.execute("SELECT body FROM en ORDER BY id LIMIT 2000"):
+        text = english.inflate(body, zdict)
+        assert text and "" not in text.split("\n")
+    words = (PACKS / "en" / "audio-words.txt").read_text("utf-8").split("\n")
+    assert words[-1] == "" and len(words) - 1 == n
+    assert words[:3] == [w for (w,) in db.execute("SELECT word FROM en ORDER BY id LIMIT 3")]
+    # every kind-1 key points at a row in the pack and is not the row's own headword
+    assert db.execute("SELECT count(*) FROM en_key k LEFT JOIN en e ON e.id = k.id WHERE e.id IS NULL").fetchone()[0] == 0
+    assert db.execute("SELECT count(*) FROM en_key WHERE kind = 1 AND (form IS NULL OR form = '')").fetchone()[0] == 0

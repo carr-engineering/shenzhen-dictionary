@@ -113,7 +113,7 @@ private fun MemberSections(detail: EntryDetail, actions: EntryActions) {
             }
             member.redirect?.let { redirect ->
                 val prose = remember(redirect) { redirectProse(redirect.segments, redirect.text) }
-                ProseText(prose, style = MaterialTheme.typography.bodyMedium, color = palette.muted, onRef = actions.onRef)
+                EntryProse(prose, actions, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
             }
             member.blocks.forEachIndexed { blockIndex, block ->
                 val key = "$memberIndex:$blockIndex"
@@ -132,7 +132,7 @@ private fun MemberNotes(member: MemberSection, detail: EntryDetail, actions: Ent
     val notes = remember(member, detail.altReadings) { visibleNotes(member.notes, detail.altReadings) }
     if (notes.isEmpty()) return
     val prose = remember(notes, strings.lang) { notesProse(notes, strings.lang) }
-    ProseText(prose, style = MaterialTheme.typography.bodyMedium, color = LocalDictionaryPalette.current.muted, onRef = actions.onRef,
+    EntryProse(prose, actions, style = MaterialTheme.typography.bodyMedium, color = LocalDictionaryPalette.current.muted,
         modifier = Modifier.padding(top = 4.dp))
 }
 
@@ -187,6 +187,57 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
     }
 }
 
+/** A paragraph of the entry whose Chinese texts open the term sheet (ENT-054, ENT-155); the open one is highlighted. */
+@Composable
+private fun EntryProse(
+    prose: Prose,
+    actions: EntryActions,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+    color: androidx.compose.ui.graphics.Color = LocalDictionaryPalette.current.fg,
+    english: List<com.szdict.core.api.EnglishWord> = emptyList(),
+    selectedEnglish: Int? = null,
+    onEnglish: ((com.szdict.core.api.EnglishWord) -> Unit)? = null,
+) {
+    val terms = remember(prose) { proseTerms(prose) }
+    val sheetTerms = remember(terms) { terms.map { it.term } }
+    val selected = actions.session.wordSheet?.takeIf { it.owner == actions.sheetOwner }?.term?.takeIf { it.terms == sheetTerms }?.index
+    ProseText(
+        prose, modifier, style, color,
+        terms = terms, selectedTerm = selected, onTerm = { actions.onTerm(sheetTerms, it) },
+        english = english, selectedEnglish = selectedEnglish, onEnglish = onEnglish,
+    )
+}
+
+/**
+ * A sense whose English words that are English headwords are tappable (ENT-059): dotted amber
+ * underline, opening the English Words-at sheet; Back from a page opened there returns to it.
+ */
+@Composable
+private fun GlossProse(prose: Prose, actions: EntryActions) {
+    val session = actions.session
+    val passage by androidx.compose.runtime.produceState<com.szdict.core.api.AnalysedPassage?>(null, prose.text, actions.route.mode) {
+        value = runCatching { session.dictionary(actions.route.mode).analyse(prose.text) }.getOrNull()?.takeIf { it.english.isNotEmpty() }
+    }
+    val shown = passage
+    val words = remember(shown) { shown?.english?.flatMap { it.words }.orEmpty() }
+    EntryProse(
+        prose, actions,
+        english = words,
+        selectedEnglish = shown?.let { session.selectionFor(it, it) },
+        onEnglish = { word ->
+            if (shown != null) {
+                session.toggleWordSheet(
+                    com.szdict.app.WordSheetRequest(
+                        owner = shown, passage = shown, offset = word.start, mode = actions.route.mode,
+                        nested = true, restoreOnBack = true,
+                    ),
+                )
+            }
+        },
+    )
+}
+
 /** Numbered senses, never truncated (ENT-041); numbering is continuous as stored (ENT-043). */
 @Composable
 private fun SenseList(senses: List<Sense>, actions: EntryActions) {
@@ -194,7 +245,7 @@ private fun SenseList(senses: List<Sense>, actions: EntryActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         senses.forEach { sense ->
             val prose = remember(sense, lang) { senseProse(sense.number, sense.tags.map { it.text(lang) }, sense.segments, sense.text) }
-            ProseText(prose, onRef = actions.onRef)
+            GlossProse(prose, actions)
         }
     }
 }

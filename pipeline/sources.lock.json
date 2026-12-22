@@ -36,6 +36,30 @@
       "url": "https://github.com/carr-engineering/shenzhen-mandarin-audio/releases/download/26.12.16-4/mandarin-words-opus-24k.zip",
       "version": "carr-engineering/shenzhen-mandarin-audio@26.12.16-4"
     },
+    "ecdict_csv": {
+      "file": "ecdict/ecdict.csv",
+      "licence": "MIT",
+      "note": "ECDICT base list (770,611 rows): words, phonetics, Chinese translations, frequency ranks, exchange; read by pipeline/packs/build_packs.py --only english",
+      "sha256": "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc",
+      "size": 66009548,
+      "url": "https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/ecdict.csv",
+      "version": "skywind3000/ECDICT@39cfb967"
+    },
+    "ecdict_stardict": {
+      "extract": {
+        "file": "ecdict/stardict.csv",
+        "member": "stardict.csv",
+        "sha256": "88fce01e0a30524192a62e363d47eeb036fa17820d5826121b3b419fd67a3996",
+        "size": 232668349
+      },
+      "file": "ecdict/stardict.7z",
+      "licence": "MIT",
+      "note": "ECDICT full list (7z); fetch.py unpacks stardict.csv, whose part-of-speech shares and exchange fill the base rows",
+      "sha256": "f370a0ecb58ada758d9dfe739db1667fd4ed87ed3055a4a7cb6c7054ecdf83d6",
+      "size": 51577449,
+      "url": "https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/stardict.7z",
+      "version": "skywind3000/ECDICT@39cfb967"
+    },
     "hkcancor": {
       "file": "yue/hkcancor.zip",
       "licence": "CC-BY-4.0",

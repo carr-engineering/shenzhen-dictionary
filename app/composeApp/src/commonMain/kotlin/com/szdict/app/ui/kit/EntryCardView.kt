@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,7 +216,7 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
             Text(it.text(strings.lang), style = MaterialTheme.typography.labelSmall, color = palette.muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         val definitions = card.mandarinRow?.definitions ?: card.definitions
-        NumberedDefinitions(definitions, maxDefinitionLines)
+        NumberedDefinitions(definitions, maxDefinitionLines, tags = if (card.mandarinRow == null) card.definitionTags else emptyList())
         if (definitions.isEmpty() && card.notes.isNotEmpty()) {
             Text(
                 card.notes.joinToString(" • ") { "${it.label.text(strings.lang)} ${it.text}".trim() },
@@ -234,26 +237,63 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
 /** Definition line limit of cards on the page; the word sheet passes [Int.MAX_VALUE] (no limit). */
 const val DEFAULT_DEFINITION_LINES = 5
 
-/** All definitions as one numbered paragraph, clamped with a `+N` badge (SRCH-094, SRCH-095). */
+/**
+ * All definitions as one numbered paragraph, clamped with a `+N` badge (SRCH-094, SRCH-095). Each
+ * definition's sense [tags] (ENT-058) are drawn after its number as the entry page's small outlined labels.
+ */
 @Composable
-fun NumberedDefinitions(definitions: List<String>, maxLines: Int, modifier: Modifier = Modifier) {
+fun NumberedDefinitions(
+    definitions: List<String>,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+    tags: List<List<com.szdict.core.api.Label>> = emptyList(),
+) {
     if (definitions.isEmpty()) return
     val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
     val starts = remember(definitions) { IntArray(definitions.size) }
-    val text = remember(definitions, palette) {
+    val labels = remember(tags, strings) { tags.map { list -> list.map { it.text(strings.lang) } } }
+    val text = remember(definitions, labels, palette) {
         buildAnnotatedString {
             definitions.forEachIndexed { index, definition ->
                 if (index > 0) append("  ")
                 starts[index] = length
                 withStyle(SpanStyle(color = palette.fg, fontWeight = FontWeight.Bold)) { append("${index + 1}. ") }
+                labels.getOrNull(index).orEmpty().forEachIndexed { t, label ->
+                    appendInlineContent("tag-$index-$t", label)
+                    append(' ')
+                }
                 append(definition)
             }
         }
+    }
+    val tagStyle = MaterialTheme.typography.labelSmall
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val inline = remember(labels, tagStyle, density, palette) {
+        val map = HashMap<String, androidx.compose.foundation.text.InlineTextContent>()
+        labels.forEachIndexed { index, list ->
+            list.forEachIndexed { t, label ->
+                val widthPx = measurer.measure(label, tagStyle, maxLines = 1).size.width + with(density) { 12.dp.toPx() }
+                map["tag-$index-$t"] = androidx.compose.foundation.text.InlineTextContent(
+                    androidx.compose.ui.text.Placeholder(with(density) { widthPx.toSp() }, 20.sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
+                ) {
+                    Box(
+                        Modifier.fillMaxSize().border(1.dp, palette.border, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = tagStyle, color = palette.muted, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+        map
     }
     var hidden by remember(text, maxLines) { mutableIntStateOf(0) }
     Box(modifier) {
         Text(
             text, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+            inlineContent = inline,
             onTextLayout = { layout ->
                 val newHidden = if (layout.hasVisualOverflow && layout.lineCount > 0) {
                     val visibleEnd = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
@@ -285,7 +325,7 @@ fun InertRow(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A punctuation run of a sentence (SRCH-098): a compact muted card, not tappable, without `NO MATCH`. */
+/** A punctuation run or an unmatched foreign word of a sentence (SRCH-098): a compact muted card sized to its content, not tappable, without `NO MATCH`. */
 @Composable
 fun PunctuationRow(text: String, modifier: Modifier = Modifier) {
     val palette = LocalDictionaryPalette.current

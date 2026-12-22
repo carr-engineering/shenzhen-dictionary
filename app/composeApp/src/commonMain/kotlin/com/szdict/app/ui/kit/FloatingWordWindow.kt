@@ -147,7 +147,12 @@ internal fun FloatingWordWindow(
                 ) { change, delta ->
                     change.consume()
                     at = Offset((at.x + delta.x).coerceIn(margin, maxX), (at.y + delta.y).coerceIn(top, maxY))
-                    place = placeAt(at)
+                    val p = placeAt(at)
+                    place = p
+                    // Kept while dragging, not only at the end: a drag released outside the page (a long
+                    // drag on a wide screen) never reports its end, and the window must still come
+                    // back where it was left. The write to storage waits for the drag to settle.
+                    session.updateSettings(debounceMs = 300) { it.copy(wordWindowPlace = p) }
                 }
             }
         WordSheet(

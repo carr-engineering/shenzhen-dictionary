@@ -189,14 +189,25 @@ CREATE TABLE trigram(key INTEGER PRIMARY KEY, block BLOB);
 ## Widget projection (`*-widget.json`)
 
 ```jsonc
-{ "dataset_version": "…", "rows": [ { "id": 1, "key": "natural_key", "levels": [1],
-    "simp": "爱", "trad": "愛", "reading": "ài", "senses": ["to love", "affection"] } ] }
+{ "dataset_version": "…",
+  "labels": { "pos_verb": { "en": "Verb", "zh_hans": "动词", "zh_hant": "動詞" } },
+  "rows": [ { "id": 1, "key": "natural_key", "levels": [1],
+    "simp": "爱", "trad": "愛", "reading": "ài", "senses": ["to love", "affection"],
+    "tags": [["pos_verb"], []] } ] }
 ```
 Rows are in `hsk_row.ord` order, one per HSK row (`DATA-130`). `senses` holds one text per sense of the
 entry, in order, as many as fit a 240-character `; `-joined summary (a first sense longer than that is
 cut with `…`); a sense may itself contain `;`. A redirect gives its own text and then its resolved
 target's senses (200 characters); an entry with only notes, one text of its notes. Readers also accept
 the earlier single `gloss` string, read as one sense.
+
+`tags` (added 2026-12) runs parallel to `senses`: for each text, the label keys (`label.key`,
+`DATA-060`) of that sense's tags, in order — the tags cards and the entry page draw before a sense
+(`ENT-058`); `[]` for an untagged sense, a redirect's own text and notes. It is omitted when no text
+of the row is tagged. `labels` maps every key used by any row to its text in the three UI languages,
+as `contract/labels.json` has it, since the widget never opens the dataset. Both are additive:
+earlier readers ignore them, and a reader treats a missing `tags` (or a projection without
+`labels`) as untagged and shows a key missing from `labels` verbatim.
 
 ## Packs
 
@@ -237,6 +248,56 @@ CREATE TABLE radical_form(form TEXT NOT NULL,  -- a row glyph written for a Kang
 -- file = packs/audio/<dir>/<key>.<ext>; a key is the entry's reading_canonical syllables, lowercase,
 -- 'u:' written as 'v', joined with '_' (words) — e.g. peng2_you5, lv4.
 ```
+
+### `packs/english.db` — English → Chinese (ECDICT), shared by both modes (added 2026-12)
+
+Read-only, versioned on its own (`meta.pack_version`), the same file for Mandarin and Cantonese.
+Source: ECDICT (skywind3000/ECDICT, MIT © Linwei) at a pinned commit; `ecdict.csv` gives the rows,
+`stardict.csv` adds part-of-speech shares and fills missing inflections. No English definitions.
+
+```sql
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
+  -- pack_version, source_url, source_commit, source_sha256 (ecdict.csv), source_full_sha256
+  -- (stardict.7z), licence ('MIT'), attribution, entry_count, rank_source ('wordfreq <version>'),
+  -- download_budget_bytes, installed_bytes, gzip_bytes (the file's measured sizes), build_commit
+CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);   -- one row: preset DEFLATE dictionary
+CREATE TABLE en(id INTEGER PRIMARY KEY,   -- 1… in usefulness order (below): lower id = more useful
+  word TEXT NOT NULL,                     -- headword exactly as the source spells it ("seat belt", "Marcus")
+  rank INTEGER,                           -- source frequency rank (frq, else bnc), NULL when unranked
+  band INTEGER NOT NULL,                  -- frequency badge: 1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none
+  phon TEXT,                              -- IPA, normalised (ә→ə, '→ˈ, ,→ˌ, :→ː), without slashes; NULL if none
+  pos TEXT,                               -- part-of-speech shares "n:46/v:54" (stardict), NULL if none
+  forms TEXT,                             -- inflections of this headword "p:banked/d:banked/i:banking/3:banks/s:banks",
+                                          -- codes in the order p d i 3 r t s, the headword's own spelling left out
+  lemma TEXT,                             -- for an inflected form: its base headword ("apple" for "apples")
+  lemma_forms TEXT,                       -- which forms it is of the lemma: codes "s", "pd", "i", "3", "r", "t"
+                                          -- (several codes in the order p d i 3 r t s: "pd", "3s")
+  body BLOB NOT NULL);                    -- zjson-style raw DEFLATE (preset dict) of the translation:
+                                          -- UTF-8 lines joined by "\n", source line order, e.g.
+                                          -- "n. 银行, 堤, 岸\n[医] 库"
+CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL,
+  kind INTEGER NOT NULL,                  -- 0 = headword key of en.id; 1 = an inflected form of en.id
+  form TEXT,                              -- kind 1: the exchange code(s) of that form ("pd", "s", "i", …), merged
+                                          -- per spelling in the order p d i 3 r t s; from the row's own `forms`
+                                          -- and from every inflected-form row naming it as its lemma
+  PRIMARY KEY(key, kind, id)) WITHOUT ROWID;
+```
+
+- **Keys** (`en_key.key`): NFKC, lower case, ’ and ` folded to ', runs of white space and of
+  hyphens-between-letters folded to one space ("Seat-Belt" → "seat belt"), trimmed; accents kept.
+  The app normalises a query the same way and looks up `kind 0` (headwords) and `kind 1` (forms).
+- **Lines** of `body`: each line may start with a part-of-speech marker (`n.` `v.` `vt.` `vi.` `a.`
+  `adj.` `adv.` `prep.` `conj.` `pron.` `int.` `num.` `art.` `aux.`) or a field marker in brackets
+  (`[医]`, `[计]`, `[网络]` …), then Chinese terms separated by `,` `，` `;` `；`. The app shows markers
+  as labels and every Chinese term as its own tap target (no pre-computed links to Chinese entries).
+- **Usefulness order** (`en.id`): first every row with a source frequency rank, Collins/Oxford or
+  exam tag, by rank; then the rest by English frequency (wordfreq Zipf; a multiword entry counts
+  `1.2 + 0.4·(n−2)` lower, all-function-word phrases 2 lower, entries never seen last). The pack
+  keeps the most useful rows that fit `download_budget_bytes` (gzip −9 of the file, 20,000,000).
+- **Audio list**: the build also writes `packs/en/audio-words.txt` (one `en.word` per line, in id
+  order). The web host generates one clip per word into `data/packs/audio-en/<slug[:2]>/<slug>.ogg`,
+  slug = NFKD → ASCII, lower case, runs of anything but `a-z0-9` → `_`, trimmed of `_`. A missing clip
+  is a 404; the app then speaks with the platform voice.
 
 ## Clarifications and changes made by the pipeline (2026-11)
 

@@ -231,6 +231,8 @@ class IosSpeaker : Speaker {
         }
     }
 
+    override fun hasVoice(languageTag: String): Boolean = AVSpeechSynthesisVoice.voiceWithLanguage(languageTag) != null
+
     override fun stop() {
         runOnMain { if (synthesizer.isSpeaking()) synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) }
     }

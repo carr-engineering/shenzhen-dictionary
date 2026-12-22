@@ -361,6 +361,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
         val merged = members.size > 1
         val memberIds = members.mapTo(HashSet()) { it.id }
         val definitions = ArrayList<String>()
+        val definitionTags = ArrayList<List<Label>>()
         val seen = HashSet<String>()
         val redirects = ArrayList<String>()
         val notes = ArrayList<NoteLine>()
@@ -370,7 +371,10 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
             if (!view.suppressed && (view.source !== m || m.body.redirect == null || m.body.senses.isNotEmpty())) {
                 for (s in view.source.body.senses) {
                     val t = s.textIn(merged)
-                    if (t.isNotEmpty() && seen.add(t)) definitions.add(t)
+                    if (t.isNotEmpty() && seen.add(t)) {
+                        definitions.add(t)
+                        definitionTags.add(s.tags.map { labels[it] ?: Label.missing(it) })
+                    }
                 }
             }
             for (n in m.body.notes) notes.add(NoteLine(n.kind, labels[n.label.ifEmpty { n.kind }] ?: Label.missing(n.kind), n.lineText(script)))
@@ -402,7 +406,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
             id = e.id, naturalKey = e.naturalKey, simplified = e.simp, traditional = e.trad, headword = head,
             alternateForms = alternates, reading = e.reading(),
             toneColourable = e.syllables.isNotEmpty() && e.syllables.size == e.charCount, noReading = e.noReading,
-            definitions = definitions, redirectHeaders = redirects, notes = notes, hskLevels = hskLevels(members),
+            definitions = definitions, definitionTags = definitionTags, redirectHeaders = redirects, notes = notes, hskLevels = hskLevels(members),
             provenance = provenance(e, labels), isProperNoun = e.isProper, isUnihanOnly = e.isUnihan,
             hasCantoBlock = cantonese && e.hasCanto, frequencyRank = e.freqRank, hanziCount = head.hanziCount(),
             insideCount = insideCount, memberIds = ordered.map { it.id }, matchedAlt = matchedAlt, mandarinRow = mandarinRow,

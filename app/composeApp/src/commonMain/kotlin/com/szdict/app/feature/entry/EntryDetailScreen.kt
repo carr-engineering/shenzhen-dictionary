@@ -85,7 +85,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
+import com.szdict.app.SheetTerm
+import com.szdict.app.TermSheet
 import com.szdict.app.WordSheetRequest
+import com.szdict.app.lookupTerm
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
@@ -98,7 +101,6 @@ import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Route
 import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
-import com.szdict.core.api.Segment
 import com.szdict.core.api.SegmentationMode
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -219,12 +221,12 @@ fun EntryDetailScreen(
 private const val SKELETON_DELAY_MS = 150L
 
 /** What the app bar of a route offers: back only where there is something to go back to, close in two-pane. */
-private class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
+internal class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
 
 /** App bar with working back (and close when two-pane) around every content state (ENT-017). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntryFrame(
+internal fun EntryFrame(
     title: String?,
     frame: EntryFrameState,
     titleVisible: Boolean = false,
@@ -335,11 +337,14 @@ internal class EntryActions(
     val session: AppSession,
     val route: DetailRoute.Entry,
     val script: Script,
-    val onRef: (Segment.Ref) -> Unit,
+    /** Opens the term sheet at one of a paragraph's Chinese texts (ENT-054). */
+    val onTerm: (terms: List<SheetTerm>, index: Int) -> Unit,
     val openEntry: (Int) -> Unit,
     /** Opens the word-candidate sheet with fixed rows (ENT-054, ENT-122). */
     val openCards: (title: String, form: String, cards: List<EntryCard>) -> Unit,
-)
+) {
+    val sheetOwner: String get() = "entry-${route.key}"
+}
 
 @Composable
 private fun EntryReady(
@@ -412,24 +417,30 @@ private fun EntryReady(
             session = session,
             route = route,
             script = script,
-            onRef = { ref ->
+            onTerm = { terms, index ->
                 lookupJob[0]?.cancel()
                 lookupStatus = null
-                // ENT-054: a reference always offers its entry plus the words inside it; only a
-                // reference with a single candidate (one character, one reading) opens directly.
+                // ENT-054: the same grouped sheet as a Chinese term of an English card (ENT-155); only
+                // a term with a single candidate (one character, one reading) opens directly.
                 lookupJob[0] = scope.launch {
                     try {
-                        val found = session.dictionary(route.mode)
-                            .resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script)
-                        val resolved = found.matches.firstOrNull { it.id == ref.targetId }
-                        val matches = if (resolved != null) listOf(resolved) + found.matches.filter { it.id != resolved.id } else found.matches
-                        val cards = (matches + found.inside.map { it.card }).distinctBy { it.id }
+                        val term = terms[index]
+                        val dictionary = session.dictionary(route.mode)
+                        val found = dictionary.lookupTerm(term, script)
+                        val cards = (found.exact + found.groups.flatMap { it.cards }).distinctBy { it.id }
                         when {
-                            cards.isEmpty() -> ref.targetId?.let { session.openEntry(it, route.mode, nested = true) }
+                            cards.isEmpty() -> term.ref?.targetId?.let { session.openEntry(it, route.mode, nested = true) }
                                 ?: run { lookupStatus = strings.text("No dictionary entry") }
                             cards.size == 1 -> session.openEntry(cards[0].id, route.mode, nested = true)
                             // ENT-106: never silently pick one of several readings.
-                            else -> openCards(strings.text("Words at 「{0}」", found.form), found.form, cards)
+                            else -> session.openWordSheet(
+                                WordSheetRequest(
+                                    owner = "entry-${route.key}",
+                                    passage = AnalysedPassage.empty(term.text, route.mode, SegmentationMode.HANZI, dictionary.generation),
+                                    offset = 0, mode = route.mode, nested = true,
+                                    term = TermSheet(terms, index), restoreOnBack = true,
+                                ),
+                            )
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -484,7 +495,7 @@ private fun EntryReady(
         title = detail.card.headword,
         frame = frame,
         titleVisible = titleVisible,
-        action = { EntryShareButton(shareUrl, detail.card.headword) },
+        action = { EntryShareButton(shareUrl, detail.card.headword, chineseShareText(detail.card, appStrings().lang)) },
     ) {
         // The header also scrolls with what the tab lists leave: mouse wheel and trackpad deltas reach a
         // list only while it can scroll itself, so at its top they would never expand a part-collapsed
@@ -614,4 +625,21 @@ private fun Modifier.collapsingHeader(state: CollapsingHeaderState): Modifier = 
     val extra = state.headerHeightPx.roundToInt()
     val placeable = measurable.measure(constraints.copy(minHeight = constraints.maxHeight + extra, maxHeight = constraints.maxHeight + extra))
     layout(placeable.width, constraints.maxHeight) { placeable.place(0, -state.collapsePx.roundToInt()) }
+}
+
+/**
+ * The message shared with a Chinese entry's link: the headword (and its other-script form), its
+ * reading, then each numbered definition led by its sense tags in the interface language
+ * (`1. Classifier for flowers, clouds etc`).
+ */
+internal fun chineseShareText(card: com.szdict.core.api.EntryCard, lang: com.szdict.core.api.UiLang): String = buildString {
+    append(card.headword)
+    card.alternateForms.firstOrNull()?.takeIf { it != card.headword }?.let { append(" (").append(it).append(')') }
+    if (!card.noReading && card.reading.display.isNotBlank()) append(' ').append(card.reading.display)
+    card.definitions.forEachIndexed { i, def ->
+        val tags = card.definitionTags.getOrNull(i).orEmpty().joinToString("") { it.text(lang) + " " }
+        append('\n')
+        if (card.definitions.size > 1) append(i + 1).append(". ")
+        append(tags).append(def)
+    }
 }

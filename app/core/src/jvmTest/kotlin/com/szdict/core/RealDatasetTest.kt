@@ -328,13 +328,12 @@ class RealDatasetTest {
         assertEquals("hang4", combinationChoices(dict, "ngo5hang4", "行", script).single().reading.canonical)
     }
 
-    /** Groups as text: `|p` punctuation, `|-` NO MATCH, `|e` English match (SRCH-028/b). */
+    /** Groups as text: `|p` punctuation, `|-` a foreign word without a Chinese headword (English or unmatched, SRCH-028). */
     private suspend fun groups(dict: Dictionary, q: String): List<String> =
         dict.search(q, s).chinese.sections.first { it.kind == SectionKind.GROUPS }.groups.map { g ->
             g.text + when {
                 g.punctuation -> "|p"
-                g.inert -> "|-"
-                g.english -> "|e"
+                g.inert || g.englishCard != null -> "|-"
                 else -> ""
             }
         }
@@ -343,22 +342,56 @@ class RealDatasetTest {
     fun sentenceModeMixed() = real { dict ->
         // Every non-whitespace character in one group; foreign words atomic (SRCH-033, SRCH-028/b).
         assertEquals(listOf("我", "要", "看", "BOM|-", "表"), groups(dict, "我要看BOM表"))
-        assertEquals(listOf("他", "是", "CEO|e"), groups(dict, "他是CEO"))
-        assertEquals(listOf("发", "个", "email|e", "给", "我"), groups(dict, "发个email给我"))
-        assertEquals(listOf("请", "给", "我", "hello|e", "world|e", "的", "翻译"), groups(dict, "请给我hello world的翻译"))
-        assertEquals(listOf("我", "用", "iPhone|e", "和", "WiFi|-"), groups(dict, "我用iPhone和WiFi"))
-        assertEquals(listOf("今天", "去", "KTV|e", "唱歌"), groups(dict, "今天去KTV唱歌"))
+        assertEquals(listOf("他", "是", "CEO|-"), groups(dict, "他是CEO"))
+        assertEquals(listOf("发", "个", "email|-", "给", "我"), groups(dict, "发个email给我"))
+        // TXT-090: "hello world" is one English headword (ECDICT), longest match first.
+        assertEquals(listOf("请", "给", "我", "hello world|-", "的", "翻译"), groups(dict, "请给我hello world的翻译"))
+        assertEquals(listOf("我", "用", "iPhone|-", "和", "WiFi|-"), groups(dict, "我用iPhone和WiFi"))
+        assertEquals(listOf("今天", "去", "KTV|-", "唱歌"), groups(dict, "今天去KTV唱歌"))
         assertEquals(listOf("我", "穿", "T恤"), groups(dict, "我穿T恤"))
         assertEquals(listOf("你好", "！|p", "BOM|-", "。|p"), groups(dict, "你好！BOM。"))
-        assertEquals(listOf("hello|e", ",|p", "world|e", "你好"), groups(dict, "hello,world 你好"))
+        assertEquals(listOf("hello|-", ",|p", "world|-", "你好"), groups(dict, "hello,world 你好"))
         assertEquals(listOf("我", "想", "买", "3|-", "个", "苹果"), groups(dict, "我想买3个苹果"))
         assertEquals(listOf("用", "Wi-Fi|-", "上网"), groups(dict, "用Wi-Fi上网"))
-        // English matches are whole words: an English-side group for iPhone holds 苹果手机, never a `bomb` for BOM.
+        // SRCH-028 is gone: a Latin word never gets Chinese cards guessed from English glosses; it is an
+        // English headword card (TXT-090) or a compact row.
         val iphone = dict.search("我用iPhone和WiFi", s).chinese.sections.first().groups[2]
-        assertTrue(iphone.cards.size in 1..3 && iphone.cards.any { it.headword == "苹果手机" }, iphone.cards.map { it.headword }.toString())
+        assertTrue(iphone.cards.isEmpty() && (iphone.englishCard != null || iphone.compact), iphone.toString())
         val r = dict.search("我要看BOM表", s)
         assertTrue(r.chinese.isSentence && r.chinese.passage != null)
         assertTrue(dict.search("卡拉OK", s).chinese.sections.first().groups.single().cards.any { it.headword == "卡拉OK" })
+    }
+
+    /** ENT-045: `see X` shows X's definitions, as `variant of X` does. */
+    @Test
+    fun seeShowsTheOtherWordsDefinitions() = real { dict ->
+        val card = dict.search("深圳", s).chinese.sections.flatMap { sec -> sec.groups.flatMap { it.cards } + sec.cards }.first { it.headword == "深圳" }
+        println("深圳 -> ${card.redirectHeaders} ${card.definitions}")
+        assertEquals(listOf("see 深圳市"), card.redirectHeaders)
+        assertTrue(card.definitions.isNotEmpty() && card.notes.none { it.kind == "see" })
+    }
+
+    /** ECDICT pack (SCHEMA `packs/english.db`): headword and form matches, term sheet. */
+    @Test
+    fun englishPack() = real { dict ->
+        if (!dict.englishAvailable()) return@real println("SKIPPED: no packs/english.db")
+        val banked = dict.englishLookup("banked")
+        println("banked -> " + banked.map { "${it.headword}:${it.redirect}" })
+        assertTrue(banked.any { it.headword == "bank" && it.redirect != null })
+        val apples = dict.englishLookup("apples")
+        println("apples -> " + apples.map { "${it.headword}:${it.redirect}:${it.gloss}" })
+        assertTrue(apples.isNotEmpty() && apples.first().lines.isNotEmpty())
+        val fan = dict.englishLookup("fan").first()
+        println("fan terms -> " + fan.terms.map { it.text })
+        assertTrue(fan.terms.isNotEmpty())
+        val hospital = dict.englishContaining("hospital")
+        println("hospital in -> ${hospital.total} " + hospital.cards.map { it.headword })
+        assertTrue(hospital.total > hospital.cards.size && hospital.cards.any { it.headword == "general hospital" })
+        assertEquals(emptySet(), hospital.cards.map { it.id }.toSet() intersect dict.englishContaining("hospital", 25).cards.map { it.id }.toSet())
+        val term = dict.englishTerm("银行", s)
+        assertTrue(term.exact.any { it.headword == "银行" })
+        val r = dict.search("bank", s)
+        assertTrue(r.englishFirst && r.englishExact.first().headword == "bank")
     }
 
     @Test

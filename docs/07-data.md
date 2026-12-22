@@ -229,7 +229,8 @@ the tiering rules of `ENT-046`; otherwise it is null and the app opens the disam
 #### 2.4 Redirect (variant expansion)
 
 `DATA-055` `[MUST]` When an entry's only content is a pointer at another entry, the dataset carries a
-redirect record: `kind` (`variant` / `old_variant` / `erhua`), `header_text` with its own parsed
+redirect record: `kind` (`variant` / `old_variant` / `erhua` / `see` / `abbr` / `also_written` /
+`contracted` / `japanese_variant` / `same`), `header_text` with its own parsed
 segments, `target_entry_id` (nullable when ambiguous), and a `resolved` flag.
 
 `DATA-056` `[MUST]` When resolved, the app renders `header_text` plus the **target's** senses
@@ -277,8 +278,8 @@ meaning, kept as a sense with a structural tag:*
 | `surname` | sense tag | `surname X` | 761 | 52 | Surname | 姓 | 姓 |
 | `radical` | sense tag | `Kangxi radical N` (number kept in `extra`) | 71 | 43 | Radical | 部首 | 部首 |
 
-*Domain, register and part-of-speech tags — an **allow-list of about 60** leading parenthesised tags
-(full list with labels in `contract/` as data). An allow-listed tag is lifted out of the text into the
+*Domain, register and part-of-speech tags — an **allow-list of about 140** leading parenthesised tags
+(full list with labels in `contract/labels.json` as data; parsing rules in `PIPE-079` rule 2). An allow-listed tag is lifted out of the text into the
 sense's `tags` and rendered as a small label; every other parenthetical — the long tail of 2,714
 distinct leading tags in C, and scope notes such as `(of sb/sth)` — stays inline as `TEXT`. The most
 frequent allow-listed tags:*
@@ -313,6 +314,27 @@ frequent allow-listed tags:*
 | `written_colloquial` | K trailing `[written and colloquial]` | K 703 | Written and colloquial | 书面及口语 | 書面及口語 |
 | `written` | K trailing `[written]` | K 76 | Written | 书面语 | 書面語 |
 | `pos_noun`, `pos_verb`, `pos_adjective`, `pos_adverb` | K prefixes `(noun)`, `(verb)`, `(adjective)`, `(adverb)`, `n.`, `v.`, `adj.` | K 2,968 | Noun / Verb / Adjective / Adverb | 名词 / 动词 / 形容词 / 副词 | 名詞 / 動詞 / 形容詞 / 副詞 |
+
+*Added 2026-12-20 (counts: tags lifted from the CC-CEDICT 2026-10-09 file, leading and after `; `;
+the full list, about 80 keys, is in `contract/labels.json`):*
+
+| Key | Source tag | Count | en | zh-Hans | zh-Hant |
+|-----|-----------|-------|----|---------|---------|
+| `name` | `(name)` | 92 | Name | 人名 | 人名 |
+| `surname` (structural tag above) | `(surname)` | 29 | Surname | 姓 | 姓 |
+| `measure_word` (structural tag above) | `(classifier)` | 7 | Classifier | 量词 | 量詞 |
+| `attributive` | `(attributive)` | 53 | Attributive | 定语 | 定語 |
+| `prefix`, `suffix` | `(prefix)`, `(suffix)` | 13, 15 | Prefix / Suffix | 前缀 / 后缀 | 前綴 / 後綴 |
+| `pos_pronoun`, `pos_conjunction`, `pos_preposition`, `pos_interjection`, `pos_specifier` | `(pronoun)`, `(conjunction)`, `(preposition)`, `(interjection)`, `(interj.)`, `(specifier)` | 3, 1, 1, 10, 1 | Pronoun / Conjunction / Preposition / Interjection / Specifier | 代词 / 连词 / 介词 / 叹词 / 指示词 | 代詞 / 連詞 / 介詞 / 嘆詞 / 指示詞 |
+| `literal` + `figurative` | `(lit. and fig.)` | 44 | Literally + Figurative | 字面 + 比喻 | 字面 + 比喻 |
+| `singapore`, `malaysia` | `(Singapore)`, `(Malaysia)` | 11, 11 | Singapore / Malaysia | 新加坡 / 马来西亚 | 新加坡 / 馬來西亞 |
+| `beijing_dialect`, `sichuan_dialect` | `(Beijing dialect)`, `(Sichuan dialect)` | 8, 8 | Beijing dialect / Sichuan dialect | 北京话 / 四川话 | 北京話 / 四川話 |
+| `informal`, `dated`, `classical`, `metonymy` | `(informal)`, `(dated)`, `(classical)`, `(metonym)` | 5, 5, 10, 11 | Informal / Dated / Classical Chinese / Metonymy | 非正式 / 过时 / 文言 / 借代 | 非正式 / 過時 / 文言 / 借代 |
+| `written` (CC-Canto tag above) | `(written)` | 5 | Written | 书面语 | 書面語 |
+| `pharmacology` | `(pharmacology)`, `(pharm.)` | 27 | Pharmacology | 药理学 | 藥理學 |
+| `textiles`, `agriculture`, `meteorology`, `aviation` | same | 23, 21, 20, 20 | Textiles / Agriculture / Meteorology / Aviation | 纺织 / 农业 / 气象 / 航空 | 紡織 / 農業 / 氣象 / 航空 |
+| other fields with ≥ 5 uses | e.g. `(baseball)`, `(photography)`, `(theater)`, `(statistics)`, `(genetics)`, `(mining)`, `(psychology)`, `(mahjong)`, `(Daoism)`, `(Catholicism)`, `(electrical)` | 5–19 each | e.g. Baseball, Photography, Theater | e.g. 棒球, 摄影, 戏剧 | e.g. 棒球, 攝影, 戲劇 |
+| existing keys, new spellings | `(med.)`, `(medical)` → `medicine`; `(computer)`, `(computer networking)` → `computing`; `(sport)`, `(ball sports)` → `sports`; `(Hong Kong)` → `hong_kong` | 12, 19, 19, 9 | | | |
 
 Provenance block labels (`DATA-022`: `block_cantonese`, `block_cantonese_adapted`, `block_mandarin`,
 `block_hsk_patch`, `block_unihan`), the decomposition labels (`DATA-191`: `unencoded_component`
@@ -675,7 +697,8 @@ levels, and levels received through variants, `DATA-193`) each with **its own** 
 merged across levels — must be readable **with the entry** (one read), not by a second query at
 entry-open time. Only the entry detail screen shows them, each level with its grammatical class
 (`HSK-080`); cards (search results, HSK grid, related rows, sheets, Word of the Day, widget) show the
-level badges only and never read parts of speech; the widget projection (`DATA-130`) carries none.
+level badges only and never read these HSK parts of speech; the widget projection (`DATA-130`) carries
+none (the sense tags it carries are the senses' own, `ENT-058`, as on every card).
 
 `DATA-193` `[MUST]` **HSK levels through variants** (`HSK-097`; built by `PIPE-082`). An entry related
 to an HSK-linked entry by a **plain**, **old** or **erhua** variant relation (`variant_of`,
@@ -727,7 +750,8 @@ single-character entry in each dataset, else the build fails (`DATA-200` gate 8)
 
 `DATA-130` `[MUST]` A separate, tiny **widget projection** (`SET-066`) carrying only what the
 word-of-the-day widget renders: entry id, natural key, levels, both scripts, both readings, header
-notes, senses, notes, for every HSK row (all rows are linked, `DATA-124`). One is emitted per dataset,
+notes, senses with their sense tags (`ENT-058`, as label keys, with the text of every key used in
+the three UI languages — the widget draws them before each sense as cards do), notes, for every HSK row (all rows are linked, `DATA-124`). One is emitted per dataset,
 Mandarin and Cantonese, since the widget follows the dictionary mode (`SET-062`) and the Word of the
 Day card (`SRCH-115`) uses the same deterministic pick (`SET-063`) over it. Reference size about 0.55 MB compressed for 11k
 words. The widget must never open the main dataset. Entries that hold a level only through variants
@@ -859,6 +883,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |
 | `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
+| `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, part-of-speech shares, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 20 MB gzipped (`DATA-178`); measured 2026-12: 353,509 rows, 33.3 MB installed, 20.0 MB gzipped | normalised English key (`DATA-175`) |
 
 **Non-dataset assets.** These are app assets, not part of any dataset: they are not covered by
 `content_hash`, are versioned independently of `dataset_version` (each pinned by version and SHA-256 in
@@ -926,6 +951,59 @@ everything except the offline set (`DATA-215`: app shell, dataset and, once down
 and, once first used, the decomposition files) is fetched on demand, and a not-yet-fetched, evicted
 or failed file is a normal state handled by `GLB-035`; a not-yet-downloaded OCR model is the OCR
 destination's download state (`DATA-196`).
+
+`DATA-174` `[MUST]` **English pack** (`english.db`, physical layout: `contract/SCHEMA.md`
+"packs/english.db"; built by `PIPE-067`). English → Chinese entries from **ECDICT**
+(skywind3000/ECDICT, MIT © Linwei) at a commit pinned in the lock file (`PIPE-162`): the base list
+`ecdict.csv` gives the rows; the full list `stardict.csv` (from `stardict.7z`) adds part-of-speech
+shares and fills a row's inflections when the base list has none. Per row: the headword as the source
+spells it, the IPA (normalised: `ә`→`ə`, `'`→`ˈ`, `,`→`ˌ`, `:`→`ː`, no slashes), the source frequency
+rank (`frq`, else `bnc`) and its **band** (1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none), the
+part-of-speech shares, the inflections, and the Chinese translation as lines in source order (blank
+lines dropped), compressed with the pack's preset DEFLATE dictionary. It carries **no English
+definitions** and no Collins, Oxford or exam tags; rows without a translation are dropped. The pack
+is the same file for Mandarin and Cantonese, versioned on its own (`meta.pack_version`), and its meta
+records the source URL, commit and SHA-256s, the licence and attribution, the entry count, the ranking
+source and the size budget with the measured installed and gzip sizes. Chinese terms in a line are not
+linked to Chinese entries at build time: the app splits a line into its marker (`n.`, `[医]` …) and
+terms and runs the normal Chinese lookup on the term the user taps.
+
+`DATA-175` `[MUST]` **English keys.** `en_key.key` is the headword normalised as: NFKC, lower case,
+`’` and `` ` `` folded to `'`, hyphens between letters and runs of white space folded to one space,
+trimmed; accents kept ("Seat-Belt" → "seat belt"). Kind 0 is a headword key, kind 1 an inflected form
+of the row (`DATA-176`). The app normalises a query the same way and looks both kinds up; a row may
+answer under both (`banked` is its own headword and a form of `bank`).
+
+`DATA-176` `[MUST]` **Inflections.** A row's own inflections (exchange codes `p` past tense, `d` past
+participle, `i` present participle, `3` third person, `r` comparative, `t` superlative, `s` plural)
+are stored as `forms`, the headword's own spelling left out; each form also gets a kind-1 key to the
+row, with the codes of one spelling merged in the order `p d i 3 r t s` (`banked` → `bank` as `pd`).
+A row that is itself an inflected form (`0:` lemma, `1:` codes) stores `lemma` and `lemma_forms`, and
+its spelling gets a kind-1 key to the lemma's row when the lemma is in the pack, even when the
+lemma's own exchange omits it. The app shows an inflected-form row like a variant redirect ("Plural of
+apple") and lists the lemma's row for a form query.
+
+`DATA-177` `[MUST]` **Usefulness order** (`en.id`, 1 = most useful). First every row with a source
+frequency rank, a Collins or Oxford level or an exam tag, by rank (unranked ones after the ranked);
+then the rest by English frequency: the wordfreq Zipf value of the lower-cased headword, a multiword
+entry (words split at spaces and hyphens) `1.2 + 0.4·(n−2)` lower, a phrase of function words only a
+further 2 lower and one containing "..." 3 lower, at least 0.3 for any phrase wordfreq has seen; rows
+wordfreq never saw come last, words before phrases, inflected forms, names, other rows and rows whose
+every line is a field-labelled technical translation. Ties: shorter headword first, then code point
+order. wordfreq (code MIT, data CC BY-SA 4.0) is used only to order the rows at build time; none of
+its data ships.
+
+`DATA-178` `[MUST]` **Size budget.** The pack keeps the first N rows of the usefulness order, N the
+largest for which gzip −9 of the finished file is at most `download_budget_bytes` (20,000,000), found
+by bisection on real builds (`PIPE-067`). The preset dictionary is trained on the first 300,000 rows
+so it does not depend on N. Measured 2026-12 (ECDICT 39cfb967, wordfreq 3.1.1): N = 353,509 of 770,238 rows with a translation, 33,284,096 bytes installed, 19,999,973 bytes gzipped.
+
+`DATA-179` `[SHOULD]` **English audio.** The build writes `packs/en/audio-words.txt`, every `en.word`
+in id order, one per line. Mobile speaks English with the platform's on-device voice (no English
+audio in the apps). The web host generates one clip per listed word into
+`data/packs/audio-en/<slug[:2]>/<slug>.ogg` (slug: NFKD → ASCII, lower case, runs of anything but
+`a-z0-9` → `_`, trimmed of `_`); a missing clip is a 404 and the web app falls back to the browser's
+voice. The list is staged with the web data only, not into the mobile apps.
 
 ---
 
@@ -1411,7 +1489,8 @@ from Tatoeba's links and English sentences exports, all pinned (`DATA-188`, CC B
 audio (audio-cmn / Shtooka), stroke data (hanzi-writer-data), the OFL CJK fallback font (`DATA-170`).
 Language-model and Cantonese corpus sources: `PIPE-070`, `PIPE-077`. Character sources: Unihan and
 the UCD radical mappings (`PIPE-080`), BabelStone IDS (`PIPE-081`), Make Me a Hanzi `dictionary.txt`
-for stroke-to-part matches (`PIPE-084`). The HSK parser patch (`PIPE-012`, `PIPE-044`). Full
+for stroke-to-part matches (`PIPE-084`). English → Chinese: ECDICT `ecdict.csv` and `stardict.7z`
+(`DATA-174`, `PIPE-067`). The HSK parser patch (`PIPE-012`, `PIPE-044`). Full
 attribution table: `SET-040`.
 
 `PIPE-018` `[MUST]` **Licences** (decided: `Q-100`, `Q-103`). The app code is **Apache-2.0**; datasets,
@@ -1432,6 +1511,9 @@ app code:
   (CC BY-SA 4.0); the copyleft decomposition sources CHISE and CJKVI IDS (GPL) are **not** used;
 - the `decomposition-matches` file (`DATA-197`, `PIPE-084`), derived from Make Me a Hanzi
   `dictionary.txt`, is a **separate, replaceable file under LGPL-3.0**, never merged into another file;
+- the `english` pack (`DATA-174`) is ECDICT data under its **MIT** licence (© 2017 Linwei), credited
+  in the attributions; wordfreq (CC BY-SA 4.0 data) only orders its rows at build time and ships
+  nothing;
 - the **HSK parser patch** entries (`data/cedict_patch.u8`, `PIPE-044`) are CC-CEDICT-format data
   under **CC BY-SA 4.0**, merged into both datasets as a labelled source credited as "HSK parser
   patch"; the parser's MIT code is not shipped.
@@ -1477,9 +1559,20 @@ CC-CEDICT and CC-Canto, and emits the label table (`DATA-060`) from a reviewed d
 1. **Structural conventions** (`see`, `variant of`, `CL:`, `M: `, `abbr. for`, `also pr.`, `Taiwan
    pr.`, `also written`, `used in`, …) become notes or structural sense tags per `DATA-060`, with their
    references resolved (`PIPE-026`).
-2. **Allow-listed tags:** a leading parenthesised tag on the allow-list (about 60) is moved into the
-   sense's `tags`; anything else stays inline. The allow-list and its labels are data; adding a tag
-   needs no app release.
+2. **Allow-listed tags:** a leading parenthesised tag on the allow-list (about 140 keys; each row's
+   `source` spellings in `contract/labels.json`, matched case-insensitively) is moved into the
+   sense's `tags`; anything else stays inline. A marker with several parts (`(Tw, coll.)`,
+   `(Singapore, Malaysia)`, `(lit. and fig.)`, parts split on `,`, `/` and `and`) is lifted only when
+   every part is on the list, giving one tag per part in source order (`(lit. and fig.)` → `literal`,
+   `figurative`). A marker with nothing after it (`(interj.)` alone) stays text. A dated neologism
+   (`(neologism c. 2017)`, `(neologism, attested by 2021)`) gives the `neologism` tag and keeps its
+   date as text at the start of the sense (`(c. 2017) …`). An allow-listed marker that follows a `; `
+   inside a gloss, outside any brackets (`an individual; oneself; (attributive) personal; one's own`,
+   `(lit.) …; (fig.) …`), scopes the rest of the gloss: the gloss is split there into two senses, the
+   second carrying the marker's tags; only the `; ` is dropped. Qualifiers that narrow the meaning
+   (`(of a person)`, `(esp.)`, `(in …)`, `(by extension)`, `(in former times)`, `(not …)`, `(one's)`,
+   `(do sth)`, referent kinds such as `(tree)`, `(jade)`) are never on the list. The allow-list and
+   its labels are data; adding a tag needs no app release.
 3. **CC-Canto specifics:** trailing register brackets (`[colloquial]` 2,406, `[written and
    colloquial]` 703, `[written]` 76) are stripped into tags **before** reference scanning; POS
    prefixes (`(noun)`, `(verb)`, `(adjective)`, `(adverb)`, `n.`, `v.`, `adj.`; 2,968) become
@@ -1564,8 +1657,17 @@ of `ENT-046`, leaving genuinely ambiguous cases unresolved and reporting them.
 `PIPE-027` `[MUST]` Detect redirect prose markers case-insensitively at word boundaries:
 `erhua form of`, `erhua variant of`, `variant of` at top level (the whole sense) produce a redirect;
 the same markers inside a trailing parenthetical produce an **embedded** variant (`DATA-057`).
-Structured note kinds `variant_of` and `old_variant_of` produce a redirect only when the entry has no
-senses of its own and carries exactly one such note with exactly one reference.
+An entry with no senses of its own also redirects by a note that says it **is** the other word. The best
+kind it has counts, in the order variant (`variant_of`, `old_variant_of`, `erhua_variant_of`), `see`,
+`contracted_form`, `japanese_variant_of`, `abbr_for`, `also_written`, `see_also`, and only when that is
+exactly one note with exactly one reference. A **single** sense that says nothing more than such a pointer
+(`same as X`, `(dialect) contracted form of X`, `Taiwan variant of X`, a trailing remark on usage allowed, not one that
+narrows the meaning such as `(classifier for plays)`)
+redirects too, kind `same`; its tags go back in front of the header text. `used in X`, `cf. X`,
+measure words and pointers followed by an explanation never redirect. A target that is itself a redirect is
+followed to the entry that has the definitions; the header still names the word the source names. Only the
+variant kinds pass HSK levels on (`PIPE-082`). In the Cantonese dataset an entry with other content
+keeps the pointer as a note.
 
 `PIPE-028` `[MUST]` Compute merge groups per script (`DATA-080`).
 
@@ -1772,6 +1874,17 @@ character of the decomposition coverage set that has a `matches` field:
    into each dataset's `decomposition_hashes` (`DATA-002`).
 6. Validate (`DATA-200` gate 20) and report characters with matches, matched and unmatched sequences
    per region, split mismatches and stroke-count mismatches (`DATA-201`).
+
+`PIPE-067` `[MUST]` **English pack build** (`DATA-174`…`DATA-179`;
+`uv run pipeline/packs/build_packs.py --only english`, also part of the default run). Inputs: ECDICT
+`ecdict.csv` and `stardict.7z` at the pinned commit, fetched by `pipeline/fetch.py`, which unpacks
+`stardict.csv` from the 7z (py7zr) and checks the SHA-256 of all three; wordfreq at the version
+pinned in the script header. Steps: read and clean the rows (`DATA-174`), order them (`DATA-177`),
+train the preset dictionary and compress every body, collect the kind-1 keys over all rows
+(`DATA-176`), then bisect on N (`DATA-178`): each probe writes the whole SQLite file (page size 4096,
+`VACUUM`, `ANALYZE`) and measures its gzip −9 size. The chosen file records N and its sizes in its
+meta and in `packs-report.json` (`english`), with the counts of kept rows by kind, bands, form keys,
+probes and build time. Output is deterministic for fixed inputs except `meta.build_commit`.
 
 `PIPE-066` `[MUST]` The legacy Hanzi-keyed audio directory (a generator input in the reference build)
 must never be packaged. Any build-only input must be excluded from shipping artefacts by an explicit

@@ -18,6 +18,9 @@ sealed interface Route {
     /** `/{mode}/word/{natural-key}`: the earlier form, still opened (widgets, older links, DATA-212). */
     data class Word(val mode: DictMode, val naturalKey: String) : Route
 
+    /** `/en/word/{headword}`: an English headword (ENT-154), the same in both modes. */
+    data class EnglishWord(val headword: String) : Route
+
     /** `/{mode}/hsk` or `/{mode}/hsk/{level}` (1–7). */
     data class Hsk(val mode: DictMode, val level: Int? = null) : Route
 
@@ -54,6 +57,9 @@ object Routes {
         val query = if ('?' in s) s.substringAfter('?') else ""
         val segs = path.split('/').filter { it.isNotEmpty() }.map { decode(it, false) }
         if (segs.isEmpty()) return Route.Home(null)
+        if (segs[0] == "en") {
+            return if (segs.size == 3 && segs[1] == "word" && segs[2].isNotBlank()) Route.EnglishWord(segs[2]) else Route.Home(null)
+        }
         scriptSegment(segs[0])?.let { (mode, script) ->
             return when {
                 segs.size == 4 && segs[1] == "word" && segs[2].isNotEmpty() && segs[3].isNotEmpty() ->
@@ -109,6 +115,7 @@ object Routes {
         }
         is Route.WordRef -> "/${scriptSegment(route.mode, route.script)}/word/${encode(route.headword)}/${encode(route.reading)}"
         is Route.Word -> "/${route.mode.routeSegment}/word/${route.naturalKey}"
+        is Route.EnglishWord -> "/en/word/${encode(route.headword)}"
         is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { "/$it" } ?: "")
         Route.Reading -> "/reading"
         Route.Ocr -> "/ocr"

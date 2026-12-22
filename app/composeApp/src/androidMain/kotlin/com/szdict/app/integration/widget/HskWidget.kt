@@ -11,6 +11,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
+import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.widget.RemoteViews
@@ -373,7 +374,7 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
             val options = LocalAppWidgetOptions.current
             val reportedWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).dp
             val reportedHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).dp
-            val fitted = remember(row, size, reportedWidth, reportedHeight, tier, readingShown, primary, paint) {
+            val fitted = remember(row, size, reportedWidth, reportedHeight, tier, readingShown, primary, paint, strings.lang) {
                 val density = context.resources.displayMetrics.density
                 val widthPx = ((fitWidth(size.width, reportedWidth) - inset * 2 - tier.padding * 2).value * density).toInt() - (2 * density).toInt()
                 // Line heights as measured on a device: Glance's text is tighter than a TextView's default.
@@ -384,7 +385,7 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
                 )
                 val badges = density * (BadgeGap.value + 11 * 1.15f * scale + 2 * BorderWidth.value)
                 val heightPx = (fitHeight(size, reportedHeight) - inset * 2 - tier.padding * 2).value * density - header - GlossGap.value * density - 2 * density
-                val meanings = WidgetMeanings.of(row)
+                val meanings = WidgetMeanings.tagged(row, strings.lang)
                 val more = { n: Int -> strings.text("+{0} more", n) }
                 val withBadges = fitMeanings(context, meanings, widthPx, (heightPx - badges).toInt(), tier.meaning, paint, more)
                 // The definition comes before the badges: a compact widget whose meanings do not all
@@ -438,9 +439,9 @@ private class FittedMeanings(val text: CharSequence, val maxLines: Int, val show
 
 /**
  * Colours of the meanings text. The numbers are bold in the text's own colour, as the app's
- * numbered senses are; `+N more` is a span in the muted colour, resolved for the current light/dark
- * state. The text colour itself follows day and night (and, in Material You, the wallpaper)
- * through the launcher on Android 12+.
+ * numbered senses are; `+N more` and the sense tags are spans in the muted colour, resolved for the
+ * current light/dark state. The text colour itself follows day and night (and, in Material You, the
+ * wallpaper) through the launcher on Android 12+.
  */
 private class MeaningPaint(val more: Int, val applyTextColor: (RemoteViews, Int) -> Unit)
 
@@ -487,17 +488,18 @@ private fun layout(text: CharSequence, paint: TextPaint, widthPx: Int): StaticLa
  * them fit; then all of them running on one after another; then as many as fit, followed by `+N more`.
  */
 private fun fitMeanings(
-    context: Context, meanings: List<String>, widthPx: Int, heightPx: Int, sizeSp: Int, paint: MeaningPaint, more: (Int) -> String,
+    context: Context, meanings: List<WidgetMeanings.Meaning>, widthPx: Int, heightPx: Int, sizeSp: Int, paint: MeaningPaint,
+    more: (Int) -> String,
 ): FittedMeanings {
     val text = textPaint(context, sizeSp)
     val lineHeight = text.getFontMetricsInt(null).coerceAtLeast(1)
     val lines = (heightPx / lineHeight).coerceAtLeast(1)
     fun fits(candidate: CharSequence) = layout(candidate, text, widthPx).height <= heightPx
     if (meanings.size <= 1) {
-        val only = meanings.firstOrNull().orEmpty()
+        val only = SpannableStringBuilder().apply { meanings.firstOrNull()?.let { appendMeaning(it, paint) } }
         return FittedMeanings(only, lines, meanings.size, complete = fits(only))
     }
-    val list = numberedList(meanings, text)
+    val list = numberedList(meanings, text, paint)
     if (fits(list)) return FittedMeanings(list, lines, meanings.size, complete = true)
     // All of them running on one after another, then as many as fit with `+N more`.
     for (k in meanings.size downTo 1) {
@@ -516,10 +518,27 @@ private fun SpannableStringBuilder.number(n: Int) {
 }
 
 /**
+ * A meaning led by its sense tags (ENT-058, SET-062): each a small bold label in capitals in the
+ * muted colour, like the app's section labels, then the meaning. Plain text only: a widget's
+ * TextView carries no outline, and a tinted box does not sit evenly on the line.
+ */
+private fun SpannableStringBuilder.appendMeaning(meaning: WidgetMeanings.Meaning, paint: MeaningPaint) {
+    for (tag in meaning.tags) {
+        val start = length
+        append(tag.uppercase().replace(' ', '\u00A0'))
+        setSpan(RelativeSizeSpan(TAG_SCALE), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(ForegroundColorSpan(paint.more), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        append('\u202F')   // no padding: one narrow space, smaller than a word space, before the meaning
+    }
+    append(meaning.text)
+}
+
+/**
  * One meaning per line. The numbers are right-aligned in a column as wide as the widest of them,
  * and every meaning, wrapped lines included, starts at the same place after it.
  */
-private fun numberedList(meanings: List<String>, text: TextPaint): CharSequence {
+private fun numberedList(meanings: List<WidgetMeanings.Meaning>, text: TextPaint, paint: MeaningPaint): CharSequence {
     val bold = TextPaint(text).apply { typeface = Typeface.create(typeface, Typeface.BOLD) }
     val column = bold.measureText(label(meanings.size))
     val gap = text.measureText(NUMBER_GAP)
@@ -528,7 +547,7 @@ private fun numberedList(meanings: List<String>, text: TextPaint): CharSequence 
             val start = length
             number(i + 1)
             append(NUMBER_GAP)
-            append(meaning)
+            appendMeaning(meaning, paint)
             val first = (column - bold.measureText(label(i + 1))).toInt()
             setSpan(LeadingMarginSpan.Standard(first, (column + gap).toInt()), start, length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
             if (i < meanings.lastIndex) append('\n')
@@ -537,13 +556,13 @@ private fun numberedList(meanings: List<String>, text: TextPaint): CharSequence 
 }
 
 /** The first [count] meanings on running lines, then `+N more` when some are left out. */
-private fun numberedInline(meanings: List<String>, count: Int, paint: MeaningPaint, more: (Int) -> String): CharSequence =
+private fun numberedInline(meanings: List<WidgetMeanings.Meaning>, count: Int, paint: MeaningPaint, more: (Int) -> String): CharSequence =
     SpannableStringBuilder().apply {
         for (i in 0 until count.coerceAtMost(meanings.size)) {
             if (i > 0) append(MEANING_GAP)
             number(i + 1)
             append('\u00A0')
-            append(meanings[i])
+            appendMeaning(meanings[i], paint)
         }
         val left = meanings.size - count
         if (left > 0) {
@@ -555,6 +574,8 @@ private fun numberedInline(meanings: List<String>, count: Int, paint: MeaningPai
     }
 
 private const val NUMBER_GAP = " "
+/** Sense tags read at 72 %, in capitals. */
+private const val TAG_SCALE = 0.72f
 private const val MEANING_GAP = "  "
 
 @Composable

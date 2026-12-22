@@ -5,6 +5,7 @@ import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.HskLevelInfo
 import com.szdict.core.api.Script
+import com.szdict.core.api.UiLang
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +46,21 @@ class HskGridModelTest {
         assertEquals(loaded.getValue(1).map { it.key }, levelOne.map { it.key })
         assertEquals(1 + loaded.getValue(1).size, model.headerIndexByLevel[2])
         assertEquals(2, model.levelAt(model.headerIndexByLevel.getValue(2)))
+    }
+
+    @Test
+    fun letterStopsListOnlyPresentInitialsPerLevel() = runTest {
+        val base = entries(1).first()
+        fun row(n: Int, level: Int, reading: String) = base.copy(
+            key = "k$n", level = level,
+            card = base.card.copy(reading = base.card.reading.copy(canonical = reading), noReading = reading.isEmpty()),
+        )
+        val one = listOf(row(1, 1, "ai4"), row(2, 1, "ba1"), row(3, 1, "bei1 zi5"), row(4, 1, "zai4"), row(5, 1, ""))
+        val two = listOf(row(6, 2, "ba3"), row(7, 2, "Chang2 Cheng2"))
+        val model = buildHskGrid(identity, listOf(HskLevelCount(1, 5), HskLevelCount(2, 2)), mapOf(1 to one, 2 to two))
+        // The first letter of a level leads to its header, the others to their first card.
+        assertEquals(listOf(HskLetterStop('A', 0), HskLetterStop('B', 2), HskLetterStop('Z', 4), HskLetterStop('#', 5)), model.lettersByLevel[1])
+        assertEquals(listOf(HskLetterStop('B', 6), HskLetterStop('C', 8)), model.lettersByLevel[2])
     }
 
     @Test
@@ -171,5 +187,50 @@ class HskGridModelTest {
         val one = WidgetRow(2, senses = listOf("to choke; to stifle; to suffocate"))
         assertEquals(listOf("to choke", "to stifle", "to suffocate"), WidgetMeanings.of(one))
         assertEquals(emptyList(), WidgetMeanings.of(WidgetRow(3)))
+    }
+
+    @Test
+    fun projectionCarriesSenseTagsAndTheirLabels() {
+        val json = """{"dataset_version":"2026.12","labels":{"bound_form":{"en":"Bound form","zh_hans":"构词成分","zh_hant":"構詞成分"},""" +
+            """"measure_word":{"en":"Classifier","zh_hans":"量词","zh_hant":"量詞"}},"rows":[""" +
+            """{"id":1,"key":"a","levels":[1],"simp":"本","trad":"本","reading":"běn","senses":["root; stem","for books etc","original"],""" +
+            """"tags":[["bound_form"],["measure_word","pos_unknown"],[]]},""" +
+            """{"id":2,"key":"b","levels":[1],"simp":"爱","trad":"愛","reading":"ài","senses":["to love"]}]}"""
+        val projection = assertNotNull(WidgetProjection.parse(json))
+        val ben = projection.rows[0]
+        assertEquals(listOf(listOf("bound_form"), listOf("measure_word", "pos_unknown"), emptyList()), ben.tags)
+        // Each tagged row holds the labels of its own tags; an untagged row none.
+        assertEquals(setOf("bound_form", "measure_word"), ben.labels.keys)
+        assertTrue(projection.rows[1].labels.isEmpty() && projection.rows[1].tags.isEmpty())
+        assertEquals(
+            listOf(WidgetMeanings.Meaning("root; stem", listOf("Bound form")), WidgetMeanings.Meaning("for books etc", listOf("Classifier", "pos_unknown")),
+                WidgetMeanings.Meaning("original")),
+            WidgetMeanings.tagged(ben, UiLang.EN),
+        )
+        assertEquals(listOf("量词", "pos_unknown"), WidgetMeanings.tagged(ben, UiLang.ZH_HANS)[1].tags)
+        assertEquals(listOf("構詞成分"), WidgetMeanings.tagged(ben, UiLang.ZH_HANT)[0].tags)
+        // A picked row survives the widget's row cache with its tags and labels.
+        val cached = kotlinx.serialization.json.Json.decodeFromString(WidgetRow.serializer(),
+            kotlinx.serialization.json.Json.encodeToString(WidgetRow.serializer(), ben))
+        assertEquals(ben, cached)
+    }
+
+    @Test
+    fun aSingleTaggedSenseCarriesItsTagsOnItsFirstGloss() {
+        val row = WidgetRow(1, senses = listOf("father; dad"), tags = listOf(listOf("colloquial")),
+            labels = mapOf("colloquial" to WidgetLabel("Colloquial", "口语", "口語")))
+        assertEquals(listOf(WidgetMeanings.Meaning("father", listOf("口语")), WidgetMeanings.Meaning("dad")), WidgetMeanings.tagged(row, UiLang.ZH_HANS))
+    }
+
+    @Test
+    fun projectionsWithoutTagsReadAsUntagged() {
+        // Before 2026-12: no `labels`, no `tags`; and the single-gloss format before that.
+        val old = assertNotNull(WidgetProjection.parse("""{"rows":[{"id":1,"senses":["to love","affection"]}]}""")).rows.single()
+        assertEquals(listOf(WidgetMeanings.Meaning("to love"), WidgetMeanings.Meaning("affection")), WidgetMeanings.tagged(old, UiLang.EN))
+        val legacy = assertNotNull(WidgetProjection.parse("""{"rows":[{"id":1,"gloss":"to love; affection"}]}""")).rows.single()
+        assertEquals(listOf(WidgetMeanings.Meaning("to love"), WidgetMeanings.Meaning("affection")), WidgetMeanings.tagged(legacy, UiLang.EN))
+        // Tags whose projection carries no labels show their keys.
+        val bare = assertNotNull(WidgetProjection.parse("""{"rows":[{"id":1,"senses":["a","b"],"tags":[["slang"],[]]}]}""")).rows.single()
+        assertEquals(listOf("slang"), WidgetMeanings.tagged(bare, UiLang.EN)[0].tags)
     }
 }

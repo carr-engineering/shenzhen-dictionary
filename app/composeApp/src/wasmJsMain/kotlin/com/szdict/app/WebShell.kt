@@ -102,7 +102,7 @@ internal fun installDebugState(session: AppSession, datasets: WebDatasets) {
             append(",\"mode\":").append(quote(session.mode.name))
             append(",\"query\":").append(quote(search.query))
             append(",\"searching\":").append(search.searching)
-            append(",\"side\":").append(quote(search.side.name))
+            append(",\"englishExact\":").append(quote(shown?.result?.englishExact?.joinToString(",") { it.headword }))
             append(",\"chinese\":").append(shown?.result?.chinese?.count ?: -1)
             append(",\"english\":").append(shown?.result?.english?.count ?: -1)
             append(",\"sections\":").append(quote(shown?.result?.chinese?.sections?.joinToString(",") { it.kind.name }))

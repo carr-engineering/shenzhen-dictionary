@@ -5,11 +5,23 @@
 """
 from __future__ import annotations
 
+import gzip
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
+import re
+import sqlite3
+import tempfile
+import threading
 import unittest
+from urllib.parse import unquote
+import zlib
 
 import generate as g
+import server
+import ui
 
 
 class ReadingSlugTest(unittest.TestCase):
@@ -66,10 +78,36 @@ class RenderTest(unittest.TestCase):
         html = g.render_word(self.zh, "hans", "电脑", "dian4-nao3")
         self.assertIsNotNone(html)
         self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3">', html)
-        self.assertIn('hreflang="zh-Hant"', html)
+        self.assertIn('hreflang="zh-Hant" href="https://szdict.com/zh-hant/word/%E9%9B%BB%E8%85%A6/dian4-nao3?hl=zh-Hant"', html)
+        self.assertIn('hreflang="zh-Hans" href="https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3?hl=zh-Hans"', html)
+        self.assertIn('hreflang="x-default" href="https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3"', html)
         self.assertIn('data-strokes="电"', html)
         # MED-090: the practice sheet of the word, in a new tab.
         self.assertIn('href="/zh-hans/word/电脑/dian4-nao3/practice.pdf" target="_blank"', html)
+        self.assertIn('<html lang="en"', html)
+
+    def test_word_page_languages(self):
+        """GLB-115: Simplified Chinese on the Simplified page, Traditional on the Traditional page."""
+        hans = g.render_word(self.zh, "hans", "电脑", "dian4-nao3", "zh-Hans")
+        self.assertIn('<html lang="zh-Hans"', hans)
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3?hl=zh-Hans">', hans)
+        self.assertIn(">笔顺<", hans)
+        self.assertIn('?hl=zh-Hans"', hans)                    # links stay in the language
+        hant = g.render_word(self.zh, "hant", "電腦", "dian4-nao3", "zh-Hant")
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hant/word/%E9%9B%BB%E8%85%A6/dian4-nao3?hl=zh-Hant">', hant)
+        self.assertIn(">筆順<", hant)
+        # Traditional interface on the Simplified page names the Traditional page.
+        mixed = g.render_word(self.zh, "hans", "电脑", "dian4-nao3", "zh-Hant")
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hant/word/%E9%9B%BB%E8%85%A6/dian4-nao3?hl=zh-Hant">', mixed)
+        self.assertNotIn('rel="alternate" hreflang', mixed)
+        # The English page of the other script stays canonical on its own, outside the language set.
+        other = g.render_word(self.zh, "hant", "電腦", "dian4-nao3")
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hant/word/%E9%9B%BB%E8%85%A6/dian4-nao3">', other)
+        self.assertNotIn('rel="alternate" hreflang', other)
+        # A word written alike in both scripts: its canonical page in each language.
+        same = g.render_word(self.zh, "hans", "你好", "ni3-hao3", "zh-Hant")
+        self.assertIn('rel="canonical" href="https://szdict.com/zh-hans/word/%E4%BD%A0%E5%A5%BD/ni3-hao3?hl=zh-Hant"', same)
+        self.assertIn('hreflang="en" href="https://szdict.com/zh-hans/word/%E4%BD%A0%E5%A5%BD/ni3-hao3"', same)
 
     def test_traditional_page_and_same_form_canonical(self):
         self.assertIsNotNone(g.render_word(self.zh, "hant", "電腦", "dian4-nao3"))
@@ -115,6 +153,235 @@ class RenderTest(unittest.TestCase):
         e = next(iter(self.zh.entries.values()))
         self.assertIs(self.zh.by_key(e.key), e)
         self.assertIsNone(self.zh.by_key("ffffffffffffffff"))
+
+
+def make_english_db(path: Path) -> None:
+    """A tiny packs/english.db after contract/SCHEMA.md ("packs/english.db"): bank, banked, apple(s),
+    seat belt, Marcus."""
+    zdict = "n. vt. vi. a. 银行 [医] ".encode("utf-8")
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
+        CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);
+        CREATE TABLE en(id INTEGER PRIMARY KEY, word TEXT NOT NULL, rank INTEGER, band INTEGER NOT NULL, phon TEXT,
+          pos TEXT, forms TEXT, lemma TEXT, lemma_forms TEXT, body BLOB NOT NULL);
+        CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL, kind INTEGER NOT NULL, form TEXT,
+          PRIMARY KEY(key, kind, id)) WITHOUT ROWID;
+    """)
+    db.execute("INSERT INTO meta VALUES ('pack_version', '2026.12.20')")
+    db.execute("INSERT INTO body_dict VALUES (1, ?)", (zdict,))
+
+    def body(text: str) -> bytes:
+        co = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_DEFAULT_STRATEGY, zdict)
+        return co.compress(text.encode("utf-8")) + co.flush()
+    rows = [
+        (1, "bank", 700, 1, "bæŋk", "n:46/v:54", "p:banked/d:banked/i:banking/3:banks/s:banks", None, None,
+         "n. 银行, 堤, 岸\nvt. 存入银行; 筑堤\nvi. 存款\n[医] 库\n[网络] 银行业"),
+        (2, "banked", 9000, 3, "bæŋkt", None, None, "bank", "pd", "a. 有堤的, (使)倾斜的"),
+        (3, "apple", 1200, 2, "ˈæpl", "n:100", "s:apples", None, None, "n. 苹果, 家伙"),
+        (4, "seat belt", None, 0, None, None, "s:seat belts", None, None, "n. 安全带"),
+        (5, "Marcus", None, 0, "ˈmɑːkəs", None, None, None, None, "n. 马库斯（男子名）"),
+    ]
+    db.executemany("INSERT INTO en VALUES (?,?,?,?,?,?,?,?,?,?)",
+                   [r[:9] + (body(r[9]),) for r in rows])
+    keys = [("bank", 1, 0, None), ("banked", 2, 0, None), ("apple", 3, 0, None), ("seat belt", 4, 0, None),
+            ("marcus", 5, 0, None), ("banked", 1, 1, "pd"), ("banking", 1, 1, "i"), ("banks", 1, 1, "3s"),
+            ("apples", 3, 1, "s"), ("seat belts", 4, 1, "s")]
+    db.executemany("INSERT INTO en_key VALUES (?,?,?,?)", keys)
+    db.commit()
+    db.close()
+
+
+class LabelsTest(unittest.TestCase):
+    def test_every_label_has_three_languages_with_the_same_arguments(self):
+        for key, row in ui.LABELS.items():
+            self.assertEqual(3, len(row), key)
+            self.assertTrue(all(x for x in row), key)
+            names = [set(re.findall(r"\{(\w+)\}", x)) for x in row]
+            self.assertEqual(names[0], names[1], key)
+            self.assertEqual(names[0], names[2], key)
+
+    def test_hl(self):
+        self.assertEqual("zh-Hans", ui.parse_hl("zh-hans"))
+        self.assertEqual("zh-Hant", ui.parse_hl("ZH_HANT"))
+        self.assertEqual("en", ui.parse_hl("en"))
+        self.assertIsNone(ui.parse_hl("fr"))
+        self.assertIsNone(ui.parse_hl(""))
+        self.assertEqual("", ui.hl_query("en"))
+        self.assertEqual("?hl=zh-Hant", ui.hl_query("zh-Hant"))
+
+    def test_localized_links(self):
+        html = ('<a href="/zh/hsk/3">x</a><a href="/assets/site.css?v=1">y</a><a href="/zh/hsk/3#characters">z</a>'
+                '<a href="https://tatoeba.org">w</a><a href="/zh/search?q=a">s</a>')
+        out = g.localize_links(html, "zh-Hant")
+        self.assertIn('href="/zh/hsk/3?hl=zh-Hant"', out)
+        self.assertIn('href="/assets/site.css?v=1"', out)
+        self.assertIn('href="/zh/hsk/3?hl=zh-Hant#characters"', out)
+        self.assertIn('href="https://tatoeba.org"', out)
+        self.assertIn('href="/zh/search?q=a&hl=zh-Hant"', out)
+        self.assertEqual(html, g.localize_links(html, "en"))
+
+
+class EnglishTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        g.Assets.version = "test"
+        cls.tmp = tempfile.TemporaryDirectory()
+        path = Path(cls.tmp.name) / "english.db"
+        make_english_db(path)
+        cls.en = g.EnglishDataset(path)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_url_round_trip(self):
+        for word in ("bank", "seat belt", "Marcus", "rock 'n' roll", "AC/DC", "café", "50%"):
+            url = g.en_word_url(word)
+            segment = url[len("/en/word/"):]
+            self.assertNotIn("/", segment)
+            self.assertNotIn(" ", segment)
+            self.assertEqual(word, unquote(segment))
+        self.assertEqual("/en/word/seat%20belt", g.en_word_url("seat belt"))
+        self.assertEqual("https://szdict.com/en/word/seat%20belt?hl=zh-Hans", g.absolute("/en/word/seat belt", "zh-Hans"))
+
+    def test_keys_and_audio_slugs(self):
+        self.assertEqual("seat belt", g.en_key("  Seat-Belt "))
+        self.assertEqual("rock 'n' roll", g.en_key("Rock ’n’ Roll"))
+        self.assertEqual("e-2", g.en_key("e-2"))
+        self.assertEqual("cafe_au_lait", g.en_audio_slug("Café au lait"))
+        self.assertEqual("/data/packs/audio-en/se/seat_belt.ogg", g.en_audio_url("seat belt"))
+        self.assertIsNone(g.en_audio_url("…"))
+
+    def test_resolve(self):
+        self.assertEqual("bank", self.en.resolve("bank")[0].word)
+        self.assertEqual((None, "apple"), self.en.resolve("apples"))
+        self.assertEqual((None, "seat belt"), self.en.resolve("Seat-Belt"))
+        self.assertEqual((None, "Marcus"), self.en.resolve("marcus"))
+        self.assertEqual((None, None), self.en.resolve("nowhere"))
+        self.assertIsNone(g.render_english(self.en, "nowhere"))
+
+    def test_line_markers(self):
+        self.assertEqual((["n."], ["银行", "堤", "岸"]), g.en_line("n. 银行, 堤, 岸"))
+        self.assertEqual((["[医]"], ["库"]), g.en_line("[医] 库"))
+        self.assertEqual((["vt.", "vi."], ["打"]), g.en_line("vt. & vi. 打"))
+        self.assertEqual(([], ["CD-ROM"]), g.en_line("CD-ROM"))
+
+    def test_bank(self):
+        html = g.render_english(self.en, "bank")
+        self.assertIn('<span class="hw" lang="en">bank</span>', html)
+        self.assertIn("/bæŋk/", html)
+        self.assertIn('data-audio="/data/packs/audio-en/ba/bank.ogg" data-tts="bank"', html)
+        self.assertIn('data-t="en.band1">Top 1k<', html)
+        self.assertIn('data-t="mk.noun">Noun<', html)
+        self.assertIn('data-t="mk.vt">Transitive verb<', html)
+        self.assertIn('data-t="mk.med">Medicine<', html)
+        self.assertIn('data-t="mk.web">Internet<', html)
+        # Each Chinese term searches the app for itself; no entry is guessed.
+        self.assertIn('href="/zh/search?q=%E9%93%B6%E8%A1%8C" data-term="银行">银行</a>', html)
+        self.assertIn('data-term="筑堤"', html)
+        self.assertNotIn("/zh-hans/word/", html)
+        self.assertIn('<a href="/en/word/banked" lang="en">banked</a>', html)
+        self.assertIn('<span lang="en">banking</span>', html)
+        self.assertIn('href="/en/word/bank?app=1"', html)
+        self.assertIn('<link rel="canonical" href="https://szdict.com/en/word/bank">', html)
+        self.assertIn('<link rel="alternate" hreflang="zh-Hant" href="https://szdict.com/en/word/bank?hl=zh-Hant">', html)
+        self.assertIn('<link rel="alternate" hreflang="x-default" href="https://szdict.com/en/word/bank">', html)
+
+    def test_banked_names_its_lemma(self):
+        html = g.render_english(self.en, "banked")
+        self.assertIn('<p class="form-of" data-t="en.form_of"', html)
+        self.assertIn('>past tense</span>', html)
+        self.assertIn('>past participle</span>', html)
+        self.assertIn('<a href="/en/word/bank" lang="en">bank</a>', html)
+        self.assertIn('data-term="倾斜的"', html)     # "(使)" dropped from the query, kept in the text
+        self.assertIn(">(使)倾斜的</a>", html)
+
+    def test_languages(self):
+        html = g.render_english(self.en, "seat belt", "zh-Hans")
+        self.assertIn('<html lang="zh-Hans" data-ui="zh-Hans"', html)
+        self.assertIn('<link rel="canonical" href="https://szdict.com/en/word/seat%20belt?hl=zh-Hans">', html)
+        self.assertIn(">名词<", html)
+        self.assertIn('href="/en/word/seat%20belt?hl=zh-Hant" hreflang="zh-Hant" lang="zh-Hant" data-hl="zh-Hant"', html)
+        self.assertIn('href="/en/word/seat%20belt" hreflang="en"', html)
+        labels = json.loads(re.search(r'<script type="application/json" id="ui-labels">(.*?)</script>', html).group(1))
+        self.assertEqual(["en", "zh-Hans", "zh-Hant"], labels["langs"])
+        self.assertEqual(["Noun", "名词", "名詞"], labels["labels"]["mk.noun"])
+        self.assertEqual(3, len(labels["labels"]["_title"]))
+        self.assertEqual(3, len(set(labels["labels"]["brand"])))
+        # every marked label on the page is in the switch's data
+        for key in set(re.findall(r'data-t="([^"]+)"', html)):
+            self.assertIn(key, labels["labels"])
+        self.assertIn('<a href="/" class="brand">'.replace('"/"', '"/?hl=zh-Hans"'), html)
+
+    def test_sitemap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            urls = [g.en_word_url(w) for w in self.en.sitemap_words()]
+            count = g.sitemaps(root, [("main", ["/zh/hsk", ("/zh/hsk", "zh-Hans")], "2026-12-20"),
+                                      ("en", urls, "2026-12-20")])
+            self.assertEqual(7, count)
+            en = gzip.decompress((root / "sitemap-en-1.xml.gz").read_bytes()).decode()
+            self.assertIn("<loc>https://szdict.com/en/word/seat%20belt</loc>", en)
+            self.assertIn("<loc>https://szdict.com/en/word/Marcus</loc>", en)
+            main = gzip.decompress((root / "sitemap-main-1.xml.gz").read_bytes()).decode()
+            self.assertIn("<loc>https://szdict.com/zh/hsk?hl=zh-Hans</loc>", main)
+            self.assertIn("sitemap-en-1.xml.gz", (root / "sitemap.xml").read_text())
+
+
+class ServerTest(unittest.TestCase):
+    """The service's routes for English words and languages, on a release with only english.db."""
+
+    @classmethod
+    def setUpClass(cls):
+        g.Assets.version = "test"
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        (root / "data" / "packs").mkdir(parents=True)
+        make_english_db(root / "data" / "packs" / "english.db")
+        (root / "index.html").write_text("APP SHELL")
+        release = server.Release.__new__(server.Release)
+        release.root, release.name, release.datasets = root, "test", {}
+        release.english = g.EnglishDataset(root / "data" / "packs" / "english.db")
+        release.not_found = {"en": b"NOT FOUND", "zh-Hans": "未找到".encode()}
+        release.etag = '"test-test"'
+        handler = type("H", (server.Handler,), {"release": release, "preview": False})
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        cls.tmp.cleanup()
+
+    def get(self, path: str):
+        c = HTTPConnection("127.0.0.1", self.httpd.server_address[1])
+        c.request("GET", path)
+        r = c.getresponse()
+        body = r.read().decode()
+        c.close()
+        return r, body
+
+    def test_routes(self):
+        r, body = self.get("/en/word/bank")
+        self.assertEqual(200, r.status)
+        self.assertIn("/bæŋk/", body)
+        r, body = self.get("/en/word/seat%20belt?hl=zh-Hant")
+        self.assertEqual(200, r.status)
+        self.assertIn('<html lang="zh-Hant"', body)
+        self.assertTrue(r.getheader("ETag").endswith('-zh-Hant"'))
+        r, _ = self.get("/en/word/apples?hl=zh-Hans")
+        self.assertEqual(301, r.status)
+        self.assertEqual("/en/word/apple?hl=zh-Hans", r.getheader("Location"))
+        r, _ = self.get("/en/word/Seat-Belt")
+        self.assertEqual("/en/word/seat%20belt", r.getheader("Location"))
+        r, body = self.get("/en/word/nowhere")
+        self.assertEqual((404, "NOT FOUND"), (r.status, body))
+        r, body = self.get("/en/word/nowhere?hl=zh-Hans")
+        self.assertEqual((404, "未找到"), (r.status, body))
+        r, body = self.get("/en/word/bank?app=1")
+        self.assertEqual((200, "APP SHELL"), (r.status, body))
 
 
 if __name__ == "__main__":

@@ -68,6 +68,8 @@ sealed interface DetailRoute {
     val key: Long
 
     data class Entry(override val key: Long, val entryId: Int, val mode: DictMode, val generation: Long) : DetailRoute
+    /** An English headword (ENT-154): one page, the same in both modes. */
+    data class English(override val key: Long, val headword: String, val mode: DictMode) : DetailRoute
     data class SettingsRoute(override val key: Long) : DetailRoute
     data class Privacy(override val key: Long) : DetailRoute
     data class Attribution(override val key: Long) : DetailRoute
@@ -91,7 +93,38 @@ data class WordSheetRequest(
     val nested: Boolean = false,
     /** Extra content under the sheet header, provided by the surface that owns the passage (OCR alternatives). */
     val headerExtra: (@Composable () -> Unit)? = null,
+    /** The term sheet of a Chinese term of an English card or a definition (ENT-155) instead of a passage lookup. */
+    val term: TermSheet? = null,
+    /** The sheet under this one: its back arrow returns there (a term opened from an English sheet). */
+    val previous: WordSheetRequest? = null,
+    /** Opening a row closes the sheet; Back from that page opens it again (ENT-155, ENT-059). */
+    val restoreOnBack: Boolean = false,
 )
+
+/**
+ * One Chinese text the term sheet shows (ENT-155): [lookup] is what is looked up, [text] what the title
+ * says. [ref]: it is a reference of a Chinese definition, whose reading puts its entry first (ENT-054).
+ */
+data class SheetTerm(val text: String, val lookup: String, val ref: com.szdict.core.api.Segment.Ref? = null)
+
+/** The term sheet's place in [terms], the Chinese terms of one English card ([cardId]) or one definition: the arrows step through them. */
+data class TermSheet(val terms: List<SheetTerm>, val index: Int, val cardId: Int? = null) {
+    constructor(card: com.szdict.core.api.EnglishCard, index: Int) : this(card.terms.map { SheetTerm(it.text, it.lookup) }, index, card.id)
+
+    val term: SheetTerm? get() = terms.getOrNull(index)
+}
+
+/** What the term sheet lists for [term]: its entries, a reference's own one first, then the words at each character. */
+internal suspend fun com.szdict.core.api.Dictionary.lookupTerm(term: SheetTerm, script: com.szdict.core.api.Script): com.szdict.core.api.TermLookup {
+    val found = englishTerm(term.lookup, script)
+    val ref = term.ref ?: return found
+    val matches = resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script).matches
+    if (matches.isEmpty()) return found
+    return found.copy(exact = matches.sortedBy { if (it.id == ref.targetId) 0 else 1 })
+}
+
+/** Detail routes that show a word (Chinese entry or English headword): the side pane hosts them (GLB-125). */
+val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -262,14 +295,35 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     }
 
     /**
+     * Opens the English page of [headword] (ENT-154): pushed over the current page when [nested],
+     * else replacing the stack like [openEntry].
+     */
+    fun openEnglish(headword: String, nested: Boolean = false, mode: DictMode = routeMode()) {
+        val top = routes.lastOrNull()
+        if (top is DetailRoute.English && top.headword == headword) return
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val route = DetailRoute.English(nextRouteKey++, headword, mode)
+        if (nested || routes.isEmpty()) routes += route
+        else {
+            routes[0] = route
+            if (routes.size > 1) routes.removeRange(1, routes.size)
+        }
+    }
+
+    /**
      * Whether [route] shows a navigate-up arrow. Single pane: always. Two panes: only when there is
      * something under it in the side panel — a lone selection has the close button alone.
      */
     fun showsBack(route: DetailRoute, twoPane: Boolean): Boolean =
-        !twoPane || route !is DetailRoute.Entry || routes.indexOfFirst { it.key == route.key } > 0
+        !twoPane || !route.isWord || routes.indexOfFirst { it.key == route.key } > 0
 
     /** A route pushed from another route inherits that route's mode (ENT-010). */
-    fun routeMode(): DictMode = (routes.lastOrNull() as? DetailRoute.Entry)?.mode ?: mode
+    fun routeMode(): DictMode = when (val top = routes.lastOrNull()) {
+        is DetailRoute.Entry -> top.mode
+        is DetailRoute.English -> top.mode
+        else -> mode
+    }
 
     fun openSettings() {
         if (env.settingsIsDestination) { selectDestination(Destination.SETTINGS); return }
@@ -283,10 +337,28 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun popRoute(key: Long): Boolean {
         if (routes.lastOrNull()?.key != key) return false
         routes.removeAt(routes.lastIndex)
+        // A sheet opened from the page goes with it (the page's own back arrow stays reachable above it).
+        if (wordSheet?.nested == true) closeWordSheet(userDismissed = false)
+        // ENT-155: back from a page opened out of a term or English sheet shows that sheet again.
+        sheetsUnder.remove(key)?.let { openWordSheet(it) }
         return true
     }
 
-    fun clearRoutes() { routes.clear() }
+    fun clearRoutes() {
+        routes.clear()
+        sheetsUnder.clear()
+    }
+
+    /** Sheets to show again when the route of that key is popped (ENT-155). */
+    private val sheetsUnder = HashMap<Long, WordSheetRequest>()
+
+    /** Opens [headword]'s English page from [request]'s sheet; Back returns to the sheet when it asks to. */
+    fun openWordSheetEnglish(request: WordSheetRequest, headword: String) {
+        if (wordSheet !== request) return
+        closeWordSheet(userDismissed = false)
+        openEnglish(headword, nested = request.nested || routes.isNotEmpty())
+        if (request.restoreOnBack) routes.lastOrNull()?.let { sheetsUnder[it.key] = request }
+    }
 
     // ---- word-candidate sheet ----
     var wordSheet by mutableStateOf<WordSheetRequest?>(null)
@@ -310,7 +382,8 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     internal fun openWordSheetEntry(request: WordSheetRequest, entryId: Int) {
         if (wordSheet !== request) return
         closeWordSheet(userDismissed = false)
-        openEntry(entryId, request.mode, nested = request.nested)
+        openEntry(entryId, request.mode, nested = request.nested || (request.restoreOnBack && routes.isNotEmpty()))
+        if (request.restoreOnBack) routes.lastOrNull()?.let { sheetsUnder[it.key] = request }
     }
 
     fun moveWordSheet(offset: Int) {
@@ -423,6 +496,27 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * Plays an English headword (MED-090): its generated clip where the platform has one
+     * (`packs/audio-en/…`, Web), else the platform's English voice. Tapping again stops.
+     */
+    fun playEnglish(word: String) {
+        val key = EnglishAudioKey(word)
+        if (_playing.value == key) { stopPlayback(); return }
+        stopPlayback()
+        if (!canPlayAudibly()) return
+        _playing.value = key
+        playJob = scope.launch {
+            try {
+                val clip = englishClipPath(word)
+                val played = clip != null && env.audio.has(clip) && env.audio.play(listOf(clip))
+                if (!played) env.speaker.speak(word, "en-US")
+            } finally {
+                if (_playing.value == key) _playing.value = null
+            }
+        }
+    }
+
     /** MED-022: Cantonese → zh-HK; Mandarin follows the script (zh-TW for Traditional). */
     private fun ttsTag(mode: DictMode) = when {
         mode == DictMode.CANTONESE -> "zh-HK"
@@ -449,6 +543,39 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         private val AUDIO_EXTENSIONS = listOf("m4a", "opus", "ogg", "mp3")
     }
 }
+
+/** Playback key of an English headword (MED-090). */
+data class EnglishAudioKey(val word: String)
+
+/**
+ * The asset path of [word]'s generated English clip (SCHEMA `packs/english.db`, Audio list):
+ * `en/<slug[:2]>/<slug>.ogg`, slug = NFKD → ASCII, lower case, runs of anything but a–z0–9 → `_`.
+ */
+fun englishClipPath(word: String): String? {
+    val sb = StringBuilder()
+    var under = false
+    for (ch in englishAscii(word).lowercase()) {
+        if (ch in 'a'..'z' || ch in '0'..'9') {
+            if (under && sb.isNotEmpty()) sb.append('_')
+            under = false
+            sb.append(ch)
+        } else under = true
+    }
+    val slug = sb.toString()
+    if (slug.isEmpty()) return null
+    return "en/${slug.take(2)}/$slug.ogg"
+}
+
+/** NFKD then ASCII for the Latin letters a source headword uses (accents dropped). */
+private fun englishAscii(s: String): String = buildString {
+    for (c in s) {
+        val base = ACCENTED.indexOf(c)
+        append(if (base >= 0) PLAIN[base] else c)
+    }
+}
+
+private const val ACCENTED = "àáâãäåāăąçćĉċčďèéêëēĕėęěĝğġģĥìíîïĩīĭįıĵķĺļľłñńņňòóôõöøōŏőŕŗřśŝşšţťùúûüũūŭůűųŵýÿŷźżžÀÁÂÃÄÅĀĂĄÇĆĈĊČĎÈÉÊËĒĔĖĘĚĜĞĠĢĤÌÍÎÏĨĪĬĮİĴĶĹĻĽŁÑŃŅŇÒÓÔÕÖØŌŎŐŔŖŘŚŜŞŠŢŤÙÚÛÜŨŪŬŮŰŲŴÝŸŶŹŻŽ"
+private const val PLAIN = "aaaaaaaaacccccdeeeeeeeeegggghiiiiiiiiijkllllnnnnooooooooorrrssssttuuuuuuuuuuwyyyzzzAAAAAAAAACCCCCDEEEEEEEEEGGGGHIIIIIIIIIJKLLLLNNNNOOOOOOOOORRRSSSSTTUUUUUUUUUUWYYYZZZ"
 
 interface HandwritingSink {
     fun insert(text: String)

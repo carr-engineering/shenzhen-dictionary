@@ -244,6 +244,8 @@ val syncDatasetAssets by tasks.registering(Sync::class) {
         include("mandarin.db", "mandarin-lm.db", "cantonese.db", "cantonese-lm.db")
         include("mandarin-widget.json", "cantonese-widget.json")
         include("packs/**")
+        // The English word list feeds the web host's clip generator only (DATA-179).
+        exclude("packs/en/**")
         into("data")
     }
     into(layout.projectDirectory.dir("src/androidMain/assets"))
@@ -312,6 +314,7 @@ val stageIosAssets by tasks.registering(Sync::class) {
         include("mandarin-widget.json", "cantonese-widget.json")
         include("packs/**")
         exclude("packs/packs-report.json")
+        exclude("packs/en/**")  // the web host's English clip list (DATA-179)
         into("data")
     }
     from(stageOpenccData)
@@ -339,6 +342,7 @@ tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach
 // ---- Web static files (ARCH-143, ARCH-145) ----
 // `data/` is the pipeline output with a manifest of sizes and content tags: the store worker keeps
 // each SQLite file in OPFS under its tag and downloads it again only when the tag changes.
+// `data/packs/en/audio-words.txt` (DATA-179) rides along for the server's English clip generator.
 val stageWebData by tasks.registering(Sync::class) {
     val out = rootProject.file("../pipeline/out")
     from(out) {

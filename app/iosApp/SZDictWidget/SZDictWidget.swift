@@ -421,7 +421,7 @@ private struct WordContent: View {
                 .accessibilityLabel(appearance.text("Play pronunciation"))
             }
             MeaningsView(
-                meanings: WidgetMeanings.of(row), size: meaningSize, colors: colors,
+                meanings: WidgetMeanings.tagged(row, lang: appearance.lang ?? "en"), size: meaningSize, colors: colors,
                 more: { appearance.text("+{0} more", $0) },
                 badges: AnyView(badges(row)), alwaysBadges: !small
             )
@@ -517,7 +517,7 @@ private struct MeaningsFit: Layout {
 }
 
 private struct MeaningsView: View {
-    let meanings: [String]
+    let meanings: [WidgetMeanings.Meaning]
     let size: CGFloat
     let colors: WidgetColors
     let more: (Int) -> String
@@ -529,7 +529,7 @@ private struct MeaningsView: View {
     var body: some View {
         Group {
             if meanings.count <= 1 {
-                let only = Text(meanings.first ?? "").foregroundStyle(colors.fg)
+                let only = Text(meanings.first.map(meaning) ?? AttributedString())
                 MeaningsFit(lineHeight: size * 1.25, partial: 1..<1) {
                     withBadges(only)
                     if !alwaysBadges { only.fixedSize(horizontal: false, vertical: true) }
@@ -602,10 +602,27 @@ private struct MeaningsView: View {
                     .fontWeight(.bold)
                     .monospacedDigit()
                     .foregroundStyle(colors.fg)
-                    Text(meanings[i]).foregroundStyle(colors.fg)
+                    Text(meaning(meanings[i]))
                 }
             }
         }
+    }
+
+    /// A meaning led by its sense tags (ENT-058, SET-062): each a small bold label in capitals in
+    /// the muted colour, like the app's section labels. Plain text: a run of `Text` draws no outline.
+    private func meaning(_ meaning: WidgetMeanings.Meaning) -> AttributedString {
+        var text = AttributedString()
+        for tag in meaning.tags {
+            var label = AttributedString(tag.uppercased().replacingOccurrences(of: " ", with: "\u{00A0}"))
+            label.foregroundColor = colors.muted
+            label.font = .system(size: size * 0.72, weight: .semibold)
+            text += label
+            text += AttributedString("\u{202F}")  // no padding: one narrow space before the meaning
+        }
+        var body = AttributedString(meaning.text)
+        body.foregroundColor = colors.fg
+        text += body
+        return text
     }
 
     /// The first [count] meanings on running lines, then `+N more` for the rest.
@@ -617,9 +634,7 @@ private struct MeaningsView: View {
             number.foregroundColor = colors.fg
             number.inlinePresentationIntent = .stronglyEmphasized
             text += number
-            var meaning = AttributedString(meanings[i])
-            meaning.foregroundColor = colors.fg
-            text += meaning
+            text += meaning(meanings[i])
         }
         let left = meanings.count - count
         if left > 0 {

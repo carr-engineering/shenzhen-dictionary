@@ -23,6 +23,9 @@ interface Speaker {
     /** [languageTag] e.g. `zh-CN`, `zh-HK`, `en-US`. Suspends until the utterance ends or is cancelled. */
     suspend fun speak(text: String, languageTag: String): Boolean
     fun stop()
+
+    /** Whether a voice for [languageTag] is known to exist (English play buttons hide without one, MED-090). */
+    fun hasVoice(languageTag: String): Boolean = true
 }
 
 interface Clipboard {

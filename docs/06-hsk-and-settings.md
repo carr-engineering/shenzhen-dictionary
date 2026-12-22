@@ -88,17 +88,26 @@ start. The level selector (`HSK-011`, `HSK-012`) and the pronunciation toggle (`
 view shown. Each view keeps its own scroll position; the chosen view survives configuration change
 within a session (`GLB-050`) but is not persisted across launches (`HSK-070`).
 
+`HSK-017` `[MUST]` **A–Z rail.** Both views have a vertical rail of letters in the grid's end margin
+(28 dp, so it covers no card): the initials of the readings present in the level at the top of the
+viewport, and only those; `#` last for Cantonese rows without a reading. Pressing or dragging on it, by
+touch or mouse, jumps the grid to the first card of the letter (the level's header for its first letter)
+and shows the letter in a bubble beside the finger; the level does not change during a drag. The letter at
+the top of the grid is marked in the level colour as the grid scrolls. When the height is too small for
+every letter, some are left undrawn but stay reachable. To assistive technology it is one slider.
+
 ---
 
 ### 3. Grid and cards
 
 `HSK-020` `[MUST]` A staggered (masonry) vertical grid in the list-detail layout (`GLB-125`).
 Use one column in single-pane layouts and two columns when the list pane is at least 580 dp wide.
-The threshold leaves two 270 dp cards, an 8 dp horizontal gap and 16 dp margins on each side.
+The threshold leaves two 270 dp cards, an 8 dp horizontal gap and the margins (16 dp, and 28 dp on the rail side, `HSK-017`).
 Level headers span the grid. Cards contribute 4 dp of vertical padding above and below for an
 8 dp gap between successive cards.
 
-`HSK-021` `[MUST]` A level header renders the level badge with its syllabus membership count: `HSK 3 (507)`.
+`HSK-021` `[MUST]` A level header is a section heading like Search's: `HSK 3 words` or `HSK 3 characters`
+in small capitals, then the level's syllabus membership count in the neutral count pill (`507`).
 
 `HSK-022` `[MUST]` Each word card is the shared entry card (`ENT-070`) with:
 - the linked canonical dictionary entry's content, its reading shown or hidden per the
@@ -377,7 +386,7 @@ inside longer words. *(Decided: `Q-120`.)*
 
 - **Characters view.** The HSK destination's **Characters** view (`HSK-016`) lists the recognition
   characters **grouped by character level**, in the layout of the Words grid: level headers with
-  their character count (`HSK 3 (284)`, `HSK-021`), the masonry grid of `HSK-020`, the level selector
+  their character count (`HSK 3 characters` `284`, `HSK-021`), the masonry grid of `HSK-020`, the level selector
   and the pronunciation toggle. Each card is the shared entry card (`ENT-070`) of the character's
   single-character entry in the active mode's dataset (the pipeline picks one deterministically when
   there are several, most frequent first, and records it), with its reading and definitions as on any
@@ -705,7 +714,10 @@ bottom of the widget. At the smallest size (Android compact, below 200 × 130 dp
 definition comes before the level badges: they are shown when every meaning fits with them, and left
 out, giving their room to the meanings, when not. Larger sizes (Android medium and large, iOS medium
 and large) always show the badges, the meanings fitting the space above them. The numbers read `1.` in bold, in the text's own colour, as the app
-numbers senses; a single meaning has no number. The fit is measured against the widget's size
+numbers senses; a single meaning has no number. A meaning's sense tags (`ENT-058`, from the
+projection's `tags`, `DATA-130`) lead it after its number, in the interface language, as on cards:
+small bold capitals in the muted colour at about 72 % size, like the app's section labels, with no box
+(a widget's text cannot draw the cards' outline inline, and a tinted box does not sit evenly on the line); a single sense split into glosses carries its tags on the first. The fit is measured against the widget's size
 (Android: 16 responsive sizes, the launcher showing the largest that fits and stretching it to the
 widget, the text measured as a TextView lays it out. Two cells wide has five heights, 110 to 230 dp,
 as tall narrow widgets lose most to the steps; 180 and 220 dp wide have three, 110 to 190; 270 dp has

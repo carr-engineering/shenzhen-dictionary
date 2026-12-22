@@ -144,7 +144,6 @@ fun HskBadge(
     levels: List<Int>,
     compact: Boolean = false,
     posLabels: Map<Int, String> = emptyMap(),
-    countsByLevel: Map<Int, Int> = emptyMap(),
     modifier: Modifier = Modifier,
     characterLevel: Int? = null,
     /** The entry-detail header: a character level adds "Character" to that level's classes. */
@@ -166,7 +165,7 @@ fun HskBadge(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         merged.forEach { level ->
-            HskPill(hskBadgeLabel(level = level, posLabel = labels[level], count = countsByLevel[level]), palette.hsk(level))
+            HskPill(hskBadgeLabel(level = level, posLabel = labels[level]), palette.hsk(level))
         }
     }
 }
@@ -187,11 +186,10 @@ private fun HskPill(text: String, color: Color) {
 fun hskLevelLabel(level: Int): String =
     if (level == 7) "HSK 7–9" else "HSK $level"
 
-fun hskBadgeLabel(level: Int, posLabel: String? = null, count: Int? = null): String {
+fun hskBadgeLabel(level: Int, posLabel: String? = null): String {
     val levelLabel = hskLevelLabel(level)
     return when {
         posLabel != null -> "$levelLabel • $posLabel"
-        count != null -> "$levelLabel ($count)"
         else -> levelLabel
     }
 }

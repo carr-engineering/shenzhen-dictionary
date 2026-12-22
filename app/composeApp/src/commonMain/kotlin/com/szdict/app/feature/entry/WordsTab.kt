@@ -1,9 +1,7 @@
 package com.szdict.app.feature.entry
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,12 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,13 +31,10 @@ import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EntryCardView
 import com.szdict.app.ui.kit.ExpanderToggle
-import com.szdict.app.ui.kit.FollowSelectedChip
 import com.szdict.app.ui.kit.InsideWordsState
-import com.szdict.app.ui.kit.NavChip
+import com.szdict.app.ui.kit.SectionChip
 import com.szdict.app.ui.kit.SectionLabel
-import com.szdict.app.ui.kit.ChipBarHorizontalPadding
-import com.szdict.app.ui.kit.ChipBarVerticalPadding
-import com.szdict.app.ui.kit.TranslucentChipBar
+import com.szdict.app.ui.kit.SectionNav
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.RelatedKind
@@ -78,13 +69,6 @@ internal fun wordsLabelIndices(rowCounts: List<Int>, hasMore: List<Boolean>, nav
     }
 }
 
-/** The section shown under the chip row: the last one whose label is at or before [firstIndex]. */
-internal fun wordsSectionAt(labels: IntArray, firstIndex: Int): Int {
-    var shown = 0
-    for (i in labels.indices) if (labels[i] <= firstIndex) shown = i
-    return shown
-}
-
 /**
  * WORDS tab (ENT-060…066): paged sections of compact cards, emitted as individual lazy items so
  * long `Containing` lists stay cheap. Empty sections are omitted by the engine (ENT-100, ENT-101).
@@ -102,7 +86,9 @@ internal fun LazyListScope.wordsTabItems(derived: EntryDerived, actions: EntryAc
     val nav = list != null && sections.count { it.total > 0 || it.cards.isNotEmpty() } >= 2
     if (nav) {
         val labels = wordsLabelIndices(sections.map { it.cards.size }, sections.map { it.hasMore }, nav = true)
-        stickyHeader(key = "words-nav") { WordsNav(sections, labels, list!!, strings) }
+        stickyHeader(key = "words-nav") {
+            SectionNav(sections.map { SectionChip(it.kind.name, relatedTitle(it.kind, it.word, strings), it.total) }, labels, list!!)
+        }
     }
     // The chip bar's shadow strip already spaces the first label from the row.
     item(key = "words-top-spacer") { Spacer(Modifier.height(if (nav) 4.dp else 12.dp)) }
@@ -134,53 +120,6 @@ internal fun LazyListScope.wordsTabItems(derived: EntryDerived, actions: EntryAc
                         onToggle = { loadMore(section, derived, actions) },
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * ENT-066 chip row: one chip per section with its count. The section under the row is selected and
- * its chip kept in view as the list scrolls; a tapped chip stays selected while the list scrolls to it.
- */
-@Composable
-private fun WordsNav(sections: List<RelatedSection>, labels: IntArray, list: LazyListState, strings: AppStrings) {
-    val scope = rememberCoroutineScope()
-    val chipRow = rememberLazyListState()
-    var navHeight by remember { mutableIntStateOf(0) }
-    var requested by remember { mutableStateOf<Int?>(null) }
-    var request by remember { mutableIntStateOf(0) }
-    val shown by remember(labels) {
-        derivedStateOf {
-            val first = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index > 0 && it.offset + it.size > navHeight + 1 }?.index ?: 0
-            wordsSectionAt(labels, first)
-        }
-    }
-    val selected = requested ?: shown
-    val scrolledUnder by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
-    FollowSelectedChip(chipRow, selected = selected, chipCount = sections.size)
-    TranslucentChipBar(scrolledUnder = scrolledUnder, onBarHeight = { navHeight = it }) {
-        LazyRow(
-            state = chipRow,
-            modifier = Modifier.fillMaxWidth().padding(vertical = ChipBarVerticalPadding),
-            contentPadding = PaddingValues(horizontal = ChipBarHorizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(sections.size, key = { "words-chip-${sections[it].kind}" }) { i ->
-                val section = sections[i]
-                NavChip(relatedTitle(section.kind, section.word, strings), section.total, selected = i == selected, onClick = {
-                    val token = ++request
-                    requested = i
-                    scope.launch {
-                        try {
-                            // The label lands just under the sticky row.
-                            list.animateScrollToItem(labels[i], -navHeight)
-                        } finally {
-                            if (request == token) requested = null
-                        }
-                    }
-                })
             }
         }
     }

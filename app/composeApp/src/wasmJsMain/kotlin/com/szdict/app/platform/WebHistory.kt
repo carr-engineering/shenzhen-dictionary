@@ -49,6 +49,7 @@ class WebHistory(private val session: AppSession) {
     /** What a detail route is, without its key: enough to push it again. */
     private sealed interface Spec {
         data class Entry(val entryId: Int, val mode: DictMode, val generation: Long) : Spec
+        data class English(val headword: String, val mode: DictMode) : Spec
         data object Settings : Spec
         data object Privacy : Spec
         data object Attribution : Spec
@@ -88,6 +89,7 @@ class WebHistory(private val session: AppSession) {
             if (url == null) resolve(id, top, script)
             url
         }
+        is DetailRoute.English -> Routes.build(Route.EnglishWord(top.headword))
         is DetailRoute.Privacy -> Routes.build(Route.Privacy)
         is DetailRoute.SettingsRoute, is DetailRoute.Attribution -> Routes.build(Route.Settings)
         null -> when (session.destination) {
@@ -100,7 +102,7 @@ class WebHistory(private val session: AppSession) {
                 // GLB-112: passages never go into the URL.
                 val passage = query.length > MAX_QUERY || '\n' in query || holder.displayed?.result?.chinese?.isSentence == true
                 if (query.isBlank() || passage) Routes.build(Route.Home(mode))
-                else Routes.build(Route.Search(mode, query.trim(), holder.explicitSide.takeIf { holder.displayed != null }))
+                else Routes.build(Route.Search(mode, query.trim()))
             }
             Destination.HSK -> HskStates.of(session).let { hsk ->
                 Routes.build(Route.Hsk(hsk.linkMode ?: session.mode, hsk.pendingLevel ?: hsk.shownLevel))
@@ -174,6 +176,7 @@ class WebHistory(private val session: AppSession) {
     private fun specs(): List<Spec> = session.routes.map { route ->
         when (route) {
             is DetailRoute.Entry -> Spec.Entry(route.entryId, route.mode, route.generation)
+            is DetailRoute.English -> Spec.English(route.headword, route.mode)
             is DetailRoute.SettingsRoute -> Spec.Settings
             is DetailRoute.Privacy -> Spec.Privacy
             is DetailRoute.Attribution -> Spec.Attribution
@@ -196,6 +199,7 @@ class WebHistory(private val session: AppSession) {
             when (spec) {
                 // The first entry of a stack is a selection; the ones over it were opened from inside it.
                 is Spec.Entry -> session.openEntry(spec.entryId, spec.mode, nested = session.routes.isNotEmpty())
+                is Spec.English -> session.openEnglish(spec.headword, nested = session.routes.isNotEmpty(), mode = spec.mode)
                 Spec.Settings -> session.openSettings()
                 Spec.Privacy -> session.openPrivacy()
                 Spec.Attribution -> session.openAttribution()

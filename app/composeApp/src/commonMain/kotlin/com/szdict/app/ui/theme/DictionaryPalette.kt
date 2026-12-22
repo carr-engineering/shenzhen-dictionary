@@ -46,6 +46,8 @@ data class DictionaryPalette(
         else listOf(Color(0xFF1E6FD0), Color(0xFFC27C0E), Color(0xFF2E8B57))
         return colors[index.mod(colors.size)]
     }
+    /** The English segment colour (TXT-090): the amber part colour, lighter on dark backgrounds. */
+    val amber: Color get() = if (bg.red + bg.green + bg.blue < 1.5f) Color(0xFFE0A84A) else Color(0xFFC27C0E)
     fun hsk(level: Int): Color = hskColors.getOrElse(level - 1) { hskColors.last() }
     fun hskTint(level: Int): Color = hskTints.getOrElse(level - 1) { hskTints.last() }
 }

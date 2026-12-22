@@ -56,6 +56,7 @@ suspend fun Dictionary.analyseChunked(text: String, segmentation: SegmentationMo
     if (ranges.size == 1) return analyse(text, segmentation)
     val segments = ArrayList<PassageSegment>()
     val covered = ArrayList<Int>()
+    val english = ArrayList<com.szdict.core.api.EnglishSegment>()
     var last: AnalysedPassage? = null
     for (range in ranges) {
         coroutineContext.ensureActive()
@@ -63,8 +64,9 @@ suspend fun Dictionary.analyseChunked(text: String, segmentation: SegmentationMo
         val base = range.first
         for (s in part.segments) segments += s.copy(start = s.start + base)
         for (o in part.coveredOffsets) covered += o + base
+        for (e in part.english) english += e.shifted(base)
         last = part
     }
     val head = last ?: return analyse(text, segmentation)
-    return AnalysedPassage(text, head.mode, head.segmentation, head.generation, segments, covered)
+    return AnalysedPassage(text, head.mode, head.segmentation, head.generation, segments, covered, english)
 }

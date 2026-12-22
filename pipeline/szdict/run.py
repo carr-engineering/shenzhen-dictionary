@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import lm as lmmod
 from .config import PIPELINE, REPO, Config, git
-from .core import (SCHEMA_VERSION, MAX_WORD_LEN, Dataset, assign_frequency, audio_word_key, entry_senses,
+from .core import (SCHEMA_VERSION, MAX_WORD_LEN, Dataset, assign_frequency, audio_word_key, entry_sense_tags, entry_senses,
                    load_english_words, sha256_file,
                    write_main)
 from .enc import cjson
@@ -113,16 +113,30 @@ def finish_dataset(ds: Dataset, lm, cfg: Config, report: dict) -> None:
 
 
 def write_widget(ds: Dataset, out: Path, dataset_version: str | None = None) -> Path:
-    """The widget projection (DATA-130): one row per HSK row, its senses kept apart."""
+    """The widget projection (DATA-130): one row per HSK row, its senses kept apart; each row with a
+    tagged sense carries `tags` parallel to `senses`, and `labels` holds the text of every tag used."""
+    from .senses import labels
     rows = []
+    used: set[str] = set()
     for r in sorted(ds.hsk_rows, key=lambda r: r["ord"]):
         e = ds.entries[r["entry_id"]]
-        rows.append({"id": e["id"], "key": e["nkey"],
-                     "levels": sorted({r["level"], *[x["l"] for x in r["extra_levels"]]}),
-                     "simp": e["simp"], "trad": e["trad"], "reading": e["display"], "senses": entry_senses(ds, e)})
+        row = {"id": e["id"], "key": e["nkey"],
+               "levels": sorted({r["level"], *[x["l"] for x in r["extra_levels"]]}),
+               "simp": e["simp"], "trad": e["trad"], "reading": e["display"], "senses": entry_senses(ds, e)}
+        tags = entry_sense_tags(ds, e)
+        if any(tags):
+            row["tags"] = tags
+            used.update(t for ts in tags for t in ts)
+        rows.append(row)
+    by_key = {x["key"]: x for x in labels().rows}
+    missing = sorted(used - by_key.keys())
+    if missing:
+        raise ValueError(f"widget projection: sense tags without a label: {missing}")
+    label_text = {k: {"en": by_key[k]["en"], "zh_hans": by_key[k]["zh_hans"], "zh_hant": by_key[k]["zh_hant"]}
+                  for k in sorted(used)}
     wpath = out / f"{ds.id}-widget.json"
     version = dataset_version or ds.meta["dataset_version"]
-    wpath.write_text(cjson({"dataset_version": version, "rows": rows}), "utf-8")
+    wpath.write_text(cjson({"dataset_version": version, "labels": label_text, "rows": rows}), "utf-8")
     return wpath
 
 

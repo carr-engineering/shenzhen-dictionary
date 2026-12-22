@@ -36,16 +36,19 @@ data class WordGroup(
     val cards: List<EntryCard>,
     val insideOf: Int?,
     val insideCount: Int,
-    /**
-     * A foreign word without a headword whose [cards] are English-side whole-word matches
-     * (SRCH-028): shown under the typed word with an `English match` label.
-     */
-    val english: Boolean = false,
     /** A run of punctuation or symbols (SRCH-029): [inert], rendered compact and muted without `NO MATCH`. */
     val punctuation: Boolean = false,
     /** A foreign-word group (SRCH-028), whatever it resolved to; left out when combinations read the word as romanisation (SRCH-069). */
     val foreignWord: Boolean = false,
-)
+    /**
+     * An English segment of the sentence (SRCH-028): its headword's card. [text] is the span as
+     * typed (`seat belt`); [cards] is empty.
+     */
+    val englishCard: EnglishCard? = null,
+) {
+    /** An unmatched foreign word (SRCH-028): rendered compact and muted like punctuation, without `NO MATCH`. */
+    val compact: Boolean get() = punctuation || (foreignWord && inert && englishCard == null)
+}
 
 /**
  * One slot of a combination row (SRCH-065): 1…4 alternative words for the same syllables, each its
@@ -127,6 +130,13 @@ data class SearchResult(
     val combinationsPending: Boolean = false,
     /** Data generation of the dictionary that produced this response (GLB-044). */
     val generation: Long = 0,
+    /** Exact English headword and form matches (SRCH-140): the `English` section. */
+    val englishExact: List<EnglishCard> = emptyList(),
+    /**
+     * Section order of the joined list (SRCH-024): true puts `English` before `Pinyin`; false puts
+     * `Pinyin` first (Hanzi, tones or digits, initials, or no exact English headword).
+     */
+    val englishFirst: Boolean = false,
 ) {
     val isBlank: Boolean get() = kind == QueryKind.EMPTY
     fun side(side: SearchSide): SideResult = if (side == SearchSide.CHINESE) chinese else english

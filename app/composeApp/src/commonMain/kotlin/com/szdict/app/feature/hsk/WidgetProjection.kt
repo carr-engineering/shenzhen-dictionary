@@ -4,6 +4,7 @@ import com.szdict.core.api.DailyPick
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Route
 import com.szdict.core.api.Routes
+import com.szdict.core.api.UiLang
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -16,13 +17,23 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class WidgetProjection(
     @SerialName("dataset_version") val datasetVersion: String = "",
+    /** The text of every sense tag the rows use, by label key (absent in projections before 2026-12). */
+    val labels: Map<String, WidgetLabel> = emptyMap(),
     val rows: List<WidgetRow> = emptyList(),
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-        /** Parses projection JSON; null when it is malformed (the widget then shows `Word unavailable`). */
-        fun parse(text: String): WidgetProjection? = runCatching { json.decodeFromString<WidgetProjection>(text) }.getOrNull()
+        /**
+         * Parses projection JSON; null when it is malformed (the widget then shows `Word unavailable`).
+         * Each tagged row gets the labels of its own tags, so a picked row stands alone (and caches whole).
+         */
+        fun parse(text: String): WidgetProjection? = runCatching {
+            val parsed = json.decodeFromString<WidgetProjection>(text)
+            if (parsed.labels.isEmpty()) parsed else parsed.copy(rows = parsed.rows.map { row ->
+                if (row.tags.isEmpty()) row else row.copy(labels = parsed.labels.filterKeys { key -> row.tags.any { key in it } })
+            })
+        }.getOrNull()
 
         fun assetName(mode: DictMode): String = "${mode.datasetName}-widget.json"
     }
@@ -42,9 +53,27 @@ data class WidgetRow(
     val senses: List<String> = emptyList(),
     /** The definition as one string, in projections built before senses were kept apart. */
     @SerialName("gloss") val legacyGloss: String = "",
+    /** Per sense, parallel to [senses]: its tags' label keys (ENT-058); empty when no sense is tagged. */
+    val tags: List<List<String>> = emptyList(),
+    /** The text of this row's tags, filled from the projection's `labels` by [WidgetProjection.parse]. */
+    val labels: Map<String, WidgetLabel> = emptyMap(),
 ) {
     /** The whole definition on one line. */
     val gloss: String get() = if (senses.isEmpty()) legacyGloss else senses.joinToString("; ")
+}
+
+/** A sense tag's text in the three interface languages (a row of `contract/labels.json`). */
+@Serializable
+data class WidgetLabel(
+    val en: String = "",
+    @SerialName("zh_hans") val zhHans: String = "",
+    @SerialName("zh_hant") val zhHant: String = "",
+) {
+    fun text(lang: UiLang): String = when (lang) {
+        UiLang.EN -> en
+        UiLang.ZH_HANS -> zhHans.ifEmpty { en }
+        UiLang.ZH_HANT -> zhHant.ifEmpty { zhHans.ifEmpty { en } }
+    }
 }
 
 object WidgetPick {
@@ -86,6 +115,23 @@ object WidgetMeanings {
      * split into its `;`-separated glosses instead.
      */
     fun of(row: WidgetRow): List<String> = if (row.senses.size >= 2) row.senses else split(row.gloss)
+
+    /** A numbered meaning and the text of its sense tags, in the order they lead it. */
+    data class Meaning(val text: String, val tags: List<String> = emptyList())
+
+    /**
+     * [of] with each meaning's sense tags (ENT-058) in [lang]: a sense's own tags; a single sense
+     * split into glosses carries its tags on the first. A key without a label shows verbatim.
+     */
+    fun tagged(row: WidgetRow, lang: UiLang): List<Meaning> {
+        val texts = of(row)
+        fun labelled(i: Int) = row.tags.getOrNull(i).orEmpty().map { row.labels[it]?.text(lang)?.ifEmpty { null } ?: it }
+        return if (row.senses.size >= 2) {
+            texts.mapIndexed { i, t -> Meaning(t, labelled(i)) }
+        } else {
+            texts.mapIndexed { i, t -> Meaning(t, if (i == 0) labelled(0) else emptyList()) }
+        }
+    }
 
     fun split(gloss: String): List<String> {
         val out = ArrayList<String>()

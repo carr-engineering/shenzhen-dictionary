@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -58,6 +61,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -70,13 +74,14 @@ import com.szdict.app.ui.kit.InputMethodIcon
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
-/** One category chip of the visible page (SRCH-090): label, count, and the list item it scrolls to. */
+/** One cell of the section row (SRCH-090): label, count (-1: none), and the list item it scrolls to. */
 internal data class CategoryChip(val label: String, val count: Int, val itemIndex: Int)
 
 
 /**
  * The floating search control (SRCH-090…093): field with paste/clear and the input-method button,
- * the two-segment section indicator and the visible page's category chips.
+ * and the section row under it: one cell per section of the joined list, the cell of the section
+ * being read selected (SRCH-091).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -87,12 +92,9 @@ internal fun SearchControl(
     handwriting: Boolean,
     canPaste: Boolean,
     indicatorVisible: Boolean,
-    chineseCount: Int?,
-    englishCount: Int?,
-    /** Pager position in pages, 0 = Chinese … 1 = English; read in the draw phase. */
-    pageFraction: () -> Float,
-    selectedPage: Int,
-    chips: List<CategoryChip>,
+    cells: List<CategoryChip>,
+    countsShown: Boolean,
+    selectedCell: Int,
     elevated: Boolean,
     fieldFocus: FocusRequester,
     onFieldFocused: () -> Unit,
@@ -101,8 +103,7 @@ internal fun SearchControl(
     onClear: () -> Unit,
     onToggleInputMethod: () -> Unit,
     onImeSearch: () -> Unit,
-    onSelectPage: (Int) -> Unit,
-    onChip: (CategoryChip) -> Unit,
+    onCell: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = appStrings()
@@ -170,28 +171,16 @@ internal fun SearchControl(
                 },
             )
             AnimatedVisibility(
-                visible = indicatorVisible,
+                visible = indicatorVisible && cells.size > 1,
                 enter = fadeIn(tween(150)) + expandVertically(tween(190), expandFrom = Alignment.Top),
                 exit = fadeOut(tween(110)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top),
             ) {
+                // Keep the last row on screen while it shrinks away.
+                val shown = remember { arrayOf(cells) }
+                if (cells.size > 1) shown[0] = cells
                 Column {
                     HorizontalDivider(color = palette.border)
-                    SectionIndicator(chineseCount, englishCount, pageFraction, selectedPage, onSelectPage)
-                }
-            }
-            AnimatedVisibility(
-                visible = indicatorVisible && chips.size > 1,
-                enter = fadeIn(tween(150)) + expandVertically(tween(190), expandFrom = Alignment.Top),
-                exit = fadeOut(tween(110)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top),
-            ) {
-                // Keep the last non-trivial chip row on screen while it shrinks away.
-                val shown = remember { arrayOf(chips) }
-                if (chips.size > 1) shown[0] = chips
-                Column {
-                    HorizontalDivider(color = palette.border)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                        shown[0].forEach { chip -> CategoryChipView(chip) { onChip(chip) } }
-                    }
+                    SectionRow(shown[0], countsShown, selectedCell, onCell)
                 }
             }
         }
@@ -212,79 +201,71 @@ private fun ControlIcon(label: String, onClick: () -> Unit, content: @Composable
 }
 
 /**
- * Two-segment indicator joined to the field (SRCH-091, SRCH-180, SRCH-184): the accent fill follows
- * the pager offset; segments are tabs; Left/Right move between pages while it has focus.
+ * The section row (SRCH-091): the category chips inside the search box — one per section of the
+ * joined list and its categories, in list order, wrap-content pills in a horizontally scrolling
+ * row. The chip of the section at the top of the list is drawn selected (accent); tapping a chip
+ * scrolls to its section.
  */
 @Composable
-private fun SectionIndicator(
-    chineseCount: Int?,
-    englishCount: Int?,
-    pageFraction: () -> Float,
-    selectedPage: Int,
-    onSelectPage: (Int) -> Unit,
-) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    Row(
-        Modifier
+private fun SectionRow(cells: List<CategoryChip>, countsShown: Boolean, selected: Int, onCell: (Int) -> Unit) {
+    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The selected chip is kept in view as the list scrolls.
+    LaunchedEffect(selected, cells) {
+        if (cells.isEmpty()) return@LaunchedEffect
+        val item = row.layoutInfo.visibleItemsInfo.firstOrNull { it.index == selected }
+        val end = row.layoutInfo.viewportEndOffset
+        if (item == null || item.offset < 0 || item.offset + item.size > end) row.animateScrollToItem(selected.coerceIn(0, cells.size - 1))
+    }
+    androidx.compose.foundation.lazy.LazyRow(
+        state = row,
+        modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .drawBehind {
-                val half = size.width / 2f
-                drawRect(palette.accent, topLeft = Offset(half * pageFraction().coerceIn(0f, 1f), 0f), size = Size(half, size.height))
-            }
             .selectableGroup()
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft -> { onSelectPage(0); true }
-                    Key.DirectionRight -> { onSelectPage(1); true }
+                    Key.DirectionLeft -> { if (selected > 0) onCell(selected - 1); true }
+                    Key.DirectionRight -> { if (selected < cells.lastIndex) onCell(selected + 1); true }
                     else -> false
                 }
             },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
     ) {
-        listOf("CHINESE" to chineseCount, "ENGLISH" to englishCount).forEachIndexed { page, (name, count) ->
-            val label = if (count != null) strings.text("$name ({0})", count) else strings.text(name)
-            val spoken = when (count) {
-                null -> strings.text(name)
-                1 -> strings.text("{0}, 1 result", strings.text(name))
-                else -> strings.text("{0}, {1} results", strings.text(name), count)
-            }
-            val active = (1f - kotlin.math.abs(pageFraction() - page)).coerceIn(0f, 1f)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .selectable(selected = selectedPage == page, role = Role.Tab, onClick = { onSelectPage(page) })
-                    .semantics { contentDescription = spoken },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
-                    color = lerp(palette.muted, palette.onAccent, active),
-                    maxLines = 1,
-                )
-            }
+        items(cells.size) { index ->
+            CategoryChipView(cells[index], countsShown, selected = index == selected) { onCell(index) }
         }
     }
 }
 
 @Composable
-private fun CategoryChipView(chip: CategoryChip, onClick: () -> Unit) {
+private fun CategoryChipView(chip: CategoryChip, countsShown: Boolean, selected: Boolean, onClick: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
+    val name = strings.text(chip.label)
+    val count = chip.count.takeIf { countsShown && it >= 0 }
+    val spoken = when (count) {
+        null -> name
+        1 -> strings.text("{0}, 1 result", name)
+        else -> strings.text("{0}, {1} results", name, count)
+    }
     // The pill renders small; its touch area is 40 dp high (GLB-081).
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = Modifier.heightIn(min = 40.dp)) {
+        Surface(
+            onClick = onClick, shape = CircleShape, color = Color.Transparent,
+            modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = spoken; this.selected = selected },
+        ) {
             Box(Modifier.padding(horizontal = 4.dp).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-                Surface(shape = CircleShape, color = palette.bgSoft, border = BorderStroke(1.dp, palette.border)) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) palette.accentSoft else palette.bgSoft,
+                    border = if (selected) BorderStroke(1.5.dp, palette.accent) else BorderStroke(1.dp, palette.border),
+                ) {
                     Text(
-                        "${strings.text(chip.label)} ${chip.count}",
+                        if (count != null) "$name $count" else name,
                         style = MaterialTheme.typography.labelMedium,
-                        color = palette.fg,
+                        fontWeight = if (selected) FontWeight.SemiBold else null,
+                        color = if (selected) palette.accent else palette.fg,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }

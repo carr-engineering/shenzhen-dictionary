@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.SheetTerm
+import com.szdict.app.ui.kit.codePointLength
 import com.szdict.core.api.AltReading
 import com.szdict.core.api.Label
 import com.szdict.core.api.Note
@@ -45,6 +47,30 @@ internal data class Prose(val text: String, val spans: List<ProseSpan>) {
         return sb.toString().replace(Regex(" {2,}"), " ").trim()
     }
 }
+
+/** A Chinese text of a paragraph that opens the term sheet (ENT-054, ENT-155). */
+internal data class ProseTerm(val start: Int, val end: Int, val term: SheetTerm)
+
+/** The references of [prose] and its plain runs of Hanzi outside them, in text order. */
+internal fun proseTerms(prose: Prose): List<ProseTerm> {
+    val out = ArrayList<ProseTerm>()
+    for (link in prose.links) link.ref?.let { out += ProseTerm(link.start, link.end, SheetTerm(it.form, it.form, it)) }
+    val text = prose.text
+    var i = 0
+    while (i < text.length) {
+        val start = i
+        while (i < text.length && isHanziCodePoint(codePointIn(text, i))) i += codePointLength(text, i)
+        if (i == start) { i += codePointLength(text, i); continue }
+        if (prose.spans.none { it.start < i && start < it.end }) {
+            val run = text.substring(start, i)
+            out += ProseTerm(start, i, SheetTerm(run, run))
+        }
+    }
+    return out.sortedBy { it.start }
+}
+
+private fun codePointIn(text: String, i: Int): Int =
+    if (codePointLength(text, i) == 2) 0x10000 + ((text[i].code - 0xD800) shl 10) + (text[i + 1].code - 0xDC00) else text[i].code
 
 internal const val TAG_PLACEHOLDER = '￼'
 

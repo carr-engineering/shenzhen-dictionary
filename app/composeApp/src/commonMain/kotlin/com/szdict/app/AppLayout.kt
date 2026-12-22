@@ -68,7 +68,7 @@ enum class RouteMotion { FORWARD, BACK, FADE }
 fun routeMotion(before: List<DetailRoute>, after: List<DetailRoute>, twoPane: Boolean): RouteMotion {
     val old = before.lastOrNull()
     val new = after.lastOrNull()
-    val sidePane = twoPane && (old == null || old is DetailRoute.Entry) && (new == null || new is DetailRoute.Entry)
+    val sidePane = twoPane && (old == null || old.isWord) && (new == null || new.isWord)
     return when {
         old != null && new != null && old.key != new.key && after.any { it.key == old.key } -> RouteMotion.FORWARD
         new != null && old?.key != new.key && before.any { it.key == new.key } -> RouteMotion.BACK

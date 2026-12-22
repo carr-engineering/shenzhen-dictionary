@@ -21,7 +21,7 @@ import platform.UIKit.popoverPresentationController
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-internal actual fun EntryShareButton(url: String, title: String) {
+internal actual fun EntryShareButton(url: String, title: String, text: String?) {
     val controller = LocalUIViewController.current
     val scale = LocalDensity.current.density
     var anchor by remember { mutableStateOf(Rect.Zero) }
@@ -30,7 +30,8 @@ internal actual fun EntryShareButton(url: String, title: String) {
         modifier = Modifier.onGloballyPositioned { anchor = it.boundsInWindow() },
         onClick = {
             val link = NSURL.URLWithString(url) ?: return@SystemShareButton
-            val sheet = UIActivityViewController(activityItems = listOf(link), applicationActivities = null)
+            val items: List<Any> = if (text.isNullOrBlank()) listOf(link) else listOf(text, link)
+            val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
             // On iPad (and a wide Duo) the sheet is a popover: it points at the button. Compose's window is the
             // controller's view, and a dp is a point.
             sheet.popoverPresentationController?.let { popover ->

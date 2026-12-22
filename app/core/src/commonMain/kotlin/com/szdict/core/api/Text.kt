@@ -33,7 +33,25 @@ data class AnalysedPassage(
     val segments: List<PassageSegment>,
     /** UTF-16 start offsets of every covered character (TXT-020), ascending — drives stepping (GLB-058). */
     val coveredOffsets: List<Int>,
+    /**
+     * Matched English spans of the Latin text (TXT-090): each a tap target per word with an amber
+     * segment underline; their words' start offsets are in [coveredOffsets]. Empty without the
+     * English pack.
+     */
+    val english: List<EnglishSegment> = emptyList(),
 ) {
+    /** The English word containing [offset], or null (TXT-090). */
+    fun englishWordAt(offset: Int): EnglishWord? {
+        for (s in english) {
+            if (offset < s.start || offset >= s.end) continue
+            return s.words.firstOrNull { offset >= it.start && offset < it.end }
+        }
+        return null
+    }
+
+    /** The English segment containing [offset], or null. */
+    fun englishSegmentAt(offset: Int): EnglishSegment? = english.firstOrNull { offset >= it.start && offset < it.end }
+
     fun isCovered(offset: Int): Boolean = coveredOffsets.binarySearch(normaliseOffset(offset)) >= 0
 
     /** Segment containing [offset], or null. */
@@ -65,9 +83,14 @@ data class AnalysedPassage(
         return coveredOffsets.getOrNull(idx)
     }
 
-    /** A tap inside a surrogate pair normalises to the start of the code point (GLB-002). */
-    fun normaliseOffset(offset: Int): Int =
-        if (offset in 1 until text.length && text[offset].isLowSurrogate() && text[offset - 1].isHighSurrogate()) offset - 1 else offset
+    /**
+     * A tap inside a surrogate pair normalises to the start of the code point (GLB-002); a tap in a
+     * matched English word to the start of that word (TXT-090: each word is one tap target).
+     */
+    fun normaliseOffset(offset: Int): Int {
+        if (english.isNotEmpty()) englishWordAt(offset)?.let { return it.start }
+        return if (offset in 1 until text.length && text[offset].isLowSurrogate() && text[offset - 1].isHighSurrogate()) offset - 1 else offset
+    }
 
     companion object {
         fun empty(text: String, mode: DictMode, segmentation: SegmentationMode, generation: Long) =
@@ -85,6 +108,9 @@ enum class SpanKind {
 
     /** `At 「X」` — not part of a run, or nothing found: body `No dictionary entry`. */
     NONE,
+
+    /** `Words at “seat”` — an English word (TXT-091): [SpanCandidates.english] lists its headwords. */
+    ENGLISH,
 }
 
 /** One sheet row: a word covering the tapped character. Offsets are UTF-16 into the passage text. */
@@ -105,6 +131,11 @@ data class SpanCandidates(
     val candidates: List<SpanCandidate>,
     val previousCovered: Int?,
     val nextCovered: Int?,
+    /** [SpanKind.ENGLISH]: the headwords covering the tapped word, longest first (TXT-091). */
+    val english: List<EnglishCard> = emptyList(),
+    /** [SpanKind.ENGLISH]: the tapped word as written, and its UTF-16 range. */
+    val englishWord: String = "",
+    val englishLength: Int = 0,
 ) {
     companion object {
         fun none(character: String = "", offset: Int = 0) = SpanCandidates(SpanKind.NONE, character, offset, emptyList(), null, null)

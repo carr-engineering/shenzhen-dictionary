@@ -75,7 +75,7 @@ internal fun PassageCard(
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
-                strings.text("Tap a Hanzi to see words at that position"),
+                strings.text(if (passage.text.any { it in 'A'..'Z' || it in 'a'..'z' }) "Tap a word to see words at that position" else "Tap a Hanzi to see words at that position"),
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.muted,
             )

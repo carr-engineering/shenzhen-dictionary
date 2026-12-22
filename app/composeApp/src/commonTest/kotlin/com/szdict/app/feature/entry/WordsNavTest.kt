@@ -1,5 +1,6 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.sectionAt
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -16,9 +17,9 @@ class WordsNavTest {
     @Test
     fun sectionUnderTheChipRow() {
         val labels = intArrayOf(2, 8, 12)
-        assertEquals(0, wordsSectionAt(labels, 0))
-        assertEquals(0, wordsSectionAt(labels, 7)) // the gap still ends the first section
-        assertEquals(1, wordsSectionAt(labels, 8))
-        assertEquals(2, wordsSectionAt(labels, 40))
+        assertEquals(0, sectionAt(labels, 0))
+        assertEquals(0, sectionAt(labels, 7)) // the gap still ends the first section
+        assertEquals(1, sectionAt(labels, 8))
+        assertEquals(2, sectionAt(labels, 40))
     }
 }

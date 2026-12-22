@@ -33,7 +33,13 @@ import androidx.compose.ui.unit.sp
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
-import com.szdict.core.api.Segment
+import com.szdict.core.api.EnglishWord
+import com.szdict.app.ui.kit.dottedUnderlines
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.TextLayoutResult
 
 // Annotation tag Compose Foundation uses for inline content (`appendInlineContent`).
 private const val INLINE_CONTENT_TAG = "androidx.compose.foundation.text.inlineContent"
@@ -43,26 +49,36 @@ internal fun proseAnnotatedString(
     prose: Prose,
     palette: DictionaryPalette,
     showReadings: Boolean,
-    onRef: ((Segment.Ref) -> Unit)?,
+    terms: List<ProseTerm>,
+    selectedTerm: Int?,
+    onTerm: ((Int) -> Unit)?,
+    english: List<EnglishWord> = emptyList(),
+    selectedEnglish: Int? = null,
+    onEnglish: ((EnglishWord) -> Unit)? = null,
 ): AnnotatedString = buildAnnotatedString {
     append(prose.text)
+    // ENT-059: English words of the gloss that are English headwords open their Words-at sheet.
+    if (onEnglish != null) english.forEach { word ->
+        addLink(
+            LinkAnnotation.Clickable(
+                tag = "english-${word.start}",
+                styles = TextLinkStyles(style = SpanStyle(background = if (word.start == selectedEnglish) palette.hlBg else Color.Unspecified)),
+                linkInteractionListener = { onEnglish(word) },
+            ),
+            word.start, word.end,
+        )
+    }
     val linkStyle = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline)
+    // ENT-053: references and plain Hanzi alike open the term sheet.
+    terms.forEachIndexed { index, term ->
+        val style = if (index == selectedTerm) linkStyle.copy(background = palette.hlBg) else linkStyle
+        if (onTerm == null) addStyle(style, term.start, term.end)
+        else addLink(LinkAnnotation.Clickable("definition-term-$index", TextLinkStyles(style = style)) { onTerm(index) }, term.start, term.end)
+    }
     prose.spans.forEachIndexed { index, span ->
         when (span.kind) {
             ProseSpanKind.NUMBER -> addStyle(SpanStyle(color = palette.fg, fontWeight = FontWeight.Bold), span.start, span.end)
-            ProseSpanKind.LINK -> {
-                val ref = span.ref
-                if (ref != null && onRef != null) {
-                    addLink(
-                        LinkAnnotation.Clickable(
-                            tag = "definition-reference-$index",
-                            styles = TextLinkStyles(style = linkStyle),
-                            linkInteractionListener = { onRef(ref) },
-                        ),
-                        span.start, span.end,
-                    )
-                } else addStyle(linkStyle, span.start, span.end)
-            }
+            ProseSpanKind.LINK -> if (span.ref == null) addStyle(linkStyle, span.start, span.end)
             // GLB-120: not drawn, width kept, so lines wrap identically in both states.
             ProseSpanKind.READING -> if (!showReadings) addStyle(SpanStyle(color = Color.Transparent), span.start, span.end)
             ProseSpanKind.TAG -> addStringAnnotation(INLINE_CONTENT_TAG, "tag-$index", span.start, span.end)
@@ -80,16 +96,39 @@ internal fun ProseText(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     color: Color = LocalDictionaryPalette.current.fg,
-    onRef: ((Segment.Ref) -> Unit)? = null,
+    /** The Chinese texts of the paragraph ([proseTerms]), each opening the term sheet through [onTerm]. */
+    terms: List<ProseTerm> = emptyList(),
+    selectedTerm: Int? = null,
+    onTerm: ((Int) -> Unit)? = null,
     selectable: Boolean = true,
+    /** English headwords in the text (ENT-059): dotted amber underline, each opens [onEnglish]. */
+    english: List<EnglishWord> = emptyList(),
+    selectedEnglish: Int? = null,
+    onEnglish: ((EnglishWord) -> Unit)? = null,
 ) {
     val palette = LocalDictionaryPalette.current
     // Readings inside definitions are always shown: the pronunciation toggle is about passages.
     val showReadings = true
-    val currentOnRef = rememberUpdatedState(onRef)
-    val hasLinks = onRef != null
-    val text = remember(prose, palette, showReadings, hasLinks) {
-        proseAnnotatedString(prose, palette, showReadings, if (hasLinks) { ref -> currentOnRef.value?.invoke(ref) } else null)
+    val currentOnTerm = rememberUpdatedState(onTerm)
+    val hasLinks = onTerm != null
+    val currentOnEnglish = rememberUpdatedState(onEnglish)
+    val linkedEnglish = remember(prose, english) {
+        // Never inside a reference, a reading or the sense number.
+        english.filter { w -> prose.spans.none { it.kind != ProseSpanKind.TAG && it.start < w.end && w.start < it.end } && w.end <= prose.text.length }
+    }
+    val hasEnglish = onEnglish != null && linkedEnglish.isNotEmpty()
+    val text = remember(prose, palette, showReadings, terms, selectedTerm, hasLinks, linkedEnglish, selectedEnglish, hasEnglish) {
+        proseAnnotatedString(
+            prose, palette, showReadings, terms, selectedTerm, if (hasLinks) { i -> currentOnTerm.value?.invoke(i) } else null,
+            linkedEnglish, selectedEnglish, if (hasEnglish) { w -> currentOnEnglish.value?.invoke(w) } else null,
+        )
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val englishRanges = remember(linkedEnglish) { linkedEnglish.map { it.start until it.end } }
+    val underline = if (!hasEnglish) Modifier else Modifier.drawBehind {
+        val l = layout ?: return@drawBehind
+        if (l.layoutInput.text.length != prose.text.length) return@drawBehind
+        dottedUnderlines(l, englishRanges, palette.amber, 1.5.dp.toPx(), 4.dp.toPx())
     }
     val tagStyle = MaterialTheme.typography.labelSmall
     val measurer = rememberTextMeasurer()
@@ -120,8 +159,10 @@ internal fun ProseText(
     }
     val textModifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     if (selectable) {
-        SelectionContainer(modifier) { Text(text, textModifier, style = style, color = color, inlineContent = inline) }
+        SelectionContainer(modifier) {
+            Text(text, textModifier.then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
+        }
     } else {
-        Text(text, modifier.then(textModifier), style = style, color = color, inlineContent = inline)
+        Text(text, modifier.then(textModifier).then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
     }
 }

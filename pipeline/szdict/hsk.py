@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from .roman import parse_pinyin, respace_numbered, sort_reading
+from .senses import VARIANT_KINDS
 
 LEVEL_COUNTS = {1: 300, 2: 200, 3: 500, 4: 1000, 5: 1600, 6: 1800, 7: 5600}
 CHAR_COUNTS = {1: 246, 2: 125, 3: 284, 4: 441, 5: 431, 6: 413, 7: 1148}
@@ -151,14 +152,15 @@ def order_rows(rows: list[dict], key) -> None:
 def propagate_via_variants(ds) -> dict:
     """DATA-193 / PIPE-082: undirected variant graph, at most two hops."""
     adj: dict[int, set[int]] = defaultdict(set)
-    kinds = {"variant_of", "old_variant_of", "erhua_variant_of"}
+    kinds, variants = set(VARIANT_KINDS), set(VARIANT_KINDS.values())
     for e in ds.entries:
         if e["unihan"]:
             continue
         targets = []
         r = e["redirect"]
-        if r and r["resolved"]:
-            targets.append(r["target"])
+        # Only variants are the same word: a `see` or an abbreviation passes no level on.
+        if r and r["kind"] in variants and r["_via"] is not None:
+            targets.append(r["_via"])
         for n in e["notes"]:
             if n["kind"] in kinds:
                 targets += [ref["id"] for ref in n["refs"] if ref.get("id") is not None]

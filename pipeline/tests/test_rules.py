@@ -147,6 +147,46 @@ def test_tags():
     assert s[0]["tags"] == ["measure_word"]
 
 
+def test_grammar_field_and_region_tags():
+    # 這個 这个 [zhe4 ge5] /(pronoun) this/(adjective) this/
+    senses = [x for g in ["(pronoun) this", "(adjective) this"] for x in one(g)[0]]
+    assert [x["tags"] for x in senses] == [["pos_pronoun"], ["pos_adjective"]]
+    assert [x["t"] for x in senses] == ["this", "this"]
+    s, n = one("(lit. and fig.) puppet")
+    assert s[0]["t"] == "puppet" and s[0]["tags"] == ["literal", "figurative"]
+    s, n = one("(Singapore, Malaysia) ASEAN")
+    assert s[0]["tags"] == ["singapore", "malaysia"]
+    s, n = one("(pharm.) tablet")
+    assert s[0]["tags"] == ["pharmacology"]
+    for g, tag in [("(med.) x", "medicine"), ("(computer) x", "computing"), ("(sport) x", "sports"),
+                   ("(Hong Kong) x", "hong_kong"), ("(classifier) a kind", "measure_word"), ("(name) Arthur", "name")]:
+        assert one(g)[0][0]["tags"] == [tag], g
+    s, n = one("(surname) Hewitt")
+    assert s[0]["t"] == "Hewitt" and s[0]["tags"] == ["surname"] and s[0]["tok"] == ["surname", "hewitt"]
+    # qualifiers that narrow the meaning stay text
+    for g in ["(of a person) honest", "(esp.) Xuanzang", "(in former times) a clerk", "(by extension) to join forces"]:
+        s, n = one(g)
+        assert s[0]["t"] == g and s[0]["tags"] == [], g
+    # a dated neologism keeps its date as text
+    s, n = one("(neologism, attested by 2014) (slang) to stop striving")
+    assert s[0]["tags"] == ["neologism", "slang"] and s[0]["t"] == "(attested by 2014) to stop striving"
+    s, n = one("(interj.)")                           # nothing after the marker: stays text
+    assert s[0]["t"] == "(interj.)" and s[0]["tags"] == []
+
+
+def test_mid_sense_tags_split_the_sense():
+    s, n = one("an individual; oneself; (attributive) personal; one's own")
+    assert [(x["tags"], x["t"]) for x in s] == [([], "an individual; oneself"),
+                                                (["attributive"], "personal; one's own")]
+    s, n = one("(lit.) to break one's arm; (fig.) extensive experience")
+    assert [(x["tags"], x["t"]) for x in s] == [(["literal"], "to break one's arm"),
+                                                (["figurative"], "extensive experience")]
+    s, n = one("(idiom) untainted by dust; (of a person) honest")     # not allow-listed: no split
+    assert len(s) == 1 and s[0]["t"] == "untainted by dust; (of a person) honest"
+    s, n = one("foo (bar; (fig.) baz) qux")                           # inside parentheses: no split
+    assert len(s) == 1 and s[0]["t"] == "foo (bar; (fig.) baz) qux"
+
+
 def test_embedded_variant_and_semantic_gloss():
     s, n = one("sardine (variant of 鰮|鳁[wen1])")
     assert s[0].get("evr") is True and not n

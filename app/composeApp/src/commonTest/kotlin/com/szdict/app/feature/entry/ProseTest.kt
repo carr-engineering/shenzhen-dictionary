@@ -122,4 +122,15 @@ class ProseTest {
         assertEquals(listOf(0, 1, 2), exampleTapOffsets(text, emptyList()))
         assertEquals(listOf(0, 1, 2, 5), exampleTapOffsets(text, listOf(5)))
     }
+
+    /** ENT-054: references and plain Hanzi are the terms of one sheet, in text order. */
+    @Test
+    fun termsAreReferencesAndPlainHanzi() {
+        val ref = com.szdict.core.api.Segment.Ref("一點", "一点", "一点", "yī diǎn", "yi1 dian3", 7, com.szdict.core.api.Romanization.PINYIN)
+        val prose = senseProse(1, emptyList(), listOf(com.szdict.core.api.Segment.Text("used in 狂热者, see "), ref, com.szdict.core.api.Segment.Text(" etc")))
+        val terms = proseTerms(prose)
+        assertEquals(listOf("狂热者", "一点"), terms.map { it.term.text })
+        assertEquals(listOf(null, ref), terms.map { it.term.ref })
+        assertEquals(listOf("狂热者", "一点"), terms.map { prose.text.substring(it.start, it.end) })
+    }
 }

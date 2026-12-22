@@ -18,11 +18,15 @@ struct WidgetRow: Decodable, Hashable {
     let senses: [String]
     /// The definition as one string, in projections built before senses were kept apart.
     private let legacyGloss: String
+    /// Per sense, parallel to `senses`: its tags' label keys (ENT-058); empty when no sense is tagged.
+    let tags: [[String]]
+    /// The text of this row's tags, from the projection's `labels` (set by `WidgetProjection`).
+    var labels: [String: WidgetLabel] = [:]
 
     /// The whole definition on one line.
     var gloss: String { senses.isEmpty ? legacyGloss : senses.joined(separator: "; ") }
 
-    private enum CodingKeys: String, CodingKey { case id, key, levels, simp, trad, reading, senses, gloss }
+    private enum CodingKeys: String, CodingKey { case id, key, levels, simp, trad, reading, senses, gloss, tags }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,16 +38,47 @@ struct WidgetRow: Decodable, Hashable {
         reading = try c.decodeIfPresent(String.self, forKey: .reading) ?? ""
         senses = try c.decodeIfPresent([String].self, forKey: .senses) ?? []
         legacyGloss = try c.decodeIfPresent(String.self, forKey: .gloss) ?? ""
+        tags = (try? c.decodeIfPresent([[String]].self, forKey: .tags)) ?? []
     }
 
-    init(id: Int, key: String, levels: [Int], simp: String, trad: String, reading: String, senses: [String]) {
+    init(id: Int, key: String, levels: [Int], simp: String, trad: String, reading: String, senses: [String],
+         tags: [[String]] = [], labels: [String: WidgetLabel] = [:]) {
         self.id = id; self.key = key; self.levels = levels; self.simp = simp; self.trad = trad; self.reading = reading
-        self.senses = senses; self.legacyGloss = ""
+        self.senses = senses; self.legacyGloss = ""; self.tags = tags; self.labels = labels
+    }
+}
+
+/// A sense tag's text in the three interface languages (a row of `contract/labels.json`).
+struct WidgetLabel: Decodable, Hashable {
+    let en: String
+    let zhHans: String
+    let zhHant: String
+
+    private enum CodingKeys: String, CodingKey { case en, zhHans = "zh_hans", zhHant = "zh_hant" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        en = try c.decodeIfPresent(String.self, forKey: .en) ?? ""
+        zhHans = try c.decodeIfPresent(String.self, forKey: .zhHans) ?? ""
+        zhHant = try c.decodeIfPresent(String.self, forKey: .zhHant) ?? ""
+    }
+
+    /// [lang] as the app publishes it: `en`, `zh-Hans` or `zh-Hant` (Kotlin `UiLang.tag`).
+    func text(_ lang: String) -> String {
+        switch lang {
+        case "zh-Hans": return zhHans.isEmpty ? en : zhHans
+        case "zh-Hant": return !zhHant.isEmpty ? zhHant : (zhHans.isEmpty ? en : zhHans)
+        default: return en
+        }
     }
 }
 
 enum WidgetProjection {
-    private struct File: Decodable { let rows: [WidgetRow] }
+    private struct File: Decodable {
+        let rows: [WidgetRow]
+        /// Absent in projections built before 2026-12.
+        let labels: [String: WidgetLabel]?
+    }
 
     private static var cache: (name: String, rows: [WidgetRow])?
 
@@ -55,8 +90,16 @@ enum WidgetProjection {
         let url = appBundle.appendingPathComponent("assets/data/\(name)")
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
               let file = try? JSONDecoder().decode(File.self, from: data) else { return nil }
-        cache = (name, file.rows)
-        return file.rows
+        // Each tagged row gets the labels of its own tags, so a picked row stands alone.
+        let labels = file.labels ?? [:]
+        let rows = labels.isEmpty ? file.rows : file.rows.map { row -> WidgetRow in
+            guard !row.tags.isEmpty else { return row }
+            var row = row
+            row.labels = labels.filter { key, _ in row.tags.contains { $0.contains(key) } }
+            return row
+        }
+        cache = (name, rows)
+        return rows
     }
 }
 
@@ -177,6 +220,27 @@ enum WidgetMeanings {
     /// split into its `;`-separated glosses instead.
     static func of(_ row: WidgetRow) -> [String] { row.senses.count >= 2 ? row.senses : split(row.gloss) }
 
+    /// A numbered meaning and the text of its sense tags, in the order they lead it.
+    struct Meaning: Hashable {
+        let text: String
+        var tags: [String] = []
+    }
+
+    /// `of` with each meaning's sense tags (ENT-058) in [lang]: a sense's own tags; a single sense
+    /// split into glosses carries its tags on the first. A key without a label shows verbatim.
+    static func tagged(_ row: WidgetRow, lang: String) -> [Meaning] {
+        func labelled(_ i: Int) -> [String] {
+            guard row.tags.indices.contains(i) else { return [] }
+            return row.tags[i].map { key in
+                guard let text = row.labels[key]?.text(lang), !text.isEmpty else { return key }
+                return text
+            }
+        }
+        let texts = of(row)
+        if row.senses.count >= 2 { return texts.enumerated().map { Meaning(text: $1, tags: labelled($0)) } }
+        return texts.enumerated().map { Meaning(text: $1, tags: $0 == 0 ? labelled(0) : []) }
+    }
+
     static func split(_ gloss: String) -> [String] {
         var out: [String] = []
         var current = ""
@@ -251,6 +315,8 @@ struct WidgetAppearance: Decodable {
     let light: Palette?
     let dark: Palette?
     let strings: [String: StringOrList]
+    /// The interface language (`en`, `zh-Hans`, `zh-Hant`); absent from apps before sense tags.
+    let lang: String?
 
     enum StringOrList: Decodable {
         case text(String), list([String])
@@ -288,7 +354,7 @@ struct WidgetAppearance: Decodable {
 
     static let fallback = WidgetAppearance(
         mode: "zh", projection: "mandarin-widget.json", traditional: false, toneColors: true, theme: "system",
-        light: nil, dark: nil, strings: [:]
+        light: nil, dark: nil, strings: [:], lang: nil
     )
 
     static func current() -> WidgetAppearance {

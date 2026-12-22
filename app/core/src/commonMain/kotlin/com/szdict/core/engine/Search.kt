@@ -18,13 +18,12 @@ import kotlinx.coroutines.ensureActive
 internal class SectionOut(val kind: SectionKind, val key: String, val labelArg: String?, val rows: List<Candidate>)
 
 /**
- * One group of the Chinese side (SRCH-033): [english] when its entries were found through the
- * English side for a foreign word (SRCH-028), [punctuation] for a punctuation run (SRCH-029),
+ * One group of the Chinese side (SRCH-033): [punctuation] for a punctuation run (SRCH-029),
  * [foreign] for any foreign-word group (hidden once a combination read the word as romanisation, SRCH-069).
  */
 internal class GroupOut(
     val text: String, val start: Int, val length: Int, val inert: Boolean, val ids: List<Int>,
-    val english: Boolean = false, val punctuation: Boolean = false, val foreign: Boolean = false,
+    val punctuation: Boolean = false, val foreign: Boolean = false,
 )
 
 internal class ChineseOut(
@@ -304,8 +303,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
     /**
      * The groups of sentence mode (SRCH-033 item 2, SRCH-028, SRCH-029): every non-whitespace
      * character in exactly one group, in text order. A matched segment is a group; inside unmatched
-     * segments a foreign word is a group of its own (its headword, else up to three English-side
-     * whole-word matches, else NO MATCH), a punctuation run is a punctuation group, and unmatched
+     * segments a foreign word is a group of its own (its headword, else an unmatched foreign word), a punctuation run is a punctuation group, and unmatched
      * text merges with adjacent unmatched text (TXT-073) but not across either of those.
      */
     private suspend fun sentenceGroups(text: String, analysis: Analysis, script: Script): List<GroupOut> = coroutineScope {
@@ -365,13 +363,13 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         flushText()
         if (foreign.isEmpty()) return@coroutineScope out
 
-        // SRCH-028 (a): a headword equal to the word ignoring case, or with its joiners removed. One batched read.
+        // SRCH-028: a headword equal to the word ignoring case, or with its joiners removed. One batched read.
+        // A word without one stays an unmatched foreign word; English segments replace it later (TXT-090).
         fun folded(w: String) = normalizeNfkc(w).lowercase()
         fun bare(w: String) = folded(w).filter { !TextClass.isJoiner(it.code) }
         val keys = LinkedHashSet<String>()
         for (idx in foreign) out[idx].text.let { w -> keys.add(w); keys.add(folded(w)); keys.add(bare(w)) }
         val hits = store.headwordExact(keys)
-        val english = HashMap<Int, kotlinx.coroutines.Deferred<List<Int>>>()
         for (idx in foreign) {
             val g = out[idx]
             val w = g.text
@@ -379,15 +377,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             if (direct.isNotEmpty()) {
                 val ps = direct.map { it.proj }.distinctBy { it.id }.sortedWith(projOrder)
                 out[idx] = GroupOut(w, g.start, g.length, false, Ranking.dedupeMerged(ps, script) { it }.map { it.id }, foreign = true)
-            } else if (w.cpCount() > 1 && folded(w).any { it.isLetter() }) {
-                // (b) the English side, whole words only; a word of digits alone, or a single letter, skips it.
-                english[idx] = async { englishWhole(folded(w), script, ENGLISH_MATCHES) }
             }
-        }
-        for ((idx, job) in english) {
-            val ids = job.await()
-            val g = out[idx]
-            if (ids.isNotEmpty()) out[idx] = GroupOut(g.text, g.start, g.length, false, ids, english = true, foreign = true)
         }
         out
     }

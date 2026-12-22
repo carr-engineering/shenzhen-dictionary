@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
@@ -35,6 +36,24 @@ fun SectionLabel(
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
             color = palette.muted
+        )
+        count?.let { CountChip(it) }
+    }
+}
+
+/**
+ * The heading of a group of result cards (Search sections, HSK levels): larger than [SectionLabel],
+ * with the same count pill. [text] is already localised.
+ */
+@Composable
+fun SectionHeading(text: String, count: Int?, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.06.em,
+            color = LocalDictionaryPalette.current.muted,
         )
         count?.let { CountChip(it) }
     }
