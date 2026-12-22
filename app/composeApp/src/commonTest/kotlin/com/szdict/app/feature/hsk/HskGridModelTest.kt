@@ -49,6 +49,21 @@ class HskGridModelTest {
     }
 
     @Test
+    fun letterStopsListOnlyPresentInitialsPerLevel() = runTest {
+        val base = entries(1).first()
+        fun row(n: Int, level: Int, reading: String) = base.copy(
+            key = "k$n", level = level,
+            card = base.card.copy(reading = base.card.reading.copy(canonical = reading), noReading = reading.isEmpty()),
+        )
+        val one = listOf(row(1, 1, "ai4"), row(2, 1, "ba1"), row(3, 1, "bei1 zi5"), row(4, 1, "zai4"), row(5, 1, ""))
+        val two = listOf(row(6, 2, "ba3"), row(7, 2, "Chang2 Cheng2"))
+        val model = buildHskGrid(identity, listOf(HskLevelCount(1, 5), HskLevelCount(2, 2)), mapOf(1 to one, 2 to two))
+        // The first letter of a level leads to its header, the others to their first card.
+        assertEquals(listOf(HskLetterStop('A', 0), HskLetterStop('B', 2), HskLetterStop('Z', 4), HskLetterStop('#', 5)), model.lettersByLevel[1])
+        assertEquals(listOf(HskLetterStop('B', 6), HskLetterStop('C', 8)), model.lettersByLevel[2])
+    }
+
+    @Test
     fun keysAreUniqueAndDuplicateRowsAreDropped() = runTest {
         val one = entries(1)
         val model = buildHskGrid(identity, listOf(HskLevelCount(1, 300)), mapOf(1 to one + one.take(2)))

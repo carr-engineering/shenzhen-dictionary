@@ -64,13 +64,13 @@ import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EntryCardView
 import com.szdict.app.ui.kit.FollowSelectedChip
-import com.szdict.app.ui.kit.HskBadge
 import com.szdict.app.ui.kit.InsideWordsState
 import com.szdict.app.ui.kit.NavChip
 import com.szdict.app.ui.kit.ChipBarHorizontalPadding
 import com.szdict.app.ui.kit.ChipBarVerticalPadding
 import com.szdict.app.ui.kit.TranslucentChipBar
 import com.szdict.app.ui.kit.LocalSheetInset
+import com.szdict.app.ui.kit.SectionHeading
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.hskLevelLabel
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -209,6 +209,7 @@ private fun HskPage(session: AppSession, slot: HskState.Slot, model: HskGridMode
 @Composable
 private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridModel, section: HskSection, headerHeight: Dp, twoPane: Boolean) {
     val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
     val mode = model.identity.mode
     // GLB-030: a superseded grid stays visible but inert until its replacement arrives (HSK-085).
     val stale = slot.loading && slot.wanted != model.identity
@@ -220,7 +221,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(columns),
             state = slot.grid,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = HskRailWidth),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalItemSpacing = 0.dp,
             // HSK-014
@@ -237,7 +238,10 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                 when (val item = model.items[index]) {
                     is HskGridItem.LevelHeader -> Column {
                         Spacer(Modifier.height(16.dp))
-                        HskBadge(levels = listOf(item.level), countsByLevel = mapOf(item.level to item.count))
+                        SectionHeading(
+                            strings.text(if (section == HskSection.WORDS) "{0} words" else "{0} characters", hskLevelLabel(item.level)),
+                            item.count,
+                        )
                         Spacer(Modifier.height(8.dp))
                     }
                     is HskGridItem.Entry -> {
@@ -262,6 +266,11 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                 }
             }
         }
+        HskLetterRail(
+            slot.grid, model,
+            Modifier.align(Alignment.TopEnd)
+                .padding(top = headerHeight + 8.dp, bottom = bottomInset + 8.dp + LocalSheetInset.current),
+        )
     }
 }
 
@@ -346,7 +355,7 @@ private fun HskSkeleton(headerHeight: Dp, twoPane: Boolean) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(hskColumnCount(maxWidth.value, twoPane)),
             userScrollEnabled = false,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = HskRailWidth),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalItemSpacing = 0.dp,
             contentPadding = PaddingValues(top = top + 4.dp, bottom = bottomInset + 16.dp),

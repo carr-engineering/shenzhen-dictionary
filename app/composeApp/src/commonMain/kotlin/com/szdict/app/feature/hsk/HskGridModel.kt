@@ -28,6 +28,13 @@ sealed interface HskGridItem {
     data class Entry(override val key: String, override val level: Int, val card: EntryCard) : HskGridItem
 }
 
+/** A stop of the A–Z rail (HSK-017): an initial and the first grid item to show for it. */
+data class HskLetterStop(val letter: Char, val index: Int)
+
+/** The initial a card is filed under: its reading's first letter; `#` when it has no reading. */
+fun hskInitial(card: EntryCard): Char =
+    card.reading.canonical.trimStart().firstOrNull()?.uppercaseChar()?.takeIf { !card.noReading && it in 'A'..'Z' } ?: '#'
+
 /**
  * The flattened grid (HSK-010): every loaded level in ascending order, each introduced by a
  * full-width header. Rows keep the dataset's storage order (HSK-030, HSK-032); nothing is sorted here.
@@ -40,6 +47,8 @@ class HskGridModel(
     val headerIndexByLevel: Map<Int, Int>,
     /** True once every level of [levels] has been loaded. */
     val complete: Boolean,
+    /** Per loaded level, the initials it contains, in grid order (HSK-017). */
+    val lettersByLevel: Map<Int, List<HskLetterStop>> = emptyMap(),
 ) {
     fun levelAt(index: Int): Int? = items.getOrNull(index)?.level ?: levels.firstOrNull()?.level
 }
@@ -68,16 +77,21 @@ fun buildHskGrid(
 ): HskGridModel {
     val items = ArrayList<HskGridItem>()
     val headers = LinkedHashMap<Int, Int>()
+    val letters = HashMap<Int, List<HskLetterStop>>()
     val seen = HashSet<String>()
     for (level in levels) {
         val entries = loaded[level.level]?.filter { it.level == level.level && seen.add(it.key) } ?: continue
         if (entries.isEmpty()) continue
-        headers[level.level] = items.size
+        val header = items.size
+        headers[level.level] = header
+        // Rows are already alphabetical (HSK-030); the first letter also brings the level's header.
+        letters[level.level] = entries.withIndex().distinctBy { hskInitial(it.value.card) }
+            .mapIndexed { n, (i, entry) -> HskLetterStop(hskInitial(entry.card), if (n == 0) header else header + 1 + i) }
         items += HskGridItem.LevelHeader(level.level, level.count)
         items += entries
     }
     val shown = levels.filter { loaded[it.level]?.isEmpty() != true }
-    return HskGridModel(identity, shown, items, headers, complete = levels.all { it.level in loaded })
+    return HskGridModel(identity, shown, items, headers, complete = levels.all { it.level in loaded }, lettersByLevel = letters)
 }
 
 /** HSK-020: two 270 dp cards, an 8 dp gap, and two 16 dp margins. */

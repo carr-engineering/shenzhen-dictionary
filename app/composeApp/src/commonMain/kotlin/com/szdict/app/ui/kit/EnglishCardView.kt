@@ -117,9 +117,10 @@ private fun formsText(strings: AppStrings, forms: List<EnglishForm>): String {
 
 /**
  * The English card (ENT-150, SRCH-094 layout): headword, IPA where the reading goes, play button,
- * redirect line, numbered definitions with outlined markers and Chinese terms as tap targets,
- * frequency badge, and `+ N more words within` for a phrase. The header opens the English page;
- * each term opens its sheet. The card as a whole is not one button.
+ * redirect line, numbered definitions with outlined markers and Chinese terms as tap targets, and
+ * `+ N more words within` for a phrase. The header, edge to edge from the card's top to the end of
+ * the IPA, opens the English page; each term opens its sheet. The card as a whole is not one button.
+ * The frequency badge is on the page only (ENT-153).
  */
 @Composable
 fun EnglishCardView(
@@ -140,18 +141,16 @@ fun EnglishCardView(
             border = BorderStroke(1.dp, if (selected) palette.accent else palette.border),
         ) {
             Column {
-                Column(Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
-                    EnglishHeader(card, compact, actions)
+                val side = if (compact) 12.dp else 16.dp
+                val edge = if (compact) 8.dp else 12.dp
+                EnglishHeader(card, compact, actions, Modifier.padding(start = side, end = side, top = edge))
+                Column(Modifier.padding(start = side, end = side, bottom = edge)) {
                     card.redirect?.let { r ->
                         Spacer(Modifier.height(4.dp))
                         RedirectLine(r, actions.onWord)
                     }
                     Spacer(Modifier.height(4.dp))
                     EnglishDefinitions(card, EnglishTermSize, actions.highlighted(card), { actions.onTerm(card, it) }, stacked = false, maxLines = maxLines)
-                    bandLabel(card.band)?.let { label ->
-                        Spacer(Modifier.height(8.dp))
-                        BandPill(strings.text(label))
-                    }
                 }
                 val within = actions.within
                 if (card.wordsWithin.isNotEmpty() && within != null) {
@@ -182,14 +181,17 @@ fun EnglishCardView(
 }
 
 @Composable
-private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishCardActions) {
+private fun EnglishHeader(card: EnglishCard, compact: Boolean, actions: EnglishCardActions, contentPadding: Modifier) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val openLabel = strings.text("Open {0}", card.headword)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier.weight(1f).clickable { actions.onOpen(card) }.semantics { contentDescription = openLabel },
-        ) {
+    // Clickable outside the padding: the card's own clip rounds the top corners of the tap highlight.
+    Row(
+        Modifier.fillMaxWidth().clickable { actions.onOpen(card) }.semantics { contentDescription = openLabel }.then(contentPadding),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
             Text(
                 card.headword,
                 style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,

@@ -568,15 +568,16 @@ need; the current search runs again when it arrives.
 
 `ENT-151` `[MUST]` **English card.** One card design with the Chinese card (`ENT-070`): the headword
 (bold, Latin), the IPA `/…/` in `accent` where the reading goes, the play button (`MED-090`), the
-redirect line (`ENT-152`), the numbered definitions and the frequency badge (`ENT-153`); a phrase of
+redirect line (`ENT-152`) and the numbered definitions; a phrase of
 several words has `+ N more words within` (its words' cards, `SRCH-105` look). Each definition line
 starts with its **marker** drawn as the small outlined tag of `ENT-058` — part of speech (`n.` → Noun,
 `vt.`/`vi.`/`v.` → Verb, `a.`/`adj.` → Adjective, `adv.`, `prep.`, `conj.`, `pron.`, `int.`…) or field
 (`[医]` → Medicine, `[计]` → Computing, `[化]` → Chemistry, `[网络]` → Internet…), localised — then its
 Chinese **terms**, each its own tap target, larger than body text (21 sp on cards, 23 sp on the page)
 with a dotted underline; `、` separates terms and `；` groups. A trailing `（…）` note stays plain
-text. The header opens the English page; a term opens its term sheet (`ENT-155`). The card as a
-whole is not one button.
+text. The header opens the English page: its tap area runs from edge to edge of the card and from the
+card's top (following the rounded corners) to the end of the IPA, the play button keeping its own. A term
+opens its term sheet (`ENT-155`). The card as a whole is not one button.
 
 `ENT-152` `[MUST]` **Forms.** A query that is an inflected form shows:
 - when the form is a headword with definitions of its own (`banked`): its own card, then its lemma's
@@ -586,7 +587,8 @@ whole is not one button.
 - when it is only listed as a form: the lemma's card with `Its …: <form>`.
 The lemma's word in the line is a link to its page.
 
-`ENT-153` `[MUST]` **Frequency badge only.** Band 1/2/3 → `Top 1k` / `Top 5k` / `Top 20k`. No exam,
+`ENT-153` `[MUST]` **Frequency badge only**, and on the English page only (`ENT-154`), never on a card,
+which must stay short. Band 1/2/3 → `Top 1k` / `Top 5k` / `Top 20k`. No exam,
 Collins or Oxford badges.
 
 `ENT-154` `[MUST]` **English page** (route `/en/word/<headword>`, `GLB-110`; the same in both modes):
