@@ -14,7 +14,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A detected text line: corners top-left, top-right, bottom-right, bottom-left (x0, y0, ... x3, y3). */
-internal class TextBox(val points: FloatArray, val score: Float)
+internal class TextBox(
+    val points: FloatArray,
+    val score: Float,
+    /** For a line that bends: its curve; [points] is then the straight rectangle around it. */
+    val curve: CurvedLine? = null,
+)
 
 /**
  * Turns the detector's text probability map into line boxes (the post-processing of Differentiable
@@ -26,11 +31,12 @@ internal class TextBox(val points: FloatArray, val score: Float)
  *     under the box threshold ("fast" scoring);
  *  3. the rectangle is grown by `area x unclipRatio / perimeter` with round corners (the detector is
  *     trained on shrunk text kernels) and the minimum-area rectangle of the result is the line box;
+ *     A kernel that bends is scored and grown along its curve instead ([CurvedLine]; not in the reference);
  *  4. boxes are scaled to the image, ordered clockwise from the top-left corner, and sorted top to
  *     bottom, left to right within a row.
  */
 internal object DbPostProcess {
-    private const val MIN_SIZE = 3.0
+    internal const val MIN_SIZE = 3.0
 
     /**
      * @param map `height x width` probabilities.
@@ -46,11 +52,25 @@ internal object DbPostProcess {
         boxThreshold: Float,
         unclipRatio: Double,
         maxCandidates: Int,
+        curves: Boolean = true,
     ): List<TextBox> {
         val out = ArrayList<TextBox>()
         for (border in borders(map, width, height, pixelThreshold, maxCandidates)) {
             val kernel = minAreaRect(border) ?: continue
             if (kernel.shortSide < MIN_SIZE) continue
+            val curve = if (!curves) null else CurvedLine.fit(
+                border, kernel, map, width, height,
+                imageWidth.toDouble() / width, imageHeight.toDouble() / height, unclipRatio,
+            )
+            if (curve != null && curve.score >= boxThreshold) {
+                val p = curve.enclosing
+                for (i in 0 until 4) {
+                    p[i * 2] = p[i * 2].coerceIn(0.0, imageWidth - 1.0)
+                    p[i * 2 + 1] = p[i * 2 + 1].coerceIn(0.0, imageHeight - 1.0)
+                }
+                out.add(TextBox(clockwise(p), curve.score, curve))
+                continue
+            }
             val score = boxScore(map, width, height, kernel.corners)
             if (boxThreshold > score) continue
             val grown = unclip(kernel.corners, unclipRatio)

@@ -14,14 +14,28 @@ internal class RecognitionOutput(val data: FloatArray, val frames: Int, val clas
  * classifier and PP-OCRv6 Small recogniser, all float32 NCHW with channels in B, G, R order.
  * Implemented with ONNX Runtime on Android (Java API) and iOS (C API); everything else is plain Kotlin.
  * Calls may suspend so a browser backend can await inference in a worker. Native backends run
- * their existing synchronous sessions inside these calls. Not thread-safe; the recogniser serialises calls.
+ * their existing synchronous sessions inside these calls. Not thread-safe except for [parallelLines];
+ * the recogniser serialises images.
  */
 internal interface Ocr2Nets {
     /** `[1, 3, height, width]` (both multiples of 32) -> the `height x width` text probability map. */
     suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit): FloatArray
 
+    /**
+     * The (height, width) to call [detect] with for an image of this size, when a processor that only
+     * takes fixed sizes will run it ([DetectorEngines]); null to pass the image as it is. The pipeline
+     * fills the rest of the canvas.
+     */
+    fun detectorCanvas(height: Int, width: Int): Pair<Int, Int>? = null
+
     /** `[batch, 3, 48, 192]` -> `batch x 2` probabilities of the line being upright / turned by 180 degrees. */
     suspend fun classify(batch: Int, fill: (FloatSink) -> Unit): FloatArray
+
+    /**
+     * How many [recognize] calls may run at once, from any thread. The other calls are never made
+     * concurrently.
+     */
+    val parallelLines: Int get() = 1
 
     /** `[batch, 3, 48, width]` -> per-frame class probabilities; class 0 is the CTC blank. */
     suspend fun recognize(batch: Int, width: Int, fill: (FloatSink) -> Unit): RecognitionOutput
@@ -51,10 +65,8 @@ internal class Ocr2Options(
      */
     val detectorMaxGrow: Double = 2.0,
     /**
-     * The detector sees the image reduced so that its longer side is at most this long; lines are
-     * still cut from the full image for the recogniser. No limit by default, as evaluated: at 1,280
-     * a 2,560-pixel photograph is detected four times faster and the labelled set scores the same
-     * (line F 59.5 %), but small text in street photographs is lost (12 lines become 2 on a road sign).
+     * The detector sees the image reduced so that its longer side is at most this long;
+     * lines are still cut from the full image for the recogniser. No limit by default.
      */
     val detectorMaxSide: Int = Int.MAX_VALUE,
     /** Probability above which a pixel of the detector's map is text. */
@@ -70,13 +82,10 @@ internal class Ocr2Options(
     val classifierThreshold: Float = 0.9f,
     /** Lines whose mean character probability is below this are dropped. */
     val textScore: Float = 0.5f,
-    /** Lines per recogniser (and classifier) batch; a batch is padded to its widest line. */
+    /** Lines per classifier batch. */
     val batch: Int = 6,
-    /**
-     * Lines per recogniser call. Every line is padded to the width of its whole batch whatever this
-     * is, so the results do not depend on it (to 1e-6 in the probabilities); one line per call is
-     * 12 to 17 % faster than six on ONNX Runtime's CPU provider and keeps the output tensor
-     * (`lines x frames x 18,710 classes`) small.
-     */
-    val linesPerCall: Int = 1,
+    /** Whether lines that bend are scored along their curve and flattened ([CurvedLine]). */
+    val curves: Boolean = true,
+    /** Lines read so far are reported at most this often while reading. */
+    val reportEveryMs: Long = 1500,
 )

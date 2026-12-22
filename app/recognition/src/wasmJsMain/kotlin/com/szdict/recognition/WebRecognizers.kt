@@ -194,7 +194,7 @@ private class WebTextRecognizer(private val model: WebModel, private val alterna
     private var closed = false
     private var loaded: Pair<WebModel.Session, Ocr2Pipeline>? = null
 
-    override suspend fun recognize(image: OcrImage): OcrResult {
+    override suspend fun recognize(image: OcrImage, onPartial: (OcrResult) -> Unit): OcrResult {
         check(!closed) { "Recognizer is closed" }
         val session = model.await(waitForRetry = true)
         return mutex.withLock {
@@ -204,7 +204,7 @@ private class WebTextRecognizer(private val model: WebModel, private val alterna
                     .also { loaded = session to it }
             val context = coroutineContext
             try {
-                pipeline.recognize(image) { context.ensureActive() }
+                pipeline.recognize(image, onPartial) { context.ensureActive() }
             } finally {
                 WebRecognizers.timings(pipeline.timings.toMap())
             }

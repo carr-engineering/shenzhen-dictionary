@@ -56,8 +56,6 @@ fun Bitmap.toOcrImage(): OcrImage {
     return OcrImage(source.width, source.height, pixels)
 }
 
-private fun workerThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-
 /**
  * Lazily loaded native resources shared by serialised calls. [close] never blocks: if a call is
  * running, the resources are released as soon as it finishes.
@@ -104,7 +102,8 @@ internal class AndroidTextRecognizer(private val context: Context, private val a
     private val guarded = Guarded(
         load = {
             val assets = context.assets
-            val nets = OrtOcr2Nets({ assets.loadModel("$MODEL_DIR/ocr2/$it") }, workerThreads())
+            val model = { name: String -> assets.loadModel("$MODEL_DIR/ocr2/$name") }
+            val nets = OrtOcr2Nets(model, CpuCores.inferenceThreads, engines = qualcommEngines(context) { model("det.onnx") })
             try {
                 Loaded(nets, Ocr2Pipeline(nets, assets.loadLabels("$MODEL_DIR/ocr2/rec-labels.txt"), Ocr2Options(alternatives = alternatives)))
             } catch (e: Throwable) {
@@ -115,15 +114,17 @@ internal class AndroidTextRecognizer(private val context: Context, private val a
         release = { it.nets.close() },
     )
 
+    override suspend fun prepare() = withContext(Dispatchers.Default) { guarded.use { it.nets.engines?.prepare() ?: Unit } }
+
     /** Milliseconds per pipeline stage of the last call (diagnostics for the instrumented tests). */
     @Volatile
     internal var lastTimings: Map<String, Double> = emptyMap()
 
-    override suspend fun recognize(image: OcrImage): OcrResult = withContext(Dispatchers.Default) {
+    override suspend fun recognize(image: OcrImage, onPartial: (OcrResult) -> Unit): OcrResult = withContext(Dispatchers.Default) {
         val context = coroutineContext
         guarded.use { loaded ->
             try {
-                loaded.pipeline.recognize(image) { context.ensureActive() }
+                loaded.pipeline.recognize(image, onPartial) { context.ensureActive() }
             } finally {
                 lastTimings = loaded.pipeline.timings.toMap()
             }
@@ -139,7 +140,7 @@ internal class AndroidHandwritingRecognizer(private val context: Context) : Hand
     private val guarded = Guarded(
         load = {
             val assets = context.assets
-            val net = LiteRtInkNet(assets, workerThreads().coerceAtMost(2))
+            val net = LiteRtInkNet(assets, CpuCores.inferenceThreads.coerceAtMost(2))
             val labels = assets.loadLabels("$MODEL_DIR/ink/labels.txt")
             val scripts = assets.open("$MODEL_DIR/ink/script-classes.txt").use { it.readBytes() }.toString(Charsets.UTF_8)
             Loaded(net, InkPipeline(net, labels, ScriptClasses(labels, scripts)))

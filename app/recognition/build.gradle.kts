@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform")
 }
 
-val onnxRuntime = "1.23.2"
+val onnxRuntime = "1.24.3"
 val onnxRuntimeFramework = file("ios-frameworks/onnxruntime.xcframework")
 // The reduced Android runtime (ci/onnxruntime.lock, tools/fetch_ort_android.sh): the same Java API
 // with only the kernels of the shipped models. Without it, the full upstream AAR.
@@ -55,8 +55,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("com.google.ai.edge.litert:litert:1.4.2")
-            // OCR graphs (ocr2). 1.23.2 is the last release with a 19 MB arm64 library; later ones
-            // are 26 to 36 MB and, from 1.32, carry a telemetry client.
+            // OCR graphs (ocr2). Qualcomm's plugin (app/qualcomm) needs 1.24.1 or later; from 1.29 the
+            // library merges network permissions.
             if (reducedOnnxRuntime.isFile) {
                 implementation(files(reducedOnnxRuntime))
             } else {

@@ -6,7 +6,7 @@
 # published as release assets and pinned in ci/onnxruntime.lock.
 #
 #   ci/build-onnxruntime.sh ios <out>      onnxruntime.xcframework (static; device arm64,
-#                                          simulator arm64 + x86_64; CPU provider only)
+#                                          simulator arm64 + x86_64; CPU and Core ML providers)
 #                                          -> <out>/onnxruntime-ios-<version>-<config>.zip
 #   ci/build-onnxruntime.sh android <out>  the Java AAR (arm64-v8a, CPU + XNNPACK providers)
 #                                          -> <out>/onnxruntime-android-<version>-<config>.aar
@@ -57,7 +57,8 @@ case "$PLATFORM" in
     settings "$SRC/tools/ci_build/github/apple/default_full_apple_framework_build_settings.json" "$WORK/ios.json" "
 keep = {'iphoneos': ['arm64'], 'iphonesimulator': ['arm64', 'x86_64']}
 s['build_osx_archs'] = keep
-drop = ('--use_coreml', '--use_xnnpack', '--use_webgpu')
+# Core ML runs the text detector (ARCH-201).
+drop = ('--use_xnnpack', '--use_webgpu')
 p = s['build_params']
 for k in list(p):
     if k not in ('base', *keep):

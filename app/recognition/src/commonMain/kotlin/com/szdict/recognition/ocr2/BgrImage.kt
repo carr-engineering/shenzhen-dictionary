@@ -85,19 +85,34 @@ internal class BgrImage(val width: Int, val height: Int, val data: ByteArray) {
      * @param toSource the homography from crop to image coordinates, see [Homography.inverse].
      */
     fun warp(toSource: Homography, cropWidth: Int, cropHeight: Int): BgrImage {
-        val out = ByteArray(cropWidth * cropHeight * 3)
         val m = toSource.m
+        return sampled(cropWidth, cropHeight) { x, y, at ->
+            var w = m[6] * x + m[7] * y + m[8]
+            w = if (w != 0.0) SUBPIXEL / w else 0.0
+            at[0] = (m[0] * x + m[1] * y + m[2]) * w
+            at[1] = (m[3] * x + m[4] * y + m[5]) * w
+        }
+    }
+
+    /** As the perspective [warp], along the curve of a line that bends. */
+    fun warp(curve: CurvedLine): BgrImage = sampled(curve.width, curve.height) { x, y, at ->
+        curve.apply(x.toDouble(), y.toDouble(), at)
+        at[0] *= SUBPIXEL
+        at[1] *= SUBPIXEL
+    }
+
+    /** @param position writes the source position of a crop pixel, in 1/32 pixels. */
+    private inline fun sampled(cropWidth: Int, cropHeight: Int, position: (x: Int, y: Int, at: DoubleArray) -> Unit): BgrImage {
+        val out = ByteArray(cropWidth * cropHeight * 3)
         val maxX = width - 1
         val maxY = height - 1
         val xs = IntArray(4)
+        val at = DoubleArray(2)
         for (y in 0 until cropHeight) {
             for (x in 0 until cropWidth) {
-                var w = m[6] * x + m[7] * y + m[8]
-                w = if (w != 0.0) SUBPIXEL / w else 0.0
-                val fx = ((m[0] * x + m[1] * y + m[2]) * w).coerceIn(-1e9, 1e9)
-                val fy = ((m[3] * x + m[4] * y + m[5]) * w).coerceIn(-1e9, 1e9)
-                val qx = roundHalfEven(fx)
-                val qy = roundHalfEven(fy)
+                position(x, y, at)
+                val qx = roundHalfEven(at[0].coerceIn(-1e9, 1e9))
+                val qy = roundHalfEven(at[1].coerceIn(-1e9, 1e9))
                 val sx = qx shr 5
                 val sy = qy shr 5
                 val cx = (qx and 31) * 4
@@ -217,8 +232,8 @@ internal class BgrImage(val width: Int, val height: Int, val data: ByteArray) {
 }
 
 /** A 3 x 3 projective transform, row-major. */
-internal class Homography(val m: DoubleArray) {
-    fun apply(x: Double, y: Double, out: DoubleArray, offset: Int = 0) {
+internal class Homography(val m: DoubleArray) : CropMap {
+    override fun apply(x: Double, y: Double, out: DoubleArray, offset: Int) {
         val w = m[6] * x + m[7] * y + m[8]
         out[offset] = (m[0] * x + m[1] * y + m[2]) / w
         out[offset + 1] = (m[3] * x + m[4] * y + m[5]) / w

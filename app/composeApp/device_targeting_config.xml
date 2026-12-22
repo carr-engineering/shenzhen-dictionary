@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which phones the Play Store delivers the Qualcomm add-ons (qualcomm/) to, by Build.SOC_MANUFACTURER
+     and Build.SOC_MODEL (Android 12 and later; ARCH-201). Every other phone installs the app without
+     them. The groups v73 to v81 are the chips of QualcommChips.HEXAGON (checked by QualcommChipsTest);
+     qualcomm_gpu are older ones, whose NPU cannot run the detector. -->
+<config:device-targeting-config xmlns:config="http://schemas.android.com/apk/config">
+    <config:device-group name="qualcomm_v73">
+        <config:device-selector>
+            <config:system-on-chip manufacturer="QTI" model="SM6650" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM6650" />
+            <config:system-on-chip manufacturer="QTI" model="SM7550" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7550" />
+            <config:system-on-chip manufacturer="QTI" model="SM7635" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7635" />
+            <config:system-on-chip manufacturer="QTI" model="SM7675" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7675" />
+            <config:system-on-chip manufacturer="QTI" model="SM7750" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7750" />
+            <config:system-on-chip manufacturer="QTI" model="SM8550" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8550" />
+            <config:system-on-chip manufacturer="QTI" model="SM8635" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8635" />
+            <config:system-on-chip manufacturer="QTI" model="SM8735" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8735" />
+        </config:device-selector>
+    </config:device-group>
+    <config:device-group name="qualcomm_v75">
+        <config:device-selector>
+            <config:system-on-chip manufacturer="QTI" model="SM8650" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8650" />
+        </config:device-selector>
+    </config:device-group>
+    <config:device-group name="qualcomm_v79">
+        <config:device-selector>
+            <config:system-on-chip manufacturer="QTI" model="SM8750" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8750" />
+        </config:device-selector>
+    </config:device-group>
+    <config:device-group name="qualcomm_v81">
+        <config:device-selector>
+            <config:system-on-chip manufacturer="QTI" model="SM8845" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8845" />
+            <config:system-on-chip manufacturer="QTI" model="SM8850" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8850" />
+        </config:device-selector>
+    </config:device-group>
+    <config:device-group name="qualcomm_gpu">
+        <config:device-selector>
+            <config:system-on-chip manufacturer="QTI" model="SM6375" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM6375" />
+            <config:system-on-chip manufacturer="QTI" model="SM6450" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM6450" />
+            <config:system-on-chip manufacturer="QTI" model="SM6475" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM6475" />
+            <config:system-on-chip manufacturer="QTI" model="SM7325" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7325" />
+            <config:system-on-chip manufacturer="QTI" model="SM7350" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7350" />
+            <config:system-on-chip manufacturer="QTI" model="SM7435" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7435" />
+            <config:system-on-chip manufacturer="QTI" model="SM7450" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7450" />
+            <config:system-on-chip manufacturer="QTI" model="SM7475" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM7475" />
+            <config:system-on-chip manufacturer="QTI" model="SM8250" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8250" />
+            <config:system-on-chip manufacturer="QTI" model="SM8350" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8350" />
+            <config:system-on-chip manufacturer="QTI" model="SM8450" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8450" />
+            <config:system-on-chip manufacturer="QTI" model="SM8475" />
+            <config:system-on-chip manufacturer="Qualcomm" model="SM8475" />
+        </config:device-selector>
+    </config:device-group>
+</config:device-targeting-config>

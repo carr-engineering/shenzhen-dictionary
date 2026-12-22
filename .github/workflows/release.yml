@@ -73,7 +73,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v5
         with:
@@ -106,7 +106,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:
@@ -174,7 +174,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/cache@v4
         with:
@@ -196,6 +196,12 @@ jobs:
       - run: sh app/recognition/tools/fetch_ocr2_models.sh
       - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
       - run: sh app/recognition/tools/fetch_ort_android.sh
+      # ARCH-201: the add-ons Google Play installs on Qualcomm phones only.
+      - uses: actions/cache@v4
+        with:
+          path: app/recognition/build/qualcomm
+          key: qualcomm-${{ hashFiles('ci/qualcomm.lock') }}
+      - run: sh app/tools/fetch-qualcomm.sh
       - name: Build
         working-directory: app
         env:
@@ -230,6 +236,12 @@ jobs:
           unzip -l "$apk" | grep -q "assets/voice-model/encoder.int8.onnx" || { echo "::error::the direct APK lacks the voice model"; exit 1; }
           unzip -l "$aab" | grep -q "voicepack/assets/voice-model/encoder.int8.onnx" || { echo "::error::the bundle lacks the voicepack asset pack"; exit 1; }
           ! unzip -l "$aab" | grep -q "base/assets/voice-model/" || { echo "::error::the bundle's base module carries the voice model"; exit 1; }
+          # ARCH-201: Qualcomm's libraries are in the bundle's add-ons, never in what every phone gets.
+          for lib in qualcomm_runtime/lib/arm64-v8a/libonnxruntime_providers_qnn.so qualcomm_npu/lib/arm64-v8a/libQnnHtp.so qualcomm_v73/lib/arm64-v8a/libQnnHtpV73Skel.so; do
+            unzip -l "$aab" | grep -q " $lib" || { echo "::error::the bundle lacks $lib"; exit 1; }
+          done
+          ! unzip -l "$aab" | grep -q " base/lib/.*Qnn" || { echo "::error::the bundle's base module carries Qualcomm's libraries"; exit 1; }
+          ! unzip -l "$apk" | grep -q "Qnn" || { echo "::error::the direct APK carries Qualcomm's libraries"; exit 1; }
           mkdir -p out && mv "$apk" "out/szdict-$VERSION.apk"
           mkdir -p play && mv "$aab" "play/szdict-$VERSION.aab"
       - uses: actions/upload-artifact@v4
@@ -303,7 +315,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
       - if: steps.deps.outputs.cache-hit != 'true'
         uses: actions/setup-python@v6
         with:
@@ -382,7 +394,7 @@ jobs:
           path: |
             app/local-maven
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:

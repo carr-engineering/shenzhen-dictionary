@@ -1,0 +1,8 @@
+# Qualcomm's libraries for the add-on modules in app/qualcomm (app/tools/fetch-qualcomm.sh), from
+# Maven Central. The plugin is MIT; qnn-runtime is under Qualcomm's AI Stack License (its
+# LICENSE.pdf): it may be distributed in object code inside an application only. Update both together: a
+# plugin release names the qnn-runtime it was validated with, and needs ONNX Runtime 1.24.1 or later.
+QNN_PLUGIN_VERSION=2.9.0
+QNN_PLUGIN_SHA256=a232f448629c0207532193d72d16640c6f46eb5712cc5cdcfb63681278b2133a
+QNN_RUNTIME_VERSION=2.53.0
+QNN_RUNTIME_SHA256=19145be81c2a0d9d067a8b9570dbda29686946757f482337cff25fd8126bccb7

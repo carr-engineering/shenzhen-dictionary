@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtSession
+import com.szdict.recognition.ocr2.DetectorEngines
 import com.szdict.recognition.ocr2.FloatSink
 import com.szdict.recognition.ocr2.Ocr2Nets
 import com.szdict.recognition.ocr2.RecognitionOutput
@@ -18,11 +19,20 @@ import java.nio.FloatBuffer
  * convolutions run on the XNNPACK provider: on the arm64 emulator it takes 150 instead of 255 ms on
  * 1,000-pixel images and 500 instead of 560 ms on 2,560-pixel photographs, and reads the same text
  * on all of them; the recogniser does not run on XNNPACK (the session fails on its graph).
- * Not thread-safe; the recogniser serialises calls.
+ * Not thread-safe except for [recognize]: one session with a single intra-op thread reads
+ * [parallelLines] lines at once, which takes about a third less time than all threads on one line after
+ * the other (Snapdragon 8s Gen 3).
+ *
+ * The detector moves to one of [engines] where that proves faster on the phone.
  *
  * @param model returns the bytes of `det.onnx`, `cls.onnx` and `rec.onnx` as a direct buffer.
  */
-internal class OrtOcr2Nets(model: (String) -> ByteBuffer, threads: Int) : Ocr2Nets {
+internal class OrtOcr2Nets(
+    model: (String) -> ByteBuffer,
+    threads: Int,
+    override val parallelLines: Int = threads,
+    val engines: DetectorEngines? = null,
+) : Ocr2Nets {
     private val environment = OrtEnvironment.getEnvironment()
     private val sessions = ArrayList<OrtSession>()
     private val detector: OrtSession
@@ -33,7 +43,7 @@ internal class OrtOcr2Nets(model: (String) -> ByteBuffer, threads: Int) : Ocr2Ne
         try {
             detector = session(model("det.onnx"), threads, xnnpack = true)
             classifier = session(model("cls.onnx"), threads)
-            recogniser = session(model("rec.onnx"), threads)
+            recogniser = session(model("rec.onnx"), if (parallelLines > 1) 1 else threads)
         } catch (e: Throwable) {
             close()
             throw e
@@ -98,8 +108,12 @@ internal class OrtOcr2Nets(model: (String) -> ByteBuffer, threads: Int) : Ocr2Ne
         }
     }
 
-    override suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit): FloatArray =
-        run(detector, longArrayOf(1, 3, height.toLong(), width.toLong()), fill).first
+    override fun detectorCanvas(height: Int, width: Int): Pair<Int, Int>? = engines?.canvas(height, width)
+
+    override suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit): FloatArray {
+        val cpu = { run(detector, longArrayOf(1, 3, height.toLong(), width.toLong()), fill).first }
+        return engines?.detect(height, width, fill) { cpu() } ?: cpu()
+    }
 
     override suspend fun classify(batch: Int, fill: (FloatSink) -> Unit): FloatArray =
         run(classifier, longArrayOf(batch.toLong(), 3, 48, 192), fill).first
@@ -110,6 +124,7 @@ internal class OrtOcr2Nets(model: (String) -> ByteBuffer, threads: Int) : Ocr2Ne
     }
 
     override fun close() {
+        engines?.close()
         sessions.forEach { it.close() }
         sessions.clear()
     }

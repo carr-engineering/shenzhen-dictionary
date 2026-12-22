@@ -115,7 +115,7 @@ class Ocr2PipelineTest {
             assertEquals(c.text, c.alternatives.first().text)
             assertEquals(c.confidence, c.alternatives.first().score)
         }
-        // The line fills 453 / 93 x 48 = 234 of the tensor's 320 columns, 29.2 of its 40 frames:
+        // The line fills 453 / 93 x 48 = 234 columns, 29.2 frames of 8 (padded to 32):
         // frame 3 is centred 3.5 x 453 / 29.2 = 54 pixels into the line.
         assertEquals(73f + 54f, line.chars[0].box.center.x, 3f)
         assertEquals(listOf("你", "好"), line.chars[0].alternatives.take(2).map { it.text })
@@ -125,7 +125,7 @@ class Ocr2PipelineTest {
         // The space lies between its neighbours.
         assertEquals(" ", line.chars[2].text)
         assertTrue(line.chars[2].box.topLeft.x >= line.chars[1].box.topRight.x - 0.01f && line.chars[2].box.topRight.x <= line.chars[3].box.topLeft.x + 0.01f)
-        assertEquals(listOf(1 to 320), nets.recogniserCalls)
+        assertEquals(listOf(1 to 256), nets.recogniserCalls) // 234 rounded up to whole frames, and 16
         assertTrue(pipeline.timings.keys.containsAll(listOf("detect", "classify", "recognise")))
     }
 
@@ -188,7 +188,7 @@ class Ocr2PipelineTest {
     }
 
     @Test
-    fun linesAreBatchedByAspectAndColumnsFollowRows() = runImmediate {
+    fun linesAreReadAtTheirOwnWidthAndColumnsFollowRows() = runImmediate {
         val kernels = ArrayList<IntArray>()
         // Seven rows of growing length and one column at the right.
         for (i in 0 until 7) kernels.add(intArrayOf(40, 40 + i * 90, 240 + i * 50, 69 + i * 90))
@@ -198,17 +198,72 @@ class Ocr2PipelineTest {
         assertEquals(8, result.lines.size)
         assertEquals(listOf(false, false, false, false, false, false, false, true), result.lines.map { it.vertical })
         assertEquals(result.lines.take(7).map { it.box.topLeft.y }.sorted(), result.lines.take(7).map { it.box.topLeft.y })
-        // One line per call, each padded to its batch: six lines, then the two widest.
+        // One line per call, at its own width, the longest first.
         assertEquals(List(8) { 1 }, nets.recogniserCalls.map { it.first })
         val widths = nets.recogniserCalls.map { it.second }
-        assertEquals(1, widths.take(6).toSet().size)
-        assertEquals(1, widths.drop(6).toSet().size)
-        assertTrue(widths[6] > widths[0])
-        // Whole batches per call read the same.
-        val batched = Scripted(kernels)
-        val same = Ocr2Pipeline(batched, labels, Ocr2Options(linesPerCall = 6)).recognize(white(736, 736))
-        assertEquals(listOf(6 to widths[0], 2 to widths[6]), batched.recogniserCalls)
-        assertEquals(result, same)
+        assertEquals(widths.sortedDescending(), widths)
+        assertTrue(widths.toSet().size > 4)
+        assertTrue(widths.all { it % 8 == 0 })
+    }
+
+    @Test
+    fun linesReadSoFarAreReportedWhileReading() = runImmediate {
+        val kernels = List(4) { intArrayOf(100, 100 + it * 120, 499, 139 + it * 120) }
+        val partial = ArrayList<OcrResult>()
+        val result = Ocr2Pipeline(Scripted(kernels), labels, Ocr2Options(reportEveryMs = 0)).recognize(white(736, 736), partial::add)
+        assertEquals(listOf(1, 2, 3, 4), partial.map { it.lines.size })
+        assertEquals(result, partial.last())
+    }
+
+    @Test
+    fun aBentLineIsReadAlongItsCurve() = runImmediate {
+        // A 600-pixel arc, 24 thick, that sags by 60 pixels: far more than its own thickness.
+        val nets = object : Ocr2Nets by Scripted(emptyList()) {
+            override suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit) = FloatArray(width * height) { i ->
+                val x = i % width
+                val y = i / width
+                if (x in 60..660 && kotlin.math.abs(y - sag(x)) <= 12) 0.95f else 0.01f
+            }
+        }
+        val line = Ocr2Pipeline(nets, labels).recognize(white(736, 736)).lines.single()
+        assertEquals("你好 A", line.text)
+        assertEquals(34, line.outline.size)
+        // Every character lies on the arc, not on the chord.
+        for (c in line.chars) assertEquals(sag(c.box.center.x.toInt()), c.box.center.y.toDouble(), 3.0)
+        assertTrue(line.outline.all { line.box.contains(it.x, it.y) || kotlin.math.abs(it.y - line.box.center.y) < 90 })
+        // Without curves the rectangle is mostly background and the line is lost.
+        assertTrue(Ocr2Pipeline(nets, labels, Ocr2Options(curves = false)).recognize(white(736, 736)).lines.isEmpty())
+    }
+
+    private fun sag(x: Int): Double = 400 - 60 * ((x - 360) / 300.0) * ((x - 360) / 300.0)
+
+    @Test
+    fun aFixedCanvasContinuesTheImageMirroredAndKeepsTheBoxes() = runImmediate {
+        val kernels = listOf(intArrayOf(100, 300, 499, 339))
+        val scripted = Scripted(kernels)
+        var row = FloatArray(0)
+        val nets = object : Ocr2Nets by scripted {
+            override fun detectorCanvas(height: Int, width: Int) = 1280 to 960
+            override suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit): FloatArray {
+                val input = FloatArray(3 * height * width)
+                fill(object : FloatSink {
+                    override fun put(offset: Int, source: FloatArray, count: Int) { source.copyInto(input, offset, 0, count) }
+                })
+                row = input.copyOfRange(0, width)
+                // The last row of the canvas is a mirrored copy as well.
+                assertEquals(row[0], input[(height - 1) * width], 1e-6f)
+                return scripted.detect(height, width) {}
+            }
+        }
+        // The left half black: the canvas repeats it at the far end, after the white half twice over.
+        val page = OcrImage(736, 736, IntArray(736 * 736) { if (it % 736 < 368) 0xFF000000.toInt() else -1 })
+        val result = Ocr2Pipeline(nets, labels).recognize(page)
+        assertEquals(960 to 1280, scripted.detectorSize)
+        assertEquals(960, row.size)
+        assertEquals(row[735], row[736], 1e-6f)
+        assertEquals(row[735], row[959], 1e-6f)
+        assertTrue(row[0] < row[735])
+        assertEquals(Ocr2Pipeline(Scripted(kernels), labels).recognize(page), result)
     }
 
     @Test

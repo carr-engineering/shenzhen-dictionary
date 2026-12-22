@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The title Google Play requires of every add-on module (qualcomm/, ARCH-201); the app never shows it. -->
+    <string name="qualcomm_addon" translatable="false">Text recognition on Qualcomm processors</string>
+</resources>

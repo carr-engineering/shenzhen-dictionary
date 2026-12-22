@@ -83,7 +83,7 @@ internal class IosTextRecognizer(private val modelDir: String, private val alter
 
     private val guarded = Guarded(
         load = {
-            val nets = OrtOcr2Nets(modelDir, workerThreads())
+            val nets = OrtOcr2Nets(modelDir, workerThreads(), detectorEngines("$modelDir/ocr2/det.onnx"))
             try {
                 Loaded(nets, Ocr2Pipeline(nets, readLabels("$modelDir/ocr2/rec-labels.txt"), Ocr2Options(alternatives = alternatives)))
             } catch (e: Throwable) {
@@ -94,15 +94,17 @@ internal class IosTextRecognizer(private val modelDir: String, private val alter
         release = { it.nets.close() },
     )
 
+    override suspend fun prepare() = withContext(Dispatchers.Default) { guarded.use { it.nets.engines?.prepare() ?: Unit } }
+
     /** Milliseconds per pipeline stage of the last call (diagnostics for the tests). */
     @Volatile
     internal var lastTimings: Map<String, Double> = emptyMap()
 
-    override suspend fun recognize(image: OcrImage): OcrResult = withContext(Dispatchers.Default) {
+    override suspend fun recognize(image: OcrImage, onPartial: (OcrResult) -> Unit): OcrResult = withContext(Dispatchers.Default) {
         val context = coroutineContext
         guarded.use { loaded ->
             try {
-                loaded.pipeline.recognize(image) { context.ensureActive() }
+                loaded.pipeline.recognize(image, onPartial) { context.ensureActive() }
             } finally {
                 lastTimings = loaded.pipeline.timings.toMap()
             }

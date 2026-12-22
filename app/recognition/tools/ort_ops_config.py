@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["onnx>=1.16", "onnxruntime==1.23.2"]
+# dependencies = ["onnx>=1.16", "onnxruntime==1.24.3"]
 # ///
 """Writes the operator configs of the reduced ONNX Runtime builds (recognition/ort/*.config).
 

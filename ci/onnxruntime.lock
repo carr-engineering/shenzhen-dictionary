@@ -5,11 +5,11 @@
 # (app/recognition/tools/fetch_ios_frameworks.sh, app/recognition/tools/fetch_ort_android.sh).
 ORT_REDUCED_URL=https://github.com/carr-engineering/shenzhen-dictionary/releases/download/onnxruntime-reduced
 ORT_IOS_VERSION=1.28.2
-ORT_ANDROID_VERSION=1.23.2
+ORT_ANDROID_VERSION=1.24.3
 SHERPA_VERSION=2.0.1
 ORT_IOS_ASSET=
 ORT_IOS_SHA256=
-ORT_ANDROID_ASSET=onnxruntime-android-1.23.2-f0f39da7.aar
-ORT_ANDROID_SHA256=24782ced833d516aedbabe408419af4ef3c53ad766dd70035f2b3a37b50af8f4
-SHERPA_ANDROID_ASSET=sherpa-onnx-jni-2.0.1-ort-1.23.2-f0f39da7.tar.gz
-SHERPA_ANDROID_SHA256=54d88a479cec9e205e64041f1f5e772fb1b500d512a58ddff795dc34f9871c97
+ORT_ANDROID_ASSET=onnxruntime-android-1.24.3-f0f39da7.aar
+ORT_ANDROID_SHA256=b929152c98a3ffb386911bbf436a386d5782faddf106e91575d9de94461a004b
+SHERPA_ANDROID_ASSET=sherpa-onnx-jni-2.0.1-ort-1.24.3-f0f39da7.tar.gz
+SHERPA_ANDROID_SHA256=efb90d220db259d1dacd44f64c5fbec17d71dd0c2e6333487f6a4fee0f31f81c

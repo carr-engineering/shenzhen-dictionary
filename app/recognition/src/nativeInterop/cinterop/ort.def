@@ -60,10 +60,28 @@ static void sz_ort_close(SzOrtSession* s) {
 }
 
 /**
- * Loads the graph at `path` for the CPU provider with all graph optimisations, `threads` intra-op
- * threads and no arena. Returns NULL and sets `*out`, or an error message to free().
+ * Adds the Core ML provider on the CPU and the GPU: an ML Program computes in float32 there and gives
+ * the CPU provider's result (the Neural Engine computes in float16, and was no faster). The input is
+ * fixed to 1 x 3 x `height` x `width` through the detector's named dimensions. `cache` keeps the
+ * compiled model; it must be another directory for every size and model.
  */
-static char* sz_ort_open(const char* path, int threads, SzOrtSession** out) {
+static char* sz_ort_add_coreml(OrtSessionOptions* options, const char* cache, int64_t height, int64_t width) {
+    const OrtApi* api = sz_ort_api();
+    const char* keys[] = { "ModelFormat", "MLComputeUnits", "RequireStaticInputShapes", "ModelCacheDirectory" };
+    const char* values[] = { "MLProgram", "CPUAndGPU", "1", cache };
+    char* error = NULL;
+    if ((error = sz_ort_error(api->AddFreeDimensionOverrideByName(options, "p2o.DynamicDimension.0", 1)))) return error;
+    if ((error = sz_ort_error(api->AddFreeDimensionOverrideByName(options, "p2o.DynamicDimension.1", height)))) return error;
+    if ((error = sz_ort_error(api->AddFreeDimensionOverrideByName(options, "p2o.DynamicDimension.2", width)))) return error;
+    return sz_ort_error(api->SessionOptionsAppendExecutionProvider(options, "CoreML", keys, values, 4));
+}
+
+/**
+ * Loads the graph at `path` with all graph optimisations, `threads` intra-op threads and no arena, for
+ * the CPU provider or, with a `coreml_cache`, for Core ML at a fixed input size (sz_ort_add_coreml).
+ * Returns NULL and sets `*out`, or an error message to free().
+ */
+static char* sz_ort_open(const char* path, int threads, const char* coreml_cache, int64_t height, int64_t width, SzOrtSession** out) {
     static OrtEnv* env = NULL;
     const OrtApi* api = sz_ort_api();
     if (!api) return strdup("This ONNX Runtime does not provide the expected API version");
@@ -76,6 +94,7 @@ static char* sz_ort_open(const char* path, int threads, SzOrtSession** out) {
         && !(error = sz_ort_error(api->SetIntraOpNumThreads(options, threads)))
         && !(error = sz_ort_error(api->SetInterOpNumThreads(options, 1)))
         && !(error = sz_ort_error(api->DisableCpuMemArena(options)))
+        && !(error = coreml_cache ? sz_ort_add_coreml(options, coreml_cache, height, width) : NULL)
         && !(error = sz_ort_error(api->CreateSession(env, path, options, &s->session)))
         && !(error = sz_ort_name(s->session, 1, &s->input))) {
         error = sz_ort_name(s->session, 0, &s->output);

@@ -66,12 +66,16 @@ data class OcrResult(val width: Int, val height: Int, val lines: List<OcrLine>) 
  * @property box the line's rotated rectangle in image pixels.
  * @property chars one entry per recognised symbol, in reading order.
  * @property vertical true for a top-to-bottom column of upright glyphs.
+ * @property outline for a line that bends (print around a bottle): the closed polygon around it, along
+ *   the upper edge in reading direction and back along the lower one; [box] is then the straight
+ *   rectangle around the whole line. Empty for a straight line.
  */
 data class OcrLine(
     val text: String,
     val box: Quad,
     val chars: List<OcrChar>,
     val vertical: Boolean = false,
+    val outline: List<Point> = emptyList(),
 ) {
     /** UTF-16 start offset of `chars[index]` in [text]. */
     fun charStart(index: Int): Int {
@@ -126,8 +130,16 @@ data class OcrAlt(val text: String, val score: Float)
  * caller's thread. [close] releases the models; the recogniser must not be used afterwards.
  */
 interface TextRecognizer {
-    /** Recognises [image]. Coordinates in the result are pixels of [image]. Cancellable between lines. */
-    suspend fun recognize(image: OcrImage): OcrResult
+    /**
+     * Recognises [image]. Coordinates in the result are pixels of [image]. Cancellable between lines.
+     *
+     * @param onPartial receives the lines read so far, each time more, from a background thread, when
+     *   reading takes longer than a moment.
+     */
+    suspend fun recognize(image: OcrImage, onPartial: (OcrResult) -> Unit = {}): OcrResult
+
+    /** Loads the models ahead of the first [recognize] call. */
+    suspend fun prepare() {}
 
     fun close()
 }
