@@ -23,7 +23,7 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   pinned in `sources.lock.json` (`audio_*`); `packs/build_packs.py --only audio` builds the audio pack
   from them, dropping the broken recordings it lists. To try a fix before it is released, build from a
   checkout with `--audio-repo ../shenzhen-mandarin-audio`, then pin the new release's zips.
-- `data/` — syllable inventories, aliases, fixture selection.
+- `data/` — syllable inventories, aliases, fixture selection and [GF 0012 reference for offline comparisons](data/gf0012/README.md).
 - `szdict/` — the code: `norm` (SRCH-010/013), `roman`, `senses` (note-convention parser), `mandarin`,
   `cantonese`, `hsk`, `unihan`, `lm`, `core` (indexes + SQLite writer), `validate` (DATA-200 gates).
 - `out/build-report.json` — counts, gate results, substitutions.
@@ -34,3 +34,10 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   corpus is optional in the lock file; its counts and the ARPA arrays are cached under
   `sources/cache/` (about 25 s to rebuild). Its quality gate runs in the app's JVM tests
   (`CombinationQualityTest`, thresholds in `contract/lm-quality.json`).
+
+For [Cantonese stroke order, references and adding new animations](strokes/README.md), use the separate stroke generator. The local animator publication includes the additions automatically.
+
+The decomposition pack indexes all Unicode radical numbers for lookup, including alternate
+headings. Build it with `uv run pipeline/packs/build_packs.py --only decomposition` before
+the dictionary build. The Cantonese import also fills missing single-character readings
+from Unihan. See the [reading review and reproduction steps](reports/cantonese-readings.md).

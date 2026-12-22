@@ -42,7 +42,12 @@ def audit(inputs, out, archive=None):
         data = archive.read_bytes()
         if data.startswith(b'\x1f\x8b'):
             data = gzip.decompress(data)
-        inputs.codec.verify(data, inputs.base | approved)
+        # Approval still refers to the frozen source. Playback uses the pinned colour layer.
+        packaged = build.load_corpus(inputs.codec)
+        packaged.update({c: r for c, r in inputs.base.items() if c not in packaged})
+        expanded = build.component_data.apply_expansion({c: r.copy() for c, r in approved.items()})
+        build.apply_reviews(inputs.codec, packaged, expanded)
+        inputs.codec.verify(data, packaged | expanded)
     evidence = release['evidence']
     ledger = load(out / 'ledger.json.gz')
     drafts = load(out / 'drafts.json.gz')

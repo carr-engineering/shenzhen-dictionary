@@ -1,0 +1,114 @@
+@import url("fonts/han.css");
+:root{color-scheme:light;--bg:#faf8f3;--sheet:#fffefa;--text:#28251f;--soft:#6b655d;--line:#ded9cf;--red:#a33827;--tint:#f4e5dd;--muted:#eeeae1;--ink:#24221e;--dim:#d7d3c9;--green:#216a60;font:14px/1.45 "Review Han",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+button,a,input,select,textarea{font:inherit;color:inherit}
+button,a,select{cursor:pointer}
+button,a{background:none;border:none;padding:0;text-decoration:none}
+button:hover,a:hover{color:var(--red)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+header,nav,.brand,.row,.step,.fields,.search,.tools{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{height:68px;border-bottom:1px solid var(--line);background:var(--sheet);padding:0 3.1vw}
+nav{gap:23px;font-size:13px;font-weight:500}
+.brand{font-size:19px;font-weight:600;letter-spacing:-.55px}
+.brand b{background:var(--red);color:white;font:23px/33px "Review Han","Songti SC",serif;width:32px;text-align:center;border-radius:7px}
+.workspace{display:grid;grid-template-columns:298px minmax(0,1fr);max-width:1510px;margin:auto}
+aside{padding:24px 20px;border-right:1px solid var(--line);min-height:calc(100vh - 68px)}
+input,select,textarea,.fields button,.tools button,.step button,#pager button,dialog button,.chip{border:1px solid var(--line);background:var(--sheet);border-radius:9px;padding:8px 12px;min-width:0}
+.search input{width:100%;margin-bottom:14px}
+#queues button{width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:7px;text-align:left;font-size:13px}
+#queues button span{font-size:12px;color:var(--soft)}
+#queues button[aria-pressed=true],.chip[aria-pressed=true],.tools button[aria-pressed=true]{background:var(--tint);color:var(--red);font-weight:600}
+.divider{border-top:1px solid var(--line);margin:16px 0}
+.small,#stamp,#page,small,.meta,.step span{font-size:12px;color:var(--soft)}
+#filter{padding:4px 2px;background:transparent;border:0}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:10px 0 12px}
+#grid button{font-size:22px;aspect-ratio:1;position:relative;border-radius:7px;line-height:1}
+#grid button:hover{background:var(--muted)}
+#grid button[aria-current=true],button.accent{background:var(--red);color:#fff;border-color:var(--red)}
+#grid button.saved:after,#grid button.changed:after{content:'';background:var(--green);width:6px;height:6px;border-radius:50%;position:absolute;top:1px;right:1px;box-shadow:0 0 0 1px var(--bg)}
+#grid button.changed:after{background:#bf781f}
+#pager button{padding:4px 10px}
+main{padding:29px clamp(20px,4vw,64px) 48px;min-width:0}
+.eyebrow{text-transform:uppercase;letter-spacing:1.5px;font-size:11px;color:var(--red);font-weight:650}
+h1{font-size:31px;line-height:1.45;font-weight:600;letter-spacing:-.5px}
+h1 small{font-size:14px;font-weight:400;letter-spacing:0;vertical-align:middle;margin-left:12px}
+h2{font-size:18px;letter-spacing:-.4px;font-weight:600}
+h3{font-size:14px;font-weight:600;margin:0 0 3px}
+.step button{font-size:25px;line-height:1;width:38px}
+.step span{text-align:center;white-space:nowrap}
+#explain{color:var(--soft);margin:3px 0 17px;max-width:76ch}
+.tools{flex-wrap:wrap;margin-bottom:12px;gap:6px}
+.tools button,.chip{padding:6px 10px;font-size:13px}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pane{min-width:0}
+.surface{margin:8px 0 10px;background:var(--sheet);border-radius:13px;border:1px solid var(--line);display:grid;place-items:center;height:clamp(190px,30vh,328px);position:relative;overflow:hidden}
+.surface svg{width:100%;height:100%;position:absolute;inset:0}
+.surface .sample{font:clamp(98px,14vw,182px)/1 "Review Han","Songti SC",serif}
+.surface .caption{font-size:11px;color:var(--soft);position:absolute;bottom:7px;right:10px}
+.surface path{transition:fill .13s,opacity .13s}
+.groups{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.chip{display:inline-flex;align-items:center;gap:7px}
+.chip b{font-weight:500;font-size:17px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--color)}
+.chip span{font-size:12px}
+.note{margin:14px 0;padding:0 0 0 13px;border-left:2px solid var(--red);font-size:13px}
+.note strong{font-weight:600;display:block;margin-bottom:3px}
+.timeline{display:flex;align-items:center;gap:8px;margin:14px 0}
+.timeline button{width:34px;min-height:36px;border:1px solid var(--line);border-radius:7px}
+.timeline input{flex:1;accent-color:var(--red);padding:0}
+.timeline output{min-width:88px;text-align:right;font-size:13px}
+#decision,details{border-top:1px solid var(--line);padding-top:14px;margin-top:15px}
+summary{cursor:pointer;font-weight:550;font-size:13px}
+.fields{margin:12px 0 8px}
+.fields select{flex:1}
+textarea{width:100%;resize:vertical;min-height:78px}
+#feedback{color:var(--green);margin-top:10px}
+#past p{white-space:pre-wrap;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:minmax(100px,24%) 1fr;gap:7px 14px;font-size:13px}
+dt{color:var(--soft)}
+dd{margin:0;overflow-wrap:anywhere}
+dialog{color:inherit;max-width:min(92vw,620px);background:var(--sheet);border:1px solid var(--line);border-radius:15px;padding:24px}
+dialog p,dialog h3,dialog nav{margin-top:14px}
+dialog::backdrop{background:#1a140d55}
+dialog a{color:var(--red)}
+#case{overflow-wrap:anywhere}
+@media(max-width:860px){
+.workspace{grid-template-columns:235px minmax(0,1fr)}
+aside{padding:18px 10px}#grid{grid-template-columns:repeat(5,1fr)}
+main{padding:20px 16px}.panes{gap:8px}.step{gap:5px}
+}
+@media(max-width:680px){
+header{height:auto;flex-wrap:wrap;padding:12px 16px;gap:10px}nav{gap:14px;flex-wrap:wrap}.brand{font-size:17px}
+.workspace{display:block}aside{border:0;border-bottom:1px solid var(--line);min-height:0;padding:12px 15px}
+#queues{display:flex;overflow-x:auto;gap:5px}#queues button{width:auto;white-space:nowrap;gap:8px}
+.divider{display:none}.search input{margin-bottom:6px}#grid{display:flex;overflow-x:auto;gap:4px;margin:5px 0}
+#grid button{flex:0 0 42px}#pager{display:none}.surface{height:clamp(135px,43vw,230px)}h1{font-size:25px}h1 small{display:block;margin-left:0;font-size:12px}
+.step span{font-size:11px}.step button{width:32px;padding:6px}.tools button{min-height:39px}
+input,textarea,select{font-size:16px}.fields button{white-space:nowrap}#filter{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+#queues button{gap:6px}
+.surface path[data-stroke]{cursor:crosshair}
+@media(max-width:680px){#pager:not([hidden]){display:flex}#pager button{padding:5px 20px}}
+.legend{font-size:12px;color:var(--soft);margin:0 0 12px}
+.advice{padding:12px 16px;border:1px solid var(--line);background:var(--sheet);border-radius:12px;margin:14px 0;font-size:13px;overflow-wrap:anywhere}
+.advice strong,.pane:first-child h3,#options b{color:var(--green)}
+.advice p{margin-top:3px}
+.rec{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
+#decision details{margin-bottom:12px}
+#options{padding-left:18px}
+#gallery{width:min(96vw,1220px);max-width:none;max-height:90vh;padding:0 18px 18px;background:var(--bg)}
+.galleryhead{position:sticky;top:0;padding:16px 0;background:var(--bg);z-index:1}
+#galleryRange{color:var(--soft);font-size:13px}
+#galleryClose{width:auto;font-size:14px;line-height:1.45}
+#pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
+#pairs button{display:flex;gap:6px;align-items:center;justify-content:center;padding:10px;min-height:123px}
+#pairs button[aria-current=true],#pairs button:hover{border-color:var(--green)}
+#pairs span{flex:1;min-width:0;font-size:12px;color:var(--soft)}
+#pairs span:first-child{color:var(--green);font-weight:600}
+#pairs svg{display:block;width:100%;max-width:142px;margin:0 auto 6px;fill:var(--ink)}
+@media(max-width:680px){#gallery{padding:0 10px 10px}#galleryTitle{font-size:15px}#galleryClose{padding-inline:8px}}

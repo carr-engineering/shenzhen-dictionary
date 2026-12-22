@@ -8,14 +8,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import release
-from approve import decisions
+from approve import decisions, pending_joins
 from compose import dependencies
 from consensus import display_form
 from corrections import feature_matches, preserved, reviewed
 from crosscheck import merge, number
 from engine import Unsupported
 from generate import save_json
-from quality import classes, ink
+from quality import classes, ink, weak_joins
 from references import HERE, load_shapes, read_wu
 from skeleton import Segment, Shapes
 from trajectory import draw, grouped
@@ -23,6 +23,40 @@ from variants import BIANG
 
 
 class ExpansionTests(unittest.TestCase):
+    def test_weak_joins_require_two_meeting_endpoints_and_too_little_ink(self):
+        row = dict(strokes=['M 40 190 L 200 200 L 40 210 Z', 'M 200 200 L 210 30 L 190 30 Z'],
+                   medians=[[[40, 200], [200, 200]], [[200, 200], [200, 30]]])
+        self.assertEqual(list(weak_joins(row)), [(2, -1)])
+        batch = dict.fromkeys('甲乙丙', row)
+        manual = {'丙': {'decision': 'accepted'}}
+        self.assertEqual(pending_joins(batch, {'乙': row}, manual), {'甲': weak_joins(row)})
+        row["medians"][1][0] = [200, 190]
+        self.assertFalse(weak_joins(row))
+        row["medians"][1][0] = [200, 200]
+        row["strokes"] = ["M 40 170 L 230 170 L 230 230 L 40 230 Z",
+                          "M 170 200 L 230 200 L 230 30 L 170 30 Z"]
+        self.assertFalse(weak_joins(row))
+
+    def test_refit_detects_stretched_crossbar_and_preserves_contacts(self):
+        from quality import severity, weights
+        from refine import safe
+        from reflow import resize
+
+        row = dict(strokes=['M 50 300 L 550 300 L 550 350 L 50 350 Z'],
+                   medians=[[[50,325],[550,325]]],strokeComponents=[0])
+        thick = dict(row, strokes=['M 50 240 L 550 240 L 550 410 L 50 410 Z'])
+        self.assertLess(severity(weights(row)),1.42)
+        self.assertGreater(severity(weights(thick)),1.75)
+        joined = dict(strokes=row["strokes"]+['M 200 320 L 250 320 L 250 100 L 200 100 Z'],
+                      medians=row["medians"]+[[[225,320],[225,100]]],strokeComponents=[0,0])
+        split = dict(joined, strokes=row["strokes"]+['M 200 280 L 250 280 L 250 100 L 200 100 Z'])
+        self.assertFalse(safe(joined,split,[]))
+        proof = dict(parts=[['一','一',[0],[50,950,50,500]],['目','目',list(range(5)),[50,950,510,950]]],
+                     order=[[0,0]]+[[1,i] for i in range(5)])
+        a,b=resize(row, proof)
+        self.assertLess(int(a[2].split(',')[3]),500)
+        self.assertLess(int(b[2].split(',')[2]),510)
+
     def test_global_assignment(self):
         from search import schedules,BudgetExceeded
         domains=[{0,1,2},{0,1},{1,2}]

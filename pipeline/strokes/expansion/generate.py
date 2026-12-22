@@ -16,7 +16,7 @@ from compose import Composer, geometry_corpus
 from corrections import original_indices, reconcile, refit
 from engine import Part, Plan, Unsupported
 from fitting import fit_boxes
-from quality import best_code, ink, reference_mask, skeleton_distance
+from quality import best_code, ink, reference_mask, skeleton_distance, weak_joins, weights, severity
 from references import HERE, Inputs, benchmark, build
 from skeleton import names
 from trajectory import draw
@@ -367,6 +367,26 @@ def run(inputs, out, chars):
     write_drafts(inputs, out, records, ledger)
 
 
+def join_proposals(codec, records):
+    """Check every batch, retaining original fingerprints until visual sign-off."""
+    for c, row in records.items():
+        weak = weak_joins(row)
+        if not weak:
+            continue
+        candidate = row
+        for pair in weak:
+            candidate = build.joins.repair(codec, candidate, pair)
+        issues = set(ink(candidate)) - set(ink(row))
+        if weak_joins(candidate):
+            issues.add("weak join")
+        yield c, dict(
+            contacts=[[i, j, n] for (i, j), n in weak.items()],
+            before=digest(row),
+            proposed=None if issues else candidate,
+            issues=sorted(issues),
+        )
+
+
 def write_drafts(inputs, out, records, ledger):
     codec = inputs.codec
     codec.validate(records, expected_count=None)
@@ -377,6 +397,14 @@ def write_drafts(inputs, out, records, ledger):
         ''.join(f'{c}\t{len(r["medians"])}\n' for c, r in records.items()), encoding='utf-8'
     )
     save_json(out / 'drafts.json.gz', records)
+    save_json(out / 'join-proposals.json.gz', dict(join_proposals(codec, records)))
+    with (out / 'drawing-risks.tsv').open('w', encoding='utf-8') as report:
+        report.write('character\tmethod\tweight_outlier\tsha256\n')
+        for ch, row in sorted(records.items()):
+            score = severity(weights(row))
+            method = ledger[ch]['method']
+            if score >= 1.42 or method == 'trajectory':
+                report.write(f'{ch}\t{method}\t{score}\t{digest(row)}\n')
     save_json(out / 'ledger.json.gz', ledger)
     summary = {
         'targets': len(inputs.targets),

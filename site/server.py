@@ -9,6 +9,8 @@ with that release's templates (generate.py beside this file), in well under a mi
 
 Routes (everything else is Caddy's, see app/README.md, "Static pages"):
   /{zh|yue}-{hans|hant}/word/{headword}/{reading}   the word's page; 404 page when no entry matches
+  /{zh|yue}-{hans|hant}/word/{headword}             301 to its word when it is one, a page listing its
+                                                    words when several readings share it, else 404
   /{zh|yue}/word/{natural-key}                      301 to the word URL (links of the earlier form)
   either of them with ?app                          the app shell (index.html), for the handover
 
@@ -17,7 +19,12 @@ another release it restarts itself, so the new release's code and data are loade
 while it starts (a few seconds). No requests are logged.
 
 --preview also serves what Caddy serves on szdict.com (the distribution, the fixed pages, the app
-shell for app routes), so the site can be tried locally exactly as deployed.
+shell for the app's own routes), so the site can be tried locally exactly as deployed.
+
+The app opens only when the visitor asks for it (GLB-113): a route with a page is that page, and the
+app shell serves it only with ?app (the "Web app" button, or the page handing over once the dictionary
+is stored). /zh/search?q= is the mode's home page, which runs the search. Only routes without any page
+(/settings, /voice, /yue/hsk) are always the app shell; any other unknown path is the 404 page.
 """
 from __future__ import annotations
 
@@ -38,13 +45,15 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import generate
 
 WORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/?$")
+PRACTICE = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/practice[.]pdf$")
+HEADWORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/?$")
 LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
-# Any other path without an extension is an app route without a page of its own (/zh/search, /settings,
-# /yue/hsk/3) or an unknown one: the app shell serves it and falls back itself (GLB-110, GLB-112).
-# Paths with an extension stay 404, so the service worker never caches HTML as an asset.
-APP_ONLY = re.compile(r"^/[^.]*$")
-# App routes that also have a page: with ?app the app shell serves them (the handover, GLB-113).
-APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy)/?$")
+# Routes of the app without any page: always the app shell (GLB-110).
+APP_ONLY = re.compile(r"^/(settings|voice|yue/hsk(/[1-7])?)/?$")
+# Routes that have a page: with ?app the app shell serves them (the handover, GLB-113).
+APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|(zh|yue)/search)/?$")
+# The app's search route without ?app: the mode's home page, which runs the search itself.
+SEARCH = re.compile(r"^/(zh|yue)/search/?$")
 WATCH_SECONDS = 5
 TYPES = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
          ".webmanifest": "application/manifest+json", ".ogg": "audio/ogg", ".otf": "font/otf", ".svg": "image/svg+xml",
@@ -62,6 +71,13 @@ class Release:
         self.datasets = {code: generate.Dataset(root / "data", generate.MODES[code]) for code in ("zh", "yue")}
         self.not_found = (root / "pages" / "404.html").read_bytes()
         self.etag = f'"{self.name}-{generate.Assets.version}"'
+        # Practice sheets (MED-090) need reportlab and fontTools; without them their URLs answer 404.
+        try:
+            import practice_sheet
+            self.sheets = practice_sheet.PracticeSheets(root, generate, self.datasets)
+        except ImportError as error:
+            print(f"practice sheets off: {error}", file=sys.stderr, flush=True)
+            self.sheets = None
 
     def word(self, mode: str, script: str, head: str, slug: str) -> bytes | None:
         html = generate.render_word(self.datasets[mode], script, head, slug)
@@ -91,8 +107,11 @@ class Handler(BaseHTTPRequestHandler):
             parts = urlsplit(self.path)
             path = unquote(parts.path)
             query = parse_qs(parts.query, keep_blank_values=True)
-            word, legacy = WORD.match(path), LEGACY.match(path)
-            if (word or legacy) and "app" in query:
+            practice = PRACTICE.match(path)
+            if practice:
+                return self.practice(*practice.groups(), query, body)
+            word, legacy, headword = WORD.match(path), LEGACY.match(path), HEADWORD.match(path)
+            if (word or legacy or headword) and "app" in query:
                 return self.file(self.release.root / "index.html", body, cache="no-cache")
             if word:
                 mode, script, head, slug = word.groups()
@@ -102,6 +121,17 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get("If-None-Match") == self.release.etag:
                     return self.send(304, b"", None, False, cache="public, max-age=3600", etag=self.release.etag)
                 return self.send(200, html, "text/html; charset=utf-8", body, cache="public, max-age=3600",
+                                 etag=self.release.etag)
+            if headword:
+                mode, script, head = headword.groups()
+                found = generate.render_headword(self.release.datasets[mode], script, unicodedata.normalize("NFC", head))
+                if found is None:
+                    return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+                kind, value = found
+                if kind == "redirect":
+                    return self.send(301, b"", None, False, cache="public, max-age=3600",
+                                     extra={"Location": quote(value, safe="/-._~") + ("?" + parts.query if parts.query else "")})
+                return self.send(200, value.encode("utf-8"), "text/html; charset=utf-8", body, cache="public, max-age=3600",
                                  etag=self.release.etag)
             if legacy:
                 target = self.release.legacy(*legacy.groups())
@@ -118,6 +148,17 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             self.send(500, b"Internal error", "text/plain; charset=utf-8", body, cache="no-cache")
 
+    def practice(self, mode: str, script: str, head: str, slug: str, query: dict, body: bool) -> None:
+        """MED-090: the word's stroke order practice sheet, A4 unless ?paper=letter."""
+        paper = "letter" if query.get("paper", [""])[0].lower() == "letter" else "a4"
+        head = unicodedata.normalize("NFC", head)
+        data = self.release.sheets.pdf(mode, script, head, slug, paper) if self.release.sheets else None
+        if data is None:
+            return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        name = quote(f"{head}-{slug}-practice.pdf")
+        return self.send(200, data, "application/pdf", body, cache="public, max-age=86400", etag=self.release.etag,
+                         extra={"Content-Disposition": f"inline; filename*=UTF-8''{name}"})
+
     # --preview: Caddy's part (app/README.md, "Static pages"), without compression or long caching.
     def static(self, path: str, body: bool) -> None:
         root, pages = self.release.root, self.release.root / "pages"
@@ -125,6 +166,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(root / "index.html", body)
         if path.startswith(("/pages/", "/_renderer")) or ".." in path:
             return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
+        if APP_ONLY.match(path):
+            return self.file(root / "index.html", body)
+        search = SEARCH.match(path)
+        if search:
+            return self.file(pages / f"{search.group(1)}.html", body)
         clean = path.strip("/")
         # Caddy: "/" → /pages/index.html; else try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}.
         # The release's own files come first: /index.html is the app shell, never the home page.
@@ -137,8 +183,6 @@ class Handler(BaseHTTPRequestHandler):
         for candidate in candidates:
             if candidate.is_file():
                 return self.file(candidate, body)
-        if APP_ONLY.match(path):
-            return self.file(root / "index.html", body)
         return self.send(404, self.release.not_found, "text/html; charset=utf-8", body, cache="no-cache")
 
     def file(self, file: Path, body: bool, cache: str = "no-cache") -> None:

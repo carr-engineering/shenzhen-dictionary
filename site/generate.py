@@ -495,6 +495,13 @@ class Dataset:
     def hsk_char_counts(self) -> dict[int, int]:
         return {level: len(rows) for level, rows in self.hsk_chars.items() if rows}
 
+    def hsk_words_through(self, level: int) -> int:
+        """Distinct words of levels 1 to [level]: a word listed at two levels counts once (HSK-041)."""
+        return len({entry_id for l in HSK_LEVELS if l <= level for _s, _p, entry_id in self.hsk_words[l]})
+
+    def hsk_chars_through(self, level: int) -> int:
+        return len({ch for l in HSK_LEVELS if l <= level for ch, _id in self.hsk_chars[l]})
+
     def word_of_the_day(self, epoch_day: int) -> Entry | None:
         index = daily_index(epoch_day, ALL_LEVELS, len(self.daily))
         return self.by_id(self.daily[index]) if index >= 0 else None
@@ -545,35 +552,38 @@ def toned_reading(display: str, tones: list[str]) -> str:
     return " ".join(f'<span class="{t}">{h(s)}</span>' for s, t in zip(syllables, tones))
 
 
-def word_card(e: Entry, cls: str = "card word-card", script: str | None = None) -> str:
+def word_card(e: Entry, cls: str = "card word-card", script: str | None = None, dual: bool = False) -> str:
     script = script or e.script
     lang = e.mode.lang if script == e.script else SCRIPT_LANG[script]
+    head = dual_form(e, lang) if dual else toned(e.form(script), e.tones, lang)
     return (f'<a class="{cls}" href="{e.url_in(script)}">'
-            f'<span class="wc-head">{toned(e.form(script), e.tones, lang)}</span>'
+            f'<span class="wc-head">{head}</span>'
             f'<span class="wc-reading">{toned_reading(e.display, e.tones)}</span>'
             f'<span class="wc-gloss">{h(short(e.gloss, 90))}</span></a>')
 
 
+# Material Symbols (outlined, 24 px; Apache License 2.0, google/material-design-icons), only those the pages use.
 ICONS = {
-    "search": '<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M14 6l3 3"/><path d="M15 20h5"/>',
-    "find": '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
-    "ocr": '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    "reading": '<path d="M3 5h7a2 2 0 012 2v12a2 2 0 00-2-2H3zM21 5h-7a2 2 0 00-2 2v12a2 2 0 012-2h7z"/>',
-    "hsk": '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
-    "hand": '<path d="M5 19c3-1 4-4 6-8s4-6 6-6c1 0 2 1 1 3-2 4-7 7-7 11"/><path d="M4 21h16"/>',
-    "audio": '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
-    "download": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-    "close": '<path d="M6 6l12 12M18 6L6 18"/>',
-    "play": '<path d="M8 5v14l11-7z"/>',
-    "signal": '<path d="M2 20h3v-4H2zM8 20h3v-8H8zM14 20h3V8h-3zM20 20h3V4h-3z"/>',
-    "arrow": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "search": "M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z",  # edit
+    "find": "M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",  # search
+    "ocr": "M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l74-80h240l74 80h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z",  # photo_camera
+    "reading": "M560-564v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-600q-38 0-73 9.5T560-564Zm0 220v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-380q-38 0-73 9t-67 27Zm0-110v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-490q-38 0-73 9.5T560-454ZM260-320q47 0 91.5 10.5T440-278v-394q-41-24-87-36t-93-12q-36 0-71.5 7T120-692v396q35-12 69.5-18t70.5-6Zm260 42q44-21 88.5-31.5T700-320q36 0 70.5 6t69.5 18v-396q-33-14-68.5-21t-71.5-7q-47 0-93 12t-87 36v394Zm-40 118q-48-38-104-59t-116-21q-42 0-82.5 11T100-198q-21 11-40.5-1T40-234v-482q0-11 5.5-21T62-752q46-24 96-36t102-12q58 0 113.5 15T480-740q51-30 106.5-45T700-800q52 0 102 12t96 36q11 5 16.5 15t5.5 21v482q0 23-19.5 35t-40.5 1q-37-20-77.5-31T700-240q-60 0-116 21t-104 59ZM280-494Z",  # menu_book
+    "hsk": "M480-120 200-272v-240L40-600l440-240 440 240v320h-80v-276l-80 44v240L480-120Zm0-332 274-148-274-148-274 148 274 148Zm0 241 200-108v-151L480-360 280-470v151l200 108Zm0-241Zm0 90Zm0 0Z",  # school
+    "hand": "M160-120v-170l527-526q12-12 27-18t30-6q16 0 30.5 6t25.5 18l56 56q12 11 18 25.5t6 30.5q0 15-6 30t-18 27L330-120H160Zm80-80h56l393-392-28-29-29-28-392 393v56Zm560-503-57-57 57 57Zm-139 82-29-28 57 57-28-29ZM560-120q74 0 137-37t63-103q0-36-19-62t-51-45l-59 59q23 10 36 22t13 26q0 23-36.5 41.5T560-200q-17 0-28.5 11.5T520-160q0 17 11.5 28.5T560-120ZM183-426l60-60q-20-8-31.5-16.5T200-520q0-12 18-24t76-37q88-38 117-69t29-70q0-55-44-87.5T280-840q-45 0-80.5 16T145-785q-11 13-9 29t15 26q13 11 29 9t27-13q14-14 31-20t42-6q41 0 60.5 12t19.5 28q0 14-17.5 25.5T262-654q-80 35-111 63.5T120-520q0 32 17 54.5t46 39.5Z",  # draw
+    "audio": "M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131ZM120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320ZM400-606l-86 86H200v80h114l86 86v-252ZM300-480Z",  # volume_up
+    "download": "M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z",  # download
+    "close": "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z",  # close
+    "play": "M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z",  # play_arrow
+    "print": "M640-640v-120H320v120h-80v-200h480v200h-80Zm-480 80h640-640Zm560 100q17 0 28.5-11.5T760-500q0-17-11.5-28.5T720-540q-17 0-28.5 11.5T680-500q0 17 11.5 28.5T720-460Zm-80 260v-160H320v160h320Zm80 80H240v-160H80v-240q0-51 35-85.5t85-34.5h560q51 0 85.5 34.5T880-520v240H720v160Zm80-240v-160q0-17-11.5-28.5T760-560H200q-17 0-28.5 11.5T160-520v160h80v-80h480v80h80Z",  # print
+    "signal": "M200-160v-240h120v240H200Zm240 0v-440h120v440H440Zm240 0v-640h120v640H680Z",  # signal_cellular_alt
+    "arrow": "M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z",  # arrow_forward
+    "web": "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q83 0 155.5 31.5t127 86q54.5 54.5 86 127T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Zm0-82q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z",  # language
 }
 
 
 def icon(name: str, size: int = 22) -> str:
-    return (f'<svg class="icon" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
-            f'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
-            f'aria-hidden="true">{ICONS[name]}</svg>')
+    return (f'<svg class="icon" width="{size}" height="{size}" viewBox="0 -960 960 960" fill="currentColor" '
+            f'aria-hidden="true"><path d="{ICONS[name]}"/></svg>')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -632,7 +642,8 @@ def app_card() -> str:
             f'<div><h2 id="app-h">Get the full dictionary</h2>'
             f'<p>The app works offline, adds voice input, stroke practice and an HSK home-screen widget, '
             f'and opens these pages straight in the app.</p>'
-            f'<div class="store-links">{store}<a class="btn" href="{PLAY_URL}">Google Play</a></div></div></section>')
+            f'<div class="store-links">{store}<a class="btn" href="{PLAY_URL}">Google Play</a>'
+            f'<a class="btn" href="/?app=1" data-open-app>{icon("web", 18)} Web app</a></div></div></section>')
 
 
 def footer(current: str | None) -> str:
@@ -642,19 +653,24 @@ def footer(current: str | None) -> str:
             f'<a href="https://cantonese.org">CC-Canto</a>, example sentences from '
             f'<a href="https://tatoeba.org">Tatoeba</a>, character parts and strokes from '
             f'<a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>. '
-            f'<a href="/credits">See the full list of data sources and libraries</a>.</p></footer>')
+            f'See the full list of <a href="/credits">data sources and libraries</a>.</p></footer>')
 
 
 # Before the first paint: the banner for this device (or none once dismissed, or in the installed app).
-HEAD_SCRIPT = """(function(){var d=document.documentElement,q=location.search,u=navigator.userAgent;
+HEAD_SCRIPT = r"""(function(){var d=document.documentElement,q=location.search,u=navigator.userAgent;
 try{if(localStorage.getItem('szdict.banner')==='closed')d.classList.add('no-banner')}catch(e){}
 var dev=(q.match(/[?&]device=(ios|android)/)||[])[1];
 if(dev==='android'||(!dev&&/Android/.test(u)))d.classList.add('android');
 else if(dev==='ios'||(!dev&&(/iPhone|iPad|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))))d.classList.add('ios');
-if(matchMedia('(display-mode: standalone)').matches)d.classList.add('no-banner');
+var sa=matchMedia('(display-mode: standalone)').matches;if(sa)d.classList.add('no-banner');
+try{var nav=(performance.getEntriesByType('navigation')[0]||{}).type,inApp=sessionStorage.getItem('szdict.inApp');
+if(/^\/(|zh|yue|(zh|yue)\/search|zh\/hsk(\/[1-7])?|reading|ocr|privacy|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?)\/?$/.test(location.pathname)&&(sa||(inApp&&nav==='reload'))){
+var a=new URLSearchParams(q);a.set('app','1');location.replace(location.pathname+'?'+a+location.hash);return}
+if(nav!=='back_forward')sessionStorage.removeItem('szdict.inApp')}catch(e){}
 var alt=d.getAttribute('data-alt'),s=d.getAttribute('data-script');
-if(alt&&s){try{var w=localStorage.getItem('szdict.setting.script.'+(d.getAttribute('data-mode')==='yue'?'cantonese':'mandarin'))||'';
-w=/^trad/i.test(w)?'hant':/^simp/i.test(w)?'hans':'';if(w&&w!==s)location.replace(alt+location.search+location.hash)}catch(e){}}})();"""
+if(s){try{var w=localStorage.getItem('szdict.setting.script.'+(d.getAttribute('data-mode')==='yue'?'cantonese':'mandarin'))||'';
+w=/^trad/i.test(w)?'hant':/^simp/i.test(w)?'hans':'';if(alt&&w&&w!==s)location.replace(alt+location.search+location.hash);
+else if(w)d.setAttribute('data-view',w)}catch(e){}}})();"""
 
 
 class Assets:
@@ -677,9 +693,11 @@ class Assets:
 
 def page(path: str, title: str, description: str, body: str, *, current: str | None = None,
          extra_head: str = "", index: bool = True, mode: str = "zh", canonical: str | None = None,
-         script: str | None = None, alt: str | None = None) -> str:
+         script: str | None = None, alt: str | None = None,
+         switch: dict[str, str | None] | None = None) -> str:
+    """`switch`: the Simplified/Traditional switch, each script's URL (None: switch the page in place)."""
     canonical = absolute(canonical or path)
-    attrs = f' data-script="{script}"' if script else ""
+    attrs = f' data-script="{script}" data-view="{script}"' if script else ""
     if alt:
         attrs += f' data-alt="{h(alt)}"'
     return f"""<!doctype html>
@@ -707,7 +725,7 @@ def page(path: str, title: str, description: str, body: str, *, current: str | N
 <body>
 {banners()}
 <div class="page">
-<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">Shenzhen Dictionary</a></header>
+<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">Shenzhen Dictionary</a>{script_switch(script, switch)}</header>
 <main>
 {body}
 </main>
@@ -717,6 +735,31 @@ def page(path: str, title: str, description: str, body: str, *, current: str | N
 </body>
 </html>
 """
+
+
+def script_switch(current: str | None, urls: dict[str, str | None] | None) -> str:
+    """简 Simplified | 繁 Traditional: says which script the page is in and switches it. The choice is
+    the visitor's script setting, shared with the app (site.js)."""
+    if not current or urls is None:
+        return ""
+    items = []
+    for code, mark in (("hans", "简"), ("hant", "繁")):
+        on = code == current
+        label = f'<b lang="{SCRIPT_LANG[code]}">{mark}</b><span>{SCRIPT_NAME[code]}</span>'
+        url = urls.get(code)
+        if url:
+            items.append(f'<a href="{url}" data-script-pick="{code}"{" aria-current=true" if on else ""}>{label}</a>')
+        else:
+            items.append(f'<button type="button" data-script-pick="{code}" aria-pressed="{"true" if on else "false"}">{label}</button>')
+    return f'<nav class="script-switch" aria-label="Characters">{"".join(items)}</nav>'
+
+
+def dual_form(e: Entry, lang: str, cls: str = "") -> str:
+    """The headword in both scripts where they differ; the page shows the one in view (data-view)."""
+    if e.simp == e.trad:
+        return toned(e.head, e.tones, lang)
+    return (f'<span class="s-hans" lang="zh-Hans">{toned(e.simp, e.tones, "zh-Hans")}</span>'
+            f'<span class="s-hant" lang="zh-Hant">{toned(e.trad, e.tones, "zh-Hant")}</span>')
 
 
 def search_box(mode: Mode, value: str = "") -> str:
@@ -901,6 +944,52 @@ def render_word(ds: Dataset, script: str, head: str, slug: str) -> str | None:
     return word_page(ds, script, head, slug, entries) if entries else None
 
 
+def headword_url(mode: str, script: str, head: str) -> str:
+    """/{mode}-{script}/word/{headword}: the headword without a reading, typed or shortened by hand."""
+    return f"/{mode}-{script}/word/{href_segment(head)}"
+
+
+def render_headword(ds: Dataset, script: str, head: str) -> tuple[str, str] | None:
+    """A headword URL without a reading: ("redirect", word URL) when it is one word, ("page", html)
+    listing its words when several readings share it (行: xíng, háng…), None when no entry has it."""
+    groups: dict[str, list[Entry]] = {}
+    for e in ds.all_for(head, script):
+        groups.setdefault(e.slug, []).append(e)
+    if not groups:
+        return None
+    if len(groups) == 1:
+        return "redirect", word_url(ds.mode.code, script, head, next(iter(groups)))
+    return "page", headword_page(ds, script, head, groups)
+
+
+def headword_page(ds: Dataset, script: str, head: str, groups: dict[str, list[Entry]]) -> str:
+    mode = ds.mode
+    lang = mode.lang if script == ds.default_script else SCRIPT_LANG[script]
+    other = other_script(script)
+    ordered = list(groups.items())  # the dataset's order of a headword's entries: HSK first, then the common readings
+    cards = []
+    for slug, entries in ordered:
+        first = entries[0]
+        forms = list(dict.fromkeys(e.form(other) for e in entries if e.form(other) != head))
+        forms_html = (f'<span class="wc-forms" lang="{SCRIPT_LANG[other]}">{h("、".join(forms))}</span>' if forms else "")
+        glosses = "; ".join(dict.fromkeys(first_sense(e.gloss) for e in entries if e.gloss))
+        cards.append(
+            f'<a class="card word-card pick-card" href="{word_url(mode.code, script, head, slug)}">'
+            f'<span class="wc-head">{toned(head, first.tones, lang)}</span>'
+            f'<span class="wc-reading">{toned_reading(first.display, first.tones)}</span>{forms_html}'
+            f'<span class="wc-gloss">{h(short(glosses, 140))}</span></a>')
+    path = headword_url(mode.code, script, head)
+    body = (f'<section class="hero pick"><h1 lang="{lang}">{h(head)}</h1>'
+            f'<p class="lede">{len(groups)} words are written <span lang="{lang}">{h(head)}</span> in '
+            f'{SCRIPT_NAME[script]} {mode.name}. Choose one:</p></section>'
+            f'<section class="section"><div class="word-list pick-list">{"".join(cards)}</div></section>')
+    readings = ", ".join(entries[0].display for _slug, entries in ordered[:4])
+    return page(path, f"{head} – {readings} | Shenzhen Dictionary",
+                f"{head}: {len(groups)} {mode.name} words ({readings}), with meanings, examples and stroke order.",
+                body, mode=mode.code, script=script, index=False,
+                switch={script: path, other: headword_url(mode.code, other, ordered[0][1][0].form(other))})
+
+
 def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entry]) -> str:
     """The page of a word: `head` in `script` read `slug`. Usually one entry; when several share the
     headword and reading (乾 and 干 are both 干 gān in Simplified), each gets its own block."""
@@ -942,8 +1031,11 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
     parts_section = (f'<section class="section" aria-labelledby="parts-h"><h2 id="parts-h">Parts</h2>'
                      f'<div class="parts-grid{" two" if len(chars) == 2 else ""}">{parts}</div></section>') if chars else ""
     cards = [stroke_card(ds, c, lang) for c in chars if (ds.decomposition(c) or (None,) * 4)[3]]
+    # MED-090: the practice sheet, a PDF the page service draws (practice_sheet.py), in a new tab.
+    sheet = (f'<a class="btn btn-outline practice-sheet" href="{word_url(ds.mode.code, script, head, slug)}/practice.pdf" '
+             f'target="_blank" rel="noopener" type="application/pdf">{icon("print", 20)}Print a practice sheet</a>')
     strokes_section = (f'<section class="section" aria-labelledby="st-h"><h2 id="st-h">Stroke order</h2>'
-                       f'<div class="stroke-grid">{"".join(cards)}</div></section>') if cards else ""
+                       f'<div class="stroke-grid">{"".join(cards)}</div>{sheet}</section>') if cards else ""
 
     related = []
     if len(head) >= 3:
@@ -991,8 +1083,9 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
             alt_url = first.url_in(other)
             extra.append(f'<link rel="alternate" hreflang="{SCRIPT_LANG[script]}" href="{absolute(url)}">'
                          f'<link rel="alternate" hreflang="{SCRIPT_LANG[other]}" href="{absolute(alt_url)}">')
+    switch = {script: url, other_script(script): first.url_in(other_script(script))}
     return page(url, title, description, body, extra_head="".join(extra), mode=mode.code, script=script, alt=alt_url,
-                canonical=canonical_word(ds, script, head, slug, entries))
+                canonical=canonical_word(ds, script, head, slug, entries), switch=switch)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1005,7 +1098,7 @@ def epoch_day(day: date) -> int:
 
 def wotd_card(ds: Dataset, e: Entry) -> str:
     senses = "".join(f"<li>{h(s['t'])}</li>" for s in _senses(ds.body(e))[:3])
-    return (f'<a class="card wotd" href="{e.url}"><span class="wotd-head">{toned(e.head, e.tones, ds.mode.lang)}</span>'
+    return (f'<a class="card wotd" href="{e.url}"><span class="wotd-head">{dual_form(e, ds.mode.lang)}</span>'
             f'<span class="wotd-reading">{toned_reading(e.display, e.tones)}</span>'
             f'<ol class="senses">{senses}</ol></a>')
 
@@ -1026,7 +1119,7 @@ def home_page(ds: Dataset, today: date, hsk_counts: dict[int, int]) -> str:
                  f'<script type="application/json" data-wotd-picks>{script_json(picks)}</script>'
                  f'</section>') if today_card else ""
     popular_html = (f'<section class="section"><h2>Popular words</h2>'
-                    f'<div class="word-list">{"".join(word_card(e) for e in ds.popular(6))}</div></section>')
+                    f'<div class="word-list">{"".join(word_card(e, dual=True) for e in ds.popular(6))}</div></section>')
     hsk_html = ""
     if hsk_counts:
         levels = "".join(
@@ -1046,7 +1139,7 @@ def home_page(ds: Dataset, today: date, hsk_counts: dict[int, int]) -> str:
              else "Shenzhen Dictionary — Cantonese–English dictionary")
     return page(path, title, "Free Chinese–English dictionary for Mandarin and Cantonese: pinyin and jyutping, "
                 "example sentences, stroke order, HSK 3.0 lists, OCR and a reading tool. Works offline.", body,
-                mode=mode.code)
+                mode=mode.code, script=ds.default_script, switch={"hans": None, "hant": None})
 
 
 def reading_page(ds: Dataset) -> str:
@@ -1125,29 +1218,39 @@ def hsk_search_box(placeholder: str, scope: str) -> str:
 
 def hsk_index(ds: Dataset) -> str:
     counts, chars = ds.hsk_counts(), ds.hsk_char_counts()
-    total = 0
     cards = []
     for lvl in HSK_LEVELS:
         n = counts.get(lvl, 0)
-        total += n
+        total = ds.hsk_words_through(lvl)
         wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[lvl][:160])
         sample = "、".join(simp for simp, _, _ in ds.hsk_words[lvl][:5])
+        # The whole card is the link to the level.
         cards.append(
-            f'<article class="card level-card hsk{lvl}"><a class="wall" href="/zh/hsk/{lvl}#characters" lang="zh-Hans" '
-            f'aria-label="{h(hsk_level_label(lvl))} characters">{wall}</a>'
-            f'<div class="lc-head"><h2><a href="/zh/hsk/{lvl}">{h(hsk_level_label(lvl))}</a></h2>'
-            f'<span class="note">{total:,} words in total</span></div>'
-            f'<p class="lc-counts"><span><b>{n:,}</b> words</span><span><b>{chars.get(lvl, 0):,}</b> characters</span></p>'
-            f'<p class="lc-sample" lang="zh-Hans">{h(sample)} …</p>'
-            f'<div class="lc-links"><a class="chip" href="/zh/hsk/{lvl}">Word list</a>'
-            f'<a class="chip" href="/zh/hsk/{lvl}#characters">Characters</a></div></article>')
-    word_total, char_total = sum(counts.values()), sum(chars.values())
+            f'<a class="card level-card hsk{lvl}" href="/zh/hsk/{lvl}"><span class="wall" lang="zh-Hans" aria-hidden="true">{wall}</span>'
+            f'<span class="lc-head"><h2>{h(hsk_level_label(lvl))}</h2>'
+            f'<span class="note">{total:,} words up to {h(hsk_level_label(lvl))}</span></span>'
+            f'<span class="lc-counts"><span><b>{n:,}</b> words</span><span><b>{chars.get(lvl, 0):,}</b> characters</span></span>'
+            f'<span class="lc-sample" lang="zh-Hans">{h(sample)} …</span></a>')
+    word_total, char_total = ds.hsk_words_through(max(HSK_LEVELS)), ds.hsk_chars_through(max(HSK_LEVELS))
+    catalogue = hsk_catalogue(ds)
+    rows = "".join(catalogue_row(item) for item in catalogue[:CATALOGUE_STEP])
+    chips = "".join(f'<button type="button" class="chip" data-pos-filter="{key}">{h(label)}</button>'
+                    for key, label, _ in POS_FILTERS)
     body = f"""<section class="hero"><h1>HSK 3.0 (2026)</h1>
 <p class="lede">All {word_total:,} words and {char_total:,} characters of the HSK 3.0 syllabus (2026 update), from level 1
-to the advanced band 7–9. Pick a level to see its words and characters, or search them all.</p>
-<div class="hsk-finder">{hsk_search_box(f"Search {word_total:,} words: 汉字, pinyin or English", "all")}
-<div class="hsk-results" data-hsk-results hidden></div></div></section>
-<div class="level-cards">{"".join(cards)}</div>"""
+to the advanced band 7–9. Pick a level to see its words and characters, or search them all below.</p></section>
+<div class="level-cards">{"".join(cards)}</div>
+<section class="section hsk-catalogue" id="all-words" data-catalogue data-step="{CATALOGUE_STEP}">
+<h2>All HSK words <span class="count">{word_total:,}</span></h2>
+<div class="filter-row">{hsk_search_box("Search: 汉字, pinyin or English", "all")}
+<div class="chips" role="group" aria-label="Part of speech"><button type="button" class="chip" data-pos-filter="" aria-pressed="true">All</button>{chips}<button type="button" class="chip" data-pos-filter="o">Other</button></div>
+<label class="sort">Sort <select data-catalogue-sort aria-label="Sort the words">
+<option value="level">HSK level, 1 → 9</option><option value="level-desc">HSK level, 9 → 1</option>
+<option value="pinyin">Pinyin, A → Z</option><option value="pinyin-desc">Pinyin, Z → A</option></select></label></div>
+<p class="note" data-catalogue-count>{min(CATALOGUE_STEP, len(catalogue)):,} of {len(catalogue):,} words, from HSK 1 up</p>
+<ol class="hsk-list catalogue-list">{rows}</ol>
+<button type="button" class="btn btn-outline catalogue-more" data-catalogue-more>Show {CATALOGUE_STEP} more</button>
+</section>"""
     return page("/zh/hsk", "HSK 3.0 vocabulary and character lists, levels 1 to 9 | Shenzhen Dictionary",
                 f"All {word_total:,} HSK 3.0 words and {char_total:,} characters by level, with pinyin, part of speech, "
                 "meanings, example sentences and stroke order.", body, current="hsk")
@@ -1175,10 +1278,13 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
         e = ds.by_id(entry_id) or ds.char(ch)
         if e:
             q = " ".join([ch, e.display.lower(), toneless(e.display), e.gloss.lower()])
-            tiles.append(f'<a class="char-card" href="{e.url}" data-q="{h(q)}">'
+            clips = ds.audio.clips(e)
+            audio = (f'<button class="row-audio cc-audio" type="button" aria-label="Play {h(ch)}" '
+                     f'data-audio="{h(" ".join(clips))}">{icon("audio", 18)}</button>') if clips else ""
+            tiles.append(f'<div class="char-card" data-q="{h(q)}"><a class="cc-main" href="{e.url}">'
                          f'<span class="cc-char" lang="zh-Hans">{toned(ch, e.tones, "zh-Hans")}</span>'
                          f'<span class="cc-body"><span class="cc-reading">{toned_reading(e.display, e.tones)}</span>'
-                         f'<span class="cc-gloss">{h(first_sense(e.gloss))}</span></span></a>')
+                         f'<span class="cc-gloss">{h(first_sense(e.gloss))}</span></span></a>{audio}</div>')
         else:
             tiles.append(f'<span class="char-card" data-q="{h(ch)}"><span class="cc-char" lang="zh-Hans">{h(ch)}</span></span>')
     nav = "".join(f'<a href="/zh/hsk/{l}" class="hsk{l}" {"aria-current=page" if l == level else ""}>{h(hsk_short(l))}</a>'
@@ -1186,7 +1292,7 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
     chips = "".join(f'<button type="button" class="chip" data-pos-filter="{key}">{h(label)}</button>'
                     for key, label, _ in POS_FILTERS)
     n_words, n_chars = len(rows), char_counts.get(level, 0)
-    through = sum(counts.get(l, 0) for l in HSK_LEVELS if l <= level)
+    through = ds.hsk_words_through(level)
     label = hsk_level_label(level)
     band = "Elementary" if level <= 3 else "Intermediate" if level <= 6 else "Advanced"
     wall = "".join(f'<span>{h(c)}</span>' for c, _ in ds.hsk_chars[level][:60])
@@ -1209,15 +1315,46 @@ def hsk_level_page(ds: Dataset, level: int) -> str:
                 "part of speech, meanings and audio.", body, current="hsk")
 
 
-def hsk_search_data(ds: Dataset) -> str:
-    """Every HSK word for the overview's search: [word, pinyin, toneless, gloss, level, url, traditional]."""
-    out = []
+CATALOGUE_STEP = 50
+
+
+def hsk_catalogue(ds: Dataset) -> list[list]:
+    """Every HSK word once, in syllabus order from HSK 1 (a word listed at several levels is shown at the
+    first, with each level's pill): [word, pinyin, toneless, gloss, levels, url, traditional, POS groups,
+    POS label, tones ("43" for t4 t3)]. The overview's list renders it (catalogue_row here, the same
+    markup in site.js)."""
+    out, seen = [], {}
     for level in HSK_LEVELS:
-        for simp, _pos, entry_id in ds.hsk_words[level]:
+        for simp, pos_tokens, entry_id in ds.hsk_words[level]:
             e = ds.by_id(entry_id)
-            if e:
-                out.append([simp, e.display, toneless(e.display), short(e.gloss, 70), level, e.url, e.trad])
-    return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+            if not e:
+                continue
+            if entry_id in seen:
+                seen[entry_id][4].append(level)
+                continue
+            groups = sorted({key for key, _, tokens in POS_FILTERS if tokens & set(pos_tokens)} or {"o"})
+            pos = ", ".join(ds.pos_labels.get(p, p) for p in pos_tokens)
+            tones = "".join(t[1:] for t in e.tones)
+            item = [simp, e.display, toneless(e.display), short(e.gloss, 120), [level], e.url, e.trad, " ".join(groups), pos, tones]
+            seen[entry_id] = item
+            out.append(item)
+    return out
+
+
+def catalogue_row(item: list) -> str:
+    simp, display, _toneless, gloss, levels, url, _trad, groups, pos, tones = item
+    tone_classes = [f"t{t}" for t in tones]
+    # The part of speech sits in the first level's badge, as on the word page ("HSK 1 · Verb").
+    pills = "".join(f'<span class="hsk-pill hsk{l}">{h(hsk_level_label(l))}{" · " + h(pos) if i == 0 and pos else ""}</span>'
+                    for i, l in enumerate(levels))
+    return (f'<li data-pos="{h(groups)}"><a href="{url}"><span class="hl-head">{toned(simp, tone_classes, "zh-Hans")}</span>'
+            f'<span class="hl-reading">{toned_reading(display, tone_classes)}</span><span class="hl-pos">{pills}</span>'
+            f'<span class="hl-gloss">{h(gloss)}</span></a></li>')
+
+
+def hsk_search_data(ds: Dataset) -> str:
+    """The overview's catalogue (hsk_catalogue) for its search, filters and "Show more"."""
+    return json.dumps(hsk_catalogue(ds), ensure_ascii=False, separators=(",", ":"))
 
 
 def not_found_page() -> str:
@@ -1322,6 +1459,11 @@ def load_credits(catalogue: Path) -> dict[str, list[dict]]:
     return groups
 
 
+# What only these pages use, beside the app's own list (AttributionCatalog.kt).
+WEB_LIBRARIES = [{"name": "Material Symbols", "version": "", "role": "Icons of these pages (outlined SVG paths)",
+                  "licence": "Apache-2.0", "url": "https://github.com/google/material-design-icons"}]
+
+
 def credits_page(credits: dict, sources: list[dict]) -> str:
     def version_of(item: dict) -> str:
         for src in sources:
@@ -1343,7 +1485,7 @@ def credits_page(credits: dict, sources: list[dict]) -> str:
         sections.append(f'<section class="section"><h2>{h(title)}</h2><ul class="credits">{"".join(cards)}</ul></section>')
     rows = "".join(
         f'<tr><td><a href="{h(lib["url"])}">{h(lib["name"])}</a></td><td>{h(lib["version"])}</td>'
-        f'<td>{h(lib["role"])}</td><td>{h(lib["licence"])}</td></tr>' for lib in credits["Libraries"])
+        f'<td>{h(lib["role"])}</td><td>{h(lib["licence"])}</td></tr>' for lib in credits["Libraries"] + WEB_LIBRARIES)
     sections.append(f'<section class="section"><h2>Libraries</h2><div class="table-wrap"><table class="libs">'
                     f'<thead><tr><th>Library</th><th>Version</th><th>Role</th><th>Licence</th></tr></thead>'
                     f'<tbody>{rows}</tbody></table></div></section>')
@@ -1413,7 +1555,7 @@ def copy_renderer(out: Path) -> None:
     dest = out / "_renderer"
     (dest / "szdict").mkdir(parents=True)
     (dest / "data").mkdir()
-    for name in ("generate.py", "server.py"):
+    for name in ("generate.py", "server.py", "practice_sheet.py", "sheet-logo.svg"):
         shutil.copy2(HERE / name, dest / name)
     for name in ("__init__.py", "enc.py", "roman.py"):
         shutil.copy2(ROOT / "pipeline" / "szdict" / name, dest / "szdict" / name)

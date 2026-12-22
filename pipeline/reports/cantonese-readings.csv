@@ -1,0 +1,246 @@
+﻿character,codepoint,original,kCantonese,current,original_sources,paired_forms,rime_agreement,rime_supports_app_on,tone_only,disposition
+䉺,U+427A,hong2,hung4,hong2,cccanto,,app_only,,0,retain_attested_app
+䦆,U+4986,kyut3,fok3,kyut3,cccedict_canto,钁,both,钁,0,both_attested
+䩄,U+4A44,min5,tin2,min5,cccedict_canto,靦,not_listed,靦,0,review_shared_form
+両,U+4E21,loeng5,loeng2,loeng5,cccanto,,unicode_only,,1,review_reading
+丨,U+4E28,jat1 kwan2,gwan2,jat1 kwan2,cccanto,,unicode_only,,0,review_reading
+乞,U+4E5E,hat hei3,hat1,hat hei3,cccanto,,both,,0,both_attested
+亶,U+4EB6,daan6,taan2,daan6,cccedict_canto,,both,,0,both_attested
+亹,U+4EB9,mun4,mei5,mun4,cccedict_canto,,both,,0,both_attested
+价,U+4EF7,gaa3,gaai3,gaa3,cccedict_canto,價,both,價,0,both_attested
+佊,U+4F4A,pe5,bei2,pe5,cccanto,,unicode_only,,0,review_reading
+侠,U+4FA0,haap6,hap6,haap6,cccedict_canto,俠,not_listed,俠,0,review_shared_form
+俛,U+4FDB,fu2,min5,fu2,cccedict_canto,俯,both,俯,0,both_attested
+俠,U+4FE0,haap6,hap6,haap6,cccedict_canto,侠,both,,0,both_attested
+偢,U+5062,ciu2,cau1,ciu2,cccedict_canto,,app_only,,0,retain_attested_app
+傧,U+50A7,ban1,ban3,ban1,cccedict_canto,儐,not_listed,儐,1,review_shared_form
+僄,U+50C4,piu3,piu1,piu3,cccedict_canto,,both,,1,both_attested
+儐,U+5110,ban1,ban3,ban1,cccedict_canto,傧,both,,1,both_attested
+刊,U+520A,hon2,hon1,hon1 hon2,cccedict_canto,,both,,1,matched_via_shared_entry
+划,U+5212,waa1 waak6,waa4,waa1 waak6,cccanto cccedict_canto,劃,both,劃,1,both_attested
+勰,U+52F0,hip6,hip3,hip6,cccedict_canto,,both,,1,both_attested
+匕,U+5315,bei2 bei6,bei3,bei2 bei6,cccanto,,both,,1,both_attested
+匼,U+533C,hap1,hap6,hap1,cccanto,,app_only,,1,retain_attested_app
+卌,U+534C,se3,sei3,se3,cccedict_canto,,app_only,,0,retain_attested_app
+叁,U+53C1,caam1,saam1,caam1,cccedict_canto,參,unicode_only,參,0,review_shared_form
+吡,U+5421,bei1,pei2,bei1,cccanto,,unicode_only,,0,review_reading
+吽,U+543D,hau1 hau2 hung1 ngau6,ngau4,hau1 hau2 hung1 ngau6,cccanto,,app_only,,1,retain_attested_app
+呢,U+5462,ne1 nei1 nei4 ni1,nai4,ne1 nei1 nei4 ni1,cccanto,,app_only,,0,retain_attested_app
+咑,U+5491,dak1,daa1,dak1,cccanto,,unicode_only,,0,review_reading
+咯,U+54AF,gok3 kat1 lo1 lo3 lok3 lok6,gok1,gok3 kat1 lo1 lo3 lok3 lok6,cccanto,,app_only,,1,retain_attested_app
+哚,U+54DA,do2 doe1,doe2,do2 doe1,cccanto,,unicode_only,,1,review_reading
+啉,U+5549,lam1,lam4,lam1,cccanto,,unicode_only,,1,review_reading
+啵,U+5575,bo1,bo3,bo1,cccanto,,both,,1,both_attested
+啽,U+557D,am1 am2 ngaam4 ngam4 ngap1,am4,am1 am2 ngaam4 ngam4 ngap1,cccanto,,app_only,,1,retain_attested_app
+喀,U+5580,haak1 haak3 kaa1 kaa3 kak1,kaak3,haak1 haak3 kaa1 kaa3 kak1,cccanto,,app_only,,0,retain_attested_app
+喥,U+55A5,dou2 dou6,dok6,dou2 dou6,cccanto,,unicode_only,,0,review_reading
+嗓,U+55D3,song1,song2,song1,cccedict_canto,,both,,1,both_attested
+嗗,U+55D7,gut2 gut4 gut6 gwat1,waat3,gut2 gut4 gut6 gwat1,cccanto,,both,,0,both_attested
+嗛,U+55DB,him2,haam4,him2,cccedict_canto,,both,,0,both_attested
+嗫,U+55EB,jip6 zip3,zip6,jip6 zip3,cccanto,囁,not_listed,囁,1,review_shared_form
+嘀,U+5600,dik1,dik6,dik1,cccedict_canto,,both,,1,both_attested
+嘎,U+560E,gaa1 gaa2 gaa4 gat1,gaat3,gaa1 gaa2 gaa4 gaat3 gat1,cccanto,,both,,0,matched_via_shared_entry
+嘛,U+561B,maa3 maa4 maa5,maa1,maa3 maa4 maa5,cccanto,,app_only,,1,retain_attested_app
+嘞,U+561E,laak3 lak3,laa3,laak3 lak3,cccanto,,app_only,,0,retain_attested_app
+嘭,U+562D,baang4,paang4,baang4,cccedict_canto,,unicode_only,,0,review_reading
+噢,U+5662,juk1 jyu3 o1 ou3,jyu2,juk1 jyu3 o1 ou3,cccanto,,both,,1,both_attested
+嚜,U+569C,maa3,mak6,maa3,cccedict_canto,,both,,0,both_attested
+坜,U+575C,lik6,lek6,lik6,cccedict_canto,壢,not_listed,壢,0,review_shared_form
+坢,U+5762,bun6 pun5,bun3,bun6 pun5,cccanto,,both,,1,both_attested
+坣,U+5763,bok3,tong4,bok3,cccanto,,unicode_only,,0,review_reading
+垫,U+57AB,dim3 din2 din3 dip6 zin2 zin3,din6,dim3 din2 din3 dip6 zin2 zin3,cccanto,墊,not_listed,墊,1,review_shared_form
+埠,U+57E0,fau6,bou6,fau6,cccanto,,both,,0,both_attested
+埭,U+57ED,doi6,dai6,doi6,cccedict_canto,,both,,0,both_attested
+塴,U+5874,baang6 bang1 bing3,bang6,baang6 bang1 bing3,cccanto,,app_only,,1,retain_attested_app
+夂,U+5902,gau2 zi1,zi2,gau2 zi1,cccanto,,unicode_only,,1,review_reading
+大,U+5927,daai3 taai3,daai6,daai3 taai3,cccanto,,both,,1,both_attested
+夼,U+593C,kong3,kwong3,kong3,cccedict_canto,,both,,0,both_attested
+妎,U+598E,gaai3 hai6,hoi6,gaai3 hai6,cccanto,,both,,0,both_attested
+娆,U+5A06,jiu4 jiu5,jiu2,jiu4 jiu5,cccanto,嬈,not_listed,嬈,1,review_shared_form
+娖,U+5A16,cuk1,cok3,cuk1,cccanto,,app_only,,0,retain_attested_app
+嬈,U+5B08,jiu4 jiu5,jiu2,jiu4 jiu5,cccanto,娆,app_only,,1,retain_attested_app
+孛,U+5B5B,but6,bui6,but6,cccedict_canto,,both,,0,both_attested
+寘,U+5BD8,zi3,tin4,zi3,cccedict_canto,,both,,0,both_attested
+尕,U+5C15,gaa1,gaa2,gaa1,cccedict_canto,,app_only,,1,retain_attested_app
+尛,U+5C1B,liu1,mo1,liu1,cccanto,,unicode_only,,0,review_reading
+岈,U+5C88,haa1 ngaa1,ngaa4,haa1 ngaa1,cccanto,,both,,1,both_attested
+巀,U+5DC0,zit6,zit3,zit6,cccanto,,both,,1,both_attested
+巂,U+5DC2,seoi5,kwai1,seoi5,cccedict_canto,,both,,0,both_attested
+巘,U+5DD8,jin5,jin2,jin5,cccedict_canto,𪩘,app_only,,1,retain_attested_app
+庪,U+5EAA,gei2,gwai2,gei2,cccanto,,both,,0,both_attested
+庳,U+5EB3,pei5,bei1,pei5,cccedict_canto,,both,,0,both_attested
+廆,U+5EC6,wai2,gwai1,wai2,cccedict_canto,,both,,0,both_attested
+徛,U+5F9B,gei3 kei5,gei6,gei3 kei5,cccanto,,app_only,,1,retain_attested_app
+忄,U+5FC4,sam1,syu6,sam1,cccanto,,unicode_only,,0,review_reading
+悴,U+60B4,seoi5,seoi6,seoi5 seoi6,cccedict_canto,,both,,1,matched_via_shared_entry
+愒,U+6112,hei3,koi3,hei3,cccedict_canto,,both,,0,both_attested
+扚,U+625A,dik1 diu2 joek6 lik6,tiu2,dik1 diu2 joek6 lik6,cccanto,,both,,0,both_attested
+扤,U+6264,at1 ngat1 ngat6,ngaat6,at1 ngat1 ngat6,cccanto,,both,,0,both_attested
+拼,U+62FC,ping3,ping1,ping3,cccanto,,both,,1,both_attested
+挍,U+630D,gaau3 ngaau1,haau6,gaau3 ngaau1,cccanto,,both,,0,both_attested
+捍,U+634D,hon2,hon6,hon2 hon6,cccedict_canto,,both,,1,matched_via_shared_entry
+捵,U+6375,can2 din2 nin2,tin2,can2 din2 nin2,cccanto,,app_only,,0,retain_attested_app
+捷,U+6377,zit3,zit6,zit3 zit6,cccedict_canto,,both,,1,matched_via_shared_entry
+揙,U+63D9,pin2,bin1,pin2,cccanto,,neither,,0,review_reading
+搈,U+6408,ngung2,jung4,ngung2,cccanto,,unicode_only,,0,review_reading
+撖,U+6496,ham1,hon6,ham1,cccanto,,both,,0,both_attested
+撣,U+64A3,daan6 sin6,daan2,daan6 sin6,cccanto,掸,app_only,,1,retain_attested_app
+撴,U+64B4,dan3,deon1,dan3,cccanto,,both,,0,both_attested
+攞,U+651E,lo1 lo2,lyut3,lo1 lo2,cccanto,,app_only,,0,retain_attested_app
+斁,U+6581,dou3,jik6,dou3,cccedict_canto,,both,,0,both_attested
+昰,U+6630,si6,haa6,si6,cccanto,是,app_only,是,0,retain_attested_app
+昳,U+6633,jat6,dit6,jat6,cccedict_canto,,both,,0,both_attested
+曱,U+66F1,zaat6,gaat6,zaat6,cccanto,,unicode_only,,0,review_reading
+杴,U+6774,hin1 hin3 jan1,him1,hin1 hin3 jan1,cccanto,,app_only,,0,retain_attested_app
+柂,U+67C2,to4,ji4,to4,cccedict_canto,,both,,0,both_attested
+查,U+67E5,caa2 zaa1,caa4,caa2 zaa1,cccanto,,both,,1,both_attested
+柿,U+67FF,ci5,ci2,ci2 ci5,cccedict_canto,,both,,1,matched_via_shared_entry
+栒,U+6812,seon1,ceon4,seon1,cccedict_canto,,both,,0,both_attested
+栟,U+681F,ban1,bing1,ban1,cccedict_canto,,both,,0,both_attested
+校,U+6821,gaau3 haau3,haau6,gaau3 haau3,cccanto,,both,,1,both_attested
+栻,U+683B,cik1,sik1,cik1,cccedict_canto,,both,,0,both_attested
+桦,U+6866,waa6,waa4,waa6,cccedict_canto,樺,not_listed,樺,1,review_shared_form
+桿,U+687F,gon1,gon2,gon1,cccedict_canto,杆,both,杆,1,both_attested
+梫,U+68AB,cam1,cam2,cam1,cccanto,,both,,1,both_attested
+梵,U+68B5,faan4,faan6,faan4,cccedict_canto,,both,,1,both_attested
+棵,U+68F5,fo2,po1,fo2,cccedict_canto,,both,,0,both_attested
+椹,U+6939,sam6,zam1,sam6,cccedict_canto,,both,,0,both_attested
+樺,U+6A3A,waa6,waa4,waa6,cccedict_canto,桦,both,,1,both_attested
+橄,U+6A44,gaam3,gam2,gaam3,cccedict_canto,,both,,0,both_attested
+檯,U+6AAF,toi4,toi2,toi4,cccedict_canto,台,both,台,1,both_attested
+欹,U+6B39,kei1,ji1,kei1,cccedict_canto,,both,,0,both_attested
+歺,U+6B7A,caan1 daai2,aat3,caan1 daai2,cccanto,,unicode_only,,0,review_reading
+殓,U+6B93,lim6,lim5,lim6,cccedict_canto,殮,not_listed,殮,1,review_shared_form
+殮,U+6BAE,lim6,lim5,lim6,cccedict_canto,殓,both,,1,both_attested
+浰,U+6D70,lei6,lin6,lei6,cccedict_canto,,both,,0,both_attested
+淙,U+6DD9,zung1,cung4,zung1,cccedict_canto,,both,,0,both_attested
+溱,U+6EB1,ceon4,zeon1,ceon4,cccedict_canto,,both,,0,both_attested
+滃,U+6EC3,jung1,jung2,jung1,cccedict_canto,,both,,1,both_attested
+滍,U+6ECD,ci5,zi6,ci5,cccanto,,unicode_only,,0,review_reading
+濞,U+6FDE,bai3,pai3,bai3,cccedict_canto,,app_only,,0,retain_attested_app
+灬,U+706C,fo2,biu1,fo2,cccanto,,unicode_only,,0,review_reading
+灺,U+707A,se2,ce5,se2,cccedict_canto,,app_only,,0,retain_attested_app
+炅,U+7085,gwai3,gwing2,gwai3,cccedict_canto,,both,,0,both_attested
+炕,U+7095,hong3,kong3,hong3 kong3,cccedict_canto,,both,,0,matched_via_shared_entry
+煣,U+7163,jau2,jau5,jau2,cccanto,,both,,1,both_attested
+煪,U+716A,cau1,cau4,cau1,cccanto,,unicode_only,,1,review_reading
+爁,U+7201,laam4,laam6,laam4,cccanto,,unicode_only,,1,review_reading
+猲,U+7332,hot3,hit3,hot3,cccedict_canto,,both,,0,both_attested
+玚,U+739A,coeng3,dong6,coeng3,cccanto,瑒,not_listed,瑒,0,review_shared_form
+珥,U+73E5,ji6 nei6,ji5,ji6 nei6,cccanto,,both,,1,both_attested
+珺,U+73FA,kwan2,gwan6,kwan2,cccedict_canto,,both,,0,both_attested
+瓩,U+74E9,cin1 ngaa5,cin1,cin1 ngaa5,cccedict_canto,,app_only,,0,retain_attested_app
+甴,U+7534,gaat6,zaat6,gaat6,cccanto,,unicode_only,,0,review_reading
+痉,U+75C9,ging6,ging3,ging6,cccanto,痙,not_listed,痙,1,review_shared_form
+瘈,U+7608,kai3,zai3,kai3,cccedict_canto,,both,,0,both_attested
+盪,U+76EA,dong3 tong3,dong6,dong3 tong3,cccanto,荡,both,,1,both_attested
+眙,U+7719,ji4,ci3,ji4,cccedict_canto,,both,,0,both_attested
+眨,U+7728,zaam2,zaap3,zaam2,cccedict_canto,,both,,0,both_attested
+睑,U+7751,lim4,gim2,lim4,cccedict_canto,瞼,not_listed,瞼,0,review_shared_form
+睺,U+777A,hau1,hau4,hau1,cccanto,,both,,1,both_attested
+瞼,U+77BC,lim4,gim2,lim4,cccedict_canto,睑,both,,0,both_attested
+矖,U+77D6,lai6,saai2,lai6,cccanto,,unicode_only,,0,review_reading
+砟,U+781F,zaa1 zaa2 zok3 zok6,zaa3,zaa1 zaa2 zok3 zok6,cccanto,,both,,1,both_attested
+砩,U+7829,fai3,fat1,fai3,cccedict_canto,,both,,0,both_attested
+硌,U+784C,gok3,kaak3,gok3,cccedict_canto,,app_only,,0,retain_attested_app
+碚,U+789A,pui5,bui3,pui5,cccanto,,app_only,,0,retain_attested_app
+祢,U+7962,nei4,nei5,nei4,cccedict_canto,禰,both,禰,1,both_attested
+禰,U+79B0,nei4,nei5,nei4,cccedict_canto,祢,both,祢,1,both_attested
+穚,U+7A5A,kiu3,giu1,kiu3,cccanto,,unicode_only,,0,review_reading
+竻,U+7AFB,lak1,lak6,lak1,cccanto,,unicode_only,,1,review_reading
+箐,U+7B90,sin3,zing1,sin3,cccedict_canto,,both,,0,both_attested
+篢,U+7BE2,lung5,gung1,lung5,cccedict_canto,𬕂,both,,0,both_attested
+粽,U+7CBD,zung3,zung2,zung2 zung3,cccedict_canto,,both,,1,matched_via_shared_entry
+絨,U+7D68,jung4,jung2,jung4,cccanto,绒,both,,1,both_attested
+綪,U+7DAA,sin3,sin6,sin3,cccedict_canto,𬘬,both,,1,both_attested
+綴,U+7DB4,zyut3 zyut6,zeoi3,zyut3 zyut6,cccanto,缀,both,,0,both_attested
+縯,U+7E2F,jin5,jin2,jin5,cccedict_canto,𬙂,both,,1,both_attested
+繰,U+7E70,sou1,zou2,sou1,cccedict_canto,缲,both,,0,both_attested
+纈,U+7E88,hit3 lit3,kit3,hit3 lit3,cccanto,缬,both,,0,both_attested
+纚,U+7E9A,si2,saai2,si2,cccedict_canto,,both,,0,both_attested
+绒,U+7ED2,jung4,jung2,jung4,cccanto,絨,not_listed,絨,1,review_shared_form
+缀,U+7F00,zyut3 zyut6,zeoi3,zyut3 zyut6,cccanto,綴,not_listed,綴,0,review_shared_form
+缬,U+7F2C,hit3 lit3,kit3,hit3 lit3,cccanto,纈,not_listed,纈,0,review_shared_form
+缲,U+7F32,sou1,zou2,sou1,cccedict_canto,繰,not_listed,繰,0,review_shared_form
+缽,U+7F3D,but3,but6,but3,cccedict_canto,钵,app_only,,1,retain_attested_app
+罒,U+7F52,mong5,muk6,mong5,cccanto,,unicode_only,,0,review_reading
+罦,U+7F66,fu1,fau4,fu1,cccedict_canto,,both,,0,both_attested
+肘,U+8098,zau2,zaau2,zau2,cccedict_canto,,both,,0,both_attested
+舡,U+8221,gong1,hong1,gong1,cccedict_canto,,both,,0,both_attested
+艘,U+8258,sau2,sau1,sau2,cccedict_canto,,both,,1,both_attested
+芶,U+82B6,gau1,gau2,gau1,cccanto,,unicode_only,,1,review_reading
+芾,U+82BE,fat1,fai3,fat1,cccedict_canto,,both,,0,both_attested
+苧,U+82E7,cyu5,ning4,cyu5 ning4,cccanto,苎,app_only,,0,matched_via_shared_entry
+茈,U+8308,zi2,ci4,zi2,cccedict_canto,,both,,0,both_attested
+茎,U+830E,ging3 hang4,hang1,ging3 hang4,cccanto,莖,not_listed,莖,1,review_shared_form
+茗,U+8317,ming4 ming5,meng5,ming4 ming5,cccanto,,app_only,,0,retain_attested_app
+荁,U+8341,wun4,jyun4,wun4,cccedict_canto,,app_only,,0,retain_attested_app
+莖,U+8396,ging3 hang4,hang1,ging3 hang4,cccanto,茎,both,,1,both_attested
+莙,U+8399,kwan5,gwan1,kwan5,cccedict_canto,,both,,0,both_attested
+菻,U+83FB,lam4,lam5,lam4,cccedict_canto,,app_only,,1,retain_attested_app
+萹,U+8439,bin1,pin1,bin1,cccedict_canto,,both,,0,both_attested
+葯,U+846F,joek3,joek6,joek3,cccanto,药,both,,1,both_attested
+蒡,U+84A1,bong2 bong6 pang4,bong3,bong2 bong6 pang4,cccanto,,app_only,,1,retain_attested_app
+蓂,U+84C2,mik6,ming4,mik6,cccedict_canto,,both,,0,both_attested
+蓓,U+84D3,pui4,pui5,pui4,cccedict_canto,,both,,1,both_attested
+蓖,U+84D6,bei6,bei1,bei6,cccedict_canto,,both,,1,both_attested
+蔹,U+8539,lim4,lim5,lim4,cccedict_canto,蘞,not_listed,蘞,1,review_shared_form
+薢,U+85A2,gaai1,haai6,gaai1,cccedict_canto,,app_only,,0,retain_attested_app
+藞,U+85DE,lo5,laa5,lo5,cccanto,,app_only,,0,retain_attested_app
+蘞,U+861E,lim4,lim5,lim4,cccedict_canto,蔹,both,,1,both_attested
+蛘,U+86D8,joeng4,joeng5,joeng4,cccedict_canto,,both,,1,both_attested
+蜃,U+8703,san5,san6,san5,cccedict_canto,,both,,1,both_attested
+蝙,U+8759,pin1,bin1,pin1,cccedict_canto,,both,,0,both_attested
+裼,U+88FC,sik3 tai3 tik1,sik1,sik3 tai3 tik1,cccanto,,app_only,,1,retain_attested_app
+觭,U+89ED,kei1,gei1,kei1,cccedict_canto,,both,,0,both_attested
+貎,U+8C8E,ngai4,maau6,ngai4,cccanto,,unicode_only,,0,review_reading
+趌,U+8D8C,gat6,gat1,gat6,cccanto,,app_only,,1,retain_attested_app
+踅,U+8E05,ci3 cyut3 jyut6 zai6 zit3 zyut6,cit3,ci3 cyut3 jyut6 zai6 zit3 zyut6,cccanto,,app_only,,0,retain_attested_app
+踆,U+8E06,seon1,cyun4,seon1,cccedict_canto,,both,,0,both_attested
+踳,U+8E33,cyun2,ceon2,cyun2,cccanto,,app_only,,0,retain_attested_app
+蹚,U+8E5A,tong1,tong3,tong1,cccedict_canto,,app_only,,1,retain_attested_app
+輛,U+8F1B,loeng2,loeng6,loeng2,cccedict_canto,辆,unicode_only,,1,review_reading
+辆,U+8F86,loeng2,loeng6,loeng2,cccedict_canto,輛,not_listed,,1,review_reading
+辿,U+8FBF,caam1,cin4,caam1,cccedict_canto,,both,,0,both_attested
+遛,U+905B,lau4,lau6,lau4,cccedict_canto,,both,,1,both_attested
+邘,U+9098,jyu4,jyu1,jyu4,cccedict_canto,,both,,1,both_attested
+郇,U+90C7,seon1 waan4,wan4,seon1 waan4,cccanto,,both,,0,both_attested
+鄳,U+9133,maang5,maang4,maang5,cccanto,,both,,1,both_attested
+酢,U+9162,cou3 zaa3 zok3,zok6,cou3 zaa3 zok3,cccanto,,both,,1,both_attested
+鈚,U+921A,pei4,pai1,pei4,cccanto,,unicode_only,,0,review_reading
+鈪,U+922A,aak2 ngaak2 ngaak3,aak3,aak2 ngaak2 ngaak3,cccanto,,both,,1,both_attested
+鋋,U+92CB,jin4,sin4,jin4,cccanto,,both,,0,both_attested
+鋌,U+92CC,ding6 ting2 ting5,ting4,ding6 ting2 ting5,cccanto,铤,app_only,,1,retain_attested_app
+鎞,U+939E,pei1,bai1,pei1,cccedict_canto,,both,,0,both_attested
+鎳,U+93B3,nip6,nip1,nip6,cccedict_canto,镍,both,,1,both_attested
+鐻,U+943B,geoi3,geoi6,geoi3,cccedict_canto,,both,,1,both_attested
+鐾,U+943E,bei3,bik1,bei3,cccanto,,neither,,0,review_reading
+钁,U+9481,kyut3,fok3,kyut3,cccedict_canto,䦆,both,䦆,0,both_attested
+镍,U+954D,nip6,nip1,nip6,cccedict_canto,鎳,not_listed,鎳,1,review_shared_form
+镦,U+9566,deoi6,deon1,deoi6,cccedict_canto,鐓,not_listed,鐓,0,review_shared_form
+閬,U+95AC,long5 long6,long4,long5 long6,cccanto,阆,app_only,,1,retain_attested_app
+阽,U+963D,jim4,dim3,jim4,cccedict_canto,,both,,0,both_attested
+颮,U+98AE,biu1,paau4,biu1,cccedict_canto,飑,both,,0,both_attested
+飑,U+98D1,biu1,paau4,biu1,cccedict_canto,颮,not_listed,颮,0,review_shared_form
+髳,U+9AF3,mau4,maau4,mau4,cccedict_canto,,both,,0,both_attested
+鬎,U+9B0E,laat6,laat3,laat6,cccanto,,both,,1,both_attested
+鮆,U+9B86,ci2,cai5,ci2,cccedict_canto,𫚖,app_only,,0,retain_attested_app
+鯤,U+9BE4,gwan1,kwan1,gwan1,cccanto,鲲,both,,0,both_attested
+鰓,U+9C13,saai2 soi2,soi1,saai2 soi2,cccanto,鳃,both,,1,both_attested
+鱀,U+9C40,gei6,kei3,gei6,cccanto,𬶨,both,,0,both_attested
+鲲,U+9CB2,gwan1,kwan1,gwan1,cccanto,鯤,not_listed,鯤,0,review_shared_form
+鳃,U+9CC3,saai2 soi2,soi1,saai2 soi2,cccanto,鰓,not_listed,鰓,1,review_shared_form
+鹊,U+9E4A,zoek3,coek3,zoek3,cccedict_canto,鵲,not_listed,鵲,0,review_shared_form
+黦,U+9EE6,jyut3,wat1,jyut3,cccedict_canto,,both,,0,both_attested
+黸,U+9EF8,lou4,lou1,lou4,cccanto,,unicode_only,,1,review_reading
+𠆿,U+201BF,wu1,wu3,wu1,cccanto,𠌥,not_listed,𠌥,1,review_shared_form
+𠌥,U+20325,wu1,wu3,wu1,cccanto,𠆿,both,,1,both_attested
+𡁻,U+2107B,zeu6 ziu6,ziu1,zeu6 ziu6,cccanto,,app_only,,1,retain_attested_app
+𪩘,U+2AA58,jin5,jin2,jin5,cccedict_canto,巘,not_listed,巘,1,review_shared_form
+𫚖,U+2B696,ci2,cai5,ci2,cccedict_canto,鮆,not_listed,鮆,0,review_shared_form
+𫢪,U+2B8AA,leng1,lin5,leng1,cccanto,僆,not_listed,僆,0,review_shared_form
+𬕂,U+2C542,lung5,gung1,lung5,cccedict_canto,篢,not_listed,篢,0,review_shared_form
+𬘬,U+2C62C,sin3,sin6,sin3,cccedict_canto,綪,not_listed,綪,1,review_shared_form
+𬙂,U+2C642,jin5,jin2,jin5,cccedict_canto,縯,not_listed,縯,1,review_shared_form
+𬞟,U+2C79F,ping4,pan4,ping4,cccedict_canto,蘋,not_listed,蘋,0,review_shared_form
+𬶨,U+2CDA8,gei6,kei3,gei6,cccanto,鱀,not_listed,鱀,0,review_shared_form

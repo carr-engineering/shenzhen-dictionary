@@ -145,12 +145,13 @@ def assign_natural_keys(ds: Dataset) -> None:
     seen: dict[str, int] = {}
     dup = 0
     for e in ds.entries:
-        k = natural_key(e["trad"], e["simp"], e["cased"])
+        reading = e.get("key_reading", e["cased"])
+        k = natural_key(e["trad"], e["simp"], reading)
         if k in seen:
             dup += 1
             n = 2
             while True:
-                k2 = natural_key(e["trad"], e["simp"], f"{e['cased']}#{n}")
+                k2 = natural_key(e["trad"], e["simp"], f"{reading}#{n}")
                 if k2 not in seen:
                     k = k2
                     break

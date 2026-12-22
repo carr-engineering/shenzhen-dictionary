@@ -7,3 +7,32 @@ See Arphic-Public-License.txt and pipeline/strokes/ in the dictionary source.
 
 2026-12-17: Split 佢 into the seven strokes of the supplied reference.
 Added 攰嘥咇孲冧撚齣抌掟俬 using the same component fitting process.
+
+2026-12-18: Applied a pinned component and radical layer to the original
+drawings and expansion. The separate metadata uses AnimCJK dictionaryZhHans
+and dictionaryZhHant (5bcfadee2ecdea8f87bea22fef6985017b116191, LGPL),
+Make Me a Hanzi matches, BabelStone IDS and Unicode radical mappings.
+Corrected stroke assignments, retained repeated occurrences and indexed
+components by first stroke. No outlines, medians or drawing order changed.
+See pipeline/strokes/components/ and the accompanying source notices.
+
+2026-12-20: Refitted the outlines and medians of 㐁 㐡 㑙 㑨 㑴 㑹 㔺 from
+the same bundled sources. Reordered the original strokes of 螞 using
+AnimCJK Hant playback. Updated the radical selections in 亐 and 勗.
+See pipeline/strokes/build.py for the precise donors and transforms.
+Refitted 㢳 and 㭚 using 旅 as a common donor. Reinforced weak contacts
+between meeting stroke ends in 26 generated drawings (joins.py).
+
+Rebalanced brush widths and dense component layouts. Replaced selected
+synthetic traces with strokes and whole components from the bundled Arphic
+artwork. Source selections, bounds, pressure gains and before/after hashes
+are recorded in components/refits.json. No font contours are embedded.
+
+2026-12-23: Added strokes.hzp, the drawings of the app. Every character was
+regenerated from a shared library of part drawings taken from the glyphs
+above, with stroke weights evened. The positions and sizes of the parts of
+rarer characters were measured on AR PL UKai (Arphic Public License) and
+TW-Kai (CNS 11643 Master Ideographs Seeker, SIL Open Font License); no contours of
+these fonts are included. The outlines are stored as recipes over shared
+shapes, within a few units of 1,024. The glyphs remain under the Arphic
+Public License. See tools/partgen/ and tools/strokepack/ in the animator source.

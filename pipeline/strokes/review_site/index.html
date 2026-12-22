@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hanzi review · Dictionary</title><link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="/"><b lang="zh">字</b> Hanzi review</a><nav><a href="explore.html">Card preview</a><button id="sources">Sources</button><a href="export.json" download>Export notes</a></nav></header>
+<div class="workspace">
+<aside>
+ <div class="search"><input type="search" id="search" aria-label="Find a character or code point" placeholder="Find a character or U+…"></div>
+ <div id="queues"></div>
+ <div class="divider"></div>
+ <div class="row small"><span id="total">Loading…</span><select id="filter" aria-label="Review status"><option value="">All statuses</option><option value="open">Unreviewed</option><option value="saved">Saved</option><option value="changed">Changed</option></select></div>
+ <div id="grid"></div>
+ <div class="row" id="pager"><button id="prevpage" aria-label="Previous page">←</button><span id="page"></span><button id="nextpage" aria-label="Next page">→</button></div>
+</aside>
+<main>
+ <div class="row"><div><div class="eyebrow" id="queueTitle"></div><h1 id="head">Loading artwork…</h1></div>
+ <div class="step"><button id="prev" aria-label="Previous character">‹</button><span id="pos"></span><button id="next" aria-label="Next character">›</button></div></div>
+ <p id="explain"></p>
+ <p class="legend">“Current app” means the local build you’re testing. The dictionary supplies the structure. Tap targets use the drawing and compatible dictionary groupings. A projection shows what a different stroke map would do.</p>
+ <div id="case"></div>
+ <div id="feedback" role="status"></div>
+ <form id="decision" hidden>
+ <div class="row"><h2>Your review</h2><span id="stamp"></span></div>
+ <details><summary>Decision options for this character</summary><ul id="options"></ul><p>Saving records your choice and reason. It leaves the app unchanged.</p></details>
+ <div class="fields"><select id="choice" aria-label="Preferred version"></select><button class="accent" id="save">Save note</button></div>
+ <textarea maxlength="8000" id="note" aria-label="Reason or correction" placeholder="What should change, and why? Include stroke numbers if useful." required></textarea>
+ <div id="past"></div>
+ </form>
+</main>
+</div>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+ <div class="row galleryhead">
+  <div><h2 id="galleryTitle">Drawing comparisons</h2><span id="galleryRange"></span></div>
+  <div class="step"><button id="galleryBack" aria-label="Previous comparisons">‹</button><button id="galleryNext" aria-label="Next comparisons">›</button><button id="galleryClose">Close</button></div>
+ </div>
+ <div id="pairs"></div>
+</dialog>
+<dialog id="about">
+ <div class="row"><h2>Reading the evidence</h2><button id="close">Close</button></div>
+ <p>Needs your review combines unresolved stroke and position checks with different breakdowns. Applied decisions, equivalent groupings and incomplete descriptions remain searchable in separate lists. Saved comments remain in My notes.</p>
+ <p>Chinese text uses local subsets of Noto Sans CJK SC and Plangothic P1 and P2. <a href="/fonts/license.txt" target="_blank" rel="noopener">Font credits and license</a></p>
+ <h3>Which sources answer which questions?</h3>
+ <p>The current drawing comes from the stroke archive bundled in this local build. In Before and after, the right panel shows the earlier expansion drawing. Use Monochrome to compare the silhouette or Highlight changes to isolate edited strokes. Other modes compare a source or projection. Its 9,574 base drawings use Hanzi Writer artwork, plus 33 Cantonese recipes and 13,319 approved expansion drawings. Component assignments come from the animator’s overrides, AnimCJK, Make Me a Hanzi and the expansion tables.</p>
+ <p>The pack builder selects regional structures from Andrew West’s BabelStone IDS, tries alternative structures including Make Me a Hanzi, and applies local stopping rules. An IDS describes spatial layout. Stroke numbers in the pack come from Make Me a Hanzi matches. A projection uses the same stroke numbers on the shipped image, even when the source order differs.</p>
+ <p>Three of the original 33 discrepancies were corrected. The 30 remaining comparisons check the shipped assignments with Hanzi Chai 0.3.1 by stroke number or AnimCJK Hans and Hant by geometry. These reviews overlap the other queues. Each disputed component can be selected separately.</p>
+ <p>Unicode Unihan provides lookup radicals and short English meanings. Readings come from exact headword entries in the built Mandarin and Cantonese databases. The numbers count unique characters, not usage frequency.</p>
+ <p><a href="https://github.com/cjkvi/cjkvi-ids">CJKVI IDS</a> draws on CHISE. Brackets identify regional variants. A matching structure supports a grouping but cannot assign individual strokes. For common mainland characters, compare the <a href="https://www.moe.gov.cn/jyb_xwfb/gzdt_gzdt/moe_1485/tnull_45766.html">Ministry of Education’s component standard</a> for teaching.</p>
+ <p>Refreshed artwork includes the earlier fixes. Reported drawings collects the ten recent examples. Component spacing includes layouts and resized parts. Stroke weight keeps the same pen paths. Refitted traces shows changes to GlyphWiki-based drawings. These lists overlap.</p>
+ <h3>Coverage and saved decisions</h3>
+ <p>The generator targeted 24,175 distinct Hanzi in both scripts of the two entry databases. Of these, 22,870 ship and 1,305 have drafts. Four drafts also lack a pack row. The pack contains 25,031 single-code-point records, including additional dependencies. A font sample is only a visual reference.</p>
+ <p>Save a decision to keep it in the project’s decisions.jsonl file. The file retains prior versions. A changed comparison is flagged for another look. Saving has no effect on the app.</p>
+ <nav><a href="gaps.csv" download>Coverage CSV</a><a href="readings.csv" download>Readings CSV</a><a href="summary.json">Counts &amp; hashes</a></nav>
+</dialog>
+</body></html>

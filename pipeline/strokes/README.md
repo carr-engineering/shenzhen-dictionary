@@ -1,5 +1,7 @@
 # Cantonese stroke order
 
+See [stroke ownership and release checks](components/README.md) for the complete dictionary dataset and the component metadata applied at packaging time.
+
 The app now covers all 20 characters below. Six were in the animator already. The other 14 use
 outlines and drawing paths from the same [hanzi-writer-data corpus](https://github.com/chanind/hanzi-writer-data/tree/68d10a4b21150cae5e1ebbd223eed289cf32d90c).
 The generator also fills 16 more gaps and three simplified forms, adding **33 records** in all.
@@ -117,13 +119,20 @@ first argument if using another checkout. On a fresh machine run the publisher f
   Orange dots mark starting points. The preview uses the app's light palette, timing and brush width.
   The overlap check compares filled pixels for separate left and right components.
 - **characters.json** contains all 39 records with outlines, medians, components, memberships and radical indexes.
-- **additional.hzb** is an independent archive of just the new records. The app uses the merged packs.
+- **additional.hzb** is an independent archive of just the new records.
 - **MODIFICATIONS.txt** and **Arphic-Public-License.txt** accompany the glyphs.
 
-The publisher stages a temporary copy of the animator's bundled-data module, merges only missing
-records, and uses the animator's own encoder and round-trip verifier. The Android and JVM gzip
-archives, iOS Brotli archive, and 1,024 Web shards keep their original paths. The app and site use
-their existing readers. CI includes the recipes and generator in its dependency cache keys.
+The publisher stages a temporary copy of the animator's bundled-data module with two sets of strokes:
+
+- **strokes.hzp**, what the app draws from on Android, iOS and the web. It is the animator's
+  `tools/fixtures/strokes.hzp` (about 1 MB for all 22,926 characters; format and packer in its
+  `tools/strokepack/`), copied as it is. The publisher stops if the file is missing, damaged or holds
+  a different number of characters. After changing a drawing, pack it again there first.
+- The 1,024 web shards (`<n>.hzb`), which the site's word pages and practice sheets read, and a JVM
+  archive for the checks in this folder. They are encoded here from the records above, so they show
+  these drawings and not the regenerated ones in strokes.hzp.
+
+CI includes the recipes and generator in its dependency cache keys.
 The source recipes are tracked here so future builds can reproduce all 33 additions.
 
 ## Add another character

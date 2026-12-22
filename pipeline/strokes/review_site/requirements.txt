@@ -1,0 +1,2 @@
+-r ../expansion/requirements.txt
+fonttools==4.69.1

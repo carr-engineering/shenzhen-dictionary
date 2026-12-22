@@ -31,6 +31,25 @@ class ReadingSlugTest(unittest.TestCase):
                          g.absolute("/zh-hans/word/电脑/dian4-nao3"))
 
 
+class PracticeRouteTest(unittest.TestCase):
+    def test_practice_sheet_urls(self):
+        import server
+        m = server.PRACTICE.match("/zh-hans/word/电脑/dian4-nao3/practice.pdf")
+        self.assertEqual(m.groups(), ("zh", "hans", "电脑", "dian4-nao3"))
+        self.assertIsNone(server.WORD.match("/zh-hans/word/电脑/dian4-nao3/practice.pdf"))
+        self.assertIsNone(server.PRACTICE.match("/zh-hans/word/电脑/practice.pdf"))
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("reportlab"), "reportlab is not installed")
+class PracticeSheetTest(unittest.TestCase):
+    def test_plan_never_splits_and_fills_the_last_page(self):
+        import practice_sheet as ps
+        # Three tall characters: two pages, the word rows on the last with the last character.
+        pages = ps.plan([150.0, 150.0, 150.0], 3, 200.0, 230.0)
+        self.assertEqual([p for p, _, _ in pages], [[0], [1, 2]] if 150 * 2 + ps.GAP + ps.word_height(1) <= 230 else [[0], [1], [2]])
+        self.assertGreaterEqual(pages[-1][2], 1)
+
+
 DATA = Path(os.environ.get("SZDICT_DATA", Path(__file__).resolve().parents[1]
                            / "app/composeApp/build/dist/wasmJs/productionExecutable/data"))
 
@@ -49,6 +68,8 @@ class RenderTest(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://szdict.com/zh-hans/word/%E7%94%B5%E8%84%91/dian4-nao3">', html)
         self.assertIn('hreflang="zh-Hant"', html)
         self.assertIn('data-strokes="电"', html)
+        # MED-090: the practice sheet of the word, in a new tab.
+        self.assertIn('href="/zh-hans/word/电脑/dian4-nao3/practice.pdf" target="_blank"', html)
 
     def test_traditional_page_and_same_form_canonical(self):
         self.assertIsNotNone(g.render_word(self.zh, "hant", "電腦", "dian4-nao3"))
@@ -67,6 +88,28 @@ class RenderTest(unittest.TestCase):
 
     def test_cantonese_page(self):
         self.assertIsNotNone(g.render_word(self.yue, "hant", "唔該", "m4-goi1"))
+
+    def test_headword_without_reading(self):
+        # One word: a redirect to it. Several readings: a page listing each. None: not found.
+        self.assertEqual(g.render_headword(self.zh, "hans", "恨不得"),
+                         ("redirect", "/zh-hans/word/恨不得/hen4-bu5-de5"))
+        kind, html = g.render_headword(self.zh, "hans", "行")
+        self.assertEqual(kind, "page")
+        for slug in ("xing2", "hang2"):
+            self.assertIn(f'href="/zh-hans/word/行/{slug}"', html)
+        self.assertIn('<meta name="robots" content="noindex">', html)
+        self.assertIsNone(g.render_headword(self.zh, "hans", "不存在的词"))
+
+    def test_script_switch(self):
+        html = g.render_word(self.zh, "hans", "电脑", "dian4-nao3")
+        self.assertIn('<a href="/zh-hant/word/電腦/dian4-nao3" data-script-pick="hant">', html)
+        self.assertIn('data-script-pick="hans" aria-current=true', html)
+
+    def test_hsk_words_counted_once(self):
+        # 多 is listed at HSK 1 and HSK 2: "words up to HSK 2" is fewer than the two lists together.
+        counts = self.zh.hsk_counts()
+        self.assertLess(self.zh.hsk_words_through(2), counts[1] + counts[2])
+        self.assertEqual(self.zh.hsk_words_through(1), counts[1])
 
     def test_earlier_links_resolve(self):
         e = next(iter(self.zh.entries.values()))

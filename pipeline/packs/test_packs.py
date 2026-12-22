@@ -234,3 +234,30 @@ def test_audio_catalogue():
         on_disk = sorted(p.stem for p in (PACKS / "audio" / lang[field]).iterdir())
         assert on_disk == sorted(lang[kfield])
         assert all(k == k.lower() and ":" not in k and "ü" not in k for k in on_disk)
+
+
+def test_unicode_radical_lookup():
+    db = _db("decomposition.db")
+    groups = dict(db.execute("SELECT number,chars FROM radical_index"))
+    assert set(groups) == set(range(1, 215))
+    assert all(chars == "".join(sorted(set(chars))) for chars in groups.values())
+    aliases = set(db.execute("SELECT form,number FROM radical_alias"))
+    assert {("衣", 145), ("衤", 145), ("刀", 18), ("阝", 170), ("阝", 163), ("门", 169), ("門", 169)} <= aliases
+    assert "初" in groups[18] and "初" in groups[145]
+    assert db.execute("SELECT radical FROM decomp WHERE ch='初'").fetchone() == ("刀",)
+    # Every displayed heading remains a lookup path, including normalized forms.
+    for ch, radical in db.execute("SELECT ch,radical FROM decomp WHERE radical IS NOT NULL"):
+        assert any(ch in groups[n] for form, n in aliases if form == radical), (ch, radical)
+
+
+def test_animation_coverage_and_unihan_metadata():
+    db = _db("decomposition.db")
+    for ch, ids in zip("⺮楱榍毄碹舯龺", ["", "⿰木奏", "⿰木屑", "⿰軎殳", "⿰石宣", "⿰舟中", "⿱十早"]):
+        assert _decomp(db, ch)["ids"] == ids
+    gloss, variants = db.execute("SELECT definition, traditional FROM character_info WHERE ch='钟'").fetchone()
+    assert gloss == "clock; bell"
+    assert set(json.loads(variants)) == {"鍾", "鐘"}
+    assert not db.execute("SELECT ch FROM character_info EXCEPT SELECT ch FROM decomp").fetchall()
+    for ch, simp, trad in db.execute("SELECT ch, simplified, traditional FROM character_info"):
+        for items in map(json.loads, (simp, trad)):
+            assert ch not in items and len(set(items)) == len(items) and all(len(c) == 1 for c in items)

@@ -1,0 +1,69 @@
+{
+  "animated": 22926,
+  "animation_only": 7821,
+  "animation_outside_pack": 7,
+  "app_index": {
+    "different": 1513,
+    "exact": 11417,
+    "missing": 5206,
+    "variant": 2766
+  },
+  "differences": 8432,
+  "gf": 20902,
+  "gf_only": 5797,
+  "gf_outside_pack": 5206,
+  "heading_disagreements": 1855,
+  "pack_characters": 25024,
+  "pack_outside_gf": 9328,
+  "pack_shared": 15696,
+  "sha256": {
+    "CJKRadicals.txt": "689e2e5852699e7115823dc0b6d3e615eb767c7f477b615678f4f989d1f06105",
+    "HZB1": "450595c0b1a0b578ef4687bf8a297c9b91793dce2c604e8eda20486c43bc6b37",
+    "Unihan.zip": "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e",
+    "decomposition.db": "c87283324b1bd4dcddfdda9287fc1ddc0f7b6b78db743f38c19a91d9665a5325",
+    "dictionary.txt": "744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203",
+    "dictionaryZhHans.txt": "90b7bcb0e34879d78ef031cc3c5f5411f5e3f225d7fd1177b6410278326289be",
+    "dictionaryZhHant.txt": "8dcd443af2718a718bc27239d466f2e1da6a590952eceec3b8b662c2855e7b9d",
+    "radicals.csv": "3ac16280053a58fc1425aecd4c1144d93ebf7672344884fd854e7a47e2984e2d"
+  },
+  "shared": 15105,
+  "sources": {
+    "anim_either": {
+      "different": 1023,
+      "exact": 5933,
+      "missing": 12651,
+      "variant": 1295
+    },
+    "anim_hans": {
+      "different": 1019,
+      "exact": 5924,
+      "missing": 12669,
+      "variant": 1290
+    },
+    "anim_hant": {
+      "different": 352,
+      "exact": 1476,
+      "missing": 18812,
+      "variant": 262
+    },
+    "mmah": {
+      "ambiguous": 147,
+      "different": 1043,
+      "exact": 5283,
+      "missing": 11371,
+      "variant": 3058
+    },
+    "unicode": {
+      "different": 1693,
+      "exact": 15502,
+      "variant": 3707
+    }
+  },
+  "unicode_first": {
+    "different": 1761,
+    "exact": 15442,
+    "variant": 3699
+  },
+  "unicode_multiple_numbers": 165,
+  "unicode_multiple_values": 181
+}

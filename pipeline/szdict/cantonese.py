@@ -37,6 +37,34 @@ PRONOUNS = ["我", "你", "佢", "我哋", "你哋", "佢哋", "我地", "你地
 PRONOUN_GE = {p + "嘅" for p in PRONOUNS}
 
 
+def fill_character_readings(pending: list[dict], unihan: dict) -> dict:
+    """Fill gaps after the dictionary join, before generating keys, notes and search indexes."""
+    covered = {c for p in pending if p["jy"] for c in (p["trad"], p["simp"]) if len(c) == 1}
+    filled = set()
+    stats = Counter()
+    for p in pending:
+        if p["jy"] or len(p["trad"]) != 1 or len(p["simp"]) != 1:
+            continue
+        # A single entry can serve two script forms. Preserve both readings in that
+        # case, in traditional-first order, and never import a competing dictionary reading.
+        readings = []
+        for ch in dict.fromkeys((p["trad"], p["simp"])):
+            if ch in covered:
+                continue
+            for jy in unihan.get(ch, {}).get("kCantonese", "").split():
+                if not parse_jyutping(jy)[4]:
+                    stats["invalid"] += 1
+                    continue
+                filled.add(ch)
+                if jy not in readings:
+                    readings.append(jy)
+        if readings:
+            p.update(jy=readings[0], alts=readings[1:], rsrc=RSRC["unihan"])
+            stats["entries"] += 1
+            stats["alternates"] += len(readings) - 1
+    return dict(stats, characters=len(filled))
+
+
 def jyutping_abbrevs(syllables: list[str]) -> list[tuple[str, str]]:
     """DATA-150: first letter plus the multi-letter initials ng / gw / kw."""
     out = []
@@ -440,6 +468,8 @@ def build_cantonese(man: Dataset, hsk_rows: list[dict], cfg: Config):
         1 for t in r_trads if t not in c_by_trad and t not in k_trads)
     stats["r_headwords_not_in_cedict"] = sum(1 for t in r_trads if t not in c_by_trad)
 
+    ds.report["unihan_reading_fallback"] = fill_character_readings(pending, uh.read_unihan_cached(cfg.src("unihan")))
+
     # --- materialise entries
     for p in pending:
         canto = p["orig"] + p["adapted"]
@@ -494,6 +524,10 @@ def build_cantonese(man: Dataset, hsk_rows: list[dict], cfg: Config):
                    senses=senses, notes=notes, blocks=blocks, redirect=redirect, canto=bool(canto),
                    carries=[c["id"] for c in p["clist"]],
                    segmentable=p["trad"] not in PRONOUN_GE)
+        if p["rsrc"] == RSRC["unihan"]:
+            # This dictionary entry already shipped with an empty reading. Saved
+            # entries and deep links must still resolve after adding Jyutping.
+            e["key_reading"] = ""
         for c in p["clist"]:
             m2c_all[c["id"]].append(e["id"])
     ds.n_dictionary = len(ds.entries)

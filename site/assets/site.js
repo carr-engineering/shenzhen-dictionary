@@ -29,20 +29,21 @@
     return e;
   }
 
+  // Material Symbols (outlined, 24 px; Apache License 2.0), as in generate.py.
   var ICONS = {
-    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
-    reading: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
-    ocr: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 10h8M8 14h5"/>',
-    signal: '<path d="M5 19v-3M10 19v-7M15 19V9M20 19V5"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+    download: "M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z",
+    search: "M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",
+    reading: "M560-564v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-600q-38 0-73 9.5T560-564Zm0 220v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-380q-38 0-73 9t-67 27Zm0-110v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-490q-38 0-73 9.5T560-454ZM260-320q47 0 91.5 10.5T440-278v-394q-41-24-87-36t-93-12q-36 0-71.5 7T120-692v396q35-12 69.5-18t70.5-6Zm260 42q44-21 88.5-31.5T700-320q36 0 70.5 6t69.5 18v-396q-33-14-68.5-21t-71.5-7q-47 0-93 12t-87 36v394Zm-40 118q-48-38-104-59t-116-21q-42 0-82.5 11T100-198q-21 11-40.5-1T40-234v-482q0-11 5.5-21T62-752q46-24 96-36t102-12q58 0 113.5 15T480-740q51-30 106.5-45T700-800q52 0 102 12t96 36q11 5 16.5 15t5.5 21v482q0 23-19.5 35t-40.5 1q-37-20-77.5-31T700-240q-60 0-116 21t-104 59ZM280-494Z",
+    ocr: "M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l74-80h240l74 80h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z",
+    signal: "M200-160v-240h120v240H200Zm240 0v-440h120v440H440Zm240 0v-640h120v640H680Z",
+    close: "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z",
+    check: "M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z",
+    play: "M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z",
   };
   function icon(name, size) {
     size = size || 22;
-    return '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
+    return '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 -960 960 960" fill="currentColor" ' +
+      'aria-hidden="true"><path d="' + (ICONS[name] || "") + '"/></svg>';
   }
 
   // ---- Store banner: closing it is remembered on this device (the head script hides it before paint).
@@ -243,58 +244,113 @@
   function fold(s) {
     return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ü/g, "v").toLowerCase();
   }
+  // HSK overview: every word of the syllabus, from HSK 1 up. The page carries the first rows; the whole
+  // catalogue (words.json, the same rows as data) loads on the first search, filter or "Show more".
+  // Rows: [word, pinyin, toneless, gloss, levels, url, traditional, POS groups, POS label].
   (function () {
-    var input = $('[data-hsk-search="all"]'), box = $("[data-hsk-results]");
-    if (!input || !box) return;
-    var words = null, loading = null;
+    var section = $("[data-catalogue]");
+    if (!section) return;
+    var input = $('[data-hsk-search="all"]', section), list = $(".catalogue-list", section);
+    var more = $("[data-catalogue-more]", section), count = $("[data-catalogue-count]", section);
+    var sortSelect = $("[data-catalogue-sort]", section);
+    var step = +section.getAttribute("data-step") || 50, pos = "", words = null, loading = null;
+    // "Show more" and the sort are remembered on this device: later searches show as many rows.
+    function saved(key) { try { return localStorage.getItem("szdict.hsk." + key); } catch (e) { return null; } }
+    function save(key, value) { try { localStorage.setItem("szdict.hsk." + key, String(value)); } catch (e) {} }
+    var limit = Math.max(step, +saved("limit") || 0);
+    var sort = saved("sort") || "level";
+    if (sortSelect.querySelector('option[value="' + sort + '"]')) sortSelect.value = sort; else sort = "level";
+    var LABEL = { 1: "HSK 1", 2: "HSK 2", 3: "HSK 3", 4: "HSK 4", 5: "HSK 5", 6: "HSK 6", 7: "HSK 7–9" };
     function load() {
       if (!loading) {
-        loading = fetch("/zh/hsk/words.json").then(function (r) { return r.json(); }).then(function (list) {
-          words = list.map(function (w) {
-            return { w: w, han: w[0] + " " + w[6], py: fold(w[2]).replace(/\s+/g, ""), en: w[3].toLowerCase() };
+        loading = fetch("/zh/hsk/words.json").then(function (r) { return r.json(); }).then(function (rows) {
+          words = rows.map(function (w, i) {
+            return { w: w, i: i, toneless: fold(w[2]).replace(/\s+/g, ""), han: w[0] + " " + w[6], py: fold(w[2]).replace(/\s+/g, ""), en: w[3].toLowerCase(), pos: " " + w[7] + " " };
           });
         });
       }
       return loading;
     }
-    var LABEL = { 1: "HSK 1", 2: "HSK 2", 3: "HSK 3", 4: "HSK 4", 5: "HSK 5", 6: "HSK 6", 7: "HSK 7–9" };
-    function run() {
-      var q = input.value.trim();
-      if (!q) { box.hidden = true; box.innerHTML = ""; return; }
-      load().then(function () {
-        if (input.value.trim() !== q) return;
-        var han = /[㐀-鿿豈-﫿]/.test(q), fq = fold(q).replace(/\s+/g, ""), lq = q.toLowerCase();
-        var ranked = [];
-        words.forEach(function (x) {
-          var score = -1;
+    var HAN = /[㐀-鿿豈-﫿]/;
+    // Tone colours as generate.py's toned() and toned_reading(): only when they pair up one to one.
+    function tonedHead(text, tones) {
+      var chars = Array.from(text), han = chars.filter(function (c) { return HAN.test(c); });
+      if (han.length !== tones.length) return esc(text);
+      var i = 0;
+      return chars.map(function (c) { return HAN.test(c) ? '<span class="t' + tones[i++] + '">' + esc(c) + "</span>" : esc(c); }).join("");
+    }
+    function tonedReading(display, tones) {
+      var syl = display.split(/\s+/);
+      if (syl.length !== tones.length) return esc(display);
+      return syl.map(function (x, i) { return '<span class="t' + tones[i] + '">' + esc(x) + "</span>"; }).join(" ");
+    }
+    function row(w) {
+      return '<li data-pos="' + esc(w[7]) + '"><a href="' + esc(w[5]) + '"><span class="hl-head"><span lang="zh-Hans">' +
+        tonedHead(w[0], w[9] || "") + '</span></span><span class="hl-reading">' + tonedReading(w[1], w[9] || "") + '</span><span class="hl-pos">' +
+        w[4].map(function (l, i) {
+          return '<span class="hsk-pill hsk' + l + '">' + LABEL[l] + (i === 0 && w[8] ? " · " + esc(w[8]) : "") + "</span>";
+        }).join("") +
+        '</span><span class="hl-gloss">' + esc(w[3]) + "</span></a></li>";
+    }
+    // Ranked like the app's search: exact form or reading first, then prefixes, then meanings.
+    function matches() {
+      var q = input.value.trim(), out = [];
+      var han = /[㐀-鿿豈-﫿]/.test(q), fq = fold(q).replace(/\s+/g, ""), lq = q.toLowerCase();
+      var word = new RegExp("(^|[^a-z])" + lq.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z])");
+      words.forEach(function (x) {
+        if (pos && x.pos.indexOf(" " + pos + " ") < 0) return;
+        var score = 0;
+        if (q) {
+          score = -1;
           if (han) {
             if (x.w[0] === q || x.w[6] === q) score = 0;
             else if (x.han.indexOf(q) >= 0) score = 2;
           } else {
             if (x.py === fq) score = 0;
             else if (x.py.indexOf(fq) === 0) score = 1;
-            else if (new RegExp("(^|[^a-z])" + lq.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z])").test(x.en)) score = 2;
+            else if (word.test(x.en)) score = 2;
             else if (x.en.indexOf(lq) >= 0) score = 3;
           }
-          if (score >= 0) ranked.push([score, x.w[4], x.w]);
-        });
-        ranked.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
-        var shown = ranked.slice(0, 40);
-        box.innerHTML = shown.length ? '<p class="note">' + ranked.length.toLocaleString("en") + (ranked.length === 1 ? " word" : " words") +
-          (ranked.length > shown.length ? ", the first " + shown.length + " shown" : "") + "</p><ol class=\"hsk-results-list\">" +
-          shown.map(function (r) {
-            var w = r[2];
-            return '<li><a href="' + esc(w[5]) + '"><span class="hl-head" lang="zh-Hans">' + esc(w[0]) + '</span>' +
-              '<span class="hl-reading">' + esc(w[1]) + '</span><span class="hl-gloss">' + esc(w[3]) + "</span>" +
-              '<span class="hsk-pill hsk' + w[4] + '">' + LABEL[w[4]] + "</span></a></li>";
-          }).join("") + "</ol>"
-          : '<p class="note">No HSK word matches “' + esc(q) + "”.</p>";
-        box.hidden = false;
+        }
+        if (score >= 0) out.push([score, x.i, x.w, x]);
+      });
+      // A search keeps the best matches first (exact, then prefix, then meaning), each group in the chosen order.
+      var byScore = !!q;
+      function level(a) { return a[2][4][0]; }
+      function pinyin(a, b) { return a[3].toneless < b[3].toneless ? -1 : a[3].toneless > b[3].toneless ? 1 : (a[2][1] < b[2][1] ? -1 : a[2][1] > b[2][1] ? 1 : 0); }
+      return out.sort(function (a, b) {
+        if (byScore && a[0] !== b[0]) return a[0] - b[0];
+        if (sort === "level-desc") return level(b) - level(a) || a[1] - b[1];
+        if (sort === "pinyin") return pinyin(a, b) || a[1] - b[1];
+        if (sort === "pinyin-desc") return pinyin(b, a) || a[1] - b[1];
+        return a[1] - b[1];
+      });
+    }
+    function render() {
+      load().then(function () {
+        var found = matches(), shown = found.slice(0, limit), q = input.value.trim();
+        list.innerHTML = shown.map(function (r) { return row(r[2]); }).join("");
+        count.textContent = found.length === 0 ? (q ? "No HSK word matches “" + q + "”." : "No words.") :
+          shown.length.toLocaleString("en") + " of " + found.length.toLocaleString("en") + " words" +
+          (q || pos || sort !== "level" ? "" : ", from HSK 1 up");
+        more.hidden = found.length <= shown.length;
+        more.textContent = "Show " + Math.min(step, found.length - shown.length) + " more";
       });
     }
     var timer = null;
     input.addEventListener("focus", load);
-    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 120); });
+    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(render, 120); });
+    sortSelect.addEventListener("change", function () { sort = sortSelect.value; save("sort", sort); render(); });
+    $$("[data-pos-filter]", section).forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        pos = chip.getAttribute("data-pos-filter");
+        $$("[data-pos-filter]", section).forEach(function (c) { c.setAttribute("aria-pressed", String(c === chip)); });
+        render();
+      });
+    });
+    more.addEventListener("click", function () { limit += step; save("limit", limit); render(); });
+    // A visitor who showed more rows, or chose another order, sees the list that way on arrival too.
+    if (limit > step || sort !== "level") render();
   })();
 
   (function () {
@@ -690,6 +746,18 @@
       go();
       render();
     });
+    // /zh/search?q= serves this page (the app opens only on request): the query is the visitor's
+    // search, so it is run as if typed here. The panel asks before a download where it would ask anyway.
+    var asked = /\/search\/?$/.test(location.pathname) && new URLSearchParams(location.search).get("q");
+    if (asked && form === $("form.search")) {
+      input.value = asked;
+      Promise.all([Store.ready, Store.manifests]).then(function () {
+        if (Store.readyFor("search")) { location.replace(FEATURES.search.url(asked)); return; }
+        shown = true;
+        if (Store.phase === "downloading" || auto) go();
+        render();
+      });
+    }
     panel.addEventListener("click", function (e) {
       if (e.target.closest("[data-dl]")) { go(); render(); input.focus(); }
       if (e.target.closest("[data-get-app]")) {
@@ -700,8 +768,37 @@
     });
   });
 
+  // The Simplified/Traditional switch is the visitor's script setting, shared with the app
+  // (szdict.setting.script.*, "simplified" | "traditional"). A link opens the other script's page;
+  // a button (home) switches the page's words in place.
+  var scriptKey = "szdict.setting.script." + (MODE === "yue" ? "cantonese" : "mandarin");
+  function syncSwitch(view) {
+    $$(".script-switch button[data-script-pick]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-script-pick") === view ? "true" : "false");
+    });
+  }
+  if ($(".script-switch button")) syncSwitch(doc.getAttribute("data-view"));
+  $$("[data-script-pick]").forEach(function (pick) {
+    pick.addEventListener("click", function () {
+      var view = pick.getAttribute("data-script-pick");
+      try { localStorage.setItem(scriptKey, view === "hant" ? "traditional" : "simplified"); } catch (e) {}
+      if (pick.tagName === "BUTTON") { doc.setAttribute("data-view", view); syncSwitch(view); }
+    });
+  });
+
+  // "Web app": opens the app here when this page has an app route (GLB-110), else at the start.
+  var HAS_APP_ROUTE = /^\/(|zh|yue|(zh|yue)\/search|zh\/hsk(\/[1-7])?|reading|ocr|privacy|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?)\/?$/;
+  $$("a[data-open-app]").forEach(function (a) {
+    if (HAS_APP_ROUTE.test(location.pathname)) a.href = location.pathname + "?app=1";
+  });
+
   // Start on its own when allowed, once the page has settled.
   Promise.all([Store.ready, Store.manifests]).then(function () {
+    // The dictionary is stored but no service worker controls the site (cleared, or a failed update):
+    // install it again, so the visitor's next step opens the app (GLB-113).
+    if (Store.readyFor("search") && navigator.serviceWorker && !navigator.serviceWorker.controller) {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    }
     chip();
     if (auto && Store.phase === "idle" && Store.canStore) {
       (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { setTimeout(function () { Store.start("search"); }, 800); });

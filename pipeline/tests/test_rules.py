@@ -238,3 +238,22 @@ def test_reading_rank_order():
     assert (xing["rrank"], hang["rrank"]) == (0, 1)                  # lower HSK level first
     assert (er["rrank"], r["rrank"]) == (0, 1)                       # the non-syllabic suffix never leads
     assert flags_of(dan) >> 4 == 2 and flags_of(shi) >> 4 == 0
+
+
+def test_cantonese_character_fallback():
+    from szdict.cantonese import fill_character_readings
+    from szdict.core import RSRC
+
+    def pending(t, s, jy=""):
+        return dict(trad=t, simp=s, jy=jy, alts=[], rsrc=RSRC["cccanto" if jy else "none"])
+
+    rows = [pending("丂", "丂"), pending("閼", "阏"), pending("好", "好", "hou2"),
+            pending("我", "我"), pending("你好", "你好"), pending("初", "初")]
+    values = {"丂": "haau2", "閼": "aat1", "阏": "jin1", "好": "hou3", "我": "invalid7",
+              "你好": "nei5 hou2", "初": "co1 co1"}
+    stats = fill_character_readings(rows, {ch: {"kCantonese": jy} for ch, jy in values.items()})
+    assert stats == dict(characters=4, entries=3, alternates=1, invalid=1)
+    assert [r["jy"] for r in rows] == ["haau2", "aat1", "hou2", "", "", "co1"]
+    assert rows[1]["alts"] == ["jin1"] and rows[1]["rsrc"] == RSRC["unihan"]
+    assert rows[2]["rsrc"] == RSRC["cccanto"]
+    assert rows[-1]["alts"] == []

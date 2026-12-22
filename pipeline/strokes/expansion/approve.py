@@ -11,6 +11,7 @@ from consensus import FontCheck, donor_projection, reconstruct
 from consensus import proof as check_consensus
 from crosscheck import PACKAGE, Comparator
 from generate import digest, save_json, select, trace_reviews
+from quality import weak_joins, weights, severity
 from references import ANIMCJK, GLYPHWIKI, HERE, RIME, WU, Inputs, build
 from viewer import load
 
@@ -118,6 +119,14 @@ def holds(ledger):
             for r in csv.DictReader(stream, delimiter='\t')
             if r['sha256'] == ledger[r['hanzi']]['sha256']
         }
+
+
+def pending_joins(records, released, manual):
+    # Existing frozen evidence is immutable. Its final art is checked after
+    # applying the reviewed outline fixes by check_joins.py.
+    return {ch: pairs for ch, row in records.items()
+            if ch not in released and manual.get(ch, {}).get('decision') != 'accepted'
+            and (pairs := weak_joins(row))}
 
 
 def freeze(inputs, folder, paths, preview=False, incremental=False):
@@ -316,6 +325,15 @@ def freeze(inputs, folder, paths, preview=False, incremental=False):
         raise ValueError(
             f'Revalidation failed for {len(lost)} released drawings: {"".join(sorted(lost))}'
         )
+    pending = pending_joins(records, previous['records'] if previous else {}, manual)
+    if pending:
+        raise ValueError('Inspect join-proposals.json.gz and repair or explicitly review', pending)
+    # Do not auto-approve unusually stretched drawings on order evidence alone.
+    released = previous['records'] if previous else {}
+    extreme = [c for c, row in records.items() if c not in released and c not in manual
+               and severity(weights(row)) > 1.75]
+    if extreme:
+        raise ValueError('Check drawing-risks.tsv and refit or explicitly review', extreme)
     inputs.codec.validate(records, expected_count=None)
     inputs.codec.verify(inputs.codec.archive(records), records)
     payload = {

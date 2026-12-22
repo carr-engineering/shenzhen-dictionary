@@ -178,3 +178,57 @@ def ink(record):
             owner[p != 0] = label + 1
         union |= p
     return sorted(flags)
+
+
+def contacts(record):
+    """Six units on the 1024-unit canvas allow one rounded skeleton grid step."""
+    masks = {}
+
+    def mask(i):
+        if i not in masks:
+            image = np.zeros((256, 256), np.uint8)
+            cv2.fillPoly(image, polygon(record['strokes'][i]), 1)
+            masks[i] = image
+        return masks[i]
+
+    lines = record['medians']
+    for j, i in itertools.combinations(range(len(lines)), 2):
+        for a, b in itertools.product((0, -1), repeat=2):
+            if math.dist(lines[i][a], lines[j][b]) <= 6:
+                area = cv2.countNonZero(cv2.bitwise_and(mask(i), mask(j)))
+                yield ((i + 1) * (-1 if a else 1), (j + 1) * (-1 if b else 1)), area
+
+
+# A single pixel where two tapered tips touch can disappear when scaled.
+MIN_JOIN_PIXELS = 12
+
+
+def weak_joins(record):
+    return {pair: area for pair, area in contacts(record) if area < MIN_JOIN_PIXELS}
+
+
+def width(path, line):
+    length = sum(math.dist(a, b) for a, b in itertools.pairwise(line))
+    area = sum(cv2.contourArea(p) * 16 for p in polygon(path))
+    return area / max(1, length), length
+
+
+def weights(row):
+    # Fitted from the animator's area/arc-length medians, by pen angle and
+    # character complexity. Leave ordinary pressure variation alone.
+    n = len(row["strokes"])
+    standard = min(55, max(39, 57.5 - 0.72 * n))
+    for path, line in zip(row["strokes"], row["medians"]):
+        w, l = width(path, line)
+        x, y = line[0]
+        dx, dy = line[-1][0] - x, line[-1][1] - y
+        factor = 1
+        if dx > 0.91 * l and abs(dy) < 0.36 * dx:
+            factor = 0.83
+        elif dx < -0.34 * l and -dy > 0.35 * l and l >= 215:
+            factor = 0.91
+        yield w / (standard * factor)
+
+
+def severity(ratios):
+    return round(max([1.0] + [max(0.92 / max(v, 0.01), v) for v in ratios]), 3)

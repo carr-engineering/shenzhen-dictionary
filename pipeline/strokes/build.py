@@ -8,10 +8,15 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import zlib
 
 if __package__:
+    from . import component_data, joins, refit
     from .expansion import release
 else:
+    import component_data
+    import joins
+    import refit
     from expansion import release
 
 HERE = Path(__file__).resolve().parent
@@ -87,6 +92,75 @@ def compose(codec, corpus, recipe):
     return entry
 
 
+# Reviewed corrections applied after replaying the frozen source layers. Only geometry
+# and medians come from the donors. Component order follows the target's stroke order.
+REDRAW = {
+    '㐁': '一:一@88,936,107,198 口:囚1-2@158,865,284,916 人:内3-4@296,730,151,742 底:囚5@216,795,800,875',
+    '㐡': '九:㐡1-2@54,961,83,939 而:耎1-6@445,932,80,503 大:耎7-9@438,916,478,764',
+    '㑙': '亻:作1-2@46,342,72,960 耳:耳1@357,924,116,210+耻2-6@316,693,139,940 乚:孔4@755,989,218,892',
+    '㑨': '亻:作1-2@42,344,80,959 口:口@405,883,102,420 矢:矢@310,973,433,952',
+    '㑴': '亻:作1-2@49,370,78,960 帚:㑴3-10@319,963,65,525 又:㑴11-12@325,929,535,943',
+    '㑹': '𠆢:會1-2 一:會3@397,612,247,303 由:由1-2@229,788,384,634+由3@338,689,470,525+由4@452,542,329,582+由5@302,713,545,603 日:會10-13@309,727,654,968',
+    '㔺': '十:十@212,815,56,456 一:世1@69,957,475,606 丨:世3@660,749,333,784 乚:也3@206,927,343,945',
+}
+
+
+# The entire right-hand shape is shared. Fit it once as a unit so the diagonal
+# and rising hook retain their contact. Keep the source stroke labels and slots.
+TRAVEL = {'㢳': '弦1-3@74,390,128,923', '㭚': '相1-4@43,396,90,959'}
+ORIGINAL_EDITS = REDRAW.keys() | TRAVEL.keys() | joins.CONTACTS.keys()
+
+
+REFITS = json.loads(refit.PLAN.read_text(encoding='utf-8'))
+REFRESHED = ORIGINAL_EDITS | REFITS.keys()
+
+
+def apply_reviews(codec, corpus, approved, *, refined=True):
+    donors = corpus | approved
+    for ch, recipe in REDRAW.items():
+        orig = approved[ch]
+        row = compose(codec, donors, recipe)
+        if len(row['strokes']) != len(orig['strokes']):
+            raise ValueError('Reviewed stroke count changed: ' + ch)
+        # The final horizontal closes the enclosure in 㐁.
+        if ch == '㐁':
+            row['components'].pop()
+            row['strokeComponents'][-1] = 1
+        row['radStrokes'] = orig['radStrokes']
+        component_data.validate(ch, row)
+        approved[ch] = row
+    for ch, left in TRAVEL.items():
+        orig = approved[ch]
+        if orig['components'][1:] != ['𠂉', '㇒', '𠄌', '㇒', '乀']:
+            raise ValueError('Recheck travel component in ' + ch)
+        fitted = compose(codec, corpus, f'L:{left} R:旅5-10@433,956,79,911')
+        approved[ch] = dict(orig, strokes=fitted['strokes'], medians=fitted['medians'])
+        component_data.validate(ch, approved[ch])
+    for ch, pair in joins.CONTACTS.items():
+        approved[ch] = joins.repair(codec, approved[ch], pair)
+        component_data.validate(ch, approved[ch])
+    if refined:
+        for ch, plan in REFITS.items():
+            approved[ch] = refit.replay(codec, transform, corpus, approved[ch], plan)
+            component_data.validate(ch, approved[ch])
+    approved['亐'].update(components=['二', '㇉'], strokeComponents=[0, 0, 1], radStrokes=[0, 1])
+    approved['勗'].update(radStrokes=[9, 10])
+    for ch in '亐勗':
+        component_data.validate(ch, approved[ch])
+
+
+def correct_playback(row):
+    # AnimCJK Hant matched by physical medians. Finish 虫 and restore 馬's
+    # first three strokes. Remap every field through the same permutation.
+    order = [0, 1, 2, 3, 4, 12, 7, 6, 8, 9, 10, 11, 5, 13, 14, 15]
+    if sorted(order) != list(range(len(row['strokes']))) or row['radStrokes'] != [0, 1, 2, 3, 4, 12]:
+        raise ValueError('Recheck 螞 playback order')
+    for field in ('strokes', 'medians', 'strokeComponents'):
+        row[field] = [row[field][i] for i in order]
+    row['radStrokes'] = [j for j, i in enumerate(order) if i in row['radStrokes']]
+    component_data.validate('螞', row)
+
+
 def generate(codec, corpus, rows):
     result = {}
     for row in rows:
@@ -125,10 +199,40 @@ def load_corpus(codec):
     corpus = json.loads(raw)
     if len(corpus) != codec.EXPECTED_CHAR_COUNT:
         raise ValueError('unexpected corpus size')
-    # Newer animator checkouts have a separate component layer.
-    if hasattr(codec, 'apply_components'):
-        codec.apply_components(corpus, codec.COMPONENTS.read_bytes(), digest)
+    # Keep the app independent of uncommitted animator changes and optional codec APIs.
+    component_data.apply_base(corpus, digest)
+    correct_playback(corpus['螞'])
     return corpus
+
+
+PACK = 'strokes.hzp'
+
+
+def read_pack(codec, expected):
+    """The app's stroke file, built by the animator's tools/strokepack/pack.py (see FORMAT.md there)."""
+    path = codec.ROOT / 'tools/fixtures' / PACK
+    if not path.is_file():
+        raise SystemExit(f'{path} is missing: this animator checkout has no stroke pack')
+    data = path.read_bytes()
+    if data[:4] != b'HZP1' or zlib.crc32(data[:-4]) != int.from_bytes(data[-4:], 'big'):
+        raise SystemExit(f'{path} is damaged')
+    if pack_count(data) != expected:
+        raise SystemExit(f'{path} has {pack_count(data)} characters, the dictionary draws {expected}: repack it')
+    return data
+
+
+def pack_count(data):
+    count = shift = 0
+    for byte in data[4:]:
+        count |= (byte & 127) << shift
+        shift += 7
+        if byte < 128:
+            return count
+
+
+def pack_manifest(data):
+    return dict(format='HZP1', characterCount=pack_count(data), bytes=len(data),
+                sha256=hashlib.sha256(data).hexdigest())
 
 
 def stage_module(codec, records, destination):
@@ -140,10 +244,18 @@ def stage_module(codec, records, destination):
     shutil.copyfile(HERE / 'MODIFICATIONS.txt', licenses / 'Cantonese-strokes.txt')
     release.notices(licenses)
     digest = hashlib.sha256(codec.canonical(records)).hexdigest()
-    for profile, count, compression in [('androidMain', 1, 'gzip'), ('jvmMain', 1, 'gzip'),
-                                        ('iosMain', 1, 'brotli'), ('webMain', 1024, 'http')]:
+    # The JVM archive only serves this repository's own checks; the site's pages read the web shards.
+    for profile, count, compression in [('jvmMain', 1, 'gzip'), ('webMain', 1024, 'http')]:
         codec.write_profile(destination / 'src', records, profile, count, compression, digest)
         print(f'{profile}: verified {len(records)} records', flush=True)
+    pack = read_pack(codec, len(records))
+    for profile in ('androidMain', 'iosMain', 'jvmMain', 'webMain'):
+        folder = destination / 'src' / profile / 'resources/strokes'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / PACK).write_bytes(pack)
+        if not (folder / 'manifest.json').exists():
+            (folder / 'manifest.json').write_text(json.dumps(pack_manifest(pack), indent=2) + '\n')
+    print(f'{PACK}: {len(pack):,} bytes, {len(records)} characters', flush=True)
 
 
 def main():
@@ -167,6 +279,8 @@ def main():
     with (HERE / 'characters.tsv').open(encoding='utf-8') as f:
         rows = list(csv.DictReader(f, delimiter='\t'))
     approved = release.read(codec, corpus | {row['hanzi']: None for row in rows})
+    component_data.apply_expansion(approved)
+    apply_reviews(codec, corpus, approved)
     if args.missing:
         from review import rank
         covered = set(corpus) | set(approved) | {r['hanzi'] for r in rows}
@@ -181,6 +295,8 @@ def main():
                 raise ValueError(f"reference mismatch for {row['hanzi']}")
     records = generate(codec, corpus, rows)
     extra = {k: v for k, v in records.items() if k not in corpus}
+    for ch, record in extra.items():
+        component_data.validate(ch, record)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'characters.json').write_bytes(codec.canonical(records))
     (args.output / 'additional.hzb').write_bytes(codec.archive(extra))

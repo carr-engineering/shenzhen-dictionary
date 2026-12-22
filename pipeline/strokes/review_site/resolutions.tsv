@@ -1,0 +1,18 @@
+character	previous_id	current_id	resolution
+螞	248a070c7c9a2c60	6c3175c544b71042	The last dot of 虫 now plays sixth. All 16 strokes follow AnimCJK Hant with their original outlines and ownership.
+㠪	0d657ed5e227982c	e19cddc6ba2ad136	Kept the existing drawing and stroke assignments as reviewed.
+〇	2cbc072140955980	8680275e19042d09	Kept the existing drawing and stroke assignments as reviewed.
+乘	4daff26aec16cf36	acafe381a7840cb6	Kept the existing drawing and stroke assignments as reviewed.
+亐	5b81539126176a72	33596c459a70727a	The displayed radical is 二, strokes 1–2. Lookup under 一 is still available.
+亾	09b7ca2ffaa878ae	4c07047729606c25	Kept the existing drawing and stroke assignments as reviewed.
+來	29fab3daabc55f8a	95176579bc075d94	Kept the existing drawing and stroke assignments as reviewed.
+出	2b72372971a57862	fcaa44952d7d2473	Kept the existing drawing and stroke assignments as reviewed.
+勗	4747483d03f97fbb	ccd144894bf2997b	The displayed radical is 力, strokes 10–11 inside 助. 日 and 曰 still work for lookup.
+釜	837a92c17c2d376b	8bf890c14dcc2488	Strokes 3–4 now belong to both 父 and 金. Each stroke plays once.
+㐆	0f81e0f1f1b65783	eb34c6b630a8def9	Kept the existing drawing and stroke assignments as reviewed.
+㐡	8c5d1cc42841e1c5	85d63541e3d3769a	Redrawn. The right side now opens as 耎 and expands into 而 and 大.
+㑙	d9510fcb09429a13	bb104d3f484944e4	Corrected the placement of 乚 beside 耳 and grouped them as 𦔮.
+㑞	e6520e1ffa09958c	d46b72a417ac2c3a	The right side opens as 灷 and expands into 火 and 廾.
+㑨	ebcbb6a71a91263c	11ea8a4340bd178f	Redrawn with a closed 口 above 矢. Both groupings contain the same pieces.
+㔺	6a00529c800ec1fb	2311137397aaf6e9	Redrawn to match the two crosses. Stroke 3 belongs to both 一 and the lower 十.
+㕄	d8fe006d01808386	9cb78f4bf5ffb3fb	The pack has an entry for 𢆰. It expands to 一 and 幺, which matches the drawing.

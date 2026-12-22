@@ -471,7 +471,7 @@ def load_unihan():
                     cp, field, value = line.rstrip("\n").split("\t", 2)
                     ch = chr(int(cp[2:], 16))
                     if field == "kRSUnicode":
-                        rs[ch] = value.split()[0]
+                        rs[ch] = value.split()
                     elif field == "kTotalStrokes":
                         strokes[ch] = int(value.split()[0])
                     elif field == "kDefinition":
@@ -555,8 +555,12 @@ def headword_chars():
     return simp, trad
 
 
-def build_decomposition() -> dict:
+def build_decomposition(*, provenance: dict | None = None, destination: Path | None = None) -> dict:
     rs, strokes, has_def = load_unihan()
+    # Reviewed display choices among Unicode's indexing alternatives. Retain every lookup.
+    for glyph, preferred in {"亐": "7.1", "勗": "19.9"}.items():
+        rs[glyph].remove(preferred)
+        rs[glyph].insert(0, preferred)
     # Match the seven-stroke 佢 in ../strokes/characters.tsv (Rime 3212511).
     # In this form of 巨 the left edge and baseline are separate strokes.
     strokes["佢"] = 7
@@ -591,7 +595,7 @@ def build_decomposition() -> dict:
         v = rs.get(ch)
         if not v:
             return None, None
-        key, _, resid = v.partition(".")
+        key, _, resid = v[0].partition(".")
         return key, int(resid) if resid.lstrip("-").isdigit() else None
 
     def radical_char(key: str):
@@ -850,8 +854,12 @@ def build_decomposition() -> dict:
                    strokes=strokes.get(base), name=curated_name(ch), svg=None)
         rows[ch] = row
         if is_primitive(ch):
+            if provenance is not None:
+                provenance[ch] = ("primitive", ch)
             return
         tree, src = choose(base if base in ids_src or base in mmah_decomp else ch, pref, row["radical"])
+        if provenance is not None:
+            provenance[ch] = (src or "missing", tree_text(tree) if tree else "")
         if tree is None or isinstance(tree, str):
             return  # no sequence, or the sequence is the character itself / an alias: root
         region = next((r for r in (("G",) if pref == "G" else ("T", "H"))
@@ -868,7 +876,14 @@ def build_decomposition() -> dict:
 
     # Include rare approved entries missing from the raw CEDICT and Unihan definitions.
     unihan_only = {c for c in has_def if c not in dict_chars}
-    extra_animations = expansion_counts.keys() - dict_chars - unihan_only
+    # The original animator archive also contains characters outside the dictionary.
+    stroke_dir = ROOT / "pipeline/strokes"
+    with gzip.open(stroke_dir / "components/base.json.gz", "rt", encoding="utf-8") as base:
+        animated = set(json.load(base)["characters"])
+    animated.update(line.split("\t")[0] for line in
+                    (stroke_dir / "characters.tsv").read_text().splitlines()[1:] if line.strip())
+    animated.update(expansion_counts)
+    extra_animations = animated - dict_chars - unihan_only
     chosen_alt: dict[str, tuple[str, str]] = {}
     queue: list = []
     # Region (ENT-124, one sequence per character here): G for characters of simplified
@@ -890,6 +905,8 @@ def build_decomposition() -> dict:
         for p in list(rows[cid]["parts"]):
             if p in here:
                 cycles.append(cid)
+                if provenance is not None:
+                    provenance[cid] = ("cycle", rows[cid]["ids"])
                 rows[cid]["ids"], rows[cid]["parts"] = "", []
                 break
             if p in rows and p not in done:
@@ -1054,7 +1071,7 @@ def build_decomposition() -> dict:
                 mm_stats["with_truncated_paths"] += 1
 
     # ---- write ------------------------------------------------------------------------
-    path = OUT / "decomposition.db"
+    path = destination if destination is not None else OUT / "decomposition.db"
     db = open_db(path)
     db.execute(
         "CREATE TABLE decomp(ch TEXT PRIMARY KEY, ids TEXT, parts TEXT, radical TEXT, "
@@ -1076,6 +1093,29 @@ def build_decomposition() -> dict:
                          r["radical"], r["strokes"], r["name"], r["svg"], r.get("matches")))
     db.executemany("INSERT INTO decomp VALUES(?,?,?,?,?,?,?,?)", out_rows)
 
+    # Independent of the word lexicon. Older app versions can still use decomp unchanged.
+    info = defaultdict(dict)
+    with zipfile.ZipFile(source("unihan/Unihan.zip")) as zf:
+        for name in ("Unihan_Readings.txt", "Unihan_Variants.txt"):
+            with io.TextIOWrapper(zf.open(name), encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.startswith("U+"):
+                        continue
+                    cp, field, value = line.rstrip("\n").split("\t", 2)
+                    ch = chr(int(cp[2:], 16))
+                    if ch not in rows:
+                        continue
+                    if field == "kDefinition":
+                        info[ch][field] = value
+                    elif field in ("kSimplifiedVariant", "kTraditionalVariant"):
+                        variants = [chr(int(v.split("<")[0][2:], 16)) for v in value.split()]
+                        info[ch][field] = jdump(list(dict.fromkeys(v for v in variants if v != ch)))
+    db.execute("CREATE TABLE character_info(ch TEXT PRIMARY KEY, definition TEXT, "
+               "simplified TEXT, traditional TEXT) WITHOUT ROWID")
+    db.executemany("INSERT INTO character_info VALUES(?,?,?,?)",
+                   ((ch, meta.get("kDefinition"), meta.get("kSimplifiedVariant", "[]"),
+                     meta.get("kTraditionalVariant", "[]")) for ch, meta in sorted(info.items())))
+
     # Reverse index (PARTS tab "Appears in"): every leaf of a row's own IDS — operators skipped,
     # inline nested sub-sequences flattened, `？` dropped — lists that row under the leaf.
     db.execute("CREATE TABLE part_of(part TEXT PRIMARY KEY, chars TEXT NOT NULL) WITHOUT ROWID")
@@ -1095,6 +1135,27 @@ def build_decomposition() -> dict:
                "PRIMARY KEY(form, radical)) WITHOUT ROWID")
     form_rows = sorted({(f, r) for f in rows if not f.startswith("&") for r in forms_of.get(f, ())})
     db.executemany("INSERT INTO radical_form VALUES(?,?)", form_rows)
+
+    # The visual tree and primary heading remain independent of alternate index
+    # entries. Collapse residual-stroke variants and simplified radical forms by number.
+    memberships = defaultdict(set)
+    for ch, *_ in out_rows:
+        if len(ch) != 1:
+            continue
+        for glyph in {ch, norm(ch)}:
+            for value in rs.get(glyph, ()):
+                number = int(value.partition(".")[0].rstrip("'"))
+                memberships[number].add(ch)
+    aliases = {(form, number) for form, number in radical_number_of_form.items()}
+    for form, headings in forms_of.items():
+        for heading in headings:
+            aliases.add((form, radical_number_of_form[heading]))
+    db.execute("CREATE TABLE radical_index(number INTEGER PRIMARY KEY, chars TEXT NOT NULL)")
+    db.executemany("INSERT INTO radical_index VALUES(?,?)",
+                   [(n, "".join(sorted(chars))) for n, chars in sorted(memberships.items())])
+    db.execute("CREATE TABLE radical_alias(form TEXT NOT NULL, number INTEGER NOT NULL, "
+               "PRIMARY KEY(form, number)) WITHOUT ROWID")
+    db.executemany("INSERT INTO radical_alias VALUES(?,?)", sorted(aliases))
 
     stats = {
         "rows": len(out_rows),
@@ -1123,6 +1184,8 @@ def build_decomposition() -> dict:
         "alternative_sequence_examples": {c: f"{v[0]} {v[1]}" for c, v in sorted(
             ((c, v) for c, v in chosen_alt.items() if c in simp_chars), key=lambda x: x[0])[:60]},
         "radical_form_rows": len(form_rows),
+        "radical_index_pairs": sum(map(len, memberships.values())),
+        "radical_alias_rows": len(aliases),
         "cycles_broken": cycles,
         "max_depth": max_depth,
         "malformed_sequences": sorted(set(malformed))[:100],

@@ -1,8 +1,12 @@
 import csv
 import os
 from pathlib import Path
+import shutil
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
+import zlib
 
 import build
 import review
@@ -23,6 +27,33 @@ class InventoryTest(unittest.TestCase):
                 build.indices(bad, 7)
 
 
+class PackTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        self.codec = SimpleNamespace(ROOT=self.root)
+        self.file = self.root / 'tools/fixtures' / build.PACK
+        self.file.parent.mkdir(parents=True)
+
+    def write(self, count):
+        body = b'HZP1' + bytes([count & 127 | 128, count >> 7]) + b'data'
+        self.file.write_bytes(body + zlib.crc32(body).to_bytes(4, 'big'))
+
+    def test_accepts_a_complete_pack(self):
+        self.write(300)
+        self.assertEqual(build.pack_manifest(build.read_pack(self.codec, 300))['characterCount'], 300)
+
+    def test_refuses_missing_damaged_or_outdated(self):
+        with self.assertRaisesRegex(SystemExit, 'missing'):
+            build.read_pack(self.codec, 300)
+        self.write(300)
+        with self.assertRaisesRegex(SystemExit, 'repack'):
+            build.read_pack(self.codec, 301)
+        self.file.write_bytes(self.file.read_bytes()[:-1] + b'\0\0')
+        with self.assertRaisesRegex(SystemExit, 'damaged'):
+            build.read_pack(self.codec, 300)
+
+
 class CorpusTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -34,6 +65,30 @@ class CorpusTest(unittest.TestCase):
         with (build.HERE / 'characters.tsv').open(encoding='utf-8') as f:
             cls.rows = list(csv.DictReader(f, delimiter='\t'))
         cls.data = build.generate(cls.codec, cls.corpus, cls.rows)
+
+    def test_reviewed_playback_and_radicals(self):
+        row = self.corpus["螞"]
+        self.assertEqual(row["radStrokes"], list(range(6)))
+        self.assertEqual(row["strokeComponents"], [0] * 6 + [1] * 10)
+        rows = build.component_data.apply_expansion(build.release.read(self.codec, self.corpus))
+        original = {k: rows[k] for k in build.REFRESHED}
+        build.apply_reviews(self.codec, self.corpus, rows)
+        self.assertEqual(rows["亐"]["radStrokes"], [0, 1])
+        self.assertEqual(rows["勗"]["radStrokes"], [9, 10])
+        for c, before in original.items():
+            after = rows[c]
+            self.assertNotEqual(before["strokes"], after["strokes"])
+            if c in build.REFITS:
+                self.assertEqual(len(after['strokes']),len(before['strokes']),c)
+                if build.REFITS[c]['kind']=='weight':
+                    self.assertEqual(before['medians'],after['medians'],c)
+            elif c in build.joins.CONTACTS:
+                self.assertEqual(before["medians"], after["medians"])
+                self.assertEqual(sum(a != b for a, b in zip(before["strokes"], after["strokes"])), 2)
+            else:
+                self.assertNotEqual(before["medians"], after["medians"])
+            for field in ("components", "strokeComponents", "radStrokes"):
+                self.assertEqual(before[field], after[field], c)
 
     def test_non_destructive(self):
         for row in self.rows:

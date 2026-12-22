@@ -1,0 +1,182 @@
+﻿character,codepoint,gf,kRSUnicode,headings,distinct_radical_numbers,first_status,any_status,app_heading
+专,U+4E13,一,1.3 7.2,一 二,2,exact,exact,一
+丢,U+4E22,厶,1.5 4.5,一 丿,2,different,different,一
+丬,U+4E2C,丬,90.0 90'.0,爿 丬,1,variant,exact,爿
+乓,U+4E53,丿,4.5 3.5,丿 丶,2,exact,exact,丿
+习,U+4E60,乛,5.2 15.1,乙 冫,2,variant,variant,乙
+乡,U+4E61,乛,52.0 4.2,幺 丿,2,different,different,幺
+书,U+4E66,乛,5.3 2.3,乙 丨,2,variant,variant,乙
+乸,U+4E78,毋,5.7 80.3,乙 毋,2,different,exact,乙
+亀,U+4E80,刀,5.10 213''.0,乙 亀,2,different,different,乙
+亐,U+4E90,一,1.2 7.1,一 二,2,exact,exact,一
+产,U+4EA7,立,8.4 117.1,亠 立,2,different,exact,亠
+亲,U+4EB2,立,8.7 117.4,亠 立,2,different,exact,亠
+亵,U+4EB5,亠,8.10 145.6,亠 衣,2,exact,exact,亠
+兰,U+5170,八,12.3 1.4,八 一,2,exact,exact,八
+关,U+5173,八,12.4 37.3,八 大,2,exact,exact,八
+兹,U+5179,八,12.7 52.6,八 幺,2,exact,exact,八
+养,U+517B,八,12.7 123.3,八 羊,2,exact,exact,八
+兽,U+517D,口,12.9 30.8,八 口,2,different,exact,八
+処,U+51E6,夂,16.3 34.2,几 夂,2,different,exact,几
+凬,U+51EC,几,16.5 182.0,几 風,2,exact,exact,
+凼,U+51FC,凵,17.4 85.2,凵 水,2,exact,exact,凵
+刍,U+520D,刀,18.3 58.2,刀 彐,2,exact,exact,刀
+初,U+521D,衣,18.5 145.2,刀 衣,2,different,exact,刀
+剤,U+5264,刀,18.8 210''.2,刀 斉,2,exact,exact,刀
+劳,U+52B3,艹,19.6 140.4,力 艸,2,different,variant,力
+勗,U+52D7,日,72.7 73.7 19.9,日 曰 力,3,exact,exact,日
+勲,U+52F2,火,19.13 86.11,力 火,2,different,exact,力
+卄,U+5344,一,1.2 24.1,一 十,2,exact,exact,一
+卟,U+535F,口,25.3 30.2,卜 口,2,different,exact,卜
+卤,U+5364,卤,25.5 197'.0,卜 卤,2,different,exact,卜
+卧,U+5367,臣,25.6 131.2,卜 臣,2,different,exact,卜
+卿,U+537F,卩,26.8 26.10,卩,1,exact,exact,卩
+历,U+5386,厂,27.2 19.2,厂 力,2,exact,exact,厂
+厯,U+53AF,厂,27.11 61.10,厂 心,2,exact,exact,
+厼,U+53BC,厶,28.3 42.2,厶 小,2,exact,exact,厶
+叆,U+53C6,一,28.12 7.12,厶 二,2,different,different,厶
+叇,U+53C7,一,28.13 7.13,厶 二,2,different,different,厶
+变,U+53D8,又,29.6 8.6,又 亠,2,exact,exact,又
+启,U+542F,户,30.4 63.3,口 戶,2,different,variant,口
+唾,U+553E,口,30.8 30.9,口,1,exact,exact,口
+啟,U+555F,攴,66.7 30.8,攴 口,2,exact,exact,攴
+営,U+55B6,口,30.9 42.9,口 小,2,exact,exact,口
+噕,U+5655,口,87.11 30.12,爪 口,2,different,exact,爪
+囊,U+56CA,一,30.19 145.17,口 衣,2,different,different,口
+圣,U+5723,又,32.2 29.3,土 又,2,different,exact,土
+垂,U+5782,丿,32.5 33.5,土 士,2,different,different,土
+垒,U+5792,厶,32.6 28.7,土 厶,2,different,exact,土
+埊,U+57CA,山,32.7 46.7,土 山,2,different,exact,
+塁,U+5841,田,32.9 102.7,土 田,2,different,exact,土
+塟,U+585F,艹,32.10 140.9,土 艸,2,different,variant,土
+墨,U+58A8,黑,203.3 32.12,黑 土,2,exact,exact,黑
+夻,U+593B,大,37.3 30.3,大 口,2,exact,exact,大
+妆,U+5986,丬,38.3 90.3,女 爿,2,different,variant,女
+妛,U+599B,屮,38.4 46.4,女 山,2,different,different,
+娄,U+5A04,米,119.3 38.6,米 女,2,exact,exact,米
+对,U+5BF9,又,41.2 29.3,寸 又,2,different,exact,寸
+将,U+5C06,丬,41.6 90'.6,寸 丬,2,different,exact,寸
+尘,U+5C18,小,42.3 32.3,小 土,2,exact,exact,小
+尝,U+5C1D,小,42.6 28.7,小 厶,2,exact,exact,小
+尡,U+5C21,小,42.11 10.12,小 儿,2,exact,exact,
+尧,U+5C27,尢,43.3 10.4,尢 儿,2,exact,exact,尢
+尭,U+5C2D,十,43.5 10.6,尢 儿,2,different,different,尢
+尹,U+5C39,乛,4.3 44.1,丿 尸,2,different,different,丿
+屗,U+5C57,寸,44.7 41.7,尸 寸,2,different,exact,
+屘,U+5C58,子,44.7 39.7,尸 子,2,different,exact,尸
+巗,U+5DD7,山,46.19 46.20,山,1,exact,exact,山
+巡,U+5DE1,辶,162.3 47.4,辵 巛,2,variant,variant,辵
+幂,U+5E42,冖,50.9 14.10,巾 冖,2,different,exact,巾
+开,U+5F00,一,55.1 1.3,廾 一,2,different,exact,廾
+弃,U+5F03,廾,55.4 8.5,廾 亠,2,exact,exact,廾
+弯,U+5F2F,弓,57.6 8.7,弓 亠,2,exact,exact,弓
+彪,U+5F6A,虍,141.5 59.8,虍 彡,2,exact,exact,虍
+恋,U+604B,心,61.6 8.8,心 亠,2,exact,exact,心
+戏,U+620F,又,62.2 29.4,戈 又,2,different,exact,戈
+挛,U+631B,手,64.6 8.8,手 亠,2,exact,exact,手
+捶,U+6376,手,64.8 64.9,手,1,exact,exact,手
+攰,U+6530,支,65.2 19.4,支 力,2,exact,exact,支
+敌,U+654C,舌,66.6 135.4,攴 舌,2,different,exact,攴
+斈,U+6588,文,67.3 39.4,文 子,2,exact,exact,文
+斉,U+6589,齐,67.4 210''.0,文 斉,2,different,different,文
+昼,U+663C,一,72.5 44.6,日 尸,2,different,different,日
+曱,U+66F1,丨,73.1 102.0,曰 田,2,different,different,曰
+最,U+6700,日,13.10 73.8,冂 曰,2,different,variant,冂
+朡,U+6721,月,130.9 74.9,肉 月,2,different,exact,
+朰,U+6730,木,75.1 5.4,木 乙,2,exact,exact,木
+来,U+6765,一,75.3 1.6,木 一,2,different,exact,木
+栾,U+683E,木,75.6 8.8,木 亠,2,exact,exact,木
+梦,U+68A6,夕,75.7 36.8,木 夕,2,different,exact,木
+榃,U+6983,田,75.9 102.8,木 田,2,different,exact,木
+欢,U+6B22,又,76.2 29.4,欠 又,2,different,exact,欠
+欽,U+6B3D,金,76.8 167.4,欠 金,2,different,exact,欠
+歯,U+6B6F,止,77.8 211''.0,止 歯,2,exact,exact,止
+歶,U+6B76,止,77.11 114.10,止 禸,2,exact,exact,
+毕,U+6BD5,比,81.2 24.4,比 十,2,exact,exact,比
+毗,U+6BD7,田,81.5 102.4,比 田,2,different,exact,比
+氹,U+6C39,乛,85.1 5.4,水 乙,2,different,variant,水
+氽,U+6C3D,人,11.4 85.2,入 水,2,different,different,入
+泵,U+6CF5,石,112.4 85.5,石 水,2,exact,exact,石
+渠,U+6E20,木,85.9 75.8,水 木,2,different,exact,水
+滋,U+6ECB,水,85.9 85.10,水,1,exact,exact,水
+灵,U+7075,彐,86.3 58.4,火 彐,2,different,exact,火
+烾,U+70FE,火,86.7 32.8,火 土,2,exact,exact,
+煛,U+715B,火,86.10 109.9,火 目,2,exact,exact,
+牢,U+7262,宀,93.3 40.4,牛 宀,2,different,exact,牛
+牵,U+7275,大,93.5 37.6,牛 大,2,different,exact,牛
+状,U+72B6,丬,94.3 90.4,犬 爿,2,different,variant,犬
+猪,U+732A,犬,94.8 94.9,犬,1,exact,exact,犬
+玊,U+738A,王,96.1 96.0,玉,1,variant,variant,玉
+玍,U+738D,丿,96.1 32.2,玉 土,2,different,different,玉
+琉,U+7409,王,96.6 96.7,玉,1,variant,variant,玉
+甙,U+7519,弋,99.3 56.5,甘 弋,2,different,exact,甘
+画,U+753B,一,102.3 1.7,田 一,2,different,exact,田
+畑,U+7551,火,102.4 86.5,田 火,2,different,exact,田
+畓,U+7553,水,102.4 85.5,田 水,2,different,exact,田
+畨,U+7568,米,119.5 102.6,米 田,2,exact,exact,米
+瘟,U+761F,疒,104.9 104.10,疒,1,exact,exact,疒
+癀,U+7640,疒,104.12 104.11,疒,1,exact,exact,疒
+直,U+76F4,十,109.3 24.6,目 十,2,different,exact,目
+真,U+771F,十,109.5 12.8,目 八,2,different,different,目
+着,U+7740,羊,109.7 123.5 109.6,目 羊,2,different,exact,目
+睡,U+7761,目,109.9 109.8,目,1,exact,exact,目
+矗,U+77D7,十,109.19 24.22,目 十,2,different,exact,目
+离,U+79BB,亠,114.6 8.8,禸 亠,2,different,exact,禸
+秌,U+79CC,火,115.4 86.5,禾 火,2,different,exact,禾
+穷,U+7A77,穴,116.2 19.5,穴 力,2,exact,exact,穴
+竜,U+7ADC,立,117.5 212''.0,立 竜,2,exact,exact,立
+竟,U+7ADF,音,180.2 117.6,音 立,2,exact,exact,音
+章,U+7AE0,音,180.2 117.6,音 立,2,exact,exact,音
+籴,U+7C74,人,119.2 11.6,米 入,2,different,different,米
+类,U+7C7B,米,119.3 37.6,米 大,2,exact,exact,米
+罴,U+7F74,罒,122.9 86.10,网 火,2,variant,variant,网
+翵,U+7FF5,羽,124.11 196.6,羽 鳥,2,exact,exact,
+耆,U+8006,老,125.4 72.6,老 日,2,exact,exact,老
+舆,U+8206,八,134.10 12.12,臼 八,2,different,exact,臼
+艰,U+8270,又,138.2 29.6,艮 又,2,different,exact,艮
+茔,U+8314,艹,140.5 32.6,艸 土,2,variant,variant,艸
+荆,U+8346,刀,140.6 18.8,艸 刀,2,different,exact,艸
+荣,U+8363,艹,140.6 75.5,艸 木,2,variant,variant,艸
+荥,U+8365,艹,140.6 85.6,艸 水,2,variant,variant,艸
+荦,U+8366,艹,140.6 93.6,艸 牛,2,variant,variant,艸
+荧,U+8367,艹,140.6 86.6,艸 火,2,variant,variant,艸
+莹,U+83B9,艹,140.7 96.6,艸 玉,2,variant,variant,艸
+莺,U+83BA,艹,140.7 196'.6,艸 鸟,2,variant,variant,艸
+萤,U+8424,艹,140.8 142.6,艸 虫,2,variant,variant,艸
+萦,U+8426,艹,140.8 120.6,艸 糸,2,variant,variant,艸
+萬,U+842C,艹,114.8 140.9,禸 艸,2,different,variant,禸
+蒏,U+848F,艹,140.9 164.6,艸 酉,2,variant,variant,
+蒸,U+84B8,艹,86.10 140.10,火 艸,2,different,variant,火
+蓥,U+84E5,艹,140.10 167.6,艸 金,2,variant,variant,艸
+蔱,U+8531,艹,140.11 140.10,艸,1,variant,variant,
+虑,U+8651,虍,141.4 61.6,虍 心,2,exact,exact,虍
+虒,U+8652,厂,27.8 141.4,厂 虍,2,exact,exact,厂
+虽,U+867D,口,142.3 30.6,虫 口,2,different,exact,虫
+視,U+8996,示,113.7 147.5,示 見,2,exact,exact,示
+觕,U+89D5,牛,148.4 93.7,角 牛,2,different,exact,角
+贁,U+8D01,攴,66.14 154.11,攴 貝,2,exact,exact,攴
+辞,U+8F9E,舌,160.6 135.7,辛 舌,2,different,exact,辛
+辮,U+8FAE,辛,160.13 120.14,辛 糸,2,exact,exact,辛
+迸,U+8FF8,辶,162.6 162.8,辵,1,variant,variant,辵
+遷,U+9077,辶,162.12 162.11,辵,1,variant,variant,辵
+难,U+96BE,又,172.2 29.8,隹 又,2,different,exact,隹
+雐,U+96D0,虍,172.6 141.8,隹 虍,2,different,exact,隹
+靖,U+9756,立,174.5 117.8,靑 立,2,different,exact,靑
+靣,U+9763,一,176.0 30.5,面 口,2,different,different,面
+靥,U+9765,厂,176.6 27.13,面 厂,2,different,exact,面
+韮,U+97EE,艹,179.4 140.9,韭 艸,2,different,variant,韭
+頴,U+9834,页,181.7 113.11,頁 示,2,variant,variant,頁
+顈,U+9848,页,181.8 120.11,頁 糸,2,variant,variant,
+飱,U+98F1,歹,184.4 78.9,食 歹,2,different,exact,食
+餍,U+990D,厂,184.6 27.13,食 厂,2,different,exact,食
+駡,U+99E1,马,187.6 30.13,馬 口,2,variant,variant,馬
+鳬,U+9CEC,几,196.2 16.7,鳥 几,2,different,exact,鳥
+鴫,U+9D2B,田,196.5 102.11,鳥 田,2,different,exact,鳥
+鵤,U+9D64,角,148.11 196.7,角 鳥,2,exact,exact,
+鷠,U+9DE0,鱼,195.11 196.11,魚 鳥,2,variant,variant,
+黄,U+9EC4,黄,201.0 201'.0,黃 黄,1,variant,exact,黃
+黙,U+9ED9,火,86.11 203.4,火 黑,2,exact,exact,火
+黯,U+9EEF,黑,203.9 180.12,黑 音,2,exact,exact,黑
+齐,U+9F50,齐,210'.0 67.2,齐 文,2,exact,exact,齐
+龎,U+9F8E,厂,212.2 27.16,龍 厂,2,different,exact,龍
+龐,U+9F90,广,53.16 212.3,广 龍,2,exact,exact,广
