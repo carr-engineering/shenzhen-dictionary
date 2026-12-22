@@ -58,6 +58,8 @@ import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.SectionLabel
 import com.szdict.app.ui.kit.TonedReadingText
 import com.szdict.app.ui.kit.codePointLength
+import com.szdict.app.feature.grammar.LessonRows
+import com.szdict.app.feature.grammar.RowsCard
 import com.szdict.app.ui.kit.passageAnnotatedString
 import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -74,7 +76,7 @@ import com.szdict.core.api.SourceBlock
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * DICT tab content in ENT-040 order: senses and notes, Examples, then the Parts section ([parts],
+ * DICT tab content in ENT-040 order: senses and notes, Grammar, Examples, then the Parts section ([parts],
  * null for a headword without Hanzi). Item positions are [PartsLayout]'s; no chip row at the top —
  * the Parts chip row starts the Parts section.
  */
@@ -93,8 +95,8 @@ internal fun LazyListScope.dictTabItems(
             MemberSections(detail, actions)
         }
     }
+    item(key = "dict-grammar") { GrammarSection(derived, actions, Modifier.padding(horizontal = 16.dp)) }
     item(key = "dict-examples") { ExamplesSection(detail, derived, actions, Modifier.padding(horizontal = 16.dp)) }
-    // ENT-127 (v2): a Grammar section slots in here, between Examples and Parts.
     if (parts != null) partsSectionItems(parts, actions, list, appearsColumns, detail.card, orders)
 }
 
@@ -246,6 +248,33 @@ private fun SenseList(senses: List<Sense>, actions: EntryActions) {
         senses.forEach { sense ->
             val prose = remember(sense, lang) { senseProse(sense.number, sense.tags.map { it.text(lang) }, sense.segments, sense.text) }
             GlossProse(prose, actions)
+        }
+    }
+}
+
+/** The lessons about this word (ENT-127), under its definitions; nothing for a word without any. */
+@Composable
+private fun GrammarSection(derived: EntryDerived, actions: EntryActions, modifier: Modifier = Modifier) {
+    LaunchedEffect(derived) {
+        if (derived.grammar != null || derived.detail.grammarKeys.isEmpty()) return@LaunchedEffect
+        derived.grammar = try {
+            actions.session.dictionary(actions.route.mode).grammarOf(derived.detail)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+    val lessons = derived.grammar.orEmpty()
+    if (lessons.isEmpty()) return
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Grammar", count = lessons.size)
+        RowsCard {
+            LessonRows(
+                lessons, actions.script, showAll, onExpand = { showAll = true }, showLevels = true,
+                onOpen = { actions.session.openLesson(it.id, it.slug, nested = true, mode = actions.route.mode) },
+            )
         }
     }
 }

@@ -32,6 +32,12 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   file is at most 20,000,000 bytes). Rows are ordered with [wordfreq](https://github.com/rspeer/wordfreq)
   (version pinned in the script header; its data, CC BY-SA 4.0, only orders rows at build time and is not
   shipped). `uv run --with pytest pytest pipeline/packs/test_packs.py` checks it.
+- Grammar pack (`DATA-217`…`DATA-219`, `PIPE-083`): the HSK grammar points and lessons of
+  [hsk-syllabus-vocabulary-parser](https://github.com/Punpuf/hsk-syllabus-vocabulary-parser), pinned in
+  `sources-pinned/grammar/`. After changing lessons there, copy them with
+  `<parser>/.venv/bin/python pipeline/packs/pin_grammar.py <parser>` (`<parser>` is that checkout), then run
+  `uv run pipeline/packs/build_packs.py --only grammar` and rebuild both datasets, which flag the words
+  that have lessons. `sources-pinned/grammar/point_glosses.tsv` (the point descriptions) is edited here.
 - `data/` — syllable inventories, aliases, fixture selection and [GF 0012 reference for offline comparisons](data/gf0012/README.md).
 - `szdict/` — the code: `norm` (SRCH-010/013), `roman`, `senses` (note-convention parser), `mandarin`,
   `cantonese`, `hsk`, `unihan`, `lm`, `core` (indexes + SQLite writer), `validate` (DATA-200 gates).

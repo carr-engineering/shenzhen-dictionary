@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
 import com.szdict.app.DetailRoute
+import com.szdict.app.feature.grammar.GrammarPointCard
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EntryCardView
@@ -71,10 +72,12 @@ import com.szdict.app.ui.kit.ChipBarVerticalPadding
 import com.szdict.app.ui.kit.TranslucentChipBar
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.SectionHeading
+import com.szdict.app.ui.kit.SectionLabel
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.hskLevelLabel
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.Script
 import kotlinx.coroutines.launch
 
 internal enum class HskPhase { LOADING, EMPTY, CONTENT }
@@ -86,7 +89,7 @@ internal fun hskPhase(loading: Boolean, model: HskGridModel?): HskPhase = when {
 }
 
 /**
- * The HSK destination (HSK-001…): a Words / Characters switch, a floating level selector and a
+ * The HSK destination (HSK-001…): a Words / Characters / Grammar switch, a floating level selector and a
  * level-tinted masonry grid of shared entry cards, in the dataset's storage order.
  */
 @Composable
@@ -95,7 +98,8 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
     val settings by session.settings.collectAsState()
     val mode = state.linkMode ?: settings.dictionaryMode
     val script = settings.script(mode)
-    val pager = rememberPagerState(initialPage = state.section.ordinal) { HskSection.entries.size }
+    val sections = HskSection.entries
+    val pager = rememberPagerState(initialPage = state.section.ordinal) { sections.size }
     LaunchedEffect(state.section) {
         val page = state.section.ordinal
         if (pager.currentPage != page) pager.scrollToPage(page)
@@ -103,7 +107,7 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { state.section = HskSection.entries[it] }
     }
-    val section = HskSection.entries[pager.currentPage]
+    val section = sections[pager.currentPage]
     val generation = session.dataGeneration
 
     val slot = state.slot(section)
@@ -137,6 +141,15 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
         }
     }
 
+    // HSK-102: a grammar point opened from one of its lessons.
+    val pendingKey = slot.pendingKey
+    LaunchedEffect(slot, pendingKey, model) {
+        if (pendingKey == null || model == null) return@LaunchedEffect
+        val target = model.items.indexOfFirst { it.key == pendingKey }
+        if (target >= 0) slot.grid.scrollToItem(target)
+        if (target >= 0 || model.complete) slot.pendingKey = null
+    }
+
     // PROD-053: tapping the selected destination again scrolls the grid to the top.
     val reselect = session.reselect.value
     val reselectAtEntry = remember { reselect }
@@ -151,9 +164,10 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
             val pageModel = pageSlot.model
             // HSK-060/061: start loading when the page enters the pager and reuse its cached grid.
             LaunchedEffect(pageSection, mode, script, generation) { state.ensure(pageSection, mode, script) }
-            HskPage(session, pageSlot, pageModel, pageSection, headerHeight, twoPane)
+            HskPage(session, pageSlot, pageModel, pageSection, script, headerHeight, twoPane)
         }
         HskHeader(
+            sections = sections,
             section = section,
             sectionPosition = { pager.currentPage + pager.currentPageOffsetFraction },
             onSection = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
@@ -185,19 +199,19 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun HskPage(session: AppSession, slot: HskState.Slot, model: HskGridModel?, section: HskSection, headerHeight: Dp, twoPane: Boolean) {
+private fun HskPage(session: AppSession, slot: HskState.Slot, model: HskGridModel?, section: HskSection, script: Script, headerHeight: Dp, twoPane: Boolean) {
     val phase = hskPhase(slot.loading || slot.wanted == null, model)
     AnimatedVisibility(phase == HskPhase.LOADING, enter = EnterTransition.None, exit = fadeOut(tween(120))) {
         HskSkeleton(headerHeight, twoPane)
     }
     AnimatedVisibility(phase != HskPhase.LOADING, enter = fadeIn(tween(200)), exit = ExitTransition.None) {
         if (phase == HskPhase.CONTENT && model != null) {
-            HskGrid(session, slot, model, section, headerHeight, twoPane)
+            HskGrid(session, slot, model, section, script, headerHeight, twoPane)
         } else {
             // HSK-064
             Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    slot.error?.let { appStrings().text("Unable to load HSK words") } ?: appStrings().text("No HSK data"),
+                    slot.error?.let { appStrings().text(if (section == HskSection.GRAMMAR) "Unable to load grammar" else "Unable to load HSK words") } ?: appStrings().text("No HSK data"),
                     style = MaterialTheme.typography.titleMedium,
                     color = LocalDictionaryPalette.current.muted,
                 )
@@ -207,7 +221,7 @@ private fun HskPage(session: AppSession, slot: HskState.Slot, model: HskGridMode
 }
 
 @Composable
-private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridModel, section: HskSection, headerHeight: Dp, twoPane: Boolean) {
+private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridModel, section: HskSection, script: Script, headerHeight: Dp, twoPane: Boolean) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val mode = model.identity.mode
@@ -218,10 +232,12 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = hskColumnCount(maxWidth.value, twoPane)
+        // Grammar points are in syllabus order, not alphabetical: no A–Z rail (HSK-017).
+        val rail = section != HskSection.GRAMMAR
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(columns),
             state = slot.grid,
-            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = HskRailWidth),
+            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = if (rail) HskRailWidth else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalItemSpacing = 0.dp,
             // HSK-014
@@ -230,20 +246,40 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
             items(
                 count = model.items.size,
                 key = { model.items[it].key },
-                contentType = { if (model.items[it] is HskGridItem.LevelHeader) "header" else "card" },
+                contentType = { model.items[it]::class },
                 span = {
-                    if (model.items[it] is HskGridItem.LevelHeader) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane
+                    when (model.items[it]) {
+                        is HskGridItem.LevelHeader, is HskGridItem.Category -> StaggeredGridItemSpan.FullLine
+                        is HskGridItem.Entry, is HskGridItem.Point -> StaggeredGridItemSpan.SingleLane
+                    }
                 },
             ) { index ->
                 when (val item = model.items[index]) {
                     is HskGridItem.LevelHeader -> Column {
                         Spacer(Modifier.height(16.dp))
                         SectionHeading(
-                            strings.text(if (section == HskSection.WORDS) "{0} words" else "{0} characters", hskLevelLabel(item.level)),
+                            strings.text(
+                                when (section) {
+                                    HskSection.WORDS -> "{0} words"
+                                    HskSection.CHARACTERS -> "{0} characters"
+                                    HskSection.GRAMMAR -> "{0} grammar"
+                                },
+                                hskLevelLabel(item.level),
+                            ),
                             item.count,
                         )
                         Spacer(Modifier.height(8.dp))
                     }
+                    is HskGridItem.Category -> SectionLabel(
+                        item.name.text(strings.lang),
+                        modifier = Modifier.padding(top = if (model.items.getOrNull(index - 1) is HskGridItem.LevelHeader) 0.dp else 12.dp, bottom = 4.dp),
+                    )
+                    is HskGridItem.Point -> GrammarPointCard(
+                        item.point, script,
+                        expanded = slot.insideExpanded[item.key] == true,
+                        onExpand = { slot.insideExpanded[item.key] = true },
+                        onOpen = { session.openLesson(it.id, it.slug, mode = mode) },
+                    )
                     is HskGridItem.Entry -> {
                         val card = item.card
                         EntryCardView(
@@ -266,7 +302,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                 }
             }
         }
-        HskLetterRail(
+        if (rail) HskLetterRail(
             slot.grid, model,
             Modifier.align(Alignment.TopEnd)
                 .padding(top = headerHeight + 8.dp, bottom = bottomInset + 8.dp + LocalSheetInset.current),
@@ -277,6 +313,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
 /** Floating selector surface (HSK-011…016): translucent, with a bottom-only shadow (GLB-074). */
 @Composable
 private fun HskHeader(
+    sections: List<HskSection>,
     section: HskSection,
     sectionPosition: () -> Float,
     onSection: (HskSection) -> Unit,
@@ -305,10 +342,18 @@ private fun HskHeader(
             ) {
                 item(key = "section") {
                     SegmentedPillRow(
-                        options = listOf(strings.text("Words"), strings.text("Characters")),
+                        options = sections.map {
+                            strings.text(
+                                when (it) {
+                                    HskSection.WORDS -> "Words"
+                                    HskSection.CHARACTERS -> "Characters"
+                                    HskSection.GRAMMAR -> "Grammar"
+                                },
+                            )
+                        },
                         selectedIndex = section.ordinal,
                         indicatorPosition = sectionPosition,
-                        onSelect = { onSection(HskSection.entries[it]) },
+                        onSelect = { onSection(sections[it]) },
                     )
                 }
                 if (linkMode != null) {

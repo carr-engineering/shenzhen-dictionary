@@ -51,7 +51,7 @@ the pinned commit is recorded in the dataset `sources`, `SET-042`): `hsk_word_li
 `traditional_cc-cedict`, `definition_cc-cedict` — and `report.md`, plus its `data/disambiguation.tsv`
 and `data/cedict_patch.u8` (`HSK-051`). The same repository provides (as it is extended) the
 **recognition** and **writing character lists** (`HSK-098`), the **grammar rules per level** and the
-integration of external **grammar-lesson sources per level** (`HSK-099`). Upgrading the syllabus data
+integration of external **grammar-lesson sources per level** (`HSK-100`). Upgrading the syllabus data
 means moving the pin; corrections are made in the parser repository, never patched locally.
 
 ---
@@ -81,14 +81,15 @@ is the bottom safe inset plus 16 dp.
 readings on every HSK card at once without reloading the grid, without changing card heights (space
 stays reserved, `GLB-120`) and without moving the scroll position.
 
-`HSK-016` `[MUST]` The HSK destination has two views, **Words** (the syllabus word grid, `HSK-010`…)
-and **Characters** (the recognition characters, `HSK-098`), chosen with a `Words` / `Characters`
+`HSK-016` `[MUST]` The HSK destination has three views, **Words** (the syllabus word grid, `HSK-010`…),
+**Characters** (the recognition characters, `HSK-098`) and **Grammar** (`HSK-100`), in both modes,
+chosen with a `Words` / `Characters` / `Grammar`
 segmented switch on the selector surface, leading the level chips. Words is the default on a cold
 start. The level selector (`HSK-011`, `HSK-012`) and the pronunciation toggle (`HSK-015`) act on the
 view shown. Each view keeps its own scroll position; the chosen view survives configuration change
 within a session (`GLB-050`) but is not persisted across launches (`HSK-070`).
 
-`HSK-017` `[MUST]` **A–Z rail.** Both views have a vertical rail of letters in the grid's end margin
+`HSK-017` `[MUST]` **A–Z rail.** The Words and Characters views have a vertical rail of letters in the grid's end margin
 (28 dp, so it covers no card): the initials of the readings present in the level at the top of the
 viewport, and only those; `#` last for Cantonese rows without a reading. Pressing or dragging on it, by
 touch or mouse, jumps the grid to the first card of the letter (the level's header for its first letter)
@@ -401,17 +402,27 @@ inside longer words. *(Decided: `Q-120`.)*
 
 ---
 
-### 12. Grammar lessons (v2, not in v1)
+### 12. Grammar
 
-`HSK-099` `[SHOULD]` *v2 note, not part of v1.* In v2 the HSK destination offers **grammar lessons per
-level**, built on the HSK 3.0, 2026 update syllabus grammar list (593 points: L1 70, L2 78, L3 96, L4 95, L5 70, L6
-50, L7-9 134, in the hierarchy 类别 / 类别名称 / 细目 / 语法内容) plus separately licensed imported
-lessons and reviewed project-written explanations and examples; the grammar rules per level and the
-integration of the external grammar-lesson sources per level come from the HSK syllabus parser
-repository (`HSK-003`, `PROD-095`); linked words show related grammar on
-the entry detail screen (`ENT-127`). The data model and architecture readiness are specified in
-`ARCH-198` and `PIPE-083`. v1 builds nothing for it beyond not blocking it: the HSK destination's
-structure (view switch, level selector, per-level sections) must leave room for a per-level grammar entry point.
+`HSK-099` *Replaced by* `HSK-100`…`HSK-103` (built 2026-12).
+
+`HSK-100` `[MUST]` **Grammar view** (decided 2026-12-23). The third view of the HSK destination (`HSK-016`) lists
+the 593 grammar points of the HSK 3.0, 2026 update syllabus (L1 70, L2 78, L3 96, L4 95, L5 70, L6 50, L7–9 134)
+in syllabus order, from `packs/grammar.db`. The syllabus and its lessons are Mandarin, but the view is there in
+both modes, like the syllabus words (user decision 2026-12-23). The level chips count the points of each level.
+
+`HSK-101` `[MUST]` **List.** Each level has the section heading of the other views (`HSK 1 grammar` with its
+count chip). Under it, each run of one syllabus category has a small label (Morphemes, Word classes …), and
+each point one card: the point in the active script and its description in the interface language on the
+level's tint, then its lessons, one row each. Three lessons show, the rest behind `{0} more lessons`; a
+single extra row is shown instead of the button. Every point has at least one lesson, and a lesson may
+belong to several points. The grid's columns are those of the other views. There is no A–Z rail.
+
+`HSK-102` `[MUST]` A lesson row opens the lesson (`ENT-160`). A point tapped on a lesson shows the Grammar view
+at that point, beside the lesson when the side pane is open.
+
+`HSK-103` `[MUST]` **Website.** `/zh/hsk/{level}` has the same list after the characters (`#grammar`; each point
+at `#g{id}`), all lessons shown, with its count among the page's figures.
 
 ---
 

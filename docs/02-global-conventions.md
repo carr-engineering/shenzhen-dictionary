@@ -595,6 +595,7 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/{mode}-{script}/word/{headword}` | Search for the headword (a word URL without its reading, typed or shortened by hand). On Web, the page answers `301` to the word when the headword is one word in that script, else lists its words (`GLB-113`) | all |
 | `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
 | `/en/word/{headword}` | Search with the English page of that headword pushed (`ENT-154`); the same in both modes, so it carries no mode. On Web, also the indexable English word page | all |
+| `/{mode}/grammar/{slug}-{id}` | HSK, Grammar view, with that lesson pushed (`GLB-117`), its words in that mode. On Web, also the indexable lesson page | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
@@ -696,7 +697,8 @@ needs it. The pages are a separate, deliberately small renderer, not a second UI
 to read, and every feature stays in the app. Architecture: `ARCH-146`.
 - **Pages.** The home pages (`/` in Mandarin, `/yue`), `/reading`, `/ocr`, `/zh/hsk` and
   `/zh/hsk/{level}`, `/credits`, one page per word at its word URL (`GLB-110`), for every word of
-  both datasets, and one page per English headword of the English pack (`GLB-116`). `/privacy` is `GLB-114`. A headword URL without its reading answers `301` to its word,
+  both datasets, one page per English headword of the English pack (`GLB-116`), and one per
+  grammar lesson (`GLB-117`). `/privacy` is `GLB-114`. A headword URL without its reading answers `301` to its word,
   or lists the words written that way (one card each, `noindex`) when several readings share it.
   `/{mode}/search?q=` is that mode's home page, which runs the search (asking before a download as
   below). Only routes without any page (`/settings`, `/voice`, `/yue/hsk`) are the app shell; any other
@@ -787,6 +789,22 @@ headword's URL; anything else is the 404 page. With `?app` the URL is the app sh
   its own link to a search for that term in the app — never a guessed entry; the inflections, linked
   when they are headwords; "Open in the app".
 - **Sitemaps** list the first 50,000 headwords of the pack's usefulness order (`en.id`).
+
+`GLB-117` `[MUST]` **Grammar lesson pages** (decided 2026-12-23). Each lesson of `packs/grammar.db` has a
+page at `/{mode}/grammar/{slug}-{id}`. The six-character id alone names the lesson; the slug is its title for
+people and search engines, so any other slug, or the bare id, answers `301` to the current URL. An unknown
+id is the 404 page; with `?app` the URL is the app shell.
+- **Content**, in the order of the app's screen (`ENT-161`): title, HSK levels, patterns, explanation,
+  examples, the HSK points it teaches, related lessons, source and licence, "Open in the app". Example
+  sentences are spoken by the browser's voice (`zh-CN`).
+- **Modes.** The lesson is the same text in both; under `/yue` its words, related lessons and "Open in the
+  app" stay in Cantonese. The `/zh` page is the canonical one of the two.
+- **One URL for both scripts.** The lessons are English text around Chinese examples, so the page is
+  written in Simplified and carries the Traditional text with it; its Simplified / Traditional switch
+  changes the Chinese in place. The choice is remembered in local storage; before one is made the app's
+  script setting applies, then the interface language (Traditional under `/yue`). Each mode keeps its own choice.
+- **Lists.** `/zh/hsk/{level}#grammar` lists the level's points (`HSK-101`), and a word page of either
+  mode has the Grammar section of `ENT-127`. Sitemaps list every lesson once, under `/zh`.
 
 `GLB-114` `[MUST]` **Privacy policy route.** There is exactly one privacy policy, at the route `/privacy`
 (`GLB-110`), with the same content in the apps and at `https://szdict.com/privacy`. Content: `SET-090`;

@@ -2,6 +2,7 @@ package com.szdict.app.integration
 
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
+import com.szdict.app.feature.hsk.HskSection
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.reading.ReadingInbox
 import com.szdict.core.api.DictMode
@@ -167,6 +168,14 @@ object IncomingRouter {
             is Route.Hsk -> {
                 show(session, Destination.HSK)
                 HskStates.of(session).openRoute(route.mode, route.level)
+            }
+            is Route.Lesson -> {
+                show(session, Destination.HSK)
+                HskStates.of(session).apply {
+                    openRoute(route.mode, null)
+                    section = HskSection.GRAMMAR
+                }
+                session.openLesson(route.id, route.slug, mode = route.mode)
             }
             Route.Reading -> show(session, Destination.READING)
             Route.Ocr -> {

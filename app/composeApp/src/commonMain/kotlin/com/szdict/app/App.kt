@@ -528,6 +528,7 @@ private fun DetailHost(
                         when (route) {
                             is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
                             is DetailRoute.English -> com.szdict.app.feature.english.EnglishEntryScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
+                            is DetailRoute.Lesson -> com.szdict.app.feature.grammar.LessonScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
                             is DetailRoute.SettingsRoute -> SettingsScreen(session, onBack)
                             is DetailRoute.Privacy -> PrivacyScreen(session, onBack)
                             is DetailRoute.Attribution -> AttributionScreen(session, onBack)

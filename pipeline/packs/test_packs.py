@@ -3,6 +3,7 @@
     uv run --with pytest pytest pipeline/packs/test_packs.py
 """
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -383,3 +384,80 @@ def test_english_order_meta_and_audio_list():
     # every kind-1 key points at a row in the pack and is not the row's own headword
     assert db.execute("SELECT count(*) FROM en_key k LEFT JOIN en e ON e.id = k.id WHERE e.id IS NULL").fetchone()[0] == 0
     assert db.execute("SELECT count(*) FROM en_key WHERE kind = 1 AND (form IS NULL OR form = '')").fetchone()[0] == 0
+
+
+# ------------------------------------------------------------------------------------------------
+# packs/grammar.db (contract/SCHEMA.md "packs/grammar.db", DATA-217...DATA-219, PIPE-083)
+# ------------------------------------------------------------------------------------------------
+import grammar  # noqa: E402
+
+WORDS = grammar.Words([("把", "把", "ba3", "00" * 8), ("女兒", "女儿", "nü3 er2", "11" * 8),
+                       ("王", "王", "Wang2", "22" * 8), ("王", "王", "wang2", "33" * 8)])
+
+
+def test_grammar_runs():
+    out = grammar.runs("Use **{{word|把|把|ba3}} + noun**, *not* https://a.example/x.", WORDS, "t")
+    assert out == [{"t": "Use "}, {"w": "把", "h": "把", "k": "00" * 8, "s": 1}, {"t": " + noun", "s": 1}, {"t": ", "},
+                   {"t": "not", "s": 2}, {"t": " "}, {"t": "a.example", "u": "https://a.example/x"}, {"t": "."}]
+    # Nested emphasis closes one marker at a time; a full-width plus is a plain one.
+    assert grammar.runs("***never** do* A ＋ B", WORDS, "t") == [
+        {"t": "never", "s": 3}, {"t": " do", "s": 2}, {"t": " A + B"}]
+
+
+def test_grammar_word_keys():
+    assert WORDS.key("女儿", "女兒", "nu:3 er2") == "11" * 8          # every spelling of ü
+    assert WORDS.key("王", "王", "Wang2") == "22" * 8 and WORDS.key("王", "王", "wang2") == "33" * 8
+    assert WORDS.key("把", "把", "ba4") is None
+    with pytest.raises(grammar.GrammarError):
+        grammar.runs("{{word|没有的|沒有的|mei2 you3 de5}}", WORDS, "t")
+
+
+@pytest.mark.parametrize("text,pattern", [
+    ("Subject + 把 + Object + Verb", True), ("Receiver + 被 + The Doer + Verb", True), ("虽然 ⋯⋯ ，但是 ⋯⋯", True),
+    ("x 点 y 分", True), ("This one is often used with Verb + 过.", False), ("吗 is a question particle", False),
+    ("standing + eat = eating while standing", False),
+])
+def test_grammar_structure_lines(text, pattern):
+    assert grammar.is_pattern(text) is pattern
+
+
+def _grammar():
+    db = _db("grammar.db")
+    return db, db.execute("SELECT dict FROM body_dict").fetchone()[0]
+
+
+def test_grammar_pack_is_complete():
+    db, zdict = _grammar()
+    levels = dict(db.execute("SELECT level, count(*) FROM point GROUP BY level"))
+    assert levels == {1: 70, 2: 78, 3: 96, 4: 95, 5: 70, 6: 50, 7: 134}
+    assert not db.execute("SELECT id FROM point WHERE id NOT IN (SELECT point FROM point_lesson)").fetchall()
+    lessons = {r[0] for r in db.execute("SELECT id FROM lesson")}
+    assert not db.execute("SELECT key FROM word_lesson EXCEPT SELECT key FROM word").fetchall()
+    for table in ("point_lesson", "word_lesson"):
+        assert {r[0] for r in db.execute(f"SELECT lesson FROM {table}")} <= lessons
+    for lesson, slug, body in db.execute("SELECT id, slug, body FROM lesson"):
+        assert re.fullmatch(r"[a-z0-9]{6}", lesson) and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug), (lesson, slug)
+        b = json.loads(grammar.inflate(body, zdict))
+        assert b["x"] and b["src"], lesson
+        assert set(b["see"]) <= lessons, lesson
+        text = json.dumps(b, ensure_ascii=False)
+        assert not re.search(r"\*\*|\{\{|\]\(|</?[a-z]+>", text), lesson      # no markup left
+
+
+def test_grammar_words_are_flagged_in_the_dataset():
+    db, _ = _grammar()
+    main = PACKS.parent / "mandarin.db"
+    if not main.exists():
+        pytest.skip("no mandarin.db")
+    flagged = {bytes(k) for (k,) in sqlite3.connect(main).execute("SELECT natural_key FROM entry WHERE flags & 256")}
+    assert flagged == {bytes(k) for (k,) in db.execute("SELECT DISTINCT key FROM word_lesson")}
+
+
+def test_grammar_words_are_flagged_in_cantonese():
+    """Every taught word has a Cantonese entry with the flag, and only taught words have it (DATA-219)."""
+    db, _ = _grammar()
+    main = PACKS.parent / "cantonese.db"
+    if not main.exists():
+        pytest.skip("no cantonese.db")
+    flagged = set(sqlite3.connect(main).execute("SELECT simp, trad FROM entry WHERE flags & 256"))
+    assert flagged == set(db.execute("SELECT hans, hant FROM word"))

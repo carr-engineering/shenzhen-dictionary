@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 import time
 from pathlib import Path
 
@@ -75,6 +76,9 @@ def attach_packs(ds: Dataset, cfg: Config) -> None:
             if k in keys:
                 e["audio_key"] = k
                 info["audio_word_keys"] += 1
+    grammar = packs / "grammar.db"
+    if grammar.exists() and ds.id == "mandarin":
+        mark_grammar(ds, grammar, info)
     files = []
     if packs.is_dir():
         for p in sorted(packs.glob("*.db")) + ([cat] if cat.exists() else []):
@@ -85,6 +89,21 @@ def attach_packs(ds: Dataset, cfg: Config) -> None:
     ds.meta["decomposition_hashes"] = cjson(deco)
     info["asset_packs"] = [f["name"] for f in files]
     ds.report["packs"] = info
+
+
+def mark_grammar(ds: Dataset, path: Path, info: dict) -> None:
+    """Flags the entries that `packs/grammar.db` has lessons for (DATA-219): the app then opens the pack
+    for those words only. The Cantonese entries made from them take the flag over (`cantonese.py`). A lesson of an entry that no longer exists stops the build (PIPE-083)."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    keys = {k.hex() for (k,) in con.execute("SELECT DISTINCT key FROM word_lesson")}
+    con.close()
+    for e in ds.entries:
+        if e["nkey"] in keys:
+            e["grammar"] = True
+            keys.discard(e["nkey"])
+            info["grammar_words"] = info.get("grammar_words", 0) + 1
+    if keys:
+        raise SystemExit(f"grammar.db: {len(keys)} words are not in the {ds.id} dataset (rebuild the pack): {sorted(keys)[:8]}")
 
 
 def finish_dataset(ds: Dataset, lm, cfg: Config, report: dict) -> None:

@@ -209,6 +209,8 @@ internal const val FLAG_PROPER = 1
 internal const val FLAG_SEGMENTABLE = 2
 internal const val FLAG_UNIHAN = 4
 internal const val FLAG_CANTO = 8
+/** Grammar lessons are about the entry: `packs/grammar.db` has rows for it. */
+internal const val FLAG_GRAMMAR = 256
 internal const val UNRANKED = 1_000_000
 internal const val NO_ULP = Int.MIN_VALUE
 
@@ -266,6 +268,7 @@ internal class EntryRow(
     val isProper get() = flags and FLAG_PROPER != 0
     val isUnihan get() = flags and FLAG_UNIHAN != 0
     val hasCanto get() = flags and FLAG_CANTO != 0
+    val hasGrammar get() = flags and FLAG_GRAMMAR != 0
     val hsk: List<HskLevelJ> by lazy { parseHsk(hskJson) }
     val hskVia: List<HskLevelJ> by lazy { parseHsk(hskViaJson) }
 

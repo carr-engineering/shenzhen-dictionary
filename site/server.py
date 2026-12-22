@@ -16,6 +16,8 @@ Routes (everything else is Caddy's, see app/README.md, "Static pages"):
                                                     301 to the headword's own spelling for another
                                                     spelling or an inflected form; 404 otherwise
   /{zh|yue}-{hans|hant}/word/{headword}/{reading}/practice.pdf   the word's practice sheet (MED-090)
+  /{mode}/grammar/{slug}-{id}                       a grammar lesson (packs/grammar.db, GLB-117);
+                                                    301 to its own slug for any other; 404 otherwise
   any of them with ?app                             the app shell (index.html), for the handover
   any of them with ?hl=zh-Hans|zh-Hant              the page in that interface language (GLB-115)
 
@@ -56,12 +58,13 @@ HEADWORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/?$")
 LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
 # Matched on the path as sent (a headword may hold an encoded "/"), then decoded.
 ENGLISH = re.compile(r"^/en/word/([^/]+)/?$")
+LESSON = re.compile(r"^/(zh|yue)/grammar/([^/]+)/?$")
 # Fixed pages with a Chinese version under pages/_hl/{lang}/ (Caddy's @hlPage, GLB-115).
 HL_PAGE = re.compile(r"^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$")
 # Routes of the app without any page: always the app shell (GLB-110).
 APP_ONLY = re.compile(r"^/(settings|voice|yue/hsk(/[1-7])?)/?$")
 # Routes that have a page: with ?app the app shell serves them (the handover, GLB-113).
-APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|(zh|yue)/search|en/word/[^/]+)/?$")
+APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|(zh|yue)/search|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$")
 # The app's search route without ?app: the mode's home page, which runs the search itself.
 SEARCH = re.compile(r"^/(zh|yue)/search/?$")
 WATCH_SECONDS = 5
@@ -81,6 +84,8 @@ class Release:
         self.datasets = {code: generate.Dataset(root / "data", generate.MODES[code]) for code in ("zh", "yue")}
         english = root / "data" / "packs" / "english.db"
         self.english = generate.EnglishDataset(english) if english.is_file() else None
+        grammar = root / "data" / "packs" / "grammar.db"
+        self.grammar = generate.GrammarDataset(grammar) if grammar.is_file() else None
         pages = root / "pages"
         self.not_found = {lang: (generate.lang_root(pages, lang) / "404.html").read_bytes()
                           for lang in ui.LANGS if (generate.lang_root(pages, lang) / "404.html").is_file()}
@@ -97,7 +102,7 @@ class Release:
         return self.not_found.get(lang) or self.not_found[ui.DEFAULT]
 
     def word(self, mode: str, script: str, head: str, slug: str, lang: str = ui.DEFAULT) -> bytes | None:
-        html = generate.render_word(self.datasets[mode], script, head, slug, lang)
+        html = generate.render_word(self.datasets[mode], script, head, slug, lang, self.grammar)
         return html.encode("utf-8") if html is not None else None
 
     def english_word(self, word: str, lang: str = ui.DEFAULT) -> tuple[bytes | None, str | None]:
@@ -109,6 +114,15 @@ class Release:
             with ui.language(lang):
                 return generate.english_page(self.english, row).encode("utf-8"), None
         return None, quote(generate.en_word_url(other), safe="/-._~%") if other else None
+
+    def lesson(self, mode: str, segment: str, lang: str = ui.DEFAULT) -> tuple[bytes | None, str | None]:
+        """(page, None), (None, URL to redirect to) or (None, None) for /{mode}/grammar/{segment}."""
+        lesson = self.grammar.resolve(segment) if self.grammar else None
+        if lesson is None:
+            return None, None
+        if lesson.url_in(mode) != f"/{mode}/grammar/{segment}":
+            return None, lesson.url_in(mode)
+        return generate.render_lesson(self.datasets[mode], self.grammar, lesson, lang).encode("utf-8"), None
 
     def legacy(self, mode: str, key: str) -> str | None:
         e = self.datasets[mode].by_key(key)
@@ -141,18 +155,21 @@ class Handler(BaseHTTPRequestHandler):
             if practice:
                 return self.practice(*practice.groups(), query, body)
             word, legacy, headword = WORD.match(path), LEGACY.match(path), HEADWORD.match(path)
-            english = ENGLISH.match(parts.path)
-            if (word or legacy or headword or english) and "app" in query:
+            english, lesson = ENGLISH.match(parts.path), LESSON.match(path)
+            if (word or legacy or headword or english or lesson) and "app" in query:
                 return self.file(self.release.root / "index.html", body, cache="no-cache")
-            if word or english:
+            if word or english or lesson:
+                target = None
                 if word:
                     mode, script, head, slug = word.groups()
                     html = self.release.word(mode, script, unicodedata.normalize("NFC", head), slug, lang)
+                elif lesson:
+                    html, target = self.release.lesson(*lesson.groups(), lang)
                 else:
                     html, target = self.release.english_word(unicodedata.normalize("NFC", unquote(english.group(1))), lang)
-                    if target:
-                        return self.send(301, b"", None, False, cache="public, max-age=86400",
-                                         extra={"Location": target + ("?" + parts.query if parts.query else "")})
+                if target:
+                    return self.send(301, b"", None, False, cache="public, max-age=86400",
+                                     extra={"Location": target + ("?" + parts.query if parts.query else "")})
                 if html is None:
                     return self.not_found(body)
                 if self.headers.get("If-None-Match") == etag:

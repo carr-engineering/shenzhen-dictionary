@@ -24,6 +24,13 @@ sealed interface Route {
     /** `/{mode}/hsk` or `/{mode}/hsk/{level}` (1–7). */
     data class Hsk(val mode: DictMode, val level: Int? = null) : Route
 
+    /**
+     * `/{mode}/grammar/{slug}-{id}`: a grammar lesson (GLB-117). [id] alone names it; [slug] is for
+     * readers, so an address with an old slug still opens the lesson. The lesson is the same in both
+     * modes; its words open in [mode].
+     */
+    data class Lesson(val id: String, val slug: String = "", val mode: DictMode = DictMode.MANDARIN) : Route
+
     data object Reading : Route
     data object Ocr : Route
     data object Voice : Route
@@ -102,6 +109,12 @@ object Routes {
                 3 -> segs[2].toIntOrNull()?.takeIf { it in 1..7 && segs[2].length == 1 }?.let { Route.Hsk(mode, it) } ?: Route.Home(mode)
                 else -> Route.Home(mode)
             }
+            "grammar" -> {
+                val id = segs.last().substringAfterLast('-')
+                if (segs.size == 3 && isLessonId(id)) {
+                    Route.Lesson(id, segs[2].dropLast(id.length).removeSuffix("-"), mode)
+                } else Route.Home(mode)
+            }
             else -> Route.Home(mode)
         }
     }
@@ -117,6 +130,7 @@ object Routes {
         is Route.Word -> "/${route.mode.routeSegment}/word/${route.naturalKey}"
         is Route.EnglishWord -> "/en/word/${encode(route.headword)}"
         is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { "/$it" } ?: "")
+        is Route.Lesson -> "/${route.mode.routeSegment}/grammar/" + (if (route.slug.isEmpty()) "" else encode(route.slug) + "-") + route.id
         Route.Reading -> "/reading"
         Route.Ocr -> "/ocr"
         Route.Voice -> "/voice"
@@ -161,6 +175,9 @@ object Routes {
 
     /** Natural keys are 16 lowercase hex characters (DATA-014). */
     fun isNaturalKey(s: String): Boolean = s.length == 16 && s.all { it in '0'..'9' || it in 'a'..'f' }
+
+    /** Lesson ids are six lowercase letters or digits (DATA-218). */
+    fun isLessonId(s: String): Boolean = s.length == 6 && s.all { it in '0'..'9' || it in 'a'..'z' }
 
     private fun parseQuery(query: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()

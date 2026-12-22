@@ -49,6 +49,20 @@ class DetailStackTest {
         return AppSession(env, TestScope(UnconfinedTestDispatcher(testScheduler)))
     }
 
+    @Test
+    fun aLessonOpensInTheStackInTheModeOfThePageUnderIt() = runTest {
+        val session = session()
+        session.openEntry(1, DictMode.CANTONESE)
+        session.openLesson("ao4j4x", "using-ba", nested = true)
+        session.openLesson("ao4j4x", "using-ba", nested = true)   // the same lesson again: no second page
+        assertEquals(2, session.routes.size)
+        assertEquals(DictMode.CANTONESE, session.routeMode())
+        assertTrue(session.routes.last().isWord)
+        // Chosen in a list, it replaces the stack like an entry.
+        session.openLesson("6ylfy0", "")
+        assertEquals("6ylfy0", (session.routes.single() as DetailRoute.Lesson).lessonId)
+    }
+
     private fun AppSession.entryIds() = routes.map { (it as DetailRoute.Entry).entryId }
 
     @Test

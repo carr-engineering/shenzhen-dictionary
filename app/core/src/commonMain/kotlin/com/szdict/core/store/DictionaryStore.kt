@@ -128,6 +128,8 @@ internal class DictionaryStore private constructor(
     private val mergeCache = HashMap<Int, MergeGroup>()
     private var sentencesDb: Db? = null
     private var decompDb: Db? = null
+    private var grammarDb: Db? = null
+    private var grammarDict: ByteArray? = null
     private val packLock = Mutex()
 
     /** Schema version 2 (SCHEMA.md "Schema version 2"): blob natural keys, `entry.ulp`, no `gloss` / `word_freq`. */
@@ -192,6 +194,7 @@ internal class DictionaryStore private constructor(
     val decompPath: String get() = "$dir/packs/decomposition.db"
     val audioCatalogPath: String get() = "$dir/packs/audio/catalog.json"
     val englishPath: String get() = "$dir/packs/english.db"
+    val grammarPath: String get() = "$dir/packs/grammar.db"
 
     fun metaBool(key: String, default: Boolean): Boolean = when (meta[key]?.lowercase()) {
         "1", "true" -> true
@@ -206,6 +209,7 @@ internal class DictionaryStore private constructor(
         sentencesDb?.close()
         decompDb?.close()
         englishDb?.close()
+        grammarDb?.close()
     }
 
     private suspend fun <T> read(block: suspend (Conn) -> T): T = withContext(io) { main.use(block) }
@@ -946,6 +950,67 @@ internal class DictionaryStore private constructor(
         return packLock.withLock {
             if (!fileExists(path)) null else withContext(io) { runCatching { Db.open(path, 1) }.getOrNull() }?.also(set)
         }
+    }
+
+    // ---- grammar pack (SCHEMA `packs/grammar.db`) ----
+
+    class GrammarPointRow(val id: Int, val level: Int, val category: Label, val hans: String, val hant: String, val gloss: Label)
+
+    /** [title] is JSON runs, [levels] a JSON array. */
+    class GrammarLessonRow(val id: String, val slug: String, val title: String, val levels: String)
+    class GrammarRows(val points: List<GrammarPointRow>, val lessons: List<GrammarLessonRow>, val pointLessons: Map<Int, List<String>>)
+
+    private suspend fun <T> grammar(block: suspend (Conn) -> T): T? {
+        val db = pack(grammarPath, grammarDb) { grammarDb = it } ?: return null
+        return withContext(io) { db.use(block) }
+    }
+
+    /** Every point and lesson title, without lesson bodies; null while the pack is absent. */
+    suspend fun grammarCatalogue(): GrammarRows? = grammar { c ->
+        val points = ArrayList<GrammarPointRow>(600)
+        c.query(
+            "SELECT p.id, p.level, c.id, c.en, c.hans, c.hant, p.hans, p.hant, p.gloss_en, p.gloss_hans, p.gloss_hant " +
+                "FROM point p JOIN category c ON c.id = p.category ORDER BY p.level, p.ord", {},
+        ) {
+            points += GrammarPointRow(
+                it.getLong(0).toInt(), it.getLong(1).toInt(), Label("grammar_category_${it.getLong(2)}", it.getText(3), it.getText(4), it.getText(5)),
+                it.getText(6), it.getText(7), Label("grammar_point_${it.getLong(0)}", it.getText(8), it.getText(9), it.getText(10)),
+            )
+        }
+        val lessons = ArrayList<GrammarLessonRow>(700)
+        c.query("SELECT id, slug, title, levels FROM lesson", {}) { lessons += GrammarLessonRow(it.getText(0), it.getText(1), it.getText(2), it.getText(3)) }
+        val links = HashMap<Int, MutableList<String>>()
+        c.query("SELECT point, lesson FROM point_lesson ORDER BY point, ord", {}) { links.getOrPut(it.getLong(0).toInt()) { ArrayList(2) } += it.getText(1) }
+        GrammarRows(points, lessons, links)
+    }
+
+    /** Mandarin natural keys (hex) of the words with lessons written like this. */
+    suspend fun grammarKeysOf(simplified: String, traditional: String): List<String> = grammar { c ->
+        val out = ArrayList<String>(1)
+        c.query("SELECT lower(hex(key)) FROM word WHERE hans = ? AND hant = ? ORDER BY key", { it.bindText(1, simplified); it.bindText(2, traditional) }) { out += it.getText(0) }
+        out
+    }.orEmpty()
+
+    /** Lesson ids of each natural key (hex) that has some, in the pack's order. */
+    suspend fun grammarLessonIds(keys: List<String>): Map<String, List<String>> = grammar { c ->
+        val out = HashMap<String, List<String>>()
+        for (key in keys) {
+            val blob = Codec.unhex(key) ?: continue
+            val ids = ArrayList<String>()
+            c.query("SELECT lesson FROM word_lesson WHERE key = ? ORDER BY ord", { it.bindBlob(1, blob) }) { ids += it.getText(0) }
+            if (ids.isNotEmpty()) out[key] = ids
+        }
+        out
+    }.orEmpty()
+
+    /** The JSON body of a lesson. */
+    suspend fun grammarBody(id: String): String? = grammar { c ->
+        if (grammarDict == null) c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { grammarDict = it.getBlob(0) }
+        var body: String? = null
+        c.query("SELECT body FROM lesson WHERE id = ?", { it.bindText(1, id) }) {
+            body = com.szdict.core.engine.inflateRaw(it.getBlob(0), grammarDict).decodeToString()
+        }
+        body
     }
 
     suspend fun hasSentences(): Boolean = pack(sentencesPath, sentencesDb) { sentencesDb = it } != null

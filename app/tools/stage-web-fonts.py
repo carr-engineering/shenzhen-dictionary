@@ -68,7 +68,8 @@ PINNED = {
 }
 # Always in the core: Latin with the tone marks of Pinyin, general and CJK punctuation, full-width forms.
 BASICS = [(0x00A0, 0x024F), (0x02B0, 0x02FF), (0x0300, 0x036F), (0x1E00, 0x1EFF), (0x2000, 0x206F), (0x2190, 0x21FF),
-          (0x3000, 0x303F), (0xFE30, 0xFE4F), (0xFF00, 0xFFEF)]
+          (0x22EF, 0x22EF),  # the ellipsis of grammar patterns
+                   (0x3000, 0x303F), (0xFE30, 0xFE4F), (0xFF00, 0xFFEF)]
 CJK = re.compile('[⺀-⿟⿰-⿿぀-ヿ㄀-ㄯㆠ-㇯㐀-䶿一-鿿豈-﫿\U00020000-\U0003ffff]')
 
 
@@ -97,7 +98,7 @@ def headword_order(db, column):
 
 def all_characters(path):
     """Every CJK character in the text columns of a dataset or pack, and in the compressed entry
-    bodies (`entry.body`; the English pack's `en.body`)."""
+    bodies (`entry.body`; the English pack's `en.body`; the grammar pack's `lesson.body`)."""
     found = set()
     db = sqlite3.connect(path)
     tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
@@ -112,7 +113,7 @@ def all_characters(path):
             for value in row:
                 if isinstance(value, str):
                     found.update(CJK.findall(value))
-                elif isinstance(value, bytes) and table in ('entry', 'en') and len(value) > 2:
+                elif isinstance(value, bytes) and table in ('entry', 'en', 'lesson') and len(value) > 2:
                     try:
                         inflater = zlib.decompressobj(-15, zdict=preset) if preset else zlib.decompressobj(-15)
                         found.update(CJK.findall(inflater.decompress(value).decode('utf-8', 'ignore')))
@@ -201,7 +202,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     everything = set()
     for name in ('mandarin.db', 'cantonese.db', 'packs/sentences.db', 'packs/sentences-yue.db', 'packs/decomposition.db',
-                 'packs/english.db'):
+                 'packs/english.db', 'packs/grammar.db'):
         path = os.path.join(OUT, name)
         if os.path.isfile(path):
             everything |= all_characters(path)

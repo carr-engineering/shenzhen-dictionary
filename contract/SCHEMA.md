@@ -15,6 +15,8 @@ on *meaning*, the spec wins. Change both sides in one commit and bump `schema_ve
 | `fixture/…` | the same files built from the small fixture sources (`ARCH-151`) |
 | `packs/sentences.db`, `packs/sentences-yue.db` | example sentences |
 | `packs/decomposition.db` | IDS decomposition + Make Me a Hanzi matches + reverse component index (`part_of`) |
+| `packs/english.db` | English → Chinese dictionary, shared by both modes |
+| `packs/grammar.db` | HSK grammar points and lessons, shared by both modes |
 | `packs/audio/…` + `packs/audio/catalog.json` | recorded audio, flat files |
 | `build-report.json` | counts, gates, unresolved references |
 
@@ -55,7 +57,8 @@ CREATE TABLE entry(
                                       -- Stored only where that differs (tokens outside the inventory).
   flags INTEGER NOT NULL,             -- bit0 proper noun, bit1 segmentable, bit2 unihan-only,
                                       -- bit3 has CC-Canto (cantonese/cantonese_adapted) block,
-                                      -- bits 4-7 primary-reading rank (note 18)
+                                      -- bits 4-7 primary-reading rank (note 18),
+                                      -- bit8 has grammar lessons (packs/grammar.db, word_lesson)
   freq_rank INTEGER NOT NULL,         -- 1 = most common, 1000000 = unranked
   char_count INTEGER NOT NULL,        -- code points of simp
   natural_key BLOB NOT NULL,          -- 8 bytes: the first 8 bytes of
@@ -298,6 +301,46 @@ CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL,
   order). The web host generates one clip per word into `data/packs/audio-en/<slug[:2]>/<slug>.ogg`,
   slug = NFKD → ASCII, lower case, runs of anything but `a-z0-9` → `_`, trimmed of `_`. A missing clip
   is a 404; the app then speaks with the platform voice.
+
+### `packs/grammar.db` — HSK grammar points and lessons, shared by both modes (added 2026-12)
+
+`user_version = 1`. Built by `pipeline/packs/grammar.py` (`DATA-217`…`DATA-219`, `PIPE-083`). It is a file of its
+own because its lessons keep their own licences (many are CC BY-NC-SA).
+
+```sql
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
+-- pack_version, source_url, source_sha256, lesson_count, point_count, licences (JSON: SPDX id -> lessons)
+CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);  -- preset dictionary of lesson.body
+CREATE TABLE category(id INTEGER PRIMARY KEY, en TEXT NOT NULL, hans TEXT NOT NULL, hant TEXT NOT NULL);
+CREATE TABLE point(
+  id INTEGER PRIMARY KEY, level INTEGER NOT NULL,   -- 1..7, 7 = band 7-9
+  ord INTEGER NOT NULL,                             -- syllabus order within the level
+  category INTEGER NOT NULL,                        -- a level's points of one category are consecutive
+  hans TEXT NOT NULL, hant TEXT NOT NULL,           -- the syllabus text, e.g. 主语+把+宾语+动词+在/到+处所
+  gloss_en TEXT NOT NULL, gloss_hans TEXT NOT NULL, gloss_hant TEXT NOT NULL);
+CREATE TABLE lesson(
+  id TEXT PRIMARY KEY,                              -- six of 0-9a-z, permanent
+  slug TEXT NOT NULL,                               -- a-z0-9-, for the URL only; may change
+  title TEXT NOT NULL,                              -- JSON runs
+  levels TEXT NOT NULL,                             -- JSON array, ascending; [] = outside the syllabus
+  body BLOB NOT NULL);                              -- zjson (raw deflate with body_dict)
+CREATE TABLE point_lesson(point, ord, lesson, PRIMARY KEY(point, ord)) WITHOUT ROWID;
+CREATE INDEX point_lesson_lesson ON point_lesson(lesson);
+CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) WITHOUT ROWID;  -- the words with lessons
+CREATE INDEX word_hans ON word(hans);
+CREATE TABLE word_lesson(key BLOB, ord, lesson, PRIMARY KEY(key, ord)) WITHOUT ROWID;
+-- key = entry.natural_key of the Mandarin dataset; Cantonese entries match word.hans + word.hant
+```
+
+- **Runs**, the inline text of titles and bodies, are a JSON array of `{"t": text}`, `{"w": simplified,
+  "h": traditional, "k": natural key}` (a dictionary word; no `k` when it has no entry) and
+  `{"t": text, "u": url}` (a link), each with an optional `"s"`: 1 bold, 2 italic, 3 both.
+- **Body**: `{"pat": [runs], "x": [block], "ex": [example], "see": [lesson id], "src": runs}` — patterns,
+  explanation, practice sentences, related lessons, and the source with its licence. Absent when empty.
+- **Example**: `[simplified, traditional, pinyin, english]`.
+- **Blocks** by `b`: `h` heading (`l` level 1 or 2, `r` runs), `p` paragraph (`r`), `pat` pattern (`r`), `ex` examples
+  (`x`; `"bad": 1` marks incorrect sentences), `tab` table (`h` header cells, `c` rows, each cell runs),
+  `ul` / `ol` list (`i` items). A reader skips a kind it does not know.
 
 ## Clarifications and changes made by the pipeline (2026-11)
 

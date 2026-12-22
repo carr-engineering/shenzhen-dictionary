@@ -123,18 +123,18 @@ class PartsStateTest {
 
     @Test
     fun partsEndTheDictListAfterSensesAndExamples() {
-        // DICT list: senses 0, examples 1, `PARTS` label 2, sticky chip row 3, then per character
+        // DICT list: senses 0, grammar 1, examples 2, `PARTS` label 3, sticky chip row 4, then per character
         // focus card / appears in.
-        assertEquals(listOf(0, 1, 2, 3), listOf(PartsLayout.SENSES_INDEX, PartsLayout.EXAMPLES_INDEX, PartsLayout.LABEL_INDEX, PartsLayout.NAV_INDEX))
+        assertEquals(listOf(0, 1, 2, 3, 4), listOf(PartsLayout.SENSES_INDEX, PartsLayout.GRAMMAR_INDEX, PartsLayout.EXAMPLES_INDEX, PartsLayout.LABEL_INDEX, PartsLayout.NAV_INDEX))
         // No tiles: each character's blocks end with one item (its "Show more" and divider).
         val plain = listOf(1, 1)
-        assertEquals(4, PartsLayout.itemIndex(0, PartsSection.HEAD, plain))
-        assertEquals(8, PartsLayout.itemIndex(1, PartsSection.APPEARS_IN, plain))
-        // Above the blocks (senses, examples, label, the row itself) the first block is current.
-        for (i in 0..4) assertEquals(0 to PartsSection.HEAD, PartsLayout.at(i, plain))
-        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(5, plain))
+        assertEquals(5, PartsLayout.itemIndex(0, PartsSection.HEAD, plain))
+        assertEquals(9, PartsLayout.itemIndex(1, PartsSection.APPEARS_IN, plain))
+        // Above the blocks (senses, grammar, examples, label, the row itself) the first block is current.
+        for (i in 0..5) assertEquals(0 to PartsSection.HEAD, PartsLayout.at(i, plain))
         assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(6, plain))
-        assertEquals(1 to PartsSection.HEAD, PartsLayout.at(7, plain))
+        assertEquals(0 to PartsSection.APPEARS_IN, PartsLayout.at(7, plain))
+        assertEquals(1 to PartsSection.HEAD, PartsLayout.at(8, plain))
         assertEquals(1 to PartsSection.APPEARS_IN, PartsLayout.at(99, plain))
         // Tile rows are items of their own, counted as their character's "Appears in" (PERF-063).
         assertEquals(4, PartsLayout.extraItems(tiles = 5, columns = 2))
@@ -184,7 +184,7 @@ class PartsStateTest {
         assertEquals(1, PartsLayout.selectedChip(sparse, 1 to a))
         // Targets are DICT list items: "Made of" jumps to the character's heading, "Appears in" to its section.
         val extras = listOf(PartsLayout.extraItems(tiles = 3, columns = 2), 1)
-        assertEquals(9, PartsLayout.chipTarget(PartsChip(1, m), extras))
+        assertEquals(10, PartsLayout.chipTarget(PartsChip(1, m), extras))
         assertEquals(PartsLayout.itemIndex(1, PartsSection.HEAD, extras), PartsLayout.chipTarget(PartsChip(1, m), extras))
         assertEquals(PartsLayout.itemIndex(1, a, extras), PartsLayout.chipTarget(PartsChip(1, a), extras))
         assertTrue(both.all { PartsLayout.chipTarget(it, extras) > PartsLayout.NAV_INDEX }, "every target lies below the sticky row")

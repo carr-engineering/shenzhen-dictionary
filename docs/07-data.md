@@ -885,6 +885,8 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
 | `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, part-of-speech shares, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 20 MB gzipped (`DATA-178`); measured 2026-12: 353,509 rows, 33.3 MB installed, 20.0 MB gzipped | normalised English key (`DATA-175`) |
 
+| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2 MB (639 lessons, 593 points) | lesson id; natural key |
+
 **Non-dataset assets.** These are app assets, not part of any dataset: they are not covered by
 `content_hash`, are versioned independently of `dataset_version` (each pinned by version and SHA-256 in
 the repository lock file, `PIPE-162`), and are credited in `SET-040`.
@@ -1004,6 +1006,22 @@ audio in the apps). The web host generates one clip per listed word into
 `data/packs/audio-en/<slug[:2]>/<slug>.ogg` (slug: NFKD → ASCII, lower case, runs of anything but
 `a-z0-9` → `_`, trimmed of `_`); a missing clip is a 404 and the web app falls back to the browser's
 voice. The list is staged with the web data only, not into the mobile apps.
+
+`DATA-217` `[MUST]` **Grammar pack** (`grammar.db`, physical layout: `contract/SCHEMA.md` `packs/grammar.db`,
+binding). It holds the grammar points of the syllabus and the lessons that teach them. Lesson text is stored
+as ready blocks, never as Markdown, so the app and the site only draw it. The points and titles are read
+once; a lesson's text only when it is opened. Android and iOS ship the pack; on Web it is fetched the first
+time grammar is shown.
+
+`DATA-218` `[MUST]` **Lesson identity.** A lesson id is permanent: it is in URLs (`GLB-117`) and saved
+navigation. The slug comes from the title and may change with it.
+
+`DATA-219` `[MUST]` **Word links.** `word_lesson` names words by natural key (`DATA-014`). The Mandarin
+dataset sets `entry.flags` bit 8 for exactly those entries, and the Cantonese dataset for the entries that
+carry their definitions, so the other entries never touch the pack. Both datasets are therefore built after
+the pack. A Cantonese entry has a key of its own: it finds its lessons by its headword in the pack's `word`
+table, and a word in a lesson opens the Cantonese entry written the same way, first the one with the flag,
+then by reading rank.
 
 ---
 
@@ -1454,7 +1472,7 @@ published 2025-11, in force 2026-07; decided: `Q-110`): 11,000 words, new per le
 - the **recognition and writing character lists** with their levels (3,088 recognition characters,
   1,200 writing characters; `DATA-194`);
 - the **grammar rules per level** and per-level external grammar-lesson sources, consumed only by the
-  v2 grammar build (`PIPE-083`).
+  grammar build (`PIPE-083`).
 Only facts are used; the official syllabus document is not redistributed, and CTI and the parser
 repository are cited (`SET-040`). A parser release is adopted by a reviewed pull request that bumps
 the lock entry and passes every HSK gate (`DATA-200` gate 8).
@@ -1522,9 +1540,10 @@ Licence compatibility is checked at build time and the resolved licence text and
 emitted into each file (`DATA-002`, `SET-042`). Any further copyleft source needs an explicit
 allow-list decision; the libime model and the Make Me a Hanzi `matches` data are on that allow-list
 (decided: `Q-103`; user decision 2026-10-12). Non-commercial or
-unclear-rights sources are never used in v1 (`PIPE-077`). The only planned exception is v2 grammar
-content (`PIPE-083`): non-commercial-licensed lessons may be imported there, but only as separately
-licensed data files, flagged per item and excludable by a build flag.
+unclear-rights sources are never used in v1 (`PIPE-077`). The only exception is the grammar
+pack (`PIPE-083`): the app is non-commercial (user decision 2026-12-23), so lessons under a non-commercial
+licence ship in it, as a separate file, each naming its source and licence. A commercial fork must leave
+`packs/grammar.db` out; the app then works without grammar.
 
 #### 2.4 Source hygiene and note conventions
 
@@ -1886,6 +1905,16 @@ train the preset dictionary and compress every body, collect the kind-1 keys ove
 meta and in `packs-report.json` (`english`), with the counts of kept rows by kind, bands, form keys,
 probes and build time. Output is deterministic for fixed inputs except `meta.build_commit`.
 
+`PIPE-083` `[MUST]` **Grammar pack build** (`DATA-217`…`DATA-219`; `uv run pipeline/packs/build_packs.py --only
+grammar`, also part of the default run). Inputs, pinned in `pipeline/sources-pinned/grammar/`: `lessons.jsonl`
+and `points.jsonl` of the HSK parser repository (`HSK-051`), copied with their SHA-256 by
+`pipeline/packs/pin_grammar.py`, and `point_glosses.tsv`, the point descriptions in the three interface
+languages. The lessons themselves are corrected in the parser repository, never here. Steps: convert each
+lesson's Markdown to blocks, resolve every inline word and word link to an entry of the Mandarin dataset,
+derive slugs and tidy the source notes. The build fails on an unknown word link, a point without a lesson or
+a description, a related lesson that does not exist, or Markdown it cannot convert. `test_packs.py` checks the
+result and that the dataset flags exactly the linked words.
+
 `PIPE-066` `[MUST]` The legacy Hanzi-keyed audio directory (a generator input in the reference build)
 must never be packaged. Any build-only input must be excluded from shipping artefacts by an explicit
 allow-list, not by a filename-pattern deny-list.
@@ -2190,28 +2219,5 @@ Settings and the attributions (`SET-042`).
   the origin sources Make Me a Hanzi etymology, chinese-lexicon, the Xiaoxuetang mirror and Wikimedia
   glyph images). Decomposition itself is in v1 from BabelStone IDS (`PIPE-081`); CJKVI IDS is not used
   (GPL).
-- `PIPE-083` — **Grammar data (v2, not in v1;** `ARCH-198`, `HSK-099`, `ENT-127`**).** v1 builds
-  nothing; the design is recorded so v1 does not block it:
-  - **Skeleton**: the HSK 3.0 grammar rules per level, consumed from the pinned HSK parser repository
-    (`PIPE-012`, `REL-042`) and not re-parsed here (figures from the syllabus analysis): 593
-    items (L1 70, L2 78, L3 96, L4 95, L5 70, L6 50, L7-9 134) in the hierarchy 类别 / 类别名称 / 细目 /
-    语法内容, with no numbering or examples; 178 items are word lists (词类 / 语素), the rest patterns
-    (`A比B+形容词`); grammar sense indices (都1, 了1, 吧1) are distinct from vocabulary homograph
-    indices; 17 topics are staged across levels (比较句1–5, 把字句1–4). Model: GrammarPoint (id, HSK
-    level, optional CEFR, category / subcategory / detail, topic key and stage, kind
-    `pattern` / `word_list` / `concept`, titles and explanations per UI language, typed pattern slots,
-    examples, related points, linked words, sources, provenance, review status, version), Example,
-    Lesson (ordered points, prerequisites) and SourceRef (name, URL, SPDX licence, attribution).
-  - **Imported sources** (for example the AllSet Chinese Grammar Wiki, CC BY-NC-SA 3.0), integrated
-    per level by the HSK parser repository and consumed from its pinned outputs, are stored as
-    **separately licensed data files**, never merged into the dataset, each item carrying its source
-    and licence. Non-commercial content is flagged, and a **build flag** excludes it (forks and
-    commercial builds), with the build failing if a flagged item would ship under the flag.
-  - **Project content** — explanations (en, zh-Hans, zh-Hant) and generated example sentences —
-    carries provenance (imported / authored / generated with model and date) and a **review status**
-    (`draft` / `machine_generated` / `reviewed` / `approved`, with reviewer and date); only reviewed or
-    approved items ship.
-  - **Links**: grammar points link to words by natural key (`DATA-014`), resolved per dataset at build
-    time; an unresolved link fails the build. Example tokens link to words the same way.
-  - Flashcards and spaced repetition (card ids from point and example ids, FSRS state, review log)
-    need user-data storage that v1 excludes (`PROD-017`) and are later still.
+- Flashcards and spaced repetition on the grammar data (card ids from point and lesson ids, FSRS state, review
+  log) need user-data storage that v1 excludes (`PROD-017`).

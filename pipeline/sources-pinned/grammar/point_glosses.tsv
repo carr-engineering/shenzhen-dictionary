@@ -1,0 +1,595 @@
+# English description of each HSK grammar point as the app shows it (id, text). Edited by hand;
+# replaces points.jsonl's content.en, which mostly repeats the Chinese.
+grammar-00001	Prefixes for names and ordinal numbers
+grammar-00002	Suffixes for groups of people and for places
+grammar-00003	Location nouns: up, down, in, out, front, back
+grammar-00004	Can: know how to, be able to
+grammar-00005	Would like to, want to
+grammar-00006	May, be allowed to
+grammar-00007	Verbs that can split around other words
+grammar-00008	Question words
+grammar-00009	Personal pronouns
+grammar-00010	This, that, here, there, some
+grammar-00011	Numbers, and the two words for "two"
+grammar-00012	Measure words for particular nouns
+grammar-00013	A container used as a measure word
+grammar-00014	Units for dates, ages and clock times
+grammar-00015	Very, too, really, a bit
+grammar-00016	All, both
+grammar-00017	In the middle of doing something
+grammar-00018	Again, for something still to come
+grammar-00019	Also, in addition
+grammar-00020	Not, have not, don't
+grammar-00021	At, in: time or place
+grammar-00022	With, to: the person involved
+grammar-00023	And, joining words or phrases
+grammar-00024	的 linking a description to a noun
+grammar-00025	了 after a verb: the action is completed
+grammar-00026	Sentence-ending particles for questions, suggestions and changes
+grammar-00027	Hello, on the phone; hey
+grammar-00028	Phrases joining equal parts
+grammar-00029	Phrases with a describing word before the main word
+grammar-00030	Verb + object phrases
+grammar-00031	Subject + predicate phrases
+grammar-00032	Number + measure word phrases
+grammar-00033	Preposition phrases
+grammar-00034	Location phrases
+grammar-00035	Nouns and pronouns as the subject
+grammar-00036	Nouns and numbers as the predicate
+grammar-00037	Verbs and adjectives as the predicate
+grammar-00038	Nouns and pronouns as the object
+grammar-00039	Words that describe a noun
+grammar-00040	Words that say how, when or where before the verb
+grammar-00041	How many times, after the verb
+grammar-00042	Sentences with a verb as the predicate
+grammar-00043	Sentences with an adjective as the predicate
+grammar-00044	Sentences with a noun as the predicate
+grammar-00045	Sentences without a subject
+grammar-00046	Statements
+grammar-00047	Yes–no questions
+grammar-00048	Questions with a question word
+grammar-00049	Questions that offer yes and no: verb + 不 + verb
+grammar-00050	Commands and requests
+grammar-00051	Exclamations
+grammar-00052	是: what something is, or what kind of thing
+grammar-00053	有: to have
+grammar-00054	是: what is at a place
+grammar-00055	有: there is, there are
+grammar-00056	Two actions in a row, the second being the purpose
+grammar-00057	Two actions in a row, the first being the way
+grammar-00058	Verbs with two objects
+grammar-00059	Linked clauses without a connecting word
+grammar-00060	…, also …
+grammar-00061	…, and also …
+grammar-00062	A completed action with 了
+grammar-00063	A change of situation with 了
+grammar-00064	In the middle of doing something, with 在 or 正在
+grammar-00065	In the middle of doing something, with 在…呢
+grammar-00066	In the middle of doing something, with 呢
+grammar-00067	Amounts of money
+grammar-00068	First, second, third
+grammar-00069	Years, months, days and weekdays
+grammar-00070	Clock times
+grammar-00071	Location suffix: side
+grammar-00072	Left and right
+grammar-00073	Doing something briefly, by repeating the verb
+grammar-00074	Might, may
+grammar-00075	More verbs that can split around other words
+grammar-00076	Why
+grammar-00077	Self, oneself
+grammar-00078	Like this, like that, so; every
+grammar-00079	Repeating an adjective for emphasis
+grammar-00080	Ten thousand; many; more than
+grammar-00081	Measure words for long things, people, rooms and names
+grammar-00082	A bag or pack as a measure word
+grammar-00083	Counting how many times
+grammar-00084	How, so, most
+grammar-00085	Together
+grammar-00086	Still, already, sometimes, about to, just now
+grammar-00087	Often
+grammar-00088	Don't
+grammar-00089	Then; just, right away
+grammar-00090	Even, already; just; had better
+grammar-00091	From: time or place
+grammar-00092	Towards
+grammar-00093	From, by way of: a route
+grammar-00094	To, for: the person who receives
+grammar-00095	Than, in comparisons
+grammar-00096	With, to: the person involved
+grammar-00097	Because of
+grammar-00098	And, joining words or phrases
+grammar-00099	But, then, although, or, because, so
+grammar-00100	Particles linking a verb with a description
+grammar-00101	过: have done before
+grammar-00102	着: a continuing state
+grammar-00103	More sentence-ending particles
+grammar-00104	Verb + result or direction phrases
+grammar-00105	的 phrases standing in for a noun
+grammar-00106	Phrases with several verbs in a row
+grammar-00107	Phrases asking or letting someone do something
+grammar-00108	Phrases that work as a noun
+grammar-00109	Phrases that work as a verb
+grammar-00110	Phrases that work as an adjective
+grammar-00111	And so on, and the like
+grammar-00112	Had better, why not…
+grammar-00113	About to happen
+grammar-00114	Already
+grammar-00115	The thing acted on as the subject
+grammar-00116	Noun phrases as the predicate
+grammar-00117	Verbs and clauses describing a noun
+grammar-00118	Results: wrong, understood, well, able, finished
+grammar-00119	Coming or going, after a verb
+grammar-00120	Up, down, in, out, across, back, after a verb
+grammar-00121	Two-part directions after a verb
+grammar-00122	How well or in what way something is done, with 得
+grammar-00123	How long an action lasts
+grammar-00124	How much more, after an adjective
+grammar-00125	Sentences whose predicate has its own subject
+grammar-00126	Choice questions with 还是
+grammar-00127	Telling someone not to, with 别
+grammar-00128	是: explaining or characterising
+grammar-00129	有: reaching an age or amount
+grammar-00130	What is at a place, with verb + 着
+grammar-00131	A is more … than B
+grammar-00132	A is much, or a bit, more … than B
+grammar-00133	A is, or is not, as … as B
+grammar-00134	A does something better than B
+grammar-00135	是…的: stressing when, where, how or who
+grammar-00136	Asking, telling or letting someone do something
+grammar-00137	Giving something to someone, with verb + 给
+grammar-00138	… or …?
+grammar-00139	Although…, …
+grammar-00140	Because…, so …
+grammar-00141	As soon as …, …
+grammar-00142	A state that continues, with 着
+grammar-00143	An action that continues, with 着
+grammar-00144	Past experience, with 过
+grammar-00145	Numbers that name rooms, floors and grades
+grammar-00146	A few, several
+grammar-00147	Just over a round number, before the measure word
+grammar-00148	Just over a whole unit, after the measure word
+grammar-00149	Prefix for addressing people you know
+grammar-00150	Suffixes for people and things
+grammar-00151	East, south, west, north, middle
+grammar-00152	Need, should, be willing, have to
+grammar-00153	Verb + object words that can split
+grammar-00154	Verb + result words that can split
+grammar-00155	How, in what way
+grammar-00156	Question words meaning "any" or "whoever"
+grammar-00157	Question words meaning "some"
+grammar-00158	Other people; we, including you
+grammar-00159	Other, others
+grammar-00160	More measure words for particular nouns
+grammar-00161	A bowl or plate as a measure word
+grammar-00162	Measure words for actions
+grammar-00163	Every one, by repeating the measure word
+grammar-00164	Quite, even more, especially, rather, extremely
+grammar-00165	Only, together, altogether, everywhere
+grammar-00166	Just now, at once, first, all along
+grammar-00167	Always, again, often
+grammar-00168	While doing something else
+grammar-00169	Probably, must, almost, as if
+grammar-00170	Of course, actually, finally, only then
+grammar-00171	No need to
+grammar-00172	For, to, about
+grammar-00173	Towards
+grammar-00174	In order to, because of
+grammar-00175	Moving the object forward; marking a passive
+grammar-00176	According to
+grammar-00177	Or, joining words or phrases
+grammar-00178	Only if, as long as, moreover, if, but, then
+grammar-00179	If, in the case of
+grammar-00180	Two nouns naming the same thing
+grammar-00181	Verb + result or direction phrases
+grammar-00182	One by one, by repeating number and measure word
+grammar-00183	Neither one thing nor the other
+grammar-00184	Before long
+grammar-00185	It seems, judging by this
+grammar-00186	In someone's opinion
+grammar-00187	More and more
+grammar-00188	To look, to seem
+grammar-00189	To look, judging by appearance
+grammar-00190	Generally speaking
+grammar-00191	Not very good
+grammar-00192	Apart from, besides
+grammar-00193	Starting from
+grammar-00194	For, as far as … is concerned
+grammar-00195	Not a single, not at all
+grammar-00196	Not at all
+grammar-00197	The more …, the more …
+grammar-00198	Before, after
+grammar-00199	What do you mean, …!
+grammar-00200	It's time to
+grammar-00201	In terms of, under, during
+grammar-00202	Verbs and adjectives as the subject
+grammar-00203	Clauses as the subject
+grammar-00204	Several descriptions before one noun
+grammar-00205	Results: reaching, holding, leaving, attaching
+grammar-00206	Result meanings of 出, 起 and 下
+grammar-00207	Starting to do something
+grammar-00208	Continuing to do something
+grammar-00209	Can or cannot manage to, with 得 or 不
+grammar-00210	Very, after an adjective
+grammar-00211	Extremely, after an adjective or verb
+grammar-00212	How long it has been since something ended
+grammar-00213	Asking how something is done
+grammar-00214	Isn't it…? to stress a point
+grammar-00215	把: putting something somewhere
+grammar-00216	把: giving or passing something to someone
+grammar-00217	把: what happens to something as a result
+grammar-00218	Passive with 被 and who did it
+grammar-00219	Passive with 被, without saying who did it
+grammar-00220	Doing one thing while in another state
+grammar-00221	A is even more … than B
+grammar-00222	A is the same as B
+grammar-00223	A is as … as B
+grammar-00224	A is no more … than B
+grammar-00225	Doing more, less, earlier or later than someone
+grammar-00226	Something or someone appears
+grammar-00227	Something or someone disappears
+grammar-00228	是…的: stressing the speaker's view
+grammar-00229	Repeating the verb to add a complement after an object
+grammar-00230	First …, then …
+grammar-00231	Either …, or …
+grammar-00232	One moment …, the next …
+grammar-00233	Both … and …
+grammar-00234	Doing two things at once
+grammar-00235	Not only …, but also …
+grammar-00236	Although …, …
+grammar-00237	If …, then …
+grammar-00238	If …, then …
+grammar-00239	Only if …
+grammar-00240	As long as …
+grammar-00241	In order to …
+grammar-00242	Once something is done, …
+grammar-00243	About, approximately
+grammar-00244	Two neighbouring numbers for a rough amount
+grammar-00245	Dare to
+grammar-00246	Each, various, any, this
+grammar-00247	More measure words for particular nouns
+grammar-00248	Body parts, containers and furniture as measure words
+grammar-00249	Measure words for events, meals and trips
+grammar-00250	Very, even more, slightly, especially, how
+grammar-00251	Altogether, all, only, at least
+grammar-00252	On time, always, quickly, suddenly, about to, originally
+grammar-00253	Again, often, occasionally, always
+grammar-00254	On purpose, each other
+grammar-00255	But, yet
+grammar-00256	Perhaps, I'm afraid that
+grammar-00257	Adverbs showing attitude: actually, exactly, indeed, almost
+grammar-00258	From, when, by, along with
+grammar-00259	Marking the object or the doer
+grammar-00260	Because of
+grammar-00261	Towards, regarding, with
+grammar-00262	As; according to
+grammar-00263	And, but, joining words or phrases
+grammar-00264	Besides, since, even, however, moreover
+grammar-00265	Not only, in addition, if, therefore, because, plus
+grammar-00266	And so on, the one who, of, namely
+grammar-00267	Ah, mm
+grammar-00268	Number + adjective + measure word
+grammar-00269	Each a different one, or one after another
+grammar-00270	Without either one
+grammar-00271	Having both
+grammar-00272	Have time to, not have time to
+grammar-00273	Plenty of
+grammar-00274	Perhaps, maybe
+grammar-00275	Not very, not much
+grammar-00276	That is to say
+grammar-00277	More so each time, or one better than the next
+grammar-00278	In the area of
+grammar-00279	Really … enough
+grammar-00280	Taking something as an example
+grammar-00281	Never again
+grammar-00282	No matter how you try, not
+grammar-00283	Doing one thing for the sake of another
+grammar-00284	Every one counts
+grammar-00285	Something, or nothing, worth doing
+grammar-00286	One thing is one thing, another is another
+grammar-00287	Having to, whether you want to or not
+grammar-00288	Just do it, that's all
+grammar-00289	And you call yourself…!
+grammar-00290	Go ahead with what you're doing
+grammar-00291	Do as you're told
+grammar-00292	Must, no matter what
+grammar-00293	Fine, let it be so
+grammar-00294	It is …, admittedly
+grammar-00295	Extremely, terribly
+grammar-00296	Can or cannot manage to, with 得了 or 不了
+grammar-00297	Could it really be that…?
+grammar-00298	Question words that make a point, not a question
+grammar-00299	把 with a brief or repeated action
+grammar-00300	把 with an action completed with 了
+grammar-00301	把 with how many times or how long
+grammar-00302	把 with a word describing how
+grammar-00303	Passive with 叫 or 让
+grammar-00304	Praising or criticising someone for something
+grammar-00305	Choosing or taking someone as something
+grammar-00306	Making someone feel or do something
+grammar-00307	A is not as good, or as …, as B
+grammar-00308	Compared with
+grammar-00309	Two negatives for emphasis
+grammar-00310	Not …, but rather …
+grammar-00311	Both … and …
+grammar-00312	On the one hand …, on the other …
+grammar-00313	First of all …, secondly …
+grammar-00314	First …, then …
+grammar-00315	…, and so …
+grammar-00316	…, and even …
+grammar-00317	Not only …, but also …
+grammar-00318	…, and moreover …
+grammar-00319	If even …, then all the more …
+grammar-00320	If it's not …, it's …
+grammar-00321	Although …, …
+grammar-00322	…, however …
+grammar-00323	…, but …
+grammar-00324	It is …, but …
+grammar-00325	Otherwise
+grammar-00326	If …, then …
+grammar-00327	If …, then …; otherwise …
+grammar-00328	No matter …, …
+grammar-00329	No matter …, …
+grammar-00330	Since …, then …
+grammar-00331	Because …, therefore …
+grammar-00332	…, so that …
+grammar-00333	Even if …, still …
+grammar-00334	Even if …, still …
+grammar-00335	Shortened complex sentences without a connecting word
+grammar-00336	Even without …, still …
+grammar-00337	About, just around a round number
+grammar-00338	About, around
+grammar-00339	Decimals, fractions, percentages and multiples
+grammar-00340	Noun suffix 头
+grammar-00341	Each other, like this, this
+grammar-00342	More measure words for particular nouns
+grammar-00343	A glance, as a measure word for looking
+grammar-00344	Too, quite, relatively, especially, extremely
+grammar-00345	Always, once, immediately, all along, soon, gradually
+grammar-00346	Always, usually, often
+grammar-00347	As much as possible, in person
+grammar-00348	Then; once
+grammar-00349	As if, seemingly
+grammar-00350	After all, unexpectedly, simply, indeed, for nothing
+grammar-00351	Ever since
+grammar-00352	Towards, along
+grammar-00353	On behalf of, with, compared with
+grammar-00354	On the basis of, relying on
+grammar-00355	According to
+grammar-00356	On the basis of
+grammar-00357	And, as well as
+grammar-00358	Thus, it is clear that, if, in short
+grammar-00359	Like, as if
+grammar-00360	Doing something back and forth, again and again
+grammar-00361	While doing something, before you notice
+grammar-00362	Without either one; careless or endless
+grammar-00363	Doing it as soon as it is mentioned
+grammar-00364	Extremely; terribly serious
+grammar-00365	No need to
+grammar-00366	Looking at it from the point of view of
+grammar-00367	Some do this, others do that
+grammar-00368	Ever since
+grammar-00369	Made up of
+grammar-00370	Neither way feels right
+grammar-00371	Unable to do one thing or the other
+grammar-00372	It's the cause either way
+grammar-00373	Might as well, since there's nothing else to do
+grammar-00374	In any case, whatever is said
+grammar-00375	You really are something!
+grammar-00376	Stop doing that; what's the point of…?
+grammar-00377	Never mind whether …
+grammar-00378	Might as well, it's a waste not to
+grammar-00379	After all that, still the same result
+grammar-00380	Whatever someone does or says goes
+grammar-00381	The order of several descriptions before a verb
+grammar-00382	Can or cannot, with 得 or 不得 straight after the verb
+grammar-00383	Extremely, after an adjective or feeling
+grammar-00384	Entering or staying in a state
+grammar-00385	So … that someone does something
+grammar-00386	So … that something happens
+grammar-00387	How, described with a set phrase
+grammar-00388	Having something abstract, such as meaning or influence
+grammar-00389	Something attached, written or placed on something
+grammar-00390	把 with a quick, sudden action
+grammar-00391	把 when the verb keeps an object of its own
+grammar-00392	Two actions linked by cause, contrast or condition
+grammar-00393	A is more … than B by an amount
+grammar-00394	Passive with an extra 给
+grammar-00395	…, and then …
+grammar-00396	Either …, or …
+grammar-00397	Once …, …
+grammar-00398	If …, …
+grammar-00399	What if …, just in case
+grammar-00400	Otherwise
+grammar-00401	…, and therefore …
+grammar-00402	…, which shows that …
+grammar-00403	Even if …, still …
+grammar-00404	Far from …, on the contrary …
+grammar-00405	If it's not … enough, you also have to …
+grammar-00406	…, for the purpose of …
+grammar-00407	Without …, there would be no …
+grammar-00408	Unless …, not …
+grammar-00409	However …, still …
+grammar-00410	Prefixes: super-, multi-, anti-, non-, sub-, quasi-
+grammar-00411	Suffixes: -ize, -style, -type, -ness
+grammar-00412	Other people; or "me", said playfully
+grammar-00413	More measure words for particular nouns
+grammar-00414	A measure word for efforts and careful actions
+grammar-00415	Especially, extremely, relatively
+grammar-00416	Only, together, mostly
+grammar-00417	For a moment, now and then, still, always
+grammar-00418	Again and again
+grammar-00419	Can't help, hurriedly, specially, secretly
+grammar-00420	Not necessarily
+grammar-00421	Just right, actually, simply, clearly, at last
+grammar-00422	In, at, from: formal
+grammar-00423	As for
+grammar-00424	Because of
+grammar-00425	Except for
+grammar-00426	Unexpectedly
+grammar-00427	Turning a verb into a noun phrase, with 所
+grammar-00428	Particles for excitement and for the obvious
+grammar-00429	Whether … or …; might as well
+grammar-00430	Doing this and that
+grammar-00431	Doing something again and again
+grammar-00432	Finally, with great difficulty
+grammar-00433	That's true, I admit
+grammar-00434	Forget it, never mind
+grammar-00435	That's enough; all right
+grammar-00436	One after another, alternating two things
+grammar-00437	Here and there, scattered
+grammar-00438	Up to, until
+grammar-00439	Aimed at, or happening to, someone
+grammar-00440	Once you start, you find out how…
+grammar-00441	You rotten …!
+grammar-00442	Of all times, why now?
+grammar-00443	Look how … it made someone!
+grammar-00444	Not using a perfectly good option
+grammar-00445	It's done now, so never mind
+grammar-00446	Refusing one thing after another
+grammar-00447	… is one thing, … is another
+grammar-00448	Look at you, being so…!
+grammar-00449	Thoroughly, completely
+grammar-00450	把 when a thing or event is the cause
+grammar-00451	把 when the object does the action
+grammar-00452	One moment …, the next …
+grammar-00453	Either …, or …
+grammar-00454	Although …, …
+grammar-00455	Every, all without exception
+grammar-00456	Only if …
+grammar-00457	Unless …, otherwise …
+grammar-00458	Even if …, still …
+grammar-00459	…, so as to make it easier to …
+grammar-00460	Prefixes: post-, pro-
+grammar-00461	Suffixes: view, ghost, circles, system
+grammar-00462	Only wish, not worth it, inevitably, so-called
+grammar-00463	"I" meaning "our", in formal use
+grammar-00464	That, this way, this: formal
+grammar-00465	What; doing what: formal and colloquial
+grammar-00466	A certain number of
+grammar-00467	More measure words for particular nouns
+grammar-00468	A measure word for a bout of talk or action
+grammar-00469	Counting visits or attendances by people
+grammar-00470	Greatly, slightly, extremely, all the more
+grammar-00471	Mostly, all, only, without exception
+grammar-00472	For now, immediately, on time, always, early
+grammar-00473	Repeatedly, now and then, one after another, once again
+grammar-00474	Adverbs of manner: secretly, openly, on purpose, as usual
+grammar-00475	Not necessarily, by no means, no need to
+grammar-00476	Surely, might as well, no wonder, luckily, after all
+grammar-00477	Is, indeed: formal
+grammar-00478	From: colloquial, northern
+grammar-00479	In front of someone; concerning
+grammar-00480	In line with, based on, in view of, through
+grammar-00481	In view of, besides, so as not to, if, in case
+grammar-00482	In addition, and even, and also
+grammar-00483	That's all; so be it; classical ending
+grammar-00484	Whether you do or not, I don't care
+grammar-00485	Half one thing, half the other
+grammar-00486	Neither one thing nor the other
+grammar-00487	Without the expected action or reason
+grammar-00488	Here one, there another: all over the place
+grammar-00489	Neither one thing nor the other
+grammar-00490	Suddenly one way, then the other
+grammar-00491	Either one or the other
+grammar-00492	Could be one or the other
+grammar-00493	Both together; doing two things at once
+grammar-00494	All in a mess, every which way
+grammar-00495	Now one way, now the other
+grammar-00496	All without exception
+grammar-00497	Nothing left to do
+grammar-00498	Doing it for or by oneself
+grammar-00499	To be honest with you
+grammar-00500	Hang on; wait, that's not right
+grammar-00501	I don't mean to scold you, but…
+grammar-00502	Conversely, the other way round
+grammar-00503	To summarise
+grammar-00504	In the final analysis
+grammar-00505	That may be true, but…
+grammar-00506	Then again; back to the point
+grammar-00507	In other words
+grammar-00508	In brief
+grammar-00509	Exactly! You're right
+grammar-00510	To be honest
+grammar-00511	You know what, it's actually true
+grammar-00512	Look at you!
+grammar-00513	What are you talking about? You're too kind
+grammar-00514	Seriously, honestly
+grammar-00515	Even so, to take a step back
+grammar-00516	No matter what
+grammar-00517	If you ask me
+grammar-00518	Look, that's just what happened
+grammar-00519	As a result, this way
+grammar-00520	Honestly! How annoying
+grammar-00521	To sum up what was said above
+grammar-00522	Overall
+grammar-00523	In short
+grammar-00524	To such a degree
+grammar-00525	Terribly, to death
+grammar-00526	Not even doing it once
+grammar-00527	Doing something to the full
+grammar-00528	Doing one thing again and again
+grammar-00529	Whether … or …
+grammar-00530	You can't imagine how …
+grammar-00531	No less than, as good as
+grammar-00532	Not knowing what would be best
+grammar-00533	At the slightest thing, all too easily
+grammar-00534	Ending up with a result or reputation
+grammar-00535	Doing something freely or until it's done
+grammar-00536	Doing what each situation calls for
+grammar-00537	How could it come to this?
+grammar-00538	Second only to
+grammar-00539	For someone's sake
+grammar-00540	Not worth doing
+grammar-00541	Nothing much to…
+grammar-00542	Nothing is more … than
+grammar-00543	You, of all people, a …
+grammar-00544	All that sort of thing
+grammar-00545	Depending on
+grammar-00546	How can one even speak of…?
+grammar-00547	Merely, nothing more than
+grammar-00548	Putting yourself in someone's place
+grammar-00549	Sending formal greetings or thanks
+grammar-00550	Having every good quality, or none
+grammar-00551	… because of …
+grammar-00552	What … is there?: formal
+grammar-00553	What's the point of doing it?
+grammar-00554	Besides, in the time left after
+grammar-00555	On this occasion: formal
+grammar-00556	More … than: literary
+grammar-00557	For one thing …, for another …
+grammar-00558	Firstly …, secondly …: formal
+grammar-00559	What is called … is …
+grammar-00560	Either … or …
+grammar-00561	Would rather …, than …
+grammar-00562	Rather than …, would prefer to …
+grammar-00563	It is …, but …
+grammar-00564	Don't be fooled by …
+grammar-00565	Although …, …
+grammar-00566	Whether or not …
+grammar-00567	All who …, may …: formal
+grammar-00568	If, supposing: formal
+grammar-00569	Luckily …, otherwise …
+grammar-00570	Even if …, still …: formal
+grammar-00571	Because …, therefore …: formal
+grammar-00572	…, to the point that …
+grammar-00573	Let alone …, even …
+grammar-00574	Not only …, but on top of that …
+grammar-00575	Even …, let alone …
+grammar-00576	If even …, then how much more …
+grammar-00577	…, let alone …
+grammar-00578	For the sake of
+grammar-00579	…, in order to …: formal
+grammar-00580	Must … before …
+grammar-00581	No matter how or who, still …
+grammar-00582	Sentences with several levels: listing
+grammar-00583	Sentences with several levels: contrast
+grammar-00584	Sentences with several levels: condition
+grammar-00585	Sentences with several levels: cause and effect
+grammar-00586	Sentences with several levels: building up
+grammar-00587	Ordering a text by time
+grammar-00588	Ordering a text by place
+grammar-00589	Ordering a text by logic
+grammar-00590	Continuing the same topic
+grammar-00591	Changing the topic
+grammar-00592	Leaving out what was already mentioned
+grammar-00593	Leaving out what comes next

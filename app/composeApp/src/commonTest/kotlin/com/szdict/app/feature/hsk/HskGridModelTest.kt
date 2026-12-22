@@ -3,7 +3,9 @@ package com.szdict.app.feature.hsk
 import com.szdict.core.api.DailyPick
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
+import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.HskLevelInfo
+import com.szdict.core.api.Label
 import com.szdict.core.api.Script
 import com.szdict.core.api.UiLang
 import kotlinx.coroutines.test.runTest
@@ -61,6 +63,29 @@ class HskGridModelTest {
         // The first letter of a level leads to its header, the others to their first card.
         assertEquals(listOf(HskLetterStop('A', 0), HskLetterStop('B', 2), HskLetterStop('Z', 4), HskLetterStop('#', 5)), model.lettersByLevel[1])
         assertEquals(listOf(HskLetterStop('B', 6), HskLetterStop('C', 8)), model.lettersByLevel[2])
+    }
+
+    @Test
+    fun grammarPointsSitUnderTheirCategoryWithoutLetters() {
+        fun label(text: String) = Label(text, text, text, text)
+        fun point(id: Int, level: Int, category: String) = GrammarPoint(id, level, label(category), "把", "把", label("g"), emptyList())
+        val points = listOf(point(1, 1, "Nouns"), point(2, 1, "Nouns"), point(3, 1, "Verbs"), point(4, 2, "Verbs"))
+        val levels = grammarLevelCounts(points)
+        assertEquals(listOf(HskLevelCount(1, 3), HskLevelCount(2, 1)), levels)
+        val model = buildHskGrid(identity.copy(section = HskSection.GRAMMAR), levels, points.groupBy { it.level }.mapValues { grammarItems(it.value) })
+        assertEquals(
+            listOf("header", "Nouns", "1", "2", "Verbs", "3", "header", "Verbs", "4"),
+            model.items.map {
+                when (it) {
+                    is HskGridItem.LevelHeader -> "header"
+                    is HskGridItem.Category -> it.name.en
+                    is HskGridItem.Point -> it.point.id.toString()
+                    is HskGridItem.Entry -> "entry"
+                }
+            },
+        )
+        assertEquals(6, model.headerIndexByLevel[2])
+        assertTrue(model.lettersByLevel.values.all { it.isEmpty() })
     }
 
     @Test
