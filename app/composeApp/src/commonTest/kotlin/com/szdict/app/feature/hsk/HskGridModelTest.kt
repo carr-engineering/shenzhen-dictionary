@@ -86,8 +86,6 @@ class HskGridModelTest {
         )
         assertEquals(6, model.headerIndexByLevel[2])
         assertTrue(model.lettersByLevel.values.all { it.isEmpty() })
-        assertTrue(HskSection.GRAMMAR in hskSections(DictMode.MANDARIN))
-        assertFalse(HskSection.GRAMMAR in hskSections(DictMode.CANTONESE))
     }
 
     @Test

@@ -93,7 +93,7 @@ def attach_packs(ds: Dataset, cfg: Config) -> None:
 
 def mark_grammar(ds: Dataset, path: Path, info: dict) -> None:
     """Flags the entries that `packs/grammar.db` has lessons for (DATA-219): the app then opens the pack
-    for those words only. A lesson of an entry that no longer exists stops the build (PIPE-083)."""
+    for those words only. The Cantonese entries made from them take the flag over (`cantonese.py`). A lesson of an entry that no longer exists stops the build (PIPE-083)."""
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     keys = {k.hex() for (k,) in con.execute("SELECT DISTINCT key FROM word_lesson")}
     con.close()

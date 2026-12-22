@@ -271,7 +271,7 @@ private fun GrammarSection(derived: EntryDerived, actions: EntryActions, modifie
         RowsCard {
             LessonRows(
                 lessons, actions.script, showAll, onExpand = { showAll = true }, showLevels = true,
-                onOpen = { actions.session.openLesson(it.id, it.slug, nested = true) },
+                onOpen = { actions.session.openLesson(it.id, it.slug, nested = true, mode = actions.route.mode) },
             )
         }
     }

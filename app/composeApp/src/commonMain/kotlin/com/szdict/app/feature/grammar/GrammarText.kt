@@ -47,7 +47,7 @@ internal fun lessonText(
     runs: List<GrammarRun>,
     script: Script,
     palette: DictionaryPalette,
-    onWord: (naturalKey: String) -> Unit,
+    onWord: (GrammarRun.Word) -> Unit,
     onLink: (url: String) -> Unit,
 ): AnnotatedString = buildAnnotatedString {
     runs.forEachIndexed { i, run ->
@@ -57,9 +57,9 @@ internal fun lessonText(
             addStyle(SpanStyle(fontWeight = if (run.bold) FontWeight.SemiBold else null, fontStyle = if (run.italic) FontStyle.Italic else null), start, length)
         }
         when (run) {
-            is GrammarRun.Word -> run.naturalKey?.let { key ->
+            is GrammarRun.Word -> if (run.naturalKey != null) {
                 val style = SpanStyle(color = palette.accent, fontWeight = if (run.bold) FontWeight.SemiBold else FontWeight.Medium)
-                addLink(LinkAnnotation.Clickable("word-$i", TextLinkStyles(style)) { onWord(key) }, start, length)
+                addLink(LinkAnnotation.Clickable("word-$i", TextLinkStyles(style)) { onWord(run) }, start, length)
             }
             is GrammarRun.Link -> {
                 val style = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline)

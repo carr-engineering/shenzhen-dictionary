@@ -586,7 +586,7 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/{mode}-{script}/word/{headword}/{reading}` | The word: Search with its entry pushed on the detail stack, or Search for the headword when it names several (see **Word URLs** below). On Web, also the indexable word page (`GLB-113`) | all |
 | `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
 | `/en/word/{headword}` | Search with the English page of that headword pushed (`ENT-154`); the same in both modes, so it carries no mode. On Web, also the indexable English word page | all |
-| `/zh/grammar/{slug}-{id}` | HSK, Grammar view, with that lesson pushed (`GLB-117`); always Mandarin. On Web, also the indexable lesson page | all |
+| `/{mode}/grammar/{slug}-{id}` | HSK, Grammar view, with that lesson pushed (`GLB-117`), its words in that mode. On Web, also the indexable lesson page | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
@@ -768,18 +768,20 @@ headword's URL; anything else is the 404 page. With `?app` the URL is the app sh
 - **Sitemaps** list the first 50,000 headwords of the pack's usefulness order (`en.id`).
 
 `GLB-117` `[MUST]` **Grammar lesson pages** (decided 2026-12-23). Each lesson of `packs/grammar.db` has a
-page at `/zh/grammar/{slug}-{id}`. The six-character id alone names the lesson; the slug is its title for
+page at `/{mode}/grammar/{slug}-{id}`. The six-character id alone names the lesson; the slug is its title for
 people and search engines, so any other slug, or the bare id, answers `301` to the current URL. An unknown
 id is the 404 page; with `?app` the URL is the app shell.
 - **Content**, in the order of the app's screen (`ENT-161`): title, HSK levels, patterns, explanation,
   examples, the HSK points it teaches, related lessons, source and licence, "Open in the app". Example
   sentences are spoken by the browser's voice (`zh-CN`).
+- **Modes.** The lesson is the same text in both; under `/yue` its words, related lessons and "Open in the
+  app" stay in Cantonese. The `/zh` page is the canonical one of the two.
 - **One URL for both scripts.** The lessons are English text around Chinese examples, so the page is
   written in Simplified and carries the Traditional text with it; its Simplified / Traditional switch
   changes the Chinese in place. The choice is remembered in local storage; before one is made the app's
-  script setting applies, then the interface language.
-- **Lists.** `/zh/hsk/{level}#grammar` lists the level's points (`HSK-101`), and a Mandarin word page has the
-  Grammar section of `ENT-127`. Sitemaps list every lesson.
+  script setting applies, then the interface language (Traditional under `/yue`). Each mode keeps its own choice.
+- **Lists.** `/zh/hsk/{level}#grammar` lists the level's points (`HSK-101`), and a word page of either
+  mode has the Grammar section of `ENT-127`. Sitemaps list every lesson once, under `/zh`.
 
 `GLB-114` `[MUST]` **Privacy policy route.** There is exactly one privacy policy, at the route `/privacy`
 (`GLB-110`), with the same content in the apps and at `https://szdict.com/privacy`. Content: `SET-090`;

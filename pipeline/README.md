@@ -36,7 +36,7 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   [hsk-syllabus-vocabulary-parser](https://github.com/Punpuf/hsk-syllabus-vocabulary-parser), pinned in
   `sources-pinned/grammar/`. After changing lessons there, copy them with
   `<parser>/.venv/bin/python pipeline/packs/pin_grammar.py <parser>` (`<parser>` is that checkout), then run
-  `uv run pipeline/packs/build_packs.py --only grammar` and rebuild the Mandarin dataset, which flags the words
+  `uv run pipeline/packs/build_packs.py --only grammar` and rebuild both datasets, which flag the words
   that have lessons. `sources-pinned/grammar/point_glosses.tsv` (the point descriptions) is edited here.
 - `data/` — syllable inventories, aliases, fixture selection.
 - `szdict/` — the code: `norm` (SRCH-010/013), `roman`, `senses` (note-convention parser), `mandarin`,

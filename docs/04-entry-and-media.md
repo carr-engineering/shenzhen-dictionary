@@ -471,18 +471,20 @@ part of v1.
 
 #### 4.9 Grammar
 
-`ENT-127` `[MUST]` **Grammar section** (decided 2026-12-23). In Mandarin mode an entry whose word is taught by
+`ENT-127` `[MUST]` **Grammar section** (decided 2026-12-23). In both modes an entry whose word is taught by
 grammar lessons (`packs/grammar.db`, `word_lesson`) shows a **Grammar** section in the DICT tab directly
 below its definitions and notes, above Examples: a `SectionLabel` with the count and one row per lesson
 (title, HSK levels as `HSK 3–5` in the first level's colour, chevron). Three rows show, the rest behind
 `{0} more lessons`; a single extra row is shown instead of the button. A row pushes the lesson
 (`ENT-160`). An entry without lessons shows nothing, and never reads the pack: the dataset flags the
-words that have some (`DATA-219`). Cantonese entries have no section.
+words that have some (`DATA-219`).
 
 `ENT-160` `[MUST]` **Lesson screen.** A lesson is a detail route like an entry (`GLB-125`): it opens in the
 side pane or over the list, is pushed over the page it was opened from, and has back, share
-(`GLB-117`) and the title in the bar once the page's own title has scrolled away. Its mode is always
-Mandarin, whatever the persisted mode.
+(`GLB-117`) and the title in the bar once the page's own title has scrolled away. It keeps
+the mode it was opened in: the lesson teaches Mandarin in both, so its sentences, pinyin and voice are
+Mandarin, while the script, the entries behind its words and the word sheet are those of the mode
+(user decision 2026-12-23). Example sentences have tone colours only in Mandarin mode, where they match the pinyin.
 
 `ENT-161` `[MUST]` **Lesson content**, in one scroll: title (28 sp) and HSK badges; **Patterns** on the
 level's tint (three, then `{0} more patterns`); **Explanation** (headings, paragraphs, patterns, examples,

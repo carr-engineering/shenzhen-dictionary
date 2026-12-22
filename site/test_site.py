@@ -310,6 +310,7 @@ def make_grammar_db(path: Path) -> None:
           gloss_en TEXT, gloss_hans TEXT, gloss_hant TEXT);
         CREATE TABLE lesson(id TEXT PRIMARY KEY, slug TEXT, title TEXT, levels TEXT, body BLOB);
         CREATE TABLE point_lesson(point INTEGER, ord INTEGER, lesson TEXT, PRIMARY KEY(point, ord)) WITHOUT ROWID;
+        CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT, hant TEXT) WITHOUT ROWID;
         CREATE TABLE word_lesson(key BLOB, ord INTEGER, lesson TEXT, PRIMARY KEY(key, ord)) WITHOUT ROWID;
         INSERT INTO category VALUES(1, 'Word classes', '词类', '詞類');
         INSERT INTO point VALUES(1, 3, 0, 1, '从来', '從來', 'Always', '一直', '一直'), (2, 3, 1, 1, '把', '把', 'Object first', '处置', '處置');
@@ -317,6 +318,7 @@ def make_grammar_db(path: Path) -> None:
     db.execute("INSERT INTO lesson VALUES('aaaaa1', 'always-with-conglai', ?, '[3]', ?)",
                (json.dumps([{"t": "Always with "}, ba], ensure_ascii=False), deflate(body)))
     db.execute("INSERT INTO lesson VALUES('bbbbb2', 'other', ?, '[3, 7]', ?)", (json.dumps([{"t": "Other"}]), deflate({"x": []})))
+    db.execute("INSERT INTO word VALUES(?, '从来', '從來')", (bytes.fromhex("00000000000000aa"),))
     db.execute("INSERT INTO word_lesson VALUES(?, 0, 'aaaaa1')", (bytes.fromhex("00000000000000aa"),))
     db.commit()
     db.close()
@@ -325,8 +327,24 @@ def make_grammar_db(path: Path) -> None:
 class NoWords:
     """A dataset without the words the lessons name: they stay plain text."""
 
-    def by_key(self, key: str):
+    def __init__(self, mode: str = "zh"):
+        self.mode = g.MODES[mode]
+
+    def lesson_word(self, run: dict):
         return None
+
+
+class CantoneseWords(NoWords):
+    """從來 in two readings; the lessons are about the second."""
+    taught = {2}
+
+    def __init__(self):
+        super().__init__("yue")
+        self.entries = [g.Entry(self.mode, i, "從來", "从来", jy, jy, f"{i:016x}", [], 0, None, "", None)
+                        for i, jy in ((1, "cung4 loi6"), (2, "cung4 loi4"))]
+        self.by_form = {"hans": {"从来": self.entries}}
+
+    lesson_word = g.Dataset.lesson_word
 
 
 class GrammarTest(unittest.TestCase):
@@ -369,6 +387,19 @@ class GrammarTest(unittest.TestCase):
         for key in set(re.findall(r'data-t="([^"]+)"', html)):
             self.assertIn(key, labels["labels"])
 
+    def test_cantonese(self):
+        """The same lessons with Cantonese entries behind the words, found by their form (DATA-219)."""
+        ds, lesson = CantoneseWords(), self.grammar.lessons["aaaaa1"]
+        self.assertEqual([], self.grammar.of_entries(ds, ds.entries[:1]))
+        self.assertEqual([lesson], self.grammar.of_entries(ds, ds.entries))
+        html = g.render_lesson(ds, self.grammar, lesson)
+        self.assertIn('data-mode="yue"', html)
+        self.assertIn('<link rel="canonical" href="https://szdict.com/zh/grammar/always-with-conglai-aaaaa1">', html)
+        self.assertIn(f'href="{ds.entries[1].url_in("hans")}"', html)
+        self.assertNotIn(f'href="{ds.entries[0].url_in("hans")}"', html)
+        self.assertIn('href="/yue/grammar/other-bbbbb2"', html)
+        self.assertIn('href="/yue/grammar/always-with-conglai-aaaaa1?app=1"', html)
+
     def test_level_section(self):
         with ui.language("zh-Hans"):
             html = g.grammar_section(self.grammar, 3)
@@ -395,7 +426,7 @@ class ServerTest(unittest.TestCase):
         release.english = g.EnglishDataset(root / "data" / "packs" / "english.db")
         make_grammar_db(root / "data" / "packs" / "grammar.db")
         release.grammar = g.GrammarDataset(root / "data" / "packs" / "grammar.db")
-        release.datasets["zh"] = NoWords()
+        release.datasets.update(zh=NoWords(), yue=NoWords("yue"))
         release.not_found = {"en": b"NOT FOUND", "zh-Hans": "未找到".encode()}
         release.etag = '"test-test"'
         handler = type("H", (server.Handler,), {"release": release, "preview": False})
@@ -442,6 +473,10 @@ class ServerTest(unittest.TestCase):
         self.assertIn('<html lang="zh-Hant"', body)
         r, _ = self.get("/zh/grammar/aaaaa1?hl=zh-Hans")
         self.assertEqual((301, "/zh/grammar/always-with-conglai-aaaaa1?hl=zh-Hans"), (r.status, r.getheader("Location")))
+        r, _ = self.get("/yue/grammar/aaaaa1")
+        self.assertEqual((301, "/yue/grammar/always-with-conglai-aaaaa1"), (r.status, r.getheader("Location")))
+        r, _ = self.get("/yue/grammar/always-with-conglai-aaaaa1")
+        self.assertEqual(200, r.status)
         r, _ = self.get("/zh/grammar/nothing-zzzzz9")
         self.assertEqual(404, r.status)
         r, body = self.get("/zh/grammar/always-with-conglai-aaaaa1?app=1")

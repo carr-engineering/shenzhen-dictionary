@@ -16,7 +16,7 @@ on *meaning*, the spec wins. Change both sides in one commit and bump `schema_ve
 | `packs/sentences.db`, `packs/sentences-yue.db` | example sentences |
 | `packs/decomposition.db` | IDS decomposition + Make Me a Hanzi matches + reverse component index (`part_of`) |
 | `packs/english.db` | English → Chinese dictionary, shared by both modes |
-| `packs/grammar.db` | HSK grammar points and lessons (Mandarin) |
+| `packs/grammar.db` | HSK grammar points and lessons, shared by both modes |
 | `packs/audio/…` + `packs/audio/catalog.json` | recorded audio, flat files |
 | `build-report.json` | counts, gates, unresolved references |
 
@@ -299,7 +299,7 @@ CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL,
   slug = NFKD → ASCII, lower case, runs of anything but `a-z0-9` → `_`, trimmed of `_`. A missing clip
   is a 404; the app then speaks with the platform voice.
 
-### `packs/grammar.db` — HSK grammar points and lessons, Mandarin (added 2026-12)
+### `packs/grammar.db` — HSK grammar points and lessons, shared by both modes (added 2026-12)
 
 `user_version = 1`. Built by `pipeline/packs/grammar.py` (`DATA-217`…`DATA-219`, `PIPE-083`). It is a file of its
 own because its lessons keep their own licences (many are CC BY-NC-SA).
@@ -323,7 +323,10 @@ CREATE TABLE lesson(
   body BLOB NOT NULL);                              -- zjson (raw deflate with body_dict)
 CREATE TABLE point_lesson(point, ord, lesson, PRIMARY KEY(point, ord)) WITHOUT ROWID;
 CREATE INDEX point_lesson_lesson ON point_lesson(lesson);
-CREATE TABLE word_lesson(key BLOB, ord, lesson, PRIMARY KEY(key, ord)) WITHOUT ROWID;  -- key = entry.natural_key
+CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) WITHOUT ROWID;  -- the words with lessons
+CREATE INDEX word_hans ON word(hans);
+CREATE TABLE word_lesson(key BLOB, ord, lesson, PRIMARY KEY(key, ord)) WITHOUT ROWID;
+-- key = entry.natural_key of the Mandarin dataset; Cantonese entries match word.hans + word.hant
 ```
 
 - **Runs**, the inline text of titles and bodies, are a JSON array of `{"t": text}`, `{"w": simplified,

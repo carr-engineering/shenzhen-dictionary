@@ -232,7 +232,7 @@ action that needs it (GLB-113, ARCH-146). Nothing of this is in git except the g
   by the Caddy rules below; word pages: rendered in that language by the service).
 - **English word pages** (GLB-116): `/en/word/{headword}` from `data/packs/english.db`, rendered by the
   same service.
-- **Grammar lesson pages** (GLB-117): `/zh/grammar/{slug}-{id}` from `data/packs/grammar.db`, rendered by the
+- **Grammar lesson pages** (GLB-117): `/{mode}/grammar/{slug}-{id}` from `data/packs/grammar.db`, rendered by the
   same service. The host's Caddy rules must include the path (below).
 - **Word pages.** `/{mode}-{script}/word/{headword}/{reading}` (GLB-110) is rendered on request by
   `site/server.py` from the live release's datasets, in a millisecond or two; no word page is ever
@@ -276,13 +276,13 @@ route {
 	# The handover (GLB-113): a route that has a page, asked with ?app, is the app shell.
 	@handover {
 		query app=*
-		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+|zh/grammar/[^/]+)/?$
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$
 	}
 	rewrite @handover /index.html
 
 	# Word pages, earlier word links (301), English word pages (GLB-116) and grammar lessons (GLB-117): the word page service,
 	# which also renders ?hl= itself (GLB-115).
-	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+|zh/grammar/[^/]+)/?$
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$
 	reverse_proxy @words 127.0.0.1:8766 {
 		# Holds requests while the service restarts on a new release (about 10 s).
 		lb_try_duration 20s

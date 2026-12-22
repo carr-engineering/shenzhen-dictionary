@@ -164,7 +164,13 @@ class IncomingRouterTest {
         IncomingRouter.dispatch(session, action)
         assertEquals(Destination.HSK, session.destination)
         assertEquals(HskSection.GRAMMAR, HskStates.of(session).section)
-        assertEquals("ao4j4x", (session.routes.single() as DetailRoute.Lesson).lessonId)
+        assertEquals(DetailRoute.Lesson(session.routes.single().key, "ao4j4x", "using-ba-sentences", DictMode.MANDARIN), session.routes.single())
+
+        IncomingRouter.dispatch(session, IncomingRouter.classify(view("https://szdict.com/yue/grammar/using-ba-sentences-ao4j4x")))
+        assertEquals(DictMode.CANTONESE, (session.routes.single() as DetailRoute.Lesson).mode)
+        assertEquals(DictMode.CANTONESE, HskStates.of(session).linkMode)
+        assertEquals(HskSection.GRAMMAR, HskStates.of(session).section)
+        assertEquals(DictMode.MANDARIN, session.mode)
     }
 
     @Test

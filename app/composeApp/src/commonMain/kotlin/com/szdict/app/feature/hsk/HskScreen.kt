@@ -98,18 +98,16 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
     val settings by session.settings.collectAsState()
     val mode = state.linkMode ?: settings.dictionaryMode
     val script = settings.script(mode)
-    val sections = hskSections(mode)
-    // Cantonese has no Grammar view: Words takes its place (HSK-100).
-    fun pageOf(wanted: HskSection) = sections.indexOf(wanted).coerceAtLeast(0)
-    val pager = rememberPagerState(initialPage = pageOf(state.section)) { sections.size }
-    LaunchedEffect(state.section, sections.size) {
-        val page = pageOf(state.section)
+    val sections = HskSection.entries
+    val pager = rememberPagerState(initialPage = state.section.ordinal) { sections.size }
+    LaunchedEffect(state.section) {
+        val page = state.section.ordinal
         if (pager.currentPage != page) pager.scrollToPage(page)
     }
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { state.section = HskSection.entries[it] }
     }
-    val section = sections[pager.currentPage.coerceAtMost(sections.lastIndex)]
+    val section = sections[pager.currentPage]
     val generation = session.dataGeneration
 
     val slot = state.slot(section)
@@ -280,7 +278,7 @@ private fun HskGrid(session: AppSession, slot: HskState.Slot, model: HskGridMode
                         item.point, script,
                         expanded = slot.insideExpanded[item.key] == true,
                         onExpand = { slot.insideExpanded[item.key] = true },
-                        onOpen = { session.openLesson(it.id, it.slug) },
+                        onOpen = { session.openLesson(it.id, it.slug, mode = mode) },
                     )
                     is HskGridItem.Entry -> {
                         val card = item.card

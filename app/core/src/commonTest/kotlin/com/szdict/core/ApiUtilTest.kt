@@ -51,6 +51,7 @@ class RoutesTest {
         assertEquals(Route.Hsk(DictMode.CANTONESE, 7), Routes.parse("/yue/hsk/7"))
         assertEquals(Route.Lesson("ao4j4x", "using-ba-sentences"), Routes.parse("https://szdict.com/zh/grammar/using-ba-sentences-ao4j4x"))
         assertEquals(Route.Lesson("ao4j4x"), Routes.parse("/zh/grammar/ao4j4x"))
+        assertEquals(Route.Lesson("ao4j4x", "using-ba-sentences", DictMode.CANTONESE), Routes.parse("/yue/grammar/using-ba-sentences-ao4j4x"))
         assertEquals(Route.Reading, Routes.parse("/reading"))
         assertEquals(Route.Ocr, Routes.parse("/ocr"))
         assertEquals(Route.Voice, Routes.parse("/voice"))
@@ -66,7 +67,7 @@ class RoutesTest {
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/hsk/9"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/grammar"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/grammar/using-ba"))
-        assertEquals(Route.Home(DictMode.CANTONESE), Routes.parse("/yue/grammar/using-ba-ao4j4x"))
+        assertEquals(Route.Home(DictMode.CANTONESE), Routes.parse("/yue/grammar/using-ba"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search"))
         assertEquals(Route.Home(DictMode.MANDARIN), Routes.parse("/zh/search?q=%20"))
         assertEquals(Route.Home(null), Routes.parse("/fr/word/528f8af3bfdae027"))
@@ -87,7 +88,7 @@ class RoutesTest {
             Route.WordRef(DictMode.MANDARIN, Script.TRADITIONAL, "電腦", "dian4-nao3"),
             Route.WordRef(DictMode.CANTONESE, Script.SIMPLIFIED, "一系...一系", "jat1-hai6-jat1-hai6"),
             Route.Hsk(DictMode.MANDARIN), Route.Hsk(DictMode.MANDARIN, 3),
-            Route.Lesson("ao4j4x", "using-ba-sentences"), Route.Lesson("ao4j4x"), Route.Reading, Route.Ocr, Route.Voice, Route.Settings, Route.Privacy,
+            Route.Lesson("ao4j4x", "using-ba-sentences"), Route.Lesson("ao4j4x"), Route.Lesson("ao4j4x", "x", DictMode.CANTONESE), Route.Reading, Route.Ocr, Route.Voice, Route.Settings, Route.Privacy,
         )
         for (r in routes) assertEquals(r, Routes.parse(Routes.build(r)), Routes.build(r))
         assertEquals("/zh/search?q=%E4%BD%A0%E5%A5%BD&side=zh", Routes.build(Route.Search(DictMode.MANDARIN, "你好", SearchSide.CHINESE)))

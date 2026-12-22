@@ -25,10 +25,11 @@ sealed interface Route {
     data class Hsk(val mode: DictMode, val level: Int? = null) : Route
 
     /**
-     * `/zh/grammar/{slug}-{id}`: a grammar lesson (GLB-117). [id] alone names it; [slug] is for
-     * readers, so an address with an old slug still opens the lesson.
+     * `/{mode}/grammar/{slug}-{id}`: a grammar lesson (GLB-117). [id] alone names it; [slug] is for
+     * readers, so an address with an old slug still opens the lesson. The lesson is the same in both
+     * modes; its words open in [mode].
      */
-    data class Lesson(val id: String, val slug: String = "") : Route
+    data class Lesson(val id: String, val slug: String = "", val mode: DictMode = DictMode.MANDARIN) : Route
 
     data object Reading : Route
     data object Ocr : Route
@@ -105,8 +106,8 @@ object Routes {
             }
             "grammar" -> {
                 val id = segs.last().substringAfterLast('-')
-                if (segs.size == 3 && mode == DictMode.MANDARIN && isLessonId(id)) {
-                    Route.Lesson(id, segs[2].dropLast(id.length).removeSuffix("-"))
+                if (segs.size == 3 && isLessonId(id)) {
+                    Route.Lesson(id, segs[2].dropLast(id.length).removeSuffix("-"), mode)
                 } else Route.Home(mode)
             }
             else -> Route.Home(mode)
@@ -124,7 +125,7 @@ object Routes {
         is Route.Word -> "/${route.mode.routeSegment}/word/${route.naturalKey}"
         is Route.EnglishWord -> "/en/word/${encode(route.headword)}"
         is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { "/$it" } ?: "")
-        is Route.Lesson -> "/zh/grammar/" + (if (route.slug.isEmpty()) "" else encode(route.slug) + "-") + route.id
+        is Route.Lesson -> "/${route.mode.routeSegment}/grammar/" + (if (route.slug.isEmpty()) "" else encode(route.slug) + "-") + route.id
         Route.Reading -> "/reading"
         Route.Ocr -> "/ocr"
         Route.Voice -> "/voice"

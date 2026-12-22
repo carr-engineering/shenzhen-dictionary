@@ -776,7 +776,7 @@ new directory adds.
   request (a few rows a page, no index in memory). `/en/word/{headword}` is routed to the same service;
   the sitemaps list the first 50,000 rows of the pack's usefulness order.
 - **Grammar lesson pages** (`GLB-117`) come from `packs/grammar.db`: points and titles in memory, the lesson
-  read on request. `/zh/grammar/{slug}-{id}` is routed to the same service.
+  read on request. `/{mode}/grammar/{slug}-{id}` is routed to the same service.
 
 ---
 
@@ -921,7 +921,8 @@ lessons: `ARCH-198`.
 - **Web app.** The pack is fetched on first use and kept like the other packs (`ARCH-145`).
 - **Site.** `site/generate.py` writes the level lists; `site/server.py` renders lesson pages per request, from
   the pack of the live release.
-- **Links** use the natural key (`DATA-014`), never `entry_id`, so they survive dataset versions.
+- **Links** use the Mandarin natural key (`DATA-014`), never `entry_id`, so they survive dataset versions; the
+  Cantonese dictionary matches the headword instead (`DATA-219`, `grammarWordId`).
 - **Licences.** The pack is a separate file and every lesson shows its own source and licence
   (`PIPE-083`); the attributions list the main sources (`SET-040`).
 - **Flashcards later (v2+)** need user-data storage, which v1 deliberately excludes (`PROD-017`).

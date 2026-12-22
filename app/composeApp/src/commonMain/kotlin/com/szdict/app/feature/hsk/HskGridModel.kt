@@ -12,10 +12,6 @@ import com.szdict.core.api.Script
 /** The views of the HSK destination (HSK-016). */
 enum class HskSection { WORDS, CHARACTERS, GRAMMAR }
 
-/** The views offered in [mode]: grammar lessons teach Mandarin, so Cantonese has none (HSK-100). */
-fun hskSections(mode: DictMode): List<HskSection> =
-    HskSection.entries.filter { it != HskSection.GRAMMAR || mode == DictMode.MANDARIN }
-
 /** A level of the selector and its header count (HSK-011, HSK-021): syllabus words, characters or grammar points. */
 data class HskLevelCount(val level: Int, val count: Int)
 

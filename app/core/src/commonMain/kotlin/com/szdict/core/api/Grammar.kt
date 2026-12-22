@@ -2,7 +2,8 @@ package com.szdict.core.api
 
 /*
  * HSK grammar points and the lessons that teach them (contract/SCHEMA.md `packs/grammar.db`,
- * HSK-100…, ENT-160…). Lessons teach Mandarin, so only the Mandarin dictionary has them.
+ * HSK-100…, ENT-160…). Lessons teach Mandarin; both dictionaries offer them, each with its own entries
+ * behind the words.
  */
 
 /** A piece of lesson text. */

@@ -13,7 +13,7 @@ standard library only (3.9+).
 - **`server.py`** renders word pages on request, `/{mode}-{script}/word/{headword}/{reading}`
   (GLB-110), from the release's datasets, and answers earlier `/{mode}/word/{natural key}` links with
   a 301, and English word pages `/en/word/{headword}` (GLB-116) from `data/packs/english.db` when the
-  release has it, and grammar lessons `/zh/grammar/{slug}-{id}` (GLB-117) from `data/packs/grammar.db`. On the host it runs from `current/pages/_renderer/` (`ci/szdict-pages.service`, Caddy rules
+  release has it, and grammar lessons `/{mode}/grammar/{slug}-{id}` (GLB-117) from `data/packs/grammar.db`. On the host it runs from `current/pages/_renderer/` (`ci/szdict-pages.service`, Caddy rules
   in `app/README.md`, "Static pages").
 - **`ui.py`**: the interface labels in English, Simplified and Traditional Chinese (GLB-115), the
   `?hl=` rule, and the English pack's marker tables (n. → Noun, [医] → Medicine …).
@@ -60,9 +60,9 @@ release's data and must stay before the app-shell fallback):
 	@hidden path /pages /pages/* /_renderer /_renderer/* /_hl /_hl/*
 	@handover {
 		query app=*
-		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+|zh/grammar/[^/]+)/?$
+		path_regexp ^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|privacy|(zh|yue)-(hans|hant)/word/[^/]+/[^/]+|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$
 	}
-	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+|zh/grammar/[^/]+)/?$
+	@words path_regexp ^/((zh|yue)-(hans|hant)/word/[^/]+/[^/]+|(zh|yue)/word/[0-9a-f]{16}|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$
 	@hlRoot {
 		query hl=zh-Hans hl=zh-Hant
 		path /

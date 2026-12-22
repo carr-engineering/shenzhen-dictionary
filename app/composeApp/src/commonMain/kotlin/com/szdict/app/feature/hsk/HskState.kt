@@ -72,12 +72,12 @@ class HskState internal constructor(private val session: AppSession) {
         }
     }
 
-    /** Shows [pointId] in the Grammar view (HSK-102); [keepLesson]: the lesson stays open beside it. */
-    fun showGrammarPoint(pointId: Int, keepLesson: Boolean) {
+    /** Shows [pointId] in the Grammar view of [mode] (HSK-102); [keepLesson]: the lesson stays open beside it. */
+    fun showGrammarPoint(pointId: Int, mode: DictMode, keepLesson: Boolean) {
         if (session.destination != Destination.HSK) {
             session.selectDestination(Destination.HSK)
         } else if (!keepLesson) session.clearRoutes()
-        openRoute(DictMode.MANDARIN, null)
+        openRoute(mode, null)
         section = HskSection.GRAMMAR
         slot(HskSection.GRAMMAR).pendingKey = HskGridItem.Point.keyOf(pointId)
     }

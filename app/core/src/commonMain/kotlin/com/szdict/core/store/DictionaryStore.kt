@@ -983,6 +983,13 @@ internal class DictionaryStore private constructor(
         GrammarRows(points, lessons, links)
     }
 
+    /** Mandarin natural keys (hex) of the words with lessons written like this. */
+    suspend fun grammarKeysOf(simplified: String, traditional: String): List<String> = grammar { c ->
+        val out = ArrayList<String>(1)
+        c.query("SELECT lower(hex(key)) FROM word WHERE hans = ? AND hant = ? ORDER BY key", { it.bindText(1, simplified); it.bindText(2, traditional) }) { out += it.getText(0) }
+        out
+    }.orEmpty()
+
     /** Lesson ids of each natural key (hex) that has some, in the pack's order. */
     suspend fun grammarLessonIds(keys: List<String>): Map<String, List<String>> = grammar { c ->
         val out = HashMap<String, List<String>>()

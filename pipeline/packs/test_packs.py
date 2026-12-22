@@ -405,6 +405,7 @@ def test_grammar_pack_is_complete():
     assert levels == {1: 70, 2: 78, 3: 96, 4: 95, 5: 70, 6: 50, 7: 134}
     assert not db.execute("SELECT id FROM point WHERE id NOT IN (SELECT point FROM point_lesson)").fetchall()
     lessons = {r[0] for r in db.execute("SELECT id FROM lesson")}
+    assert not db.execute("SELECT key FROM word_lesson EXCEPT SELECT key FROM word").fetchall()
     for table in ("point_lesson", "word_lesson"):
         assert {r[0] for r in db.execute(f"SELECT lesson FROM {table}")} <= lessons
     for lesson, slug, body in db.execute("SELECT id, slug, body FROM lesson"):
@@ -423,3 +424,13 @@ def test_grammar_words_are_flagged_in_the_dataset():
         pytest.skip("no mandarin.db")
     flagged = {bytes(k) for (k,) in sqlite3.connect(main).execute("SELECT natural_key FROM entry WHERE flags & 256")}
     assert flagged == {bytes(k) for (k,) in db.execute("SELECT DISTINCT key FROM word_lesson")}
+
+
+def test_grammar_words_are_flagged_in_cantonese():
+    """Every taught word has a Cantonese entry with the flag, and only taught words have it (DATA-219)."""
+    db, _ = _grammar()
+    main = PACKS.parent / "cantonese.db"
+    if not main.exists():
+        pytest.skip("no cantonese.db")
+    flagged = set(sqlite3.connect(main).execute("SELECT simp, trad FROM entry WHERE flags & 256"))
+    assert flagged == set(db.execute("SELECT hans, hant FROM word"))

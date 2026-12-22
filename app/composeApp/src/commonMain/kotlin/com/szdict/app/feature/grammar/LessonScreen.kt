@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -24,7 +25,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,7 +96,7 @@ private class LessonActions(
     val session: AppSession,
     val route: DetailRoute.Lesson,
     val script: Script,
-    val onWord: (String) -> Unit,
+    val onWord: (GrammarRun.Word) -> Unit,
     val onLink: (String) -> Unit,
     val onPoint: (GrammarPoint) -> Unit,
 ) {
@@ -103,6 +107,7 @@ private class LessonActions(
 /**
  * A grammar lesson (ENT-160, ENT-161): title and HSK levels, the patterns, the explanation, example sentences
  * whose words open like any other example's, the HSK points it teaches, related lessons and its source.
+ * The sentences and their voice are Mandarin in both modes; script and word lookup are those of the route's mode.
  */
 @Composable
 fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolean, onBack: () -> Unit, onClose: () -> Unit) {
@@ -112,12 +117,12 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val settings by session.settings.collectAsState()
-    val script = settings.script(DictMode.MANDARIN)
+    val script = settings.script(route.mode)
     var lesson by remember(route.key) { mutableStateOf<GrammarLesson?>(null) }
     var error by remember(route.key) { mutableStateOf<String?>(null) }
     LaunchedEffect(route.key) {
         try {
-            lesson = session.dictionary(DictMode.MANDARIN).grammarLesson(route.lessonId)
+            lesson = session.dictionary(route.mode).grammarLesson(route.lessonId)
             error = if (lesson == null) strings.text("This lesson does not exist") else null
         } catch (e: CancellationException) {
             throw e
@@ -131,14 +136,14 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
     val actions = remember(route.key, script, twoPane) {
         LessonActions(
             session, route, script,
-            onWord = { key ->
+            onWord = { word ->
                 scope.launch {
-                    val id = runCatching { session.dictionary(DictMode.MANDARIN).idForKey(key) }.getOrNull()
-                    if (id != null) session.openEntry(id, DictMode.MANDARIN, nested = true)
+                    val id = runCatching { session.dictionary(route.mode).grammarWordId(word) }.getOrNull()
+                    if (id != null) session.openEntry(id, route.mode, nested = true)
                 }
             },
             onLink = { session.env.links.open(it) },
-            onPoint = { HskStates.of(session).showGrammarPoint(it.id, keepLesson = twoPane) },
+            onPoint = { HskStates.of(session).showGrammarPoint(it.id, route.mode, keepLesson = twoPane) },
         )
     }
     val list = rememberLazyListState()
@@ -149,7 +154,7 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
         title = title,
         frame = frame,
         titleVisible = titleVisible,
-        action = lesson?.let { l -> { EntryShareButton(Routes.url(Route.Lesson(l.ref.id, l.ref.slug)), title.orEmpty()) } },
+        action = lesson?.let { l -> { EntryShareButton(Routes.url(Route.Lesson(l.ref.id, l.ref.slug, route.mode)), title.orEmpty()) } },
     ) {
         val current = lesson
         when {
@@ -224,7 +229,7 @@ private fun LazyListScope.lessonItems(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Related lessons", lesson.related.size, Modifier.padding(top = 24.dp))
             RowsCard {
-                LessonRows(lesson.related, actions.script, expanded = true, onExpand = {}, onOpen = { actions.session.openLesson(it.id, it.slug, nested = true) }, showLevels = true)
+                LessonRows(lesson.related, actions.script, expanded = true, onExpand = {}, onOpen = { actions.session.openLesson(it.id, it.slug, nested = true, mode = actions.route.mode) }, showLevels = true)
             }
         }
     }
@@ -288,7 +293,10 @@ private fun ExamplesCard(items: List<GrammarExample>, incorrect: Boolean, action
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     if (incorrect) {
-                        Text("✕ " + appStrings().text("Incorrect"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = palette.accent)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
+                            Text(appStrings().text("Incorrect"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = palette.accent)
+                        }
                     }
                     ExampleSentence(example.text(actions.script), incorrect, actions)
                     SelectionContainer {
@@ -315,7 +323,8 @@ private fun ExamplesCard(items: List<GrammarExample>, incorrect: Boolean, action
 private fun ExampleSentence(text: String, incorrect: Boolean, actions: LessonActions) {
     val palette = LocalDictionaryPalette.current
     val session = actions.session
-    val toneColors = LocalDisplayPrefs.current.toneColors
+    // The pinyin under the sentence is Mandarin: Cantonese tone colours would contradict it.
+    val toneColors = LocalDisplayPrefs.current.toneColors && actions.route.mode == DictMode.MANDARIN
     val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 29.sp)
     if (incorrect) {
         Text(text, style = style.copy(textDecoration = TextDecoration.LineThrough), color = palette.muted)
@@ -326,7 +335,7 @@ private fun ExampleSentence(text: String, incorrect: Boolean, actions: LessonAct
     LaunchedEffect(text) {
         if (passage != null) return@LaunchedEffect
         passage = try {
-            session.dictionary(DictMode.MANDARIN).analyse(text, SegmentationMode.HANZI).also { actions.passages[text] = it }
+            session.dictionary(actions.route.mode).analyse(text, SegmentationMode.HANZI).also { actions.passages[text] = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -337,7 +346,7 @@ private fun ExampleSentence(text: String, incorrect: Boolean, actions: LessonAct
     val selected = session.selectionFor(owner, current)
     val shown = remember(text, current, selected, toneColors, palette) {
         exampleAnnotatedString(Example(0, text, "", emptyList()), current, selected, toneColors, palette) { offset ->
-            current?.let { session.toggleWordSheet(WordSheetRequest(owner, it, it.normaliseOffset(offset), DictMode.MANDARIN, nested = true)) }
+            current?.let { session.toggleWordSheet(WordSheetRequest(owner, it, it.normaliseOffset(offset), actions.route.mode, nested = true)) }
         }
     }
     SelectionContainer { Text(shown, style = style, color = palette.fg) }

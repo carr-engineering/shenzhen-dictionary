@@ -172,10 +172,10 @@ object IncomingRouter {
             is Route.Lesson -> {
                 show(session, Destination.HSK)
                 HskStates.of(session).apply {
-                    openRoute(DictMode.MANDARIN, null)
+                    openRoute(route.mode, null)
                     section = HskSection.GRAMMAR
                 }
-                session.openLesson(route.id, route.slug)
+                session.openLesson(route.id, route.slug, mode = route.mode)
             }
             Route.Reading -> show(session, Destination.READING)
             Route.Ocr -> {

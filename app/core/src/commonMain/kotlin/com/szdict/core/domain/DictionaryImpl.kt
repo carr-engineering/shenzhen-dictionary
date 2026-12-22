@@ -18,6 +18,7 @@ import com.szdict.core.api.EnglishSegment
 import com.szdict.core.api.GrammarLesson
 import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.GrammarPoint
+import com.szdict.core.api.GrammarRun
 import com.szdict.core.api.TermLookup
 import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Example
@@ -80,6 +81,7 @@ import com.szdict.core.store.Body
 import com.szdict.core.store.Codec
 import com.szdict.core.store.DictionaryStore
 import com.szdict.core.store.EntryRow
+import com.szdict.core.store.FLAG_GRAMMAR
 import com.szdict.core.store.HeadHit
 import com.szdict.core.store.Proj
 import com.szdict.core.store.SenseJ
@@ -118,7 +120,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     private val decomposer = Decomposer(store, cards)
     private val parts = PartsIndex(store, cards, decomposer, cantonese)
     private val english = EnglishIndex(store, cards, cantonese)
-    private val grammar = GrammarIndex(store)
+    private val grammar = GrammarIndex(store, cantonese)
     private var closed = false
 
     // Small bounded memos, valid for this generation only.
@@ -596,7 +598,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         }
         val chars = card.headword.cps().filter { isHanzi(it) }.distinct().map { cpToString(it) }
         EntryDetail(mode, script, card, cards.altReadings(e, labels), badges, sections, merged, relatedJob?.await().orEmpty(), chars, examplesJob?.await() ?: 0,
-            grammarKeys = if (cantonese) emptyList() else (listOf(e) + sections.mapNotNull { entries[it.entryId] }).distinctBy { it.id }.filter { it.hasGrammar }.map { it.naturalKey })
+            grammarKeys = (listOf(e) + sections.mapNotNull { entries[it.entryId] }).distinctBy { it.id }.filter { it.hasGrammar }.map { it.naturalKey })
     }
 
     // ------------------------------------------------------------------ related / inside words
@@ -889,12 +891,22 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     // ------------------------------------------------------------------ grammar
 
-    override suspend fun grammarPoints(): List<GrammarPoint> = if (cantonese) emptyList() else guard { grammar.points() }
+    override suspend fun grammarPoints(): List<GrammarPoint> = guard { grammar.points() }
 
     override suspend fun grammarOf(entry: EntryDetail): List<GrammarLessonRef> =
-        if (entry.grammarKeys.isEmpty()) emptyList() else guard { grammar.lessonsOf(entry.grammarKeys) }
+        if (entry.grammarKeys.isEmpty()) emptyList() else guard { grammar.lessonsOf(entry.grammarKeys.mapNotNull { key -> store.idForNaturalKey(key)?.let { store.entry(it) } }) }
 
-    override suspend fun grammarLesson(id: String): GrammarLesson? = if (cantonese) null else guard { grammar.lesson(id) }
+    override suspend fun grammarLesson(id: String): GrammarLesson? = guard { grammar.lesson(id) }
+
+    override suspend fun grammarWordId(word: GrammarRun.Word): Int? = word.naturalKey?.let { key ->
+        guard {
+            // The key is Mandarin's; a Cantonese word is found by its form: the reading the lessons are about, else its main one.
+            if (!cantonese) store.idForNaturalKey(key)
+            else store.headwordForms(listOf(word.simplified))[word.simplified].orEmpty()
+                .filter { (simp, trad, _) -> simp == word.simplified && trad == word.traditional }
+                .minWithOrNull(compareBy({ it.third.flags and FLAG_GRAMMAR == 0 }, { it.third.readingRank }, { it.third.id }))?.third?.id
+        }
+    }
 
     // ------------------------------------------------------------------ HSK
 

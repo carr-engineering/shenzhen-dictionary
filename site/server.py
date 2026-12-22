@@ -13,7 +13,7 @@ Routes (everything else is Caddy's, see app/README.md, "Static pages"):
   /en/word/{headword}                               the English word's page (packs/english.db, GLB-116);
                                                     301 to the headword's own spelling for another
                                                     spelling or an inflected form; 404 otherwise
-  /zh/grammar/{slug}-{id}                           a grammar lesson (packs/grammar.db, GLB-117);
+  /{mode}/grammar/{slug}-{id}                       a grammar lesson (packs/grammar.db, GLB-117);
                                                     301 to its own slug for any other; 404 otherwise
   any of them with ?app                             the app shell (index.html), for the handover
   any of them with ?hl=zh-Hans|zh-Hant              the page in that interface language (GLB-115)
@@ -48,7 +48,7 @@ WORD = re.compile(r"^/(zh|yue)-(hans|hant)/word/([^/]+)/([^/]+)/?$")
 LEGACY = re.compile(r"^/(zh|yue)/word/([0-9a-f]{16})/?$")
 # Matched on the path as sent (a headword may hold an encoded "/"), then decoded.
 ENGLISH = re.compile(r"^/en/word/([^/]+)/?$")
-LESSON = re.compile(r"^/zh/grammar/([^/]+)/?$")
+LESSON = re.compile(r"^/(zh|yue)/grammar/([^/]+)/?$")
 # Fixed pages with a Chinese version under pages/_hl/{lang}/ (Caddy's @hlPage, GLB-115).
 HL_PAGE = re.compile(r"^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$")
 # Any other path without an extension is an app route without a page of its own (/zh/search, /settings,
@@ -56,7 +56,7 @@ HL_PAGE = re.compile(r"^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$")
 # Paths with an extension stay 404, so the service worker never caches HTML as an asset.
 APP_ONLY = re.compile(r"^/[^.]*$")
 # App routes that also have a page: with ?app the app shell serves them (the handover, GLB-113).
-APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|en/word/[^/]+|zh/grammar/[^/]+)/?$")
+APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$")
 WATCH_SECONDS = 5
 TYPES = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
          ".webmanifest": "application/manifest+json", ".ogg": "audio/ogg", ".otf": "font/otf", ".svg": "image/svg+xml",
@@ -98,14 +98,14 @@ class Release:
                 return generate.english_page(self.english, row).encode("utf-8"), None
         return None, quote(generate.en_word_url(other), safe="/-._~%") if other else None
 
-    def lesson(self, segment: str, lang: str = ui.DEFAULT) -> tuple[bytes | None, str | None]:
-        """(page, None), (None, URL to redirect to) or (None, None) for /zh/grammar/{segment}."""
+    def lesson(self, mode: str, segment: str, lang: str = ui.DEFAULT) -> tuple[bytes | None, str | None]:
+        """(page, None), (None, URL to redirect to) or (None, None) for /{mode}/grammar/{segment}."""
         lesson = self.grammar.resolve(segment) if self.grammar else None
         if lesson is None:
             return None, None
-        if lesson.url != f"/zh/grammar/{segment}":
-            return None, lesson.url
-        return generate.render_lesson(self.datasets["zh"], self.grammar, lesson, lang).encode("utf-8"), None
+        if lesson.url_in(mode) != f"/{mode}/grammar/{segment}":
+            return None, lesson.url_in(mode)
+        return generate.render_lesson(self.datasets[mode], self.grammar, lesson, lang).encode("utf-8"), None
 
     def legacy(self, mode: str, key: str) -> str | None:
         e = self.datasets[mode].by_key(key)
@@ -143,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
                     mode, script, head, slug = word.groups()
                     html = self.release.word(mode, script, unicodedata.normalize("NFC", head), slug, lang)
                 elif lesson:
-                    html, target = self.release.lesson(lesson.group(1), lang)
+                    html, target = self.release.lesson(*lesson.groups(), lang)
                 else:
                     html, target = self.release.english_word(unicodedata.normalize("NFC", unquote(english.group(1))), lang)
                 if target:

@@ -130,7 +130,7 @@ private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, ini
         else -> null
     }
     val activeMode = if (datasets.initialOpenPending && initialMode != null) initialMode else
-        session.routes.lastOrNull()?.let { (it as? DetailRoute.Entry)?.mode ?: DictMode.MANDARIN.takeIf { _ -> it is DetailRoute.Lesson } }
+        session.routes.lastOrNull()?.let { (it as? DetailRoute.Entry)?.mode ?: (it as? DetailRoute.Lesson)?.mode }
             ?: linkedMode ?: session.mode
     val progress = datasets.progress(activeMode)
     val failed = datasets.failed(activeMode)

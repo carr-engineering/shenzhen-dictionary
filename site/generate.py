@@ -378,6 +378,7 @@ class Dataset:
         self.hsk_chars: dict[int, list[tuple[str, int]]] = {level: [] for level in HSK_LEVELS}
         for level, ch, entry_id in db.execute("SELECT level, ch, entry_id FROM hsk_char ORDER BY level, ord"):
             self.hsk_chars[level].append((ch, entry_id))
+        self.taught = {i for (i,) in db.execute("SELECT id FROM entry WHERE flags & 256")}   # words with grammar lessons
         self.daily = [i for (i,) in db.execute("SELECT DISTINCT entry_id FROM hsk_row ORDER BY entry_id")]
         self.popular_ids = [i for (i,) in db.execute("SELECT entry_id FROM popular ORDER BY rank LIMIT 12")]
         # Entry bodies stay in the file and are read when a page needs them (a few per page): holding
@@ -405,6 +406,16 @@ class Dataset:
         with self._db_lock:
             row = self._db.execute("SELECT id FROM entry WHERE natural_key = ?", (bytes.fromhex(key),)).fetchone()
         return self.entries.get(row[0]) if row else None
+
+    def lesson_word(self, run: dict) -> Entry | None:
+        """This mode's entry for a word of a grammar lesson. Lessons name the Mandarin entry; a Cantonese
+        word is found by its form: the reading the lessons are about, else its main one (DATA-219)."""
+        if not run.get("k"):
+            return None
+        if self.mode.code == "zh":
+            return self.by_key(run["k"])
+        found = [e for e in self.by_form["hans"].get(run["w"], []) if e.trad == run["h"]]
+        return min(found, key=lambda e: e.id not in self.taught, default=None)
 
     def body(self, e: Entry) -> dict:
         with self._db_lock:
@@ -1063,10 +1074,10 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
         f'<div class="word-list">{"".join(word_card(x, script=script) for x in items)}</div></section>'
         for key, items in related)
 
-    # The lessons about the word, under its definitions (ENT-127); they teach Mandarin.
-    lessons = grammar.of_words([e.key for e in entries]) if grammar and mode.code == "zh" else []
+    # The lessons about the word, under its definitions (ENT-127).
+    lessons = grammar.of_entries(ds, entries) if grammar else []
     grammar_html = (f'<section class="section" aria-labelledby="gr-h"><h2 id="gr-h">{t("word.grammar")} '
-                    f'<span class="count">{len(lessons)}</span></h2>{lesson_rows(lessons, script, shown=LESSONS_SHOWN)}</section>'
+                    f'<span class="count">{len(lessons)}</span></h2>{lesson_rows(lessons, script, shown=LESSONS_SHOWN, mode=mode.code)}</section>'
                     ) if lessons else ""
     examples = examples_html(ds, first, script, lang)
     body = (f'<article class="word">{top}{meanings}{grammar_html}{examples}'
@@ -1355,9 +1366,14 @@ class Lesson:
     title: list          # runs
     levels: tuple[int, ...]
 
+    def url_in(self, mode: str) -> str:
+        """The lesson with its words in that dictionary."""
+        return f"/{mode}/grammar/{self.slug}-{self.id}" if self.slug else f"/{mode}/grammar/{self.id}"
+
     @property
     def url(self) -> str:
-        return f"/zh/grammar/{self.slug}-{self.id}" if self.slug else f"/zh/grammar/{self.id}"
+        """The canonical address."""
+        return self.url_in("zh")
 
 
 class GrammarDataset:
@@ -1380,6 +1396,9 @@ class GrammarDataset:
         self.by_word: dict[str, list[str]] = {}
         for key, lesson in db.execute("SELECT key, lesson FROM word_lesson ORDER BY key, ord"):
             self.by_word.setdefault(bytes(key).hex(), []).append(lesson)
+        self.by_form: dict[tuple[str, str], list[str]] = {}
+        for key, hans, hant in db.execute("SELECT key, hans, hant FROM word ORDER BY key"):
+            self.by_form.setdefault((hans, hant), []).append(bytes(key).hex())
         self._db, self._lock = db, threading.Lock()
 
     def of_level(self, level: int) -> list[GrammarPoint]:
@@ -1388,13 +1407,20 @@ class GrammarDataset:
     def of_words(self, keys: list[str]) -> list[Lesson]:
         return [self.lessons[i] for i in dict.fromkeys(x for k in keys for x in self.by_word.get(k, ()))]
 
+    def of_entries(self, ds: Dataset, entries: list[Entry]) -> list[Lesson]:
+        """The lessons about these entries. The pack names words by their Mandarin key, so a Cantonese
+        entry finds them by its form (DATA-219)."""
+        taught = [e for e in entries if e.id in ds.taught]
+        return self.of_words([e.key for e in taught] if ds.mode.code == "zh"
+                             else [k for e in taught for k in self.by_form.get((e.simp, e.trad), ())])
+
     def body(self, lesson: Lesson) -> dict:
         with self._lock:
             (raw,) = self._db.execute("SELECT body FROM lesson WHERE id = ?", (lesson.id,)).fetchone()
         return unzjson(raw, self.zdict)
 
     def resolve(self, segment: str) -> Lesson | None:
-        """The lesson of a /zh/grammar/{segment}: its id ends the segment, whatever the words before it."""
+        """The lesson of a /{mode}/grammar/{segment}: its id ends the segment, whatever the words before it."""
         m = LESSON_ID.search(segment)
         return self.lessons.get(m.group(1)) if m else None
 
@@ -1418,7 +1444,7 @@ def runs_html(runs: list, ds: Dataset | None, script: str = "hans", swap: bool =
     out = []
     for r in runs:
         if "w" in r:
-            entry = ds.by_key(r["k"]) if ds and r.get("k") else None
+            entry = ds.lesson_word(r) if ds else None
             html = both_scripts(r["w"], r["h"], script=script, swap=swap)
             if entry:
                 other = f' data-hant-href="{h(entry.url_in("hant"))}"' if swap else ""
@@ -1444,9 +1470,10 @@ def lesson_levels(levels: tuple[int, ...]) -> str:
     return f'<span class="gl-level hsk{levels[0]}">{h(label)}</span>'
 
 
-def lesson_rows(lessons: list[Lesson], script: str = "hans", swap: bool = False, shown: int | None = None) -> str:
+def lesson_rows(lessons: list[Lesson], script: str = "hans", swap: bool = False, shown: int | None = None,
+                mode: str = "zh") -> str:
     """Links to lessons in one card; those after the first `shown` behind "more lessons"."""
-    rows = [f'<a class="g-row" href="{l.url}"><span>{runs_html(l.title, None, script, swap)}</span>{lesson_levels(l.levels)}'
+    rows = [f'<a class="g-row" href="{l.url_in(mode)}"><span>{runs_html(l.title, None, script, swap)}</span>{lesson_levels(l.levels)}'
             f'{icon("chevron", 18)}</a>' for l in lessons]
     return f'<div class="card g-card">{folded(rows, shown, "lesson.more_lessons")}</div>'
 
@@ -1520,8 +1547,10 @@ def render_lesson(ds: Dataset, grammar: GrammarDataset, lesson: Lesson, lang: st
 
 
 def lesson_page(ds: Dataset, grammar: GrammarDataset, lesson: Lesson) -> str:
-    """A lesson (GLB-117). One URL for both scripts: the page is in Simplified and its switch (site.js)
-    puts in the Traditional text every Chinese element carries."""
+    """A lesson (GLB-117), its words linked to `ds`. One URL for both scripts: the page is in Simplified
+    and its switch (site.js) puts in the Traditional text every Chinese element carries. The Mandarin
+    page is the canonical one of the two modes."""
+    url = lesson.url_in(ds.mode.code)
     body = grammar.body(lesson)
     level = lesson.levels[0] if lesson.levels else 0
     pills = "".join(f'<a class="hsk-pill hsk{l}" href="/zh/hsk/{l}#grammar">{h(hsk_level_label(l))}</a>' for l in lesson.levels)
@@ -1549,17 +1578,18 @@ def lesson_page(ds: Dataset, grammar: GrammarDataset, lesson: Lesson) -> str:
         section("lesson.explanation", f'<div class="g-text">{"".join(lesson_block(b, ds) for b in body.get("x", []))}</div>' if body.get("x") else ""),
         section("lesson.examples", lesson_examples(examples) if examples else "", len(examples)),
         section("lesson.points", f'<div class="card g-card">{folded(point_rows, POINTS_SHOWN, "lesson.more_points")}</div>' if point_rows else "", len(points)),
-        section("lesson.related", lesson_rows(related, swap=True) if related else "", len(related)),
+        section("lesson.related", lesson_rows(related, swap=True, mode=ds.mode.code) if related else "", len(related)),
         section("lesson.source", f'<p class="note" lang="en">{runs_html(body.get("src", []), ds)}</p>' if body.get("src") else ""),
-        f'<p class="open-app"><a class="btn btn-outline" href="{lesson.url}?app=1" data-open-app>{t("en.open")}</a></p>'))
+        f'<p class="open-app"><a class="btn btn-outline" href="{url}?app=1" data-open-app>{t("en.open")}</a></p>'))
     title = run_text(lesson.title)
     summary = short(next((run_text(b["r"]) for b in body.get("x", []) if b["b"] == "p"), title), 155)
     ld = {"@context": "https://schema.org", "@type": "LearningResource", "name": title, "description": summary,
           "learningResourceType": "Lesson", "inLanguage": "en", "teaches": "Chinese grammar", "isAccessibleForFree": True,
           "educationalLevel": [hsk_level_label(l) for l in lesson.levels], "url": absolute(lesson.url)}
-    return page(lesson.url, ("lesson.title", {"title": title}), summary,
+    return page(url, ("lesson.title", {"title": title}), summary,
                 f'<article class="lesson hsk-tint{level}">{article}</article>{app_card()}',
-                extra_head=f'<script type="application/ld+json">{script_json(ld)}</script>', current="hsk")
+                extra_head=f'<script type="application/ld+json">{script_json(ld)}</script>', current="hsk", mode=ds.mode.code,
+                canonical=lesson.url, alt_langs=alternates(lesson.url))
 
 
 # ---------------------------------------------------------------------------------------------

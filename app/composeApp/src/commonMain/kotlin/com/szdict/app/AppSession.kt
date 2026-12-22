@@ -70,8 +70,8 @@ sealed interface DetailRoute {
     data class Entry(override val key: Long, val entryId: Int, val mode: DictMode, val generation: Long) : DetailRoute
     /** An English headword (ENT-154): one page, the same in both modes. */
     data class English(override val key: Long, val headword: String, val mode: DictMode) : DetailRoute
-    /** A grammar lesson (ENT-160). Lessons are Mandarin, whatever the user's mode; [slug] is for the address only. */
-    data class Lesson(override val key: Long, val lessonId: String, val slug: String) : DetailRoute
+    /** A grammar lesson (ENT-160). It teaches Mandarin in both modes; its words open in [mode]. [slug] is for the address only. */
+    data class Lesson(override val key: Long, val lessonId: String, val slug: String, val mode: DictMode) : DetailRoute
     data class SettingsRoute(override val key: Long) : DetailRoute
     data class Privacy(override val key: Long) : DetailRoute
     data class Attribution(override val key: Long) : DetailRoute
@@ -314,12 +314,12 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     }
 
     /** Opens a grammar lesson (ENT-160): pushed over the current page when [nested], else replacing the stack like [openEntry]. */
-    fun openLesson(lessonId: String, slug: String, nested: Boolean = false) {
+    fun openLesson(lessonId: String, slug: String, nested: Boolean = false, mode: DictMode = routeMode()) {
         val top = routes.lastOrNull()
-        if (top is DetailRoute.Lesson && top.lessonId == lessonId && (nested || routes.size == 1)) return
+        if (top is DetailRoute.Lesson && top.lessonId == lessonId && top.mode == mode && (nested || routes.size == 1)) return
         closeWordSheet(userDismissed = false)
         handwritingVisible = false
-        val route = DetailRoute.Lesson(nextRouteKey++, lessonId, slug)
+        val route = DetailRoute.Lesson(nextRouteKey++, lessonId, slug, mode)
         if (nested || routes.isEmpty()) routes += route
         else {
             routes[0] = route
@@ -338,7 +338,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun routeMode(): DictMode = when (val top = routes.lastOrNull()) {
         is DetailRoute.Entry -> top.mode
         is DetailRoute.English -> top.mode
-        is DetailRoute.Lesson -> DictMode.MANDARIN
+        is DetailRoute.Lesson -> top.mode
         else -> mode
     }
 

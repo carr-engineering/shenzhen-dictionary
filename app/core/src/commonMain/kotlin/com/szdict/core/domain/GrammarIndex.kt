@@ -10,6 +10,7 @@ import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.GrammarRun
 import com.szdict.core.store.Codec
 import com.szdict.core.store.DictionaryStore
+import com.szdict.core.store.EntryRow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
@@ -25,7 +26,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Grammar points and lessons over `packs/grammar.db` (HSK-100…, ENT-160…). The list of points and
  * lesson titles is small and read once; the text of a lesson is read when it is opened.
  */
-internal class GrammarIndex(private val store: DictionaryStore) {
+internal class GrammarIndex(private val store: DictionaryStore, private val cantonese: Boolean) {
     private class Catalogue(val points: List<GrammarPoint>, val lessons: Map<String, GrammarLessonRef>)
 
     private val lock = Mutex()
@@ -48,8 +49,12 @@ internal class GrammarIndex(private val store: DictionaryStore) {
 
     suspend fun points(): List<GrammarPoint> = catalogue().points
 
-    /** Lessons of the dictionary entries with these natural keys, in the pack's order, each once. */
-    suspend fun lessonsOf(naturalKeys: List<String>): List<GrammarLessonRef> {
+    /**
+     * Lessons of these dictionary entries, in the pack's order, each once. The pack names words by
+     * their Mandarin key; a Cantonese entry finds them by its headword (DATA-219).
+     */
+    suspend fun lessonsOf(entries: List<EntryRow>): List<GrammarLessonRef> {
+        val naturalKeys = if (cantonese) entries.flatMap { store.grammarKeysOf(it.simp, it.trad) }.distinct() else entries.map { it.naturalKey }
         val ids = store.grammarLessonIds(naturalKeys)
         if (ids.isEmpty()) return emptyList()
         val lessons = catalogue().lessons

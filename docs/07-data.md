@@ -885,7 +885,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
 | `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, part-of-speech shares, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 20 MB gzipped (`DATA-178`); measured 2026-12: 353,509 rows, 33.3 MB installed, 20.0 MB gzipped | normalised English key (`DATA-175`) |
 
-| `grammar` (Mandarin; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2 MB (639 lessons, 593 points) | lesson id; natural key |
+| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2 MB (639 lessons, 593 points) | lesson id; natural key |
 
 **Non-dataset assets.** These are app assets, not part of any dataset: they are not covered by
 `content_hash`, are versioned independently of `dataset_version` (each pinned by version and SHA-256 in
@@ -1017,8 +1017,11 @@ time grammar is shown.
 navigation. The slug comes from the title and may change with it.
 
 `DATA-219` `[MUST]` **Word links.** `word_lesson` names words by natural key (`DATA-014`). The Mandarin
-dataset sets `entry.flags` bit 8 for exactly those entries, so the other entries never touch the pack. The
-dataset is therefore built after the pack.
+dataset sets `entry.flags` bit 8 for exactly those entries, and the Cantonese dataset for the entries that
+carry their definitions, so the other entries never touch the pack. Both datasets are therefore built after
+the pack. A Cantonese entry has a key of its own: it finds its lessons by its headword in the pack's `word`
+table, and a word in a lesson opens the Cantonese entry written the same way, first the one with the flag,
+then by reading rank.
 
 ---
 

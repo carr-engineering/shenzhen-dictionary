@@ -82,7 +82,7 @@ readings on every HSK card at once without reloading the grid, without changing 
 stays reserved, `GLB-120`) and without moving the scroll position.
 
 `HSK-016` `[MUST]` The HSK destination has three views, **Words** (the syllabus word grid, `HSK-010`…),
-**Characters** (the recognition characters, `HSK-098`) and, in Mandarin mode, **Grammar** (`HSK-100`),
+**Characters** (the recognition characters, `HSK-098`) and **Grammar** (`HSK-100`), in both modes,
 chosen with a `Words` / `Characters` / `Grammar`
 segmented switch on the selector surface, leading the level chips. Words is the default on a cold
 start. The level selector (`HSK-011`, `HSK-012`) and the pronunciation toggle (`HSK-015`) act on the
@@ -408,8 +408,8 @@ inside longer words. *(Decided: `Q-120`.)*
 
 `HSK-100` `[MUST]` **Grammar view** (decided 2026-12-23). The third view of the HSK destination (`HSK-016`) lists
 the 593 grammar points of the HSK 3.0, 2026 update syllabus (L1 70, L2 78, L3 96, L4 95, L5 70, L6 50, L7–9 134)
-in syllabus order, from `packs/grammar.db`. The lessons teach Mandarin, so the view exists only in Mandarin
-mode; switching to Cantonese shows Words. The level chips count the points of each level.
+in syllabus order, from `packs/grammar.db`. The syllabus and its lessons are Mandarin, but the view is there in
+both modes, like the syllabus words (user decision 2026-12-23). The level chips count the points of each level.
 
 `HSK-101` `[MUST]` **List.** Each level has the section heading of the other views (`HSK 1 grammar` with its
 count chip). Under it, each run of one syllabus category has a small label (Morphemes, Word classes …), and

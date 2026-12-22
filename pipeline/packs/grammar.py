@@ -65,6 +65,8 @@ CREATE TABLE lesson(id TEXT PRIMARY KEY, slug TEXT NOT NULL, title TEXT NOT NULL
 CREATE TABLE point_lesson(point INTEGER NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL,
   PRIMARY KEY(point, ord)) WITHOUT ROWID;
 CREATE INDEX point_lesson_lesson ON point_lesson(lesson);
+CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) WITHOUT ROWID;
+CREATE INDEX word_hans ON word(hans);
 CREATE TABLE word_lesson(key BLOB NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL,
   PRIMARY KEY(key, ord)) WITHOUT ROWID;
 """
@@ -93,8 +95,10 @@ class Words:
     def __init__(self, entries):
         """`entries`: (traditional, simplified, cased reading, natural key hex) of every dictionary entry."""
         self.exact: dict[tuple[str, str, str], list[tuple[str, str]]] = defaultdict(list)
+        self.trad_of: dict[str, str] = {}
         for trad, simp, cased, key in entries:
             self.exact[(simp, trad, fold_reading(cased))].append((cased, key))
+            self.trad_of[key] = trad
         self.used: Counter[str] = Counter()
 
     def key(self, simp: str, trad: str, reading: str) -> str | None:
@@ -327,7 +331,9 @@ def point_title(text: str) -> str:
 
 def load(folder: Path) -> tuple[list[dict], list[dict], dict[str, str]]:
     def rows(name):
-        return [json.loads(line) for line in (folder / name).read_text("utf-8").splitlines()]
+        # The half-width arrow and the zero-width space of a few sources are in none of the app's fonts.
+        text = (folder / name).read_text("utf-8").replace("\uffeb", "\u2192").replace("\u200b", "")
+        return [json.loads(line) for line in text.splitlines()]
     glosses = dict(line.split("\t") for line in (folder / "point_glosses.tsv").read_text("utf-8").splitlines()
                    if line and not line.startswith("#"))
     return rows("lessons.jsonl"), rows("points.jsonl"), glosses
@@ -439,12 +445,14 @@ def build(db: sqlite3.Connection, folder: Path, words: Words) -> dict:
     db.executemany("INSERT INTO lesson VALUES(?,?,?,?,?)",
                    [(i, slugs[i], compact(titles[i]), compact(levels[i]), deflate(bodies[i], zdict)) for i in sorted(by_id)])
 
-    per_word = defaultdict(dict)
+    per_word, forms = defaultdict(dict), {}
     for i, s in by_id.items():
         for simp, key in words_of(s):
             in_title = any(r.get("w") == simp for r in titles[i])
+            forms[key] = (simp, words.trad_of[key])
             per_word[key][i] = (not in_title, levels[i][0] if levels[i] else 99, flat(titles[i]))
     for key in sorted(per_word):
+        db.execute("INSERT INTO word VALUES(?,?,?)", (bytes.fromhex(key), *forms[key]))
         order = sorted(per_word[key], key=per_word[key].get)
         db.executemany("INSERT INTO word_lesson VALUES(?,?,?)", [(bytes.fromhex(key), n, i) for n, i in enumerate(order)])
     return {"points": len(points), "points_by_level": {str(k): v for k, v in sorted(ords.items())},

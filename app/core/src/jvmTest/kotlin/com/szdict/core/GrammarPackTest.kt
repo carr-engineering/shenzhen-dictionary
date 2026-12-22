@@ -57,6 +57,7 @@ object GrammarFixture {
         db.execSQL("CREATE TABLE point(id INTEGER PRIMARY KEY, level INTEGER NOT NULL, ord INTEGER NOT NULL, category INTEGER NOT NULL, hans TEXT NOT NULL, hant TEXT NOT NULL, gloss_en TEXT NOT NULL, gloss_hans TEXT NOT NULL, gloss_hant TEXT NOT NULL)")
         db.execSQL("CREATE TABLE lesson(id TEXT PRIMARY KEY, slug TEXT NOT NULL, title TEXT NOT NULL, levels TEXT NOT NULL, body BLOB NOT NULL)")
         db.execSQL("CREATE TABLE point_lesson(point INTEGER NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL, PRIMARY KEY(point, ord)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE word_lesson(key BLOB NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL, PRIMARY KEY(key, ord)) WITHOUT ROWID")
         db.execSQL("INSERT INTO category VALUES (1, 'Special sentence patterns', '特殊句型', '特殊句型')")
         db.execSQL("INSERT INTO point VALUES (20, 3, 0, 1, '把字句', '把字句', 'The 把 sentence', '特殊句型', '特殊句型')")
@@ -73,6 +74,7 @@ object GrammarFixture {
             blob("INSERT INTO lesson VALUES (?, ?, ?, '[]', ?)", id, title.lowercase(), """[{"t":"$title"}]""", deflate("""{"x":[],"src":[]}""", dict))
         }
         val key = wordKey.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        blob("INSERT INTO word VALUES (?, '发送', '發送')", key)
         blob("INSERT INTO word_lesson VALUES (?, 0, 'bbbbb2')", key)
         blob("INSERT INTO word_lesson VALUES (?, 1, 'aaaaa1')", key)
         db.close()
@@ -80,14 +82,14 @@ object GrammarFixture {
 }
 
 class GrammarPackTest {
-    private fun with(mode: DictMode = DictMode.MANDARIN, pack: Boolean = true, block: suspend (Dictionary, Int) -> Unit) = runBlocking {
+    private fun with(mode: DictMode = DictMode.MANDARIN, pack: Boolean = true, wordKey: String? = null, block: suspend (Dictionary, Int) -> Unit) = runBlocking {
         val dir = Fixture.standard().apply { entry("發送", "发送", "fa1 song4", "to send", 900, 9000, flags = 2 or 256) }.build()
         suspend fun open() = DictionaryFactory.open(dir.absolutePath, mode)
         if (mode == DictMode.CANTONESE) File(dir, "mandarin.db").copyTo(File(dir, "cantonese.db"))
         val probe = open()
         val card = probe.search("发送", Script.SIMPLIFIED).chinese.sections.flatMap { s -> s.groups.flatMap { it.cards } + s.cards }.first { it.simplified == "发送" }
         probe.close()
-        if (pack) GrammarFixture.write(dir, card.naturalKey)
+        if (pack) GrammarFixture.write(dir, wordKey ?: card.naturalKey)
         val dict = open()
         try { block(dict, card.id) } finally { dict.close() }
     }
@@ -139,10 +141,15 @@ class GrammarPackTest {
         assertTrue(e.error is DictError.AssetMissing)
     }
 
+    /** The pack names words by their Mandarin key; a Cantonese entry finds its lessons by its headword (DATA-219). */
     @Test
-    fun cantoneseHasNoGrammar() = with(DictMode.CANTONESE) { dict, id ->
-        assertTrue(dict.grammarPoints().isEmpty())
-        assertNull(dict.grammarLesson("aaaaa1"))
-        assertTrue(dict.entryDetail(id, Script.TRADITIONAL).grammarKeys.isEmpty())
+    fun cantoneseHasTheSameLessonsWithItsOwnEntries() = with(DictMode.CANTONESE, wordKey = "00000000000000aa") { dict, id ->
+        assertEquals(listOf(10, 20), dict.grammarPoints().map { it.id })
+        assertNotNull(dict.grammarLesson("aaaaa1"))
+        assertEquals(listOf("bbbbb2", "aaaaa1"), dict.grammarOf(dict.entryDetail(id, Script.TRADITIONAL)).map { it.id })
+        assertNull(dict.idForKey("00000000000000aa"))
+        assertEquals(id, dict.grammarWordId(GrammarRun.Word("发送", "發送", "00000000000000aa")))
+        assertNull(dict.grammarWordId(GrammarRun.Word("发送", "发送", "00000000000000aa")))
+        assertNull(dict.grammarWordId(GrammarRun.Word("发送", "發送", null)))
     }
 }

@@ -662,6 +662,10 @@ def build_cantonese(man: Dataset, hsk_rows: list[dict], cfg: Config):
                 if not ce["hsk"] and not ce["hsk_via"]:
                     ce["hsk_via"] = copy.deepcopy(me["hsk_via"])
                     via += 1
+    # Grammar lessons name Mandarin words: the entries that carry their definitions have the lessons too (DATA-219).
+    for e in ds.entries:
+        if any(man.entries[i].get("grammar") for i in e.get("carries") or ()):
+            e["grammar"] = True
     pin_of = {}
     for e in ds.entries:
         if e["rsrc"] == RSRC["none"] and e.get("carries"):
