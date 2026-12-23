@@ -186,6 +186,22 @@ def test_decomposition_follows_the_stroke_library():
     assert db.execute("SELECT count(*) FROM decomp WHERE matches IS NOT NULL").fetchone()[0] == 0
 
 
+def test_every_headword_character_is_drawn():
+    """The words' simplified side is partly derived (Unihan variants), so it can hold characters no source file lists."""
+    drawn = {line.split("\t")[0] for line in
+             (ROOT / "pipeline/strokes/parts.tsv").read_text(encoding="utf-8").splitlines() if not line.startswith("#")}
+    missing = set()
+    for name in ("mandarin.db", "cantonese.db"):
+        path = PACKS.parent / name
+        if not path.exists():
+            pytest.skip(f"{name} not built")
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+            for pair in db.execute("SELECT trad, simp FROM entry"):
+                missing.update(c for word in pair for c in word or "" if c not in drawn and
+                               (0x3400 <= ord(c) <= 0x9FFF or 0xF900 <= ord(c) <= 0xFAFF or ord(c) >= 0x20000))
+    assert not missing, "no drawing: " + "".join(sorted(missing))
+
+
 def test_audio_catalogue():
     cat_path = PACKS / "audio" / "catalog.json"
     if not cat_path.exists():

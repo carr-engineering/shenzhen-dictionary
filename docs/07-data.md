@@ -878,7 +878,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `lm` (per dataset) | first-letter index, bigram blocks | about 2.5 to 3.5 MB | key / left word id |
 | `audio-syllables` | per-syllable recordings | about 13 MB, 1707 clips | canonical syllable (`MED-007`) |
 | `audio-words` | full-word recordings | about 52 MB, 6657 clips | canonical word key (`MED-005`) |
-| `strokes` | outlines, medians, radical indices, parts | 1.14 MB, 25,032 characters | code point |
+| `strokes` | outlines, medians, radical indices, parts | 1.14 MB, 25,048 characters | code point |
 | `sentences` | Mandarin example pairs plus a word index | about 5.5 MB | simplified headword |
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |

@@ -92,7 +92,8 @@ def main():
                 fail(c,'arity',len(row['Q']),ARITY[row['op']])
             if list(dict.fromkeys(row['p']))!=list(range(len(parts))):
                 fail(c,'first stroke',list(dict.fromkeys(row['p'])),'ascending')
-    if len(seen)!=25032 or seen!={r[0] for r in index} or len(seen)!=len(index) or (tests.keys()|AXIS.keys())-seen:
+    table={line.split('\t')[0] for line in (Path(__file__).resolve().parent/'parts.tsv').read_text('utf-8').splitlines() if line[0]!='#'}
+    if table-seen or seen!={r[0] for r in index} or len(seen)!=len(index) or (tests.keys()|AXIS.keys())-seen:
         raise ValueError('Incomplete explorer')
     print(len(layer),'library records,',len(seen),'explorer records')
     print(dict(failures))

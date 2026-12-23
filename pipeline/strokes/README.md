@@ -125,7 +125,7 @@ first argument if using another checkout. On a fresh machine run the publisher f
 The publisher stages a temporary copy of the animator's bundled-data module with two sets of strokes:
 
 - **strokes.hzp**, what the app draws from on Android, iOS and the web. It is the animator's
-  `tools/fixtures/strokes.hzp` (1.14 MB for all 25,032 characters; format and packer in its
+  `tools/fixtures/strokes.hzp` (1.14 MB for all 25,048 characters; format and packer in its
   `tools/strokepack/`), copied as it is. The publisher stops if the file is missing, damaged or holds
   a different number of characters. After changing a drawing, pack it again there first.
 - The 4,096 web shards (`<n>.hzb`, drawn from the pack by `web_records`, which needs numpy), which the site's word pages and practice sheets read. They hold the drawings and part groups of
