@@ -701,7 +701,7 @@ class OcrStateHolder(
 
     /**
      * The original recognised reading at [ref] comes first, followed by alternatives filtered to
-     * dataset characters and ranked by score and frequency ([Dictionary.characterAlternatives]).
+     * dataset characters, in the recogniser's order ([Dictionary.characterAlternatives]).
      * The current reading is also included. Empty until [loadAlternatives] has ranked the candidates,
      * and when there is nothing to choose from.
      */

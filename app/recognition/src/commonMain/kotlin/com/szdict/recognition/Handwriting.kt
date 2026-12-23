@@ -22,7 +22,7 @@ data class InkStroke(val points: List<InkPoint>)
  * ([SIMPLIFIED] demotes traditional-only forms such as 說 in favour of 说; [TRADITIONAL] and
  * [HONG_KONG] demote simplified-only forms), and [HONG_KONG] additionally prefers Hong Kong standard
  * forms (説 over 說). Nothing is removed, and characters shared by both scripts are unaffected.
- * Filtering to dataset characters and frequency re-ranking remain the domain layer's job (HW-032).
+ * Filtering to dataset characters remains the domain layer's job (HW-032).
  */
 enum class InkModel { SIMPLIFIED, TRADITIONAL, HONG_KONG }
 

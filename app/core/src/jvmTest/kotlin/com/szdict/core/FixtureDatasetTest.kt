@@ -650,8 +650,10 @@ class FixtureDatasetTest {
         assertEquals(listOf(digit), dict.rankHandwritingCandidates(listOf(digit)))
         assertTrue(dict.characterAlternatives(listOf(digit)).isEmpty())
         val ranked = dict.rankHandwritingCandidates(listOf(com.szdict.core.api.ScoredText("㐀", 0.9), com.szdict.core.api.ScoredText("我", 0.8), com.szdict.core.api.ScoredText("龘", 0.7), com.szdict.core.api.ScoredText("命", 0.6)))
-        assertEquals(listOf("我", "命", "㐀"), ranked.map { it.text }) // common characters first; the top survivor stays in the first three
+        assertEquals(listOf("㐀", "我", "命"), ranked.map { it.text }) // the recogniser's order, however rare the character
         assertEquals(listOf("我"), dict.characterAlternatives(listOf(com.szdict.core.api.ScoredText("龘", 0.9), com.szdict.core.api.ScoredText("我", 0.2))).map { it.text })
+        // OCR alternatives keep the recogniser's order, however rare the character.
+        assertEquals(listOf("㐀", "我", "命"), dict.characterAlternatives(listOf(com.szdict.core.api.ScoredText("我", 0.3), com.szdict.core.api.ScoredText("㐀", 0.6), com.szdict.core.api.ScoredText("龘", 0.5), com.szdict.core.api.ScoredText("命", 0.1))).map { it.text })
     }
 
     companion object {

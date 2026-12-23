@@ -827,7 +827,9 @@ stored as 16-bit floats), **bundled** (models inside the app, never downloaded a
 builds have no network permission, `ARCH-104`) and run with ONNX Runtime on the CPU, the detector also
 on the NPU or GPU of phones where that proves faster (`ARCH-201`); the apps depend
 on neither ML Kit nor Apple Vision. Every recognised character carries the recogniser's next-best
-readings (up to 8, best first), which the review offers as alternatives for that character. Web:
+readings (up to 8, best first), which the review offers as alternatives for that character, without those
+that are not dataset characters and otherwise in the recogniser's order (no re-ranking by frequency, as for
+handwriting, `HW-032`). Web:
 the same PP-OCR ONNX models run locally in a worker with ONNX Runtime Web.
 The models and runtime are downloaded on first use of OCR. These downloads and version checks carry no
 user data (`CAM-134`). The 20 s timeout of `CAM-050` covers recognition only, never the model
@@ -840,11 +842,11 @@ download.
   the axis-aligned bounding box when corner points are unavailable).
 - `outline` — for a line that bends (print around a bottle), the closed polygon around it; `quad` is then
   the straight rectangle around the whole line. Such a line is flattened along its curve before it is read.
-- `chars` — one entry per recognised symbol: its text (usually one Hanzi, possibly a surrogate pair or
-  rarely a multi-glyph cluster), its UTF-16 start offset into `text`, and its quad.
 - `vertical` — whether the line is read top to bottom. A board set in columns whose characters also line up
   as rows (a menu board) is listed as one vertical line per column, left to right, when its characters are
   clearly closer together down the columns than along the rows.
+- `chars` — one entry per recognised symbol: its text (usually one Hanzi, possibly a surrogate pair or
+  rarely a multi-glyph cluster), its UTF-16 start offset into `text`, and its quad.
 - `hasHanzi` — whether the line contains any Hanzi (`GLB-001`).
 
 `CAM-053` `[MUST]` When a recogniser returns elements without symbols (a real ML Kit behaviour for
@@ -1253,9 +1255,8 @@ or script change. Closing it does not change the persisted input method.
 A mode or script change switches the model and clears the ink.
 
 `HW-032` `[MUST]` Candidate post-processing: the recogniser is asked for more candidates than are
-shown. Hanzi candidates are filtered against the active dataset and re-ranked by recognition
-confidence and character frequency. The recogniser's top surviving candidate stays within the
-first three. Single digits emitted by the model remain eligible without a frequency penalty. When
+shown. Hanzi candidates are filtered against the active dataset and keep the recogniser's order; they
+are not re-ranked by character frequency. Single digits emitted by the model remain eligible. When
 the model emits both standard and full-width forms of a digit, only the higher-scoring form is kept.
 
 `HW-033` `[SHOULD]` Up to 20 characters before the cursor are passed to the recogniser as writing

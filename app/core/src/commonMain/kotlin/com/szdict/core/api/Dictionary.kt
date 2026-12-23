@@ -220,17 +220,21 @@ interface Dictionary {
 
     /**
      * Candidates in recogniser order (best first): drops those containing any character absent from
-     * the dataset (including non-Hanzi) and re-ranks the rest by dataset character frequency, the
-     * recogniser's top surviving candidate staying within the first three (HW-032).
+     * the dataset (including non-Hanzi, but not single digits). The rest keep their order; they are not
+     * re-ranked by frequency (HW-032).
      */
     suspend fun filterHandwritingCandidates(raw: List<String>): List<String>
 
     /**
-     * Same as [filterHandwritingCandidates] for candidates carrying recogniser scores (higher is better).
+     * Same as [filterHandwritingCandidates] for candidates carrying recogniser scores: highest first.
      */
     suspend fun rankHandwritingCandidates(raw: List<ScoredText>): List<ScoredText>
 
-    /** Ranks per-position OCR alternatives: filtered to dataset characters, ordered by score and frequency. */
+    /**
+     * The OCR alternatives of one position that are dataset characters, in the recogniser's order (best
+     * score first). Not re-ranked by frequency: over 1,759 misread characters of labelled
+     * photos that moved the right one back three times as often as forward.
+     */
     suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText>
 
     /** Releases the dataset handles. Further calls fail with [DictError.DatasetUnavailable]. */

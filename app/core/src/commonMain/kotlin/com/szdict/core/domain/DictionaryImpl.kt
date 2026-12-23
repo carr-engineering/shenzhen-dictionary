@@ -98,7 +98,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.math.log10
 
 private val generationLock = Mutex()
 private var generationCounter = 0L
@@ -985,64 +984,28 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     // ------------------------------------------------------------------ handwriting / OCR helpers
 
-    /** Best (lowest) frequency rank of any entry containing each character; absent = not in the dataset. */
-    private suspend fun charRanks(texts: Collection<String>): Map<String, Int> {
-        val chars = HashSet<String>()
-        for (t in texts) for (cp in t.cps()) chars.add(cpToString(cp))
-        if (chars.isEmpty()) return emptyMap()
-        val postings = store.charPostings(chars, 1)
-        val firstIds = postings.values.filter { it.isNotEmpty() }.map { it[0] }.toIntArray()
-        val projs = store.projections(firstIds)
-        val out = HashMap<String, Int>()
-        for ((ch, ids) in postings) if (ids.isNotEmpty()) out[ch] = projs[ids[0]]?.freqRank ?: 1_000_000
-        return out
-    }
-
-    private fun worstRank(text: String, ranks: Map<String, Int>, allowDigits: Boolean): Int? {
-        // Digits have no dictionary frequency. Keep their recogniser order without a frequency penalty.
-        if (allowDigits && text.singleOrNull()?.isDigit() == true) return 1
-        var worst = 0
-        val cps = text.cps()
-        if (cps.isEmpty()) return null
-        for (cp in cps) {
-            if (!isHanzi(cp)) return null
-            val r = ranks[cpToString(cp)] ?: return null
-            if (r > worst) worst = r
-        }
-        return worst
+    /**
+     * HW-032: the candidates made of dataset characters only, best score first. They are not re-ranked by
+     * frequency: on labelled photos that moved the right character back far more often than forward.
+     */
+    private suspend fun knownCandidates(raw: List<ScoredText>, allowDigits: Boolean): List<ScoredText> {
+        val hanzi = raw.flatMap { it.text.cps().asList() }.filter { isHanzi(it) }.map { cpToString(it) }.toSet()
+        val known = if (hanzi.isEmpty()) emptySet() else store.charPostings(hanzi, 1).filterValues { it.isNotEmpty() }.keys
+        fun known(text: String): Boolean =
+            allowDigits && text.singleOrNull()?.isDigit() == true || text.isNotEmpty() && text.cps().all { isHanzi(it) && cpToString(it) in known }
+        return raw.sortedByDescending { it.score }.distinctBy { it.text }.filter { known(it.text) }
     }
 
     override suspend fun filterHandwritingCandidates(raw: List<String>): List<String> = guard {
         // Without scores the recogniser's order is the confidence signal.
-        rerank(raw.mapIndexed { i, t -> ScoredText(t, -i.toDouble()) }, allowDigits = true).map { it.text }
+        knownCandidates(raw.mapIndexed { i, t -> ScoredText(t, -i.toDouble()) }, allowDigits = true).map { it.text }
     }
 
-    override suspend fun rankHandwritingCandidates(raw: List<ScoredText>): List<ScoredText> = guard { rerank(raw, allowDigits = true) }
+    override suspend fun rankHandwritingCandidates(raw: List<ScoredText>): List<ScoredText> = guard { knownCandidates(raw, allowDigits = true) }
 
-    override suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText> = guard { rerank(alternatives) }
-
-    /**
-     * HW-032: survivors keep the recogniser's order as the primary signal; dataset frequency pulls
-     * common characters ahead of rare look-alikes; the recogniser's top survivor stays in the first three.
-     */
-    private suspend fun rerank(raw: List<ScoredText>, allowDigits: Boolean = false): List<ScoredText> {
-        val ranks = charRanks(raw.map { it.text })
-        val survivors = raw.distinctBy { it.text }.mapNotNull { c -> worstRank(c.text, ranks, allowDigits)?.let { c to it } }
-        if (survivors.size <= 1) return survivors.map { it.first }
-        val byScore = survivors.sortedByDescending { it.first.score }
-        val scored = byScore.mapIndexed { i, (c, rank) -> Triple(c, i + FREQ_WEIGHT * log10(rank.coerceAtLeast(1).toDouble()), i) }
-        val out = scored.sortedWith(compareBy({ it.second }, { it.third })).map { it.first }.toMutableList()
-        val top = byScore[0].first
-        val at = out.indexOf(top)
-        if (at > 2) {
-            out.removeAt(at)
-            out.add(2, top)
-        }
-        return out
-    }
+    override suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText> = guard { knownCandidates(alternatives, allowDigits = false) }
 
     private companion object {
-        const val FREQ_WEIGHT = 1.0
         const val PRONUNCIATION_RATIO = 10.0
     }
 }
