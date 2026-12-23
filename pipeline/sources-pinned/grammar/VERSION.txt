@@ -1,4 +1,4 @@
 HSK parser repository https://github.com/Punpuf/hsk-syllabus-vocabulary-parser
 commit 2adf7c9885a17077966922b89de7ce655d7d82a0 (working tree had uncommitted changes), copied on 2026-12-23 by pipeline/packs/pin_grammar.py
-29af308d05f4f6300a710f3004ba509e09e4d2087d5369bb1d69e8cc45a785e7  lessons.jsonl
+4709ab878d7fd8f64cc7beec99dad80da258dc642bac0cac942ae202eeb4698d  lessons.jsonl
 75dca1c1d889f00188ebb7ecd8c5839b05684317e0084dbf2d80a4e2e73c4d96  points.jsonl
