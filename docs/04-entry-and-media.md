@@ -494,12 +494,13 @@ level's tint (three, then `{0} more patterns`); **Explanation** (headings, parag
 lists, tables that scroll sideways when wider than the page); **Examples**; **HSK points this lesson
 teaches** (two, then `{0} more points`; a tap shows the point in the HSK list, `HSK-102`); **Related
 lessons**; **Source**, with the licence of that lesson.
-- Dictionary words in the text open their entry. Text can be selected (`GLB-056`).
-- **An example is tapped by word**, never by character (user decision 2026-12-23): the whole word is the tap
-  target and is marked while pressed. A word whose characters and pinyin are those of a dictionary entry opens
-  that entry (`DATA-219`). Any other (湖面) opens the term sheet of the words within it, as a Chinese term of
-  a definition does (`ENT-054`, `ENT-155`), or the only word within it directly (试试 opens 试); the sheet's
-  arrows step through the words of the sentence. A phrase in the text without an entry does the same.
+- **A Chinese word in the text** opens the term sheet (user decision 2026-12-24), as a Chinese term of a
+  definition does (`ENT-054`, `ENT-155`): the word's own entry first (`DATA-219`), then the words at each of
+  its characters. The arrows step through the Chinese words of that paragraph; the open one is highlighted.
+  A word with one candidate in all (我) opens its entry directly.
+- **An example sentence** works like one on a word's page (user decision 2026-12-24): a tap opens the
+  word-candidate sheet at that place in the sentence, longest words first (`MED-043`, `MED-044`).
+- Text can be selected (`GLB-056`).
 - An example shows the sentence in the active script, its pinyin and its translation, with a play
   button. An incorrect example is marked `✕ Incorrect`, struck through and has no play button.
 - The explanations are in English in every interface language.

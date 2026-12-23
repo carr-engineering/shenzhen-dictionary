@@ -9,8 +9,13 @@ import com.szdict.app.platform.SettingsStorage
 import com.szdict.app.platform.Translator
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.Dictionary
 import com.szdict.core.api.FakeDictionary
+import com.szdict.core.api.GrammarRun
+import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
+import com.szdict.core.api.TermGroup
+import com.szdict.core.api.TermLookup
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -27,9 +32,9 @@ import kotlin.test.assertTrue
 /** The detail stack: a list selection replaces it, navigation inside the detail pushes (ENT-010…016). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailStackTest {
-    private fun TestScope.session(): AppSession {
+    private fun TestScope.session(open: (DictMode) -> Dictionary = { FakeDictionary(it) }): AppSession {
         val env = AppEnv(
-            openDictionary = { FakeDictionary(it) },
+            openDictionary = { open(it) },
             settingsStorage = object : SettingsStorage {
                 override val values: Flow<Map<String, String>> = flowOf(emptyMap())
                 override suspend fun update(changes: Map<String, String?>) {}
@@ -304,5 +309,32 @@ class DetailStackTest {
         assertSame(sheet, session.wordSheet)
         assertTrue(session.popRoute(session.routes.last().key))
         assertNull(session.wordSheet)
+    }
+
+    /** ENT-161: a word of a lesson shows its choices, its own entry first; the only choice opens at once. */
+    @Test
+    fun aLessonWordShowsItsChoicesAndOpensAnOnlyOne() = runTest {
+        // 好 is entries 3 (hǎo) and 4 (hào) of the fake dictionary, 我 entry 5, 我们 entry 6.
+        fun word(text: String, own: Int) = SheetTerm(text, text, word = GrammarRun.Word(text, text, own.toString()))
+        val dictionary = object : Dictionary by FakeDictionary() {
+            override suspend fun grammarWordId(word: GrammarRun.Word): Int? = word.naturalKey?.toInt()
+            override suspend fun englishTerm(term: String, script: Script): TermLookup = when (term) {
+                "好" -> TermLookup(term, entryCards(listOf(3, 4), script), emptyList())
+                "我们" -> TermLookup(term, entryCards(listOf(6), script), listOf(TermGroup("我", entryCards(listOf(5), script))))
+                else -> TermLookup(term, entryCards(listOf(5), script), emptyList())
+            }
+        }
+        val session = session { dictionary }
+        session.openLesson("ao4j4x", "using-ba")
+        val terms = listOf(word("好", 4), word("我们", 6), word("我", 5))
+
+        assertEquals(listOf(4, 3), dictionary.lookupTerm(terms[0], Script.SIMPLIFIED).exact.map { it.id })
+        assertTrue(session.openTerm("lesson", DictMode.MANDARIN, Script.SIMPLIFIED, terms, 1))
+        assertEquals(1, session.wordSheet?.term?.index)
+        assertEquals(1, session.routes.size)
+
+        assertTrue(session.openTerm("lesson", DictMode.MANDARIN, Script.SIMPLIFIED, terms, 2))
+        assertNull(session.wordSheet)
+        assertEquals(5, (session.routes.last() as DetailRoute.Entry).entryId)
     }
 }

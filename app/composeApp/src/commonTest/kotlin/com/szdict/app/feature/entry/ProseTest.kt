@@ -1,5 +1,6 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.sentenceTapOffsets
 import com.szdict.core.api.AltReading
 import com.szdict.core.api.Label
 import com.szdict.core.api.Note
@@ -119,8 +120,8 @@ class ProseTest {
     fun exampleTapTargetsArePerCodePoint() {
         val text = "我是𠮷。OK"
         // Every Hanzi starts a tap range; the supplementary character keeps one offset (MED-043).
-        assertEquals(listOf(0, 1, 2), exampleTapOffsets(text, emptyList()))
-        assertEquals(listOf(0, 1, 2, 5), exampleTapOffsets(text, listOf(5)))
+        assertEquals(listOf(0, 1, 2), sentenceTapOffsets(text, emptyList()))
+        assertEquals(listOf(0, 1, 2, 5), sentenceTapOffsets(text, listOf(5)))
     }
 
     /** ENT-054: references and plain Hanzi are the terms of one sheet, in text order. */

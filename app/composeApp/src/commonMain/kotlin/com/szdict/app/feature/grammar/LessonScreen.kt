@@ -69,6 +69,7 @@ import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.PlayButton
 import com.szdict.app.ui.kit.SectionLabel
+import com.szdict.app.ui.kit.SentenceText
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DictException
@@ -81,7 +82,6 @@ import com.szdict.core.api.GrammarRun
 import com.szdict.core.api.Route
 import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
-import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.plainText
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -107,17 +107,12 @@ private class LessonActions(
     val sheetOwner: String get() = "lesson-${route.key}"
     private var lookup: Job? = null
 
-    /**
-     * A tap on the word [index] of [words], one sentence or a single word of the text (ENT-161): its own
-     * entry, found by its characters and reading, else the sheet of the words within it.
-     */
-    fun open(words: List<GrammarRun.Word>, index: Int) {
+    /** A tap on the word [index] of [terms], the words of one text (ENT-161): the same sheet as a Chinese term of a definition. */
+    fun open(terms: List<SheetTerm>, index: Int) {
         lookup?.cancel()
         lookup = scope.launch {
             try {
-                val entry = session.dictionary(route.mode).grammarWordId(words[index])
-                if (entry != null) session.openEntry(entry, route.mode, nested = true)
-                else session.openTerm(sheetOwner, route.mode, script, sheetTerms(words), index)
+                session.openTerm(sheetOwner, route.mode, script, terms, index)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -125,13 +120,11 @@ private class LessonActions(
             }
         }
     }
-
-    fun sheetTerms(words: List<GrammarRun.Word>): List<SheetTerm> = words.map { SheetTerm(it.text(script), it.text(script)) }
 }
 
 /**
- * A grammar lesson (ENT-160, ENT-161): title and HSK levels, the patterns, the explanation, example sentences
- * whose words open their entries, the HSK points it teaches, related lessons and its source.
+ * A grammar lesson (ENT-160, ENT-161): title and HSK levels, the patterns, the explanation, example
+ * sentences, the HSK points it teaches, related lessons and its source.
  * The sentences and their voice are Mandarin in both modes; script and word lookup are those of the route's mode.
  */
 @Composable
@@ -264,7 +257,9 @@ private fun LazyListScope.lessonItems(
 @Composable
 private fun Prose(runs: List<GrammarRun>, actions: LessonActions, style: TextStyle, modifier: Modifier = Modifier, muted: Boolean = false) {
     val palette = LocalDictionaryPalette.current
-    val text = remember(runs, actions, palette) { lessonText(runs, actions.script, palette, { actions.open(listOf(it), 0) }, actions.onLink) }
+    val terms = remember(runs, actions) { lessonTerms(runs, actions.script) }
+    val selected = actions.session.wordSheet?.takeIf { it.owner == actions.sheetOwner }?.term?.takeIf { it.terms == terms }?.index
+    val text = remember(runs, actions, palette, selected) { lessonText(runs, actions.script, palette, selected, { actions.open(terms, it) }, actions.onLink) }
     SelectionContainer(modifier) { Text(text, style = style, color = if (muted) palette.muted else palette.fg) }
 }
 
@@ -338,38 +333,20 @@ private fun ExamplesCard(items: List<GrammarExample>, incorrect: Boolean, action
     }
 }
 
-/** The Chinese of an example, each word a tap target; an incorrect one is plain text. */
+/** The Chinese of an example, tapped like one on a word's page; an incorrect one is plain text. */
 @Composable
 private fun ExampleSentence(example: GrammarExample, incorrect: Boolean, actions: LessonActions) {
-    val palette = LocalDictionaryPalette.current
-    val session = actions.session
     val text = example.text(actions.script)
-    // The pinyin under the sentence is Mandarin: Cantonese tone colours would contradict it.
-    val toneColors = LocalDisplayPrefs.current.toneColors && actions.route.mode == DictMode.MANDARIN
-    val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 29.sp)
     if (incorrect) {
-        Text(text, style = style.copy(textDecoration = TextDecoration.LineThrough), color = palette.muted)
+        val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 29.sp, textDecoration = TextDecoration.LineThrough)
+        Text(text, style = style, color = LocalDictionaryPalette.current.muted)
         return
     }
-    var passage by remember(text) { mutableStateOf(actions.passages[text]) }
-    LaunchedEffect(text, toneColors) {
-        if (passage != null || !toneColors) return@LaunchedEffect
-        passage = try {
-            session.dictionary(actions.route.mode).analyse(text, SegmentationMode.HANZI).also { actions.passages[text] = it }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null   // The sentence stays readable, only without tone colours.
-        }
-    }
-    val words = remember(example) { example.words.map(example::word) }
-    val terms = remember(words, actions) { actions.sheetTerms(words) }
-    val selected = session.wordSheet?.takeIf { it.owner == actions.sheetOwner }?.term?.takeIf { it.terms == terms }?.index
-    val coloured = passage.takeIf { toneColors }
-    val shown = remember(example, text, coloured, selected, palette, actions) {
-        sentenceText(text, example.words, coloured, selected, palette) { actions.open(words, it) }
-    }
-    SelectionContainer { Text(shown, style = style, color = palette.fg) }
+    SentenceText(
+        actions.session, actions.route.mode, owner = "lesson-example-${actions.route.key}", text, actions.passages,
+        // The pinyin under the sentence is Mandarin: Cantonese tone colours would contradict it.
+        toneColors = LocalDisplayPrefs.current.toneColors && actions.route.mode == DictMode.MANDARIN, lineHeight = 29.sp,
+    )
 }
 
 @Composable

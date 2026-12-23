@@ -54,7 +54,7 @@ internal class RelatedSection(first: RelatedPage) {
 internal class EntryDerived(val detail: EntryDetail) {
     var grammar by mutableStateOf<List<GrammarLessonRef>?>(null)
     var examples by mutableStateOf<List<Example>?>(null)
-    val passages = HashMap<Int, AnalysedPassage>()
+    val passages = HashMap<String, AnalysedPassage>()
     var related by mutableStateOf<List<RelatedSection>?>(null)
         private set
 

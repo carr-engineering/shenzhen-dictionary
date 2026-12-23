@@ -1025,8 +1025,9 @@ navigation. The slug comes from the title and may change with it.
 dataset sets `entry.flags` bit 8 for exactly those entries, and the Cantonese dataset for the entries that
 carry their definitions, so the other entries never touch the pack. Both datasets are therefore built after
 the pack. A Cantonese entry has a key of its own: it finds its lessons by its headword in the pack's `word`
-table, and a word in a lesson opens the Cantonese entry written the same way, first the one with the flag,
-then by reading rank. Example sentences carry their words with the same keys, by way of `sentence_word`.
+table, and a word in a lesson finds the Cantonese entry written the same way, first the one with the flag,
+then by reading rank. Example sentences carry their words with the same keys, by way of `sentence_word`;
+the app does not use them, it analyses a sentence like any other passage (`ENT-161`).
 
 ---
 

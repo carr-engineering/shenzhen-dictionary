@@ -2,6 +2,7 @@ package com.szdict.app.feature.entry
 
 import com.szdict.app.SheetTerm
 import com.szdict.app.ui.kit.codePointLength
+import com.szdict.app.ui.kit.isHanziCodePoint
 import com.szdict.core.api.AltReading
 import com.szdict.core.api.Label
 import com.szdict.core.api.Note

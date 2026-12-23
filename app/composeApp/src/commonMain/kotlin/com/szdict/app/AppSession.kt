@@ -107,8 +107,14 @@ data class WordSheetRequest(
 /**
  * One Chinese text the term sheet shows (ENT-155): [lookup] is what is looked up, [text] what the title
  * says. [ref]: it is a reference of a Chinese definition, whose reading puts its entry first (ENT-054).
+ * [word]: it is a word of a grammar lesson, whose own entry comes first (ENT-161).
  */
-data class SheetTerm(val text: String, val lookup: String, val ref: com.szdict.core.api.Segment.Ref? = null)
+data class SheetTerm(
+    val text: String,
+    val lookup: String,
+    val ref: com.szdict.core.api.Segment.Ref? = null,
+    val word: com.szdict.core.api.GrammarRun.Word? = null,
+)
 
 /** The term sheet's place in [terms], the Chinese terms of one English card ([cardId]) or one definition: the arrows step through them. */
 data class TermSheet(val terms: List<SheetTerm>, val index: Int, val cardId: Int? = null) {
@@ -117,9 +123,13 @@ data class TermSheet(val terms: List<SheetTerm>, val index: Int, val cardId: Int
     val term: SheetTerm? get() = terms.getOrNull(index)
 }
 
-/** What the term sheet lists for [term]: its entries, a reference's own one first, then the words at each character. */
+/** What the term sheet lists for [term]: its entries, a reference's or a lesson word's own one first, then the words at each character. */
 internal suspend fun com.szdict.core.api.Dictionary.lookupTerm(term: SheetTerm, script: com.szdict.core.api.Script): com.szdict.core.api.TermLookup {
     val found = englishTerm(term.lookup, script)
+    term.word?.let { word ->
+        val own = grammarWordId(word)
+        return found.copy(exact = found.exact.sortedBy { if (it.id == own) 0 else 1 })
+    }
     val ref = term.ref ?: return found
     val matches = resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script).matches
     if (matches.isEmpty()) return found

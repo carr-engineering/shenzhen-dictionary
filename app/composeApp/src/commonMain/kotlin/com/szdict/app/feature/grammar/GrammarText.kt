@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -30,29 +31,33 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.szdict.app.SheetTerm
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.hskLevelLabel
-import com.szdict.app.ui.kit.passageAnnotatedString
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
-import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.GrammarRun
-import com.szdict.core.api.GrammarWord
 import com.szdict.core.api.Script
 import com.szdict.core.api.plainText
 
 /** Lessons a list shows before its "more lessons" row. */
 internal const val LESSONS_SHOWN = 3
 
-/** Lesson text: Chinese words go to [onWord], links open the browser. */
+/** The Chinese words of lesson text, in order: the terms of its sheet (ENT-161). */
+internal fun lessonTerms(runs: List<GrammarRun>, script: Script): List<SheetTerm> =
+    runs.filterIsInstance<GrammarRun.Word>().map { SheetTerm(it.text(script), it.text(script), word = it) }
+
+/** Lesson text: Chinese words go to [onWord] by their place in [lessonTerms], the [selected] one marked; links open the browser. */
 internal fun lessonText(
     runs: List<GrammarRun>,
     script: Script,
     palette: DictionaryPalette,
-    onWord: (GrammarRun.Word) -> Unit,
+    selected: Int?,
+    onWord: (Int) -> Unit,
     onLink: (url: String) -> Unit,
 ): AnnotatedString = buildAnnotatedString {
+    var words = 0
     runs.forEachIndexed { i, run ->
         val start = length
         append(run.text(script))
@@ -61,8 +66,12 @@ internal fun lessonText(
         }
         when (run) {
             is GrammarRun.Word -> {
-                val style = SpanStyle(color = palette.accent, fontWeight = if (run.bold) FontWeight.SemiBold else FontWeight.Medium)
-                addLink(LinkAnnotation.Clickable("word-$i", TextLinkStyles(style)) { onWord(run) }, start, length)
+                val index = words++
+                val style = SpanStyle(
+                    color = palette.accent, fontWeight = if (run.bold) FontWeight.SemiBold else FontWeight.Medium,
+                    background = if (index == selected) palette.hlBg else Color.Unspecified,
+                )
+                addLink(LinkAnnotation.Clickable("word-$i", TextLinkStyles(style)) { onWord(index) }, start, length)
             }
             is GrammarRun.Link -> {
                 val style = SpanStyle(color = palette.accent, textDecoration = TextDecoration.Underline)
@@ -70,27 +79,6 @@ internal fun lessonText(
             }
             is GrammarRun.Text -> Unit
         }
-    }
-}
-
-/**
- * An example sentence whose [words] are one tap target each ([onWord] gets the index), never single
- * characters. Tone colours come from [passage]; the word [selected] in the open sheet is marked.
- */
-internal fun sentenceText(
-    text: String,
-    words: List<GrammarWord>,
-    passage: AnalysedPassage?,
-    selected: Int?,
-    palette: DictionaryPalette,
-    onWord: (Int) -> Unit,
-): AnnotatedString = buildAnnotatedString {
-    if (passage?.text == text) append(passageAnnotatedString(passage, null, toneColors = true, palette, ruby = false)) else append(text)
-    val pressed = SpanStyle(background = palette.accentSoft)
-    words.forEachIndexed { i, word ->
-        // A word keeps its tone colours and gets no link decoration.
-        val styles = TextLinkStyles(style = if (i == selected) pressed else SpanStyle(), hoveredStyle = pressed, pressedStyle = pressed)
-        addLink(LinkAnnotation.Clickable("sentence-word-$i", styles) { onWord(i) }, word.start, word.end)
     }
 }
 
