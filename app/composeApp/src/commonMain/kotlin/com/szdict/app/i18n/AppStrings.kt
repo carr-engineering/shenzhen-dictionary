@@ -32,7 +32,10 @@ val LocalStrings = staticCompositionLocalOf { AppStrings(UiLang.EN) }
 @Composable
 fun appStrings(): AppStrings = LocalStrings.current
 
-internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
+/** Built when first asked for: an English interface never needs it. */
+internal val SimplifiedChineseStrings: Map<String, String> by lazy { simplifiedChinese() }
+
+private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Share entry" to "分享词条",
     "Copy link" to "复制链接",
     "Link copied" to "链接已复制",

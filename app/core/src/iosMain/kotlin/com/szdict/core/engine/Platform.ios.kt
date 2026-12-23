@@ -41,3 +41,5 @@ internal actual suspend fun openSqlite(path: String): SQLiteConnection = driver.
 internal actual val lazyCompanionFiles: Boolean = false
 
 internal actual val sqliteConnectionsPerFile: Int = 4
+
+internal actual val sqliteReadsBodies: Boolean = false

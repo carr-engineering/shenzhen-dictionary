@@ -51,8 +51,8 @@ internal object Codec {
         return out.copyOf(n)
     }
 
-    fun body(text: ByteArray): Body = try {
-        if (text.isEmpty()) Body() else json.decodeFromString(Body.serializer(), text.decodeToString()).expanded()
+    fun body(text: String): Body = try {
+        if (text.isEmpty()) Body() else json.decodeFromString(Body.serializer(), text).expanded()
     } catch (e: Exception) {
         Body()
     }
@@ -327,7 +327,7 @@ internal class EntryRow(
     val hskJson: String,
     val hskViaJson: String,
     val audioKey: String?,
-    bodyText: () -> ByteArray,
+    bodyText: () -> String,
     val ulp: Int = NO_ULP,
     val hskCharacterLevel: Int? = null,
 ) {

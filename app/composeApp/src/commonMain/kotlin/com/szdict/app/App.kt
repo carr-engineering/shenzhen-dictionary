@@ -354,7 +354,11 @@ private fun AppContent(session: AppSession) {
                     showing.cancel()
                     session.noticeShown(notice)
                 }
-                SnackbarHost(
+                // Composed from the first notice on: the host builds Material's texts in every language it
+                // knows, which the Web would compile and run at each start.
+                var noticed by remember { mutableStateOf(false) }
+                if (notice != null) SideEffect { noticed = true }
+                if (noticed || notice != null) SnackbarHost(
                     snackbars,
                     modifier = Modifier.align(Alignment.TopCenter)
                         .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)

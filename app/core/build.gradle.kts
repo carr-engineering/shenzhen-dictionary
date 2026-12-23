@@ -37,7 +37,6 @@ kotlin {
         }
         iosMain.dependencies { implementation("androidx.sqlite:sqlite-bundled:2.7.1") }
         wasmJsMain.dependencies {
-            api("androidx.sqlite:sqlite-web:2.7.1")
             implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
         }
         commonTest.dependencies {

@@ -39,3 +39,9 @@ allprojects {
         the<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec>().downloadBaseUrl.set(null as String?)
     }
 }
+
+// `-Pszdict.wasm.names`: keeps function names in the optimised web build, so a CPU profile of it is
+// readable (tools/web-bench, `--explain`). Never for a release: the names add several MB.
+if (providers.gradleProperty("szdict.wasm.names").isPresent) subprojects {
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>().configureEach { binaryenArguments.add("-g") }
+}

@@ -85,7 +85,7 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             store.headwordExact(listOf(compact))[compact]?.forEach { offer(Candidate(it.proj, MatchClass.EXACT)) }
             store.headwordPrefix(compact).forEach { offer(Candidate(it.proj, MatchClass.PREFIX)) }
         }
-        var ranked = Ranking.dedupeMerged(best.values.sortedWith(Ranking.comparator(cantonese)), script) { it.proj }
+        var ranked = Ranking.dedupeMerged(Ranking.sorted(best.values, cantonese), script) { it.proj }
         val capped = ranked.size > cap
         if (capped) ranked = ranked.subList(0, cap)
         val sections = ArrayList<SectionOut>(2)
@@ -439,29 +439,35 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
                 }
             }
         }
-        return Ranking.dedupeMerged(best.values.sortedWith(Ranking.comparator(cantonese)), script) { it.proj }
+        return Ranking.dedupeMerged(Ranking.sorted(best.values, cantonese), script) { it.proj }
     }
 
     // ------------------------------------------------------------------ English side
 
     private class EnCand(val id: Int, var cls: Int, val canto: Boolean, val senses: IntArray?, val sense: Int)
 
-    private class EnMatch(val cands: List<EnCand>, val projs: Map<Int, Proj>)
+    /** [cantoCut], [restCut]: only the best-ranked candidates of CC-Canto, or of the other sources, have a projection. */
+    private class EnMatch(val cands: List<EnCand>, val projs: Map<Int, Proj>, val cantoCut: Boolean = false, val restCut: Boolean = false)
 
-    suspend fun english(c: Classified, script: Script, cap: Int): EnglishOut {
+    suspend fun english(c: Classified, script: Script, cap: Int): EnglishOut = english(c, script, cap, rankInStore = true)
+
+    /** [rankInStore] is a matter of speed only: the answer is the same without it. */
+    internal suspend fun english(c: Classified, script: Script, cap: Int, rankInStore: Boolean): EnglishOut {
         val tokens = Normaliser.englishTokens(c.key)
         if (tokens.isEmpty() || c.kind == QueryKind.EMPTY) return EnglishOut(emptyList(), false)
-        val m = englishMatch(tokens, prefixLast = true) ?: return EnglishOut(emptyList(), false)
+        val m = englishMatch(tokens, prefixLast = true, top = if (rankInStore) 2 * cap else 0) ?: return EnglishOut(emptyList(), false)
         val cands = m.cands
         val projs = m.projs
-        val order = Ranking.comparator(false)
         fun toCandidates(src: List<EnCand>) = src.mapNotNull { e -> projs[e.id]?.let { Candidate(it, e.cls, mandarinRow = cantonese && !e.canto && !it.isUnihan, sense = e.sense) } }
 
         val sections = ArrayList<SectionOut>()
         var budget = cap
         var capped = false
-        fun section(kind: SectionKind, key: String, rows: List<Candidate>) {
-            val ranked = Ranking.dedupeMerged(rows.sortedWith(order), script) { it.proj }
+        var tooFew = false
+        fun section(kind: SectionKind, key: String, rows: List<Candidate>, cut: Boolean = m.restCut) {
+            val ranked = Ranking.dedupeMerged(Ranking.sorted(rows, cantoFirst = false), script) { it.proj }
+            // The rows left out rank below these: they matter only when these do not fill the section.
+            if (cut && budget > 0 && ranked.size <= budget) tooFew = true
             if (ranked.isEmpty() || budget <= 0) {
                 if (ranked.isNotEmpty()) capped = true
                 return
@@ -477,10 +483,11 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             val canto = cands.filter { it.canto }
             val cantoIds = canto.mapTo(HashSet()) { it.id }
             val rest = toCandidates(cands.filter { !it.canto && it.id !in cantoIds })
-            section(SectionKind.ENGLISH_CC_CANTO, "ec", toCandidates(canto))
+            section(SectionKind.ENGLISH_CC_CANTO, "ec", toCandidates(canto), m.cantoCut)
             section(SectionKind.ENGLISH_CC_CEDICT, "em", rest.filter { !it.proj.isUnihan })
             section(SectionKind.ENGLISH_UNIHAN, "eu", rest.filter { it.proj.isUnihan })
         }
+        if (tooFew) return english(c, script, cap, rankInStore = false)
         return EnglishOut(sections, capped)
     }
 
@@ -523,8 +530,11 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         return false
     }
 
-    /** Retrieval and class refinement of the English side (SRCH-045…SRCH-048); null when nothing matches. */
-    private suspend fun englishMatch(tokens: List<String>, prefixLast: Boolean): EnMatch? = coroutineScope {
+    /**
+     * Retrieval and class refinement of the English side (SRCH-045…SRCH-048); null when nothing matches.
+     * With [top] > 0, of a single word with more matches than that only the [top] best of each source are ranked.
+     */
+    private suspend fun englishMatch(tokens: List<String>, prefixLast: Boolean, top: Int = 0): EnMatch? = coroutineScope {
         val last = tokens.size - 1
         val fetched = tokens.mapIndexed { i, t -> async { store.englishPostings(t, prefix = prefixLast && i == last) } }.map { it.await() }
         // Packed postings per token: id << 32 | sense << 3 | exact << 2 | flags, sorted.
@@ -586,6 +596,16 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
         }
         if (cands.isEmpty()) return@coroutineScope null
 
+        if (top > 0 && tokens.size == 1 && cands.size > top) {
+            val best = HashMap<Int, Proj>()
+            val canto = cands.filter { it.canto }
+            val cantoIds = canto.mapTo(HashSet()) { it.id }
+            val rest = if (canto.isEmpty()) cands else cands.filter { !it.canto && it.id !in cantoIds }
+            for (group in listOf(canto, rest)) {
+                if (group.isNotEmpty()) store.topProjections(IntArray(group.size) { group[it].id }, IntArray(group.size) { group[it].cls }, top).forEach { best[it.id] = it }
+            }
+            return@coroutineScope EnMatch(cands, best, cantoCut = canto.size > top, restCut = rest.size > top)
+        }
         val projs = store.projections(IntArray(cands.size) { cands[it].id })
 
         // Phrase refinement (SRCH-047): contiguous token sequence inside one sense — a local check

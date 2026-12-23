@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package com.szdict.app.platform
 
 import com.szdict.core.api.AnalysedPassage
@@ -9,12 +11,14 @@ import com.szdict.core.api.Script
 import com.szdict.core.api.ScoredText
 import com.szdict.core.api.SearchOptions
 import com.szdict.core.api.SearchResult
+import com.szdict.core.api.SideResult
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.RelatedKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
+import kotlin.js.ExperimentalWasmJsInterop
 
 /**
  * The CJK characters of everything the dictionary has handed to the interface on this page — what
@@ -30,7 +34,33 @@ internal object ShownCharacters {
 
     fun any(predicate: (Int) -> Boolean): Boolean = seen.any(predicate)
 
-    fun note(text: String) {
+    private val waiting = ArrayList<Any>()
+    private var search: SearchResult? = null
+    private var scheduled = false
+
+    /**
+     * Notes the text of [answer] once the page has nothing else to do: reading all of it takes a few
+     * milliseconds, which a result on its way to the screen must not wait for. Of the results of a
+     * search only the newest is read, as it holds what those before it held.
+     */
+    fun noteLater(answer: Any) {
+        if (answer is SearchResult) search = answer else waiting.add(answer)
+        if (scheduled) return
+        scheduled = true
+        jsWhenIdle {
+            scheduled = false
+            val answers = waiting.toList()
+            waiting.clear()
+            answers.forEach { note(it.toString()) }
+            search?.let { note(it.query); note(it.displayText); note(textOf(it.chinese)); note(textOf(it.english)); note(it.englishExact.toString()) }
+            search = null
+        }
+    }
+
+    /** The text of the rows a side shows; its `refs`, the rows further down, are numbers until they are asked for. */
+    private fun textOf(side: SideResult): String = side.copy(sections = side.sections.map { it.copy(refs = emptyList()) }).toString()
+
+    private fun note(text: String) {
         var added = false
         var i = 0
         while (i < text.length) {
@@ -53,11 +83,11 @@ internal object ShownCharacters {
  * (dataset info, labels, HSK levels and lists, audio plans) are passed through untouched.
  */
 internal class CharacterNotingDictionary(private val inner: Dictionary) : Dictionary by inner {
-    private fun <T> T.noted(): T = also { ShownCharacters.note(it.toString()) }
+    private fun <T> T.noted(): T = also { if (it != null) ShownCharacters.noteLater(it) }
 
     override suspend fun search(query: String, script: Script, options: SearchOptions): SearchResult = inner.search(query, script, options).noted()
     override fun searchProgressive(query: String, script: Script, options: SearchOptions): Flow<SearchResult> =
-        inner.searchProgressive(query, script, options).onEach { ShownCharacters.note(it.toString()) }
+        inner.searchProgressive(query, script, options).onEach { ShownCharacters.noteLater(it) }
     override suspend fun cards(refs: List<RowRef>, script: Script): List<EntryCard> = inner.cards(refs, script).noted()
     override suspend fun entryCards(ids: List<Int>, script: Script): List<EntryCard> = inner.entryCards(ids, script).noted()
     override suspend fun popular(script: Script): List<EntryCard> = inner.popular(script).noted()
@@ -85,3 +115,6 @@ internal class CharacterNotingDictionary(private val inner: Dictionary) : Dictio
     override suspend fun rankHandwritingCandidates(raw: List<ScoredText>): List<ScoredText> = inner.rankHandwritingCandidates(raw).noted()
     override suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText> = inner.characterAlternatives(alternatives).noted()
 }
+
+private fun jsWhenIdle(run: () -> Unit): Unit =
+    js("{ if (window.requestIdleCallback) window.requestIdleCallback(() => run(), { timeout: 1000 }); else setTimeout(() => run(), 150); }")

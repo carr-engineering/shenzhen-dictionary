@@ -161,14 +161,23 @@ private fun jsStop(handle: AudioHandle): Unit = js("{ handle.onended = null; han
  * versions) or fetch makes [play] return false, and the caller falls back to TTS (MED-011).
  */
 class WebAudioPlayer : AudioPlayer {
+    private var catalog: String? = null
+
+    /** Read from the catalogue at the first question (a tap on a speaker), not while the app starts. */
     private var clips: Set<String> = emptySet()
+        get() {
+            catalog?.let { text -> catalog = null; field = clipsOf(text) ?: field }
+            return field
+        }
     private var current: AudioHandle? = null
 
     /** `packs/audio/catalog.json`: per mode, the directories, the extension and the recorded keys. */
-    fun setCatalog(text: String) {
+    fun setCatalog(text: String) { catalog = text }
+
+    private fun clipsOf(text: String): Set<String>? {
         val out = HashSet<String>()
         try {
-            val root = Json.parseToJsonElement(text) as? JsonObject ?: return
+            val root = Json.parseToJsonElement(text) as? JsonObject ?: return null
             for (section in root.values) {
                 if (section !is JsonObject) continue
                 val ext = (section["ext"] as? JsonPrimitive)?.content ?: continue
@@ -180,9 +189,9 @@ class WebAudioPlayer : AudioPlayer {
                 add("words", "word_keys")
             }
         } catch (e: Throwable) {
-            return
+            return null
         }
-        clips = out
+        return out
     }
 
     /** English clips (`en/…`, MED-090) are not catalogued: a missing one fails to load and the caller speaks instead. */

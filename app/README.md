@@ -119,6 +119,8 @@ icon set — a square SVG favicon and PNGs drawn at their own size from the vect
 Android adaptive icon, with `any` and safe-zone `maskable` variants — and `privacy.html` rendered
 from the `PrivacyPolicy*.kt` sources).
 
+- **Speed.** [`tools/web-bench`](tools/web-bench/README.md) times common use of the release build against an
+  earlier one, with the goal, the results so far and what was slow.
 - **Datasets.** `data/manifest.json` carries the `dataset_version` and each file's size and
   SHA-256. The store worker (`wasmJsMain/resources/sqlite-worker.js`) downloads the active mode's
   dataset on the first visit, verifies it and keeps it in OPFS; a pointer file names the verified

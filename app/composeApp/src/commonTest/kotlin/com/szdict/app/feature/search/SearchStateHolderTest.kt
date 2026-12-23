@@ -357,7 +357,7 @@ class SearchStateHolderTest {
         }
         assertEquals(listOf(starts[SectionKind.GROUPS], starts[SectionKind.STARTS_WITH], starts[SectionKind.CONTAINS]), plan.cells.map { it.itemIndex })
         val rows = shown.chinese.sections.first { it.section.kind == SectionKind.CONTAINS }
-        assertEquals(rows.total, rows.keys.toSet().size)         // SRCH-169
+        assertEquals(rows.total, List(rows.total) { rows.key(it) }.toSet().size)         // SRCH-169
         assertTrue(plan.blocks.none { it is Block.Top })   // a Chinese-only answer keeps its unlabelled list
     }
 

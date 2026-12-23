@@ -29,3 +29,10 @@ internal expect val lazyCompanionFiles: Boolean
 
 /** Upper bound of pooled connections per database file. */
 internal expect val sqliteConnectionsPerFile: Int
+
+/**
+ * Whether SQL can take a text out of a compressed `body` block itself, with the function
+ * `body_line(block, data, index, separator)` (the Web's store worker, sqlite-worker.js): the blocks are
+ * then opened off the page's thread and only the texts asked for reach it.
+ */
+internal expect val sqliteReadsBodies: Boolean

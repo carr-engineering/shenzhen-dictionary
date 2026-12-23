@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.szdict.app.feature.entry.EntryRouteCache
 import com.szdict.app.feature.hsk.HskStates
+import com.szdict.app.feature.reading.ReadingStateHolder
 import com.szdict.app.feature.search.SearchStateHolder
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.platform.WebDatasets
@@ -111,6 +113,15 @@ internal fun installDebugState(session: AppSession, datasets: WebDatasets) {
                 ?.combinations?.joinToString(" | ") { row -> row.slots.joinToString(" ") { slot -> slot.alternatives.joinToString("/") { it.headword } } }))
             append(",\"error\":").append(search.error != null)
             append(",\"notice\":").append(quote(search.notice))
+            // What the speed benchmark waits for (tools/web-bench).
+            append(",\"countsCurrent\":").append(search.countsCurrent)
+            append(",\"wordOfDay\":").append(search.wordOfDay != null)
+            append(",\"popular\":").append(search.popular.size)
+            append(",\"entryReady\":").append(session.routes.lastOrNull()?.let { EntryRouteCache.isLoaded(it.key) } ?: false)
+            append(",\"passage\":").append(if (session.destination == Destination.READING) ReadingStateHolder.of(session).passage?.text?.length ?: 0 else 0)
+            append(",\"wordSheet\":").append(session.wordSheet != null)
+            append(",\"hskItems\":").append(hsk.slot(hsk.section).model?.items?.size ?: 0)
+            append(",\"hskLoading\":").append(hsk.slot(hsk.section).loading)
             append(",\"hskLevel\":").append(hsk.shownLevel ?: 0)
             append(",\"downloading\":").append(datasets.datasetProgress != null)
             append(",\"downloadFailed\":").append(datasets.failed)

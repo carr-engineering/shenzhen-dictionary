@@ -5,7 +5,9 @@ package com.szdict.app.i18n
  * interface vocabulary (設定, 搜尋, 貼上, 應用程式, 權限…), not a character-for-character conversion.
  * A key missing here still falls back to zh-Hans, then to English (GLB-101).
  */
-internal val TraditionalChineseStrings: Map<String, String> = mapOf(
+internal val TraditionalChineseStrings: Map<String, String> by lazy { traditionalChinese() }
+
+private fun traditionalChinese(): Map<String, String> = mapOf(
     "Share entry" to "分享詞條",
     "Copy link" to "複製連結",
     "Link copied" to "連結已複製",
