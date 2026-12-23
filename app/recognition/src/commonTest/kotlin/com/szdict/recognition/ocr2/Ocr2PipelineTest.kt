@@ -207,6 +207,39 @@ class Ocr2PipelineTest {
     }
 
     @Test
+    fun rowsAndAColumnJoinedByTheDetectorAreReadApart() = runImmediate {
+        // Two rows joined by a column at their left end, as on a menu board.
+        val kernels = listOf(intArrayOf(100, 200, 599, 229), intArrayOf(100, 230, 129, 469), intArrayOf(100, 470, 599, 499))
+        val nets = Scripted(kernels)
+        val lines = Ocr2Pipeline(nets, labels).recognize(white(736, 736)).lines
+        val rows = lines.filter { !it.vertical }.sortedBy { it.box.center.y }
+        assertEquals(2, rows.size)
+        assertEquals(215f, rows[0].box.center.y, 4f)
+        assertEquals(485f, rows[1].box.center.y, 4f)
+        assertTrue(rows.all { it.box.topRight.x - it.box.topLeft.x > 480 })
+        assertEquals(115f, lines.single { it.vertical }.box.center.x, 4f)
+        assertEquals(0, Ocr2Pipeline(nets, labels, Ocr2Options(tangles = false)).recognize(white(736, 736)).lines.size)
+    }
+
+    @Test
+    fun aLineWronglyTakenForTurnedIsReadUpright() = runImmediate {
+        var reads = 0
+        val scripted = Scripted(listOf(intArrayOf(100, 300, 499, 339)), turned = true)
+        val nets = object : Ocr2Nets by scripted {
+            // Nothing can be read in the turned crop, which comes first.
+            override suspend fun recognize(batch: Int, width: Int, fill: (FloatSink) -> Unit): RecognitionOutput {
+                val output = scripted.recognize(batch, width, fill)
+                if (reads++ > 0) return output
+                return RecognitionOutput(FloatArray(output.data.size) { if (it % output.classes == 0) 1f else 0f }, output.frames, output.classes)
+            }
+        }
+        val line = Ocr2Pipeline(nets, labels).recognize(white(736, 736)).lines.single()
+        assertEquals("你好 A", line.text)
+        assertEquals(2, reads)
+        assertEquals(line.xs().sorted(), line.xs())
+    }
+
+    @Test
     fun linesReadSoFarAreReportedWhileReading() = runImmediate {
         val kernels = List(4) { intArrayOf(100, 100 + it * 120, 499, 139 + it * 120) }
         val partial = ArrayList<OcrResult>()

@@ -54,7 +54,7 @@ internal class CurvedLine private constructor(
 
     companion object {
         /** A line is bent when its rectangle is at least this many times as thick as the line itself. */
-        private const val BENT = 1.35
+        const val BENT = 1.35
         /** Shorter kernels (in thicknesses) have no reliable curve. */
         private const val MIN_LENGTH = 4.0
         /** Largest deviation of the kernel from a smooth curve, in thicknesses: more is not one line. */
@@ -70,11 +70,12 @@ internal class CurvedLine private constructor(
          * null for a kernel that is straight, short, upright (a column) or not one smooth line.
          *
          * @param scaleX image pixels per map pixel.
+         * @param bent how many times as thick as the line its rectangle must be.
          */
         fun fit(
             border: IntArray, rect: DbPostProcess.Rect,
             map: FloatArray, mapWidth: Int, mapHeight: Int,
-            scaleX: Double, scaleY: Double, unclipRatio: Double,
+            scaleX: Double, scaleY: Double, unclipRatio: Double, bent: Double = BENT,
         ): CurvedLine? {
             val c = rect.corners
             // The long axis (a), pointing right, and the axis across it (b), pointing down.
@@ -110,7 +111,7 @@ internal class CurvedLine private constructor(
             val extents = (0 until slices).filter { high[it] > low[it] }.map { high[it] - low[it] }.sorted()
             if (extents.size < slices / 2) return null
             val thickness = extents[extents.size / 2] + 1
-            if (min(side, other) + 1 < BENT * thickness || length < MIN_LENGTH * thickness) return null
+            if (min(side, other) + 1 < bent * thickness || length < MIN_LENGTH * thickness) return null
 
             // Least-squares cubic through the slices' centres; the rounded ends say nothing about the centre.
             val skip = (thickness / 2 / SLICE).toInt()

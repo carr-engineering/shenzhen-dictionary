@@ -82,10 +82,16 @@ internal class Ocr2Options(
     val classifierThreshold: Float = 0.9f,
     /** Lines whose mean character probability is below this are dropped. */
     val textScore: Float = 0.5f,
+    /** The same for lines recovered from a region the box threshold rejects. */
+    val partScore: Float = 0.75f,
     /** Lines per classifier batch. */
     val batch: Int = 6,
     /** Whether lines that bend are scored along their curve and flattened ([CurvedLine]). */
     val curves: Boolean = true,
+    /** Whether a region of joined rows and columns is split into its lines ([TangledRegion]). */
+    val tangles: Boolean = true,
+    /** Whether a board set in columns is listed column by column ([ColumnGrid]). */
+    val columns: Boolean = true,
     /** Lines read so far are reported at most this often while reading. */
     val reportEveryMs: Long = 1500,
 )

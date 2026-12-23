@@ -19,6 +19,8 @@ internal class TextBox(
     val score: Float,
     /** For a line that bends: its curve; [points] is then the straight rectangle around it. */
     val curve: CurvedLine? = null,
+    /** Recovered from a region that is not one straight line ([TangledRegion]): less certain, and it may repeat glyphs of another box. */
+    val part: Boolean = false,
 )
 
 /**
@@ -37,6 +39,8 @@ internal class TextBox(
  */
 internal object DbPostProcess {
     internal const val MIN_SIZE = 3.0
+    /** Box threshold for a single glyph, whose kernel is often no rectangle. */
+    private const val GLYPH_THRESHOLD = 0.45f
 
     /**
      * @param map `height x width` probabilities.
@@ -53,29 +57,31 @@ internal object DbPostProcess {
         unclipRatio: Double,
         maxCandidates: Int,
         curves: Boolean = true,
+        tangles: Boolean = true,
     ): List<TextBox> {
         val out = ArrayList<TextBox>()
-        for (border in borders(map, width, height, pixelThreshold, maxCandidates)) {
-            val kernel = minAreaRect(border) ?: continue
-            if (kernel.shortSide < MIN_SIZE) continue
+        /** Adds the line box around a kernel, given by its border or all its pixels; false when it does not look like one line. */
+        fun add(border: IntArray, limit: Float = boxThreshold, bent: Double = CurvedLine.BENT, part: Boolean = false): Boolean {
+            val kernel = minAreaRect(border) ?: return true
+            if (kernel.shortSide < MIN_SIZE) return true
             val curve = if (!curves) null else CurvedLine.fit(
                 border, kernel, map, width, height,
-                imageWidth.toDouble() / width, imageHeight.toDouble() / height, unclipRatio,
+                imageWidth.toDouble() / width, imageHeight.toDouble() / height, unclipRatio, bent,
             )
-            if (curve != null && curve.score >= boxThreshold) {
+            if (curve != null && curve.score >= limit) {
                 val p = curve.enclosing
                 for (i in 0 until 4) {
                     p[i * 2] = p[i * 2].coerceIn(0.0, imageWidth - 1.0)
                     p[i * 2 + 1] = p[i * 2 + 1].coerceIn(0.0, imageHeight - 1.0)
                 }
-                out.add(TextBox(clockwise(p), curve.score, curve))
-                continue
+                out.add(TextBox(clockwise(p), curve.score, curve, part))
+                return true
             }
             val score = boxScore(map, width, height, kernel.corners)
-            if (boxThreshold > score) continue
+            if (limit > score) return false
             val grown = unclip(kernel.corners, unclipRatio)
-            val box = minAreaRect(grown) ?: continue
-            if (box.shortSide < MIN_SIZE + 2) continue
+            val box = minAreaRect(grown) ?: return true
+            if (box.shortSide < MIN_SIZE + 2) return true
             val p = box.corners
             for (i in 0 until 4) {
                 p[i * 2] = round(p[i * 2] / width * imageWidth).coerceIn(0.0, imageWidth.toDouble())
@@ -86,10 +92,50 @@ internal object DbPostProcess {
                 ordered[i * 2] = ordered[i * 2].coerceIn(0f, (imageWidth - 1).toFloat())
                 ordered[i * 2 + 1] = ordered[i * 2 + 1].coerceIn(0f, (imageHeight - 1).toFloat())
             }
-            if (distance(ordered, 0, 1).toInt() <= 3 || distance(ordered, 0, 3).toInt() <= 3) continue
-            out.add(TextBox(ordered, score.toFloat()))
+            if (distance(ordered, 0, 1).toInt() <= 3 || distance(ordered, 0, 3).toInt() <= 3) return true
+            out.add(TextBox(ordered, score.toFloat(), part = part))
+            return true
+        }
+        val rejected = borders(map, width, height, pixelThreshold, maxCandidates).filterNot { add(it) }
+        if (tangles && rejected.isNotEmpty()) {
+            val text = BooleanArray(width * height) { map[it] > pixelThreshold }
+            val seen = BooleanArray(width * height)
+            for (border in rejected) {
+                val region = TangledRegion.pixels(text, width, height, border[0], border[1], seen)
+                // The border of a hole says nothing about the region: only its outline counts.
+                if (region.isEmpty() || !spans(border, region)) continue
+                // A long line that sags a little is too bent for its rectangle and too straight for [CurvedLine.BENT].
+                if (curves && add(border, bent = 1.0, part = true)) continue
+                val parts = TangledRegion.parts(region)
+                if (parts.single) add(upright(region), limit = GLYPH_THRESHOLD, part = true)
+                for (stroke in parts.strokes) add(stroke, bent = 1.0, part = true)
+            }
         }
         return sort(out)
+    }
+
+    /** The corners of the upright rectangle around [points] (x, y pairs): the least rectangle around an uneven glyph is tilted. */
+    private fun upright(points: IntArray): IntArray {
+        var x0 = Int.MAX_VALUE
+        var y0 = Int.MAX_VALUE
+        var x1 = Int.MIN_VALUE
+        var y1 = Int.MIN_VALUE
+        for (i in points.indices step 2) {
+            x0 = min(x0, points[i]); x1 = max(x1, points[i])
+            y0 = min(y0, points[i + 1]); y1 = max(y1, points[i + 1])
+        }
+        return intArrayOf(x0, y0, x1, y0, x1, y1, x0, y1)
+    }
+
+    /** Whether [border] reaches as far as [region] on every side (both x, y pairs). */
+    private fun spans(border: IntArray, region: IntArray): Boolean {
+        fun extent(p: IntArray, offset: Int): Pair<Int, Int> {
+            var low = Int.MAX_VALUE
+            var high = Int.MIN_VALUE
+            for (i in offset until p.size step 2) { low = min(low, p[i]); high = max(high, p[i]) }
+            return low to high
+        }
+        return extent(border, 0) == extent(region, 0) && extent(border, 1) == extent(region, 1)
     }
 
     internal fun distance(p: FloatArray, a: Int, b: Int): Double {

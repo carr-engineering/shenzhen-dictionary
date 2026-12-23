@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
  *
  * Differences from the reference: a line has only a few columns of padding instead of being padded to
  * the widest of six and at least 320 pixels (the labelled set scores the same, recognition takes about
- * 40 % less time); lines that bend are flattened ([CurvedLine]); small images are enlarged by at most
+ * 40 % less time); lines that bend are flattened ([CurvedLine]); regions of joined rows and columns
+ * are taken apart ([TangledRegion]); a line the classifier turned but that reads badly is read upright
+ * as well; a board set in columns is listed by its columns ([ColumnGrid]); small images are enlarged by at most
  * a factor of two (see [Ocr2Options.detectorMaxGrow]); and, without effect on any reading, character boxes of lines the
  * classifier turned are turned with them (the reference leaves them mirrored), boxes are not
  * truncated to whole pixels, whitespace gets a box, and lines are listed in the app's reading order
@@ -140,7 +142,7 @@ internal class Ocr2Pipeline(
     /** Whether a line was read with enough confidence to be reported. */
     private fun accepted(crop: Crop): Boolean {
         val reading = crop.reading ?: return false
-        return reading.probability >= options.textScore && reading.symbols.any { symbols[it.label].isNotBlank() }
+        return reading.probability >= (if (crop.box.part) options.partScore else options.textScore) && reading.symbols.any { symbols[it.label].isNotBlank() }
     }
 
     /** The lines of [crops] that were read, in image coordinates and reading order. */
@@ -151,6 +153,8 @@ internal class Ocr2Pipeline(
         val scaleX = ratioX * image.width / originalWidth
         val scaleY = ratioY * image.height / originalHeight
         val horizontal = ArrayList<OcrLine>()
+        // Lines taken out of a tangle, which may be a piece of a glyph that another line has whole.
+        val parts = HashSet<OcrLine>()
         val vertical = ArrayList<OcrLine>()
         timed("layout") {
             for (crop in crops) {
@@ -201,8 +205,14 @@ internal class Ocr2Pipeline(
                         (OUTLINE_STEPS downTo 0).map { toPage(w * it / OUTLINE_STEPS, height) }
                     points.map { Point(it.x.coerceIn(0f, image.width.toFloat()), it.y.coerceIn(0f, image.height.toFloat())) }
                 }
-                (if (crop.tall) vertical else horizontal).add(OcrLine(texts.joinToString(""), quad, chars, vertical = crop.tall, outline = outline.orEmpty()))
+                val line = OcrLine(texts.joinToString(""), quad, chars, vertical = crop.tall, outline = outline.orEmpty())
+                (if (crop.tall) vertical else horizontal).add(line)
+                if (crop.box.part) parts.add(line)
             }
+        }
+        for (line in parts) {
+            val lines = if (line.vertical) vertical else horizontal
+            if (repeats(line, horizontal + vertical)) lines.remove(line)
         }
         // Ordered by the lines' own extents (length x thickness about the centre), so that the rows
         // of a tilted page do not overlap as their upright bounding boxes would. (A column's quad is in
@@ -225,7 +235,22 @@ internal class Ocr2Pipeline(
             val across = hypot(q.bottomLeft.x - q.topLeft.x, q.bottomLeft.y - q.topLeft.y) / 2.0
             return Box(c.x - along, c.y - across, c.x + along, c.y + across)
         }
-        return OcrResult(image.width, image.height, Geometry.readingOrder(horizontal, false, ::bounds) + Geometry.readingOrder(vertical, true, ::bounds))
+        val grid = if (options.columns) ColumnGrid.find(horizontal + vertical) else null
+        val across = grid?.rest?.filterNot { it.vertical } ?: horizontal
+        val down = grid?.rest?.filter { it.vertical } ?: vertical
+        return OcrResult(image.width, image.height, Geometry.readingOrder(across, false, ::bounds) + grid?.columns.orEmpty() + Geometry.readingOrder(down, true, ::bounds))
+    }
+
+    /** Whether every character of [line] lies within a character of another line that is larger or, at the same size, surer. */
+    private fun repeats(line: OcrLine, lines: List<OcrLine>): Boolean {
+        fun size(c: OcrChar): Double {
+            val q = c.box
+            return min(hypot(q.topRight.x - q.topLeft.x, q.topRight.y - q.topLeft.y), hypot(q.bottomLeft.x - q.topLeft.x, q.bottomLeft.y - q.topLeft.y)).toDouble()
+        }
+        return line.chars.all { c ->
+            val centre = c.box.center
+            lines.any { other -> other !== line && other.chars.any { it.box.contains(centre.x, centre.y) && size(it) * it.confidence > size(c) * c.confidence } }
+        }
     }
 
     private suspend fun detect(page: BgrImage): List<TextBox> {
@@ -252,7 +277,7 @@ internal class Ocr2Pipeline(
         return timed("boxes") {
             DbPostProcess.boxes(
                 map, width, height, page.width, page.height,
-                options.pixelThreshold, options.boxThreshold, options.unclipRatio, options.maxCandidates, options.curves,
+                options.pixelThreshold, options.boxThreshold, options.unclipRatio, options.maxCandidates, options.curves, options.tangles,
             )
         }
     }
@@ -306,25 +331,40 @@ internal class Ocr2Pipeline(
             if (workers <= 1) {
                 for (crop in order) {
                     checkpoint()
-                    crop.reading = read(crop.image)
+                    readUpright(crop)
                     onRead()
                 }
             } else coroutineScope {
                 val todo = Channel<Crop>(order.size)
                 for (crop in order) todo.trySend(crop)
                 todo.close()
-                val done = Channel<Pair<Crop, Reading?>>(order.size)
+                val done = Channel<Unit>(order.size)
                 repeat(workers) {
-                    launch(Dispatchers.Default) { for (crop in todo) done.send(crop to read(crop.image)) }
+                    launch(Dispatchers.Default) { for (crop in todo) done.send(readUpright(crop)) }
                 }
                 repeat(order.size) {
-                    val (crop, reading) = done.receive()
-                    crop.reading = reading
+                    done.receive()
                     checkpoint()
                     onRead()
                 }
             }
         }
+    }
+
+    /**
+     * Reads [crop]. The classifier sees a long line squeezed to four times its height and then takes
+     * some upright ones for turned, so a turned line that reads badly is read the other way as well.
+     */
+    private suspend fun readUpright(crop: Crop) {
+        val turned = read(crop.image)
+        crop.reading = turned
+        if (!crop.flipped || (turned?.probability ?: 0.0) >= SURE) return
+        val image = crop.image.rotate180()
+        val upright = read(image) ?: return
+        if (turned != null && turned.probability >= upright.probability) return
+        crop.image = image
+        crop.flipped = false
+        crop.reading = upright
     }
 
     private suspend fun read(image: BgrImage): Reading? {
@@ -386,6 +426,8 @@ internal class Ocr2Pipeline(
         const val MIN_LINE_WIDTH = 48
         const val CLASSIFIER_WIDTH = 192
         const val TALL = 1.5
+        /** Mean character probability from which a line the classifier turned is not read the other way as well. */
+        const val SURE = 0.9
         /** Points of a bent line's outline along each edge, less one. */
         const val OUTLINE_STEPS = 16
         const val FLAT_HEIGHT = 30

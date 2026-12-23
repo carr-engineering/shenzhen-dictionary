@@ -842,6 +842,9 @@ download.
   the straight rectangle around the whole line. Such a line is flattened along its curve before it is read.
 - `chars` — one entry per recognised symbol: its text (usually one Hanzi, possibly a surrogate pair or
   rarely a multi-glyph cluster), its UTF-16 start offset into `text`, and its quad.
+- `vertical` — whether the line is read top to bottom. A board set in columns whose characters also line up
+  as rows (a menu board) is listed as one vertical line per column, left to right, when its characters are
+  clearly closer together down the columns than along the rows.
 - `hasHanzi` — whether the line contains any Hanzi (`GLB-001`).
 
 `CAM-053` `[MUST]` When a recogniser returns elements without symbols (a real ML Kit behaviour for
