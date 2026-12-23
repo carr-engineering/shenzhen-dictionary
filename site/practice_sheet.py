@@ -37,7 +37,7 @@ from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.pdfgen.canvas import FILL_EVEN_ODD, FILL_NON_ZERO
 
 # Bump when the drawing changes: it is part of every cached sheet's name.
-VERSION = "1"
+VERSION = "2"
 
 HERE = Path(__file__).resolve().parent
 LOGO = HERE / "sheet-logo.svg"
@@ -149,8 +149,11 @@ def decode_glyph(raw: bytes) -> Glyph:
     return Glyph(outlines, medians, labels, memberships)
 
 
+STROKE_SHARDS = 4096     # WEB_SHARDS in pipeline/strokes/build.py
+
+
 class StrokeArchive:
-    """The release's strokes/<code point % 1024>.hzb, read as needed and kept."""
+    """The release's strokes/<code point % 4096>.hzb, read as needed and kept."""
 
     def __init__(self, folder: Path):
         self.folder = folder
@@ -179,7 +182,7 @@ class StrokeArchive:
         with self._lock:
             if ch not in self._glyphs:
                 cp = ord(ch)
-                shard = self._shard(cp % 1024)
+                shard = self._shard(cp % STROKE_SHARDS)
                 entry = shard[1].get(cp) if shard else None
                 if entry is None:
                     self._glyphs[ch] = None

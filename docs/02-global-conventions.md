@@ -230,8 +230,8 @@ Three cases have a **download or loading state** instead:
   Every other destination works normally. Android and iOS bundle the models.
 - **Web.** The Web PWA stores exactly four things for offline use: the app shell (code); the dataset;
   once downloaded, the versioned OCR model (above); and, once the Parts section of the DICT tab has first loaded
-  them, the decomposition data together with the stroke graphics and Make Me a Hanzi stroke-to-component
-  `matches` it uses (`ENT-120`…, `DATA-191`), stored persistently and versioned with the dataset. The dataset is kept current by changesets (`ARCH-145`). Every other Web asset
+  them, the decomposition data together with the stroke graphics
+  it uses (`ENT-120`…, `DATA-191`), stored persistently and versioned with the dataset. The dataset is kept current by changesets (`ARCH-145`). Every other Web asset
   (handwriting model, abbreviation/combination data, audio, stroke data not stored with the decomposition data,
   examples) is fetched from `szdict.com` when needed, kept in the browser cache, and not guaranteed
   offline. The CJK font is likewise fetched when needed

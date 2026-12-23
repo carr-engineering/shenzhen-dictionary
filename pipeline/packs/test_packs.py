@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-PACKS = Path(__file__).resolve().parents[1] / "out" / "packs"
+ROOT = Path(__file__).resolve().parents[2]
+PACKS = ROOT / "pipeline" / "out" / "packs"
 
 
 def _db(name):
@@ -102,9 +103,6 @@ def test_decomposition_hao():
     assert hao["ids"] == "⿰女子"
     assert json.loads(hao["parts"]) == ["女", "子"]
     assert hao["radical"] == "女" and hao["strokes"] == 6
-    matches = json.loads(hao["matches"])
-    assert len(matches) == hao["strokes"]
-    assert matches == [[0], [0], [0], [1], [1], [1]]
     assert _decomp(db, "女")["name"] == "woman"
     assert _decomp(db, "氵")["name"].startswith("water")
 
@@ -172,43 +170,20 @@ def test_decomposition_radical_forms():
     assert not any(f == r for f, r in forms)
 
 
-def test_decomposition_matches_are_valid_paths():
-    """A match path walks slots: through nested IDS inline, then into the part's own row."""
+def test_decomposition_follows_the_stroke_library():
+    """The parts and stroke count of a drawn character are the library's, and each part lists it under Appears in."""
     db = _db("decomposition.db")
-    import re
-    ids_of = {}
-
-    def tree(ids):
-        toks = re.findall(r"&[^;]*;|.", ids)
-        pos = 0
-
-        def node():
-            nonlocal pos
-            t = toks[pos]
-            pos += 1
-            if t in OPERATORS:
-                return [node() for _ in range(3 if t in "⿲⿳" else 1 if t in "⿾⿿" else 2)]
-            return t
-
-        return node()
-
-    def kids(node):
-        if isinstance(node, list):
-            return node
-        if node not in ids_of:
-            row = db.execute("SELECT ids FROM decomp WHERE ch = ?", (node,)).fetchone()
-            ids_of[node] = tree(row[0]) if row and row[0] else []
-        return ids_of[node]
-
-    n = 0
-    for ch, matches in db.execute("SELECT ch, matches FROM decomp WHERE matches IS NOT NULL"):
-        n += 1
-        for path in json.loads(matches):
-            cur = ch
-            for idx in path or ():
-                assert idx < len(kids(cur)), (ch, path)
-                cur = kids(cur)[idx]
-    assert n > 5000
+    lists = {part: set(chars) for part, chars in db.execute("SELECT part, chars FROM part_of")}
+    rows = {ch: (ids, n) for ch, ids, n in db.execute("SELECT ch, ids, strokes FROM decomp")}
+    table = (ROOT / "pipeline/strokes/parts.tsv").read_text(encoding="utf-8").splitlines()
+    drawn = [line.split("\t") for line in table if not line.startswith("#")]
+    assert len(drawn) > 24000
+    for ch, count, ids in drawn:
+        assert rows[ch] == (ids, int(count)), ch
+        for part in _leaves(ids) if ids else ():
+            assert part == "？" or ch in lists[part], (ch, part)
+    # nothing installed reads strokes per part from this pack any more; the column stays for older versions
+    assert db.execute("SELECT count(*) FROM decomp WHERE matches IS NOT NULL").fetchone()[0] == 0
 
 
 def test_audio_catalogue():

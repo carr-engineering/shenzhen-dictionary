@@ -728,8 +728,7 @@ strokes or recorded audio (`GLB-035`).
 ## Pronunciation, Audio, Sentences and Strokes
 
 Asset families beyond the core dictionary: recorded audio, example sentences, stroke data and the
-decomposition data (the `decomposition` pack, `DATA-191`, and the `decomposition-matches` file,
-`DATA-197`, rendered by `ENT-120`…). Delivery is `MED-084`: on mobile they are installed with the app;
+decomposition data (the `decomposition` pack, `DATA-191`, rendered by `ENT-120`…). Delivery is `MED-084`: on mobile they are installed with the app;
 on Web they are fetched when needed and, except the decomposition data, are not part of the offline
 set.
 Any family can still be absent or incomplete, so all are subject to `GLB-035` (graceful absence).
@@ -1047,8 +1046,7 @@ sheet` under its stroke order.
 `MED-080` `[MUST]` Assets are addressed by content key, never by scanning: strokes by code point,
 example sentences by simplified headword (`MED-046`; traditional headword for Cantonese examples,
 `MED-048`), recordings by canonical key
-(`MED-005`, `MED-007`), decomposition records by code point or synthetic component id (`DATA-191`),
-stroke-to-part matches by code point (`DATA-197`). Reading one character's or one headword's record must not require reading
+(`MED-005`, `MED-007`), decomposition records by code point or synthetic component id (`DATA-191`). Reading one character's or one headword's record must not require reading
 or parsing records for other keys. The storage layout is the data contract's concern (`DATA-170`,
 `DATA-171`).
 
@@ -1062,10 +1060,9 @@ tab does not read them again.
 containing hundreds. See `DATA-171`.
 
 `MED-084` `[MUST]` **Delivery.** On Android and iOS, recorded audio, stroke data, example sentences
-(Mandarin and Cantonese), the `decomposition` pack (`DATA-191`) and the `decomposition-matches` file
-(`DATA-197`) are installed with the app (bundled, or an install-time asset pack on Play): there is
+(Mandarin and Cantonese) and the `decomposition` pack (`DATA-191`) are installed with the app (bundled, or an install-time asset pack on Play): there is
 nothing to download and no network access (`PROD-070`). On Web they are **fetched when needed**:
-- the **decomposition data** — the `decomposition` pack and the `decomposition-matches` file, fetched
+- the **decomposition data** — the `decomposition` pack, fetched
   whole the first time the Parts section loads — is **stored persistently** after first use and
   **versioned with the dataset** (re-fetched only when its hash in an updated dataset changes,
   `DATA-215`, `ARCH-145`), so the Parts section stays available offline (`ENT-125`);

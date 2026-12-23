@@ -10,7 +10,7 @@ Outputs (pipeline/out/packs/, gitignored):
     sentences.db        Mandarin example sentences, keyed by simplified headword
     sentences-yue.db    Cantonese example sentences, keyed by traditional headword
     decomposition.db    IDS decomposition (one sequence per character, SCHEMA note 24),
-                        radical/strokes, names, Make Me a Hanzi matches, reverse component
+                        radical/strokes, names, one parts table with the stroke library, reverse component
                         index (part_of), written forms of radicals (radical_form)
     audio/              cmn-syl/, cmn-word/, yue-syl/ + catalog.json
     english.db          English -> Chinese (ECDICT), the useful part, compact, at most 5 MB gzipped
@@ -582,6 +582,14 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
         expansion_counts = {ch: len(proof["code"])
                             for ch, proof in json.load(released)["evidence"].items()}
     strokes.update(expansion_counts)
+    # The stroke library owns the parts and the stroke count of every character it draws
+    # (pipeline/strokes/parts.tsv, written by its tools/partgen/structure.py export).
+    library: dict[str, tuple[str, int]] = {}
+    for line in (ROOT / "pipeline/strokes/parts.tsv").read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            ch, count, ids = line.split("\t")
+            library[ch] = (re.sub(r"&U-i0*(\d+);", r"{\1}", ids), int(count))
+    strokes.update({ch: count for ch, (_ids, count) in library.items()})
     radicals = load_radicals()
     equiv = load_equivalents()
     ids_src, unencoded_desc, fragments = load_ids()
@@ -829,7 +837,7 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
     def synthetic_for(tree) -> str:
         return "&U-s" + hashlib.sha256(tree_text(tree).encode("utf-8")).hexdigest()[:6] + ";"
 
-    def part_id(kid, pref: str, queue: list) -> str:
+    def part_id(kid, pref: str, queue: list, exact: bool = False) -> str:
         nonlocal anonymous
         if isinstance(kid, str):
             m = re.fullmatch(r"\{(\d+)\}", kid)
@@ -843,7 +851,7 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
                 queue.append((kid, pref))
             return kid
         text = tree_text(kid)
-        hit = reverse.get(text)
+        hit = None if exact else reverse.get(text)
         if hit:
             queue.append((hit, pref))
             return hit
@@ -851,7 +859,7 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
         if pid not in rows:
             anonymous += 1
             rows[pid] = None  # reserve, then fill
-            parts = [part_id(k, pref, queue) for k in kid[1]]
+            parts = [part_id(k, pref, queue, exact) for k in kid[1]]
             rows[pid] = dict(ids=kid[0] + "".join(parts), parts=parts, radical=None,
                              strokes=None, name=None, svg=None)
         return pid
@@ -862,8 +870,18 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
         base = norm(ch)
         key, _resid = radical_key(base)
         row = dict(ids="", parts=[], radical=radical_char(key) if key else None,
-                   strokes=strokes.get(base), name=curated_name(ch), svg=None)
+                   strokes=strokes.get(ch, strokes.get(base)), name=curated_name(ch), svg=None)
         rows[ch] = row
+        if ch in library:
+            ids = library[ch][0]
+            if provenance is not None:
+                provenance[ch] = ("library" if ids else "library, whole", ids)
+            if ids:
+                tree = parse_ids(ids)
+                row["parts"] = [part_id(k, pref, queue, exact=True) for k in tree[1]]
+                row["ids"] = tree[0] + "".join(row["parts"])
+                source_used["library"] += 1
+            return
         if is_primitive(ch):
             if provenance is not None:
                 provenance[ch] = ("primitive", ch)
@@ -894,6 +912,7 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
     animated.update(line.split("\t")[0] for line in
                     (stroke_dir / "characters.tsv").read_text().splitlines()[1:] if line.strip())
     animated.update(expansion_counts)
+    animated.update(library)
     extra_animations = animated - dict_chars - unihan_only
     chosen_alt: dict[str, tuple[str, str]] = {}
     queue: list = []
@@ -939,151 +958,10 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
 
     max_depth = max(depth(c) for c in rows)
 
-    # ---- Make Me a Hanzi matches (DATA-197) ---------------------------------------------
-    def norm_cmp(ch: str) -> str:
-        """Fold radical forms onto their radical (訁 → 言, 亻 → 人) for comparing components."""
-        base = norm(ch)
-        key, resid = radical_key(base)
-        return (radical_char(key) or base) if key and resid == 0 else base
-
-    stroke_cache: dict[str, int | None] = {}
-
-    def est_strokes(cid: str):
-        """Stroke count of a part: kTotalStrokes, else the sum over its own parts."""
-        if cid not in stroke_cache:
-            row = rows.get(cid)
-            total = None
-            if row is not None:
-                total = row["strokes"]
-                if total is None and row["parts"]:
-                    sub = [est_strokes(p) for p in row["parts"]]
-                    total = None if None in sub else sum(sub)
-            stroke_cache[cid] = total
-        return stroke_cache[cid]
-
-    def node_ok(mnode, cid: str, prefix: list, matches: list) -> bool:
-        """Does Make Me a Hanzi's node split the glyph into the same parts as our stored row?
-
-        Same number of parts, and every slot holds the same component — or, where the two
-        sources name the component differently (variant forms, a nested sequence against an
-        encoded character), the strokes MMAH assigns to the slot equal our part's stroke count.
-        A slot that cannot be checked either way is accepted only under the same operator.
-        """
-        row = rows.get(cid)
-        if isinstance(mnode, str) or not row or not row["parts"]:
-            return False
-        if len(row["parts"]) != len(mnode[1]):
-            return False
-        same_op = row["ids"][0] == mnode[0]
-        k = len(prefix)
-        counts = defaultdict(int)
-        for path in matches:
-            if path and len(path) > k and path[:k] == prefix:
-                counts[path[k]] += 1
-        verified = unverified = 0
-        for i, (kid, part) in enumerate(zip(mnode[1], row["parts"])):
-            if isinstance(kid, str) and kid != UNKNOWN and norm_cmp(kid) == norm_cmp(part):
-                verified += 1
-                continue
-            n = est_strokes(part)
-            if n is None:
-                unverified += 1  # unencoded part: it takes what the verified slots leave
-            elif n != counts[i]:
-                return False
-            else:
-                verified += 1
-        return unverified == 0 or (same_op and verified > 0)
-
-    PAIR = {"⿱": "⿳", "⿰": "⿲"}
-    UNPAIR = {v: k for k, v in PAIR.items()}
-
-    def regroupings(mtree, matches):
-        """MMAH's tree as given, then the equivalent flat / nested spellings of a split in
-        three (⿱⿱AB C = ⿳ABC = ⿱A⿱BC), each with the match paths rewritten to fit."""
-        yield mtree, matches
-        if isinstance(mtree, str):
-            return
-        op, kids = mtree
-
-        def rewrite(fn):
-            return [None if p is None else fn(p) for p in matches]
-
-        if op in PAIR and len(kids) == 2:
-            for j in (0, 1):
-                kid = kids[j]
-                if isinstance(kid, str) or kid[0] != op or len(kid[1]) != 2:
-                    continue
-
-                def flat(p, j=j):
-                    if p[0] != j:
-                        return [0 if j else 2] + p[1:]
-                    return [p[1] + j] + p[2:] if len(p) > 1 else None
-
-                yield ((PAIR[op], kid[1] + [kids[1]] if j == 0 else [kids[0]] + kid[1]),
-                       rewrite(flat))
-        elif op in UNPAIR and len(kids) == 3:
-            op2 = UNPAIR[op]
-            yield ((op2, [(op2, kids[:2]), kids[2]]),
-                   rewrite(lambda p: ([0, p[0]] if p[0] < 2 else [1]) + p[1:]))
-            yield ((op2, [kids[0], (op2, kids[1:])]),
-                   rewrite(lambda p: ([0] if p[0] == 0 else [1, p[0] - 1]) + p[1:]))
-
-    mm_stats = defaultdict(int)
-    with open(source("mmah/dictionary.txt"), encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            rec = json.loads(line)
-            ch = rec["character"]
-            row = rows.get(ch)
-            if row is None:
-                continue
-            mm_stats["characters_in_mmah"] += 1
-            matches = rec.get("matches")
-            if not matches or all(m is None for m in matches):
-                mm_stats["no_matches_field"] += 1
-                continue
-            if not row["parts"]:
-                mm_stats["root_in_pack"] += 1
-                continue
-            try:
-                mtree = parse_ids(rec.get("decomposition") or "")
-            except IdsError:
-                mm_stats["mmah_ids_malformed"] += 1
-                continue
-            for mtree, matches in regroupings(mtree, matches):
-                if node_ok(mtree, ch, [], matches):
-                    break
-            else:
-                mm_stats["split_mismatch"] += 1
-                continue
-            out, truncated = [], False
-            for path in matches:
-                if path is None:
-                    out.append(None)
-                    continue
-                keep, mnode, cid = [], mtree, ch
-                for depth_i, idx in enumerate(path):
-                    if depth_i > 0 and not node_ok(mnode, cid, keep, matches):
-                        break
-                    if isinstance(mnode, str) or idx >= len(mnode[1]):
-                        break
-                    keep.append(idx)
-                    mnode, cid = mnode[1][idx], rows[cid]["parts"][idx]
-                if len(keep) < len(path):
-                    truncated = True
-                out.append(keep or None)
-            if row["strokes"] is not None and row["strokes"] != len(out):
-                mm_stats["stroke_count_differs_from_kTotalStrokes"] += 1
-            row["matches"] = jdump(out)
-            mm_stats["with_matches"] += 1
-            if truncated:
-                mm_stats["with_truncated_paths"] += 1
-
     # ---- write ------------------------------------------------------------------------
     path = destination if destination is not None else OUT / "decomposition.db"
     db = open_db(path)
+    # `matches` is always empty: strokes per part come with the drawings. Installed versions still select it.
     db.execute(
         "CREATE TABLE decomp(ch TEXT PRIMARY KEY, ids TEXT, parts TEXT, radical TEXT, "
         "strokes INTEGER, name TEXT, svg TEXT, matches TEXT) WITHOUT ROWID")
@@ -1101,7 +979,7 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
             continue
         parts = [inline(p) for p in r["parts"]]
         out_rows.append((cid, r["ids"][0] + "".join(parts) if parts else "", jdump(parts),
-                         r["radical"], r["strokes"], r["name"], r["svg"], r.get("matches")))
+                         r["radical"], r["strokes"], r["name"], r["svg"], None))
     db.executemany("INSERT INTO decomp VALUES(?,?,?,?,?,?,?,?)", out_rows)
 
     # Independent of the word lexicon. Older app versions can still use decomp unchanged.
@@ -1174,10 +1052,9 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
         "dictionary_chars_with_row": sum(1 for c in dict_chars if c in rows),
         "dictionary_chars_decomposed": sum(1 for c in dict_chars if rows[c]["parts"]),
         "dictionary_chars_root": sum(1 for c in dict_chars if not rows[c]["parts"]),
-        "dictionary_chars_with_matches": sum(1 for c in dict_chars if rows[c].get("matches")),
         "unihan_only_chars": len(unihan_only),
         "rows_decomposed": sum(1 for r in out_rows if r[1]),
-        "rows_with_matches": sum(1 for r in rows.values() if r.get("matches")),
+        "rows_from_library": sum(1 for c in rows if c in library),
         "rows_with_name": sum(1 for r in rows.values() if r["name"]),
         "rows_with_radical": sum(1 for r in rows.values() if r["radical"]),
         "rows_with_strokes": sum(1 for r in rows.values() if r["strokes"] is not None),
@@ -1200,13 +1077,12 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
         "cycles_broken": cycles,
         "max_depth": max_depth,
         "malformed_sequences": sorted(set(malformed))[:100],
-        "mmah": dict(sorted(mm_stats.items())),
     }
     write_meta(db, {
         "pack": "decomposition",
         "source": "BabelStone IDS.TXT; Unicode Unihan/UCD; Make Me a Hanzi dictionary.txt "
-                  "(matches, alternative sequences)",
-        "rows": str(stats["rows"]), "rows_with_matches": str(stats["rows_with_matches"]),
+                  "(alternative sequences); stroke library parts table",
+        "rows": str(stats["rows"]), "rows_from_library": str(stats["rows_from_library"]),
         "part_of_rows": str(stats["part_of_rows"]),
     })
     close_db(db)

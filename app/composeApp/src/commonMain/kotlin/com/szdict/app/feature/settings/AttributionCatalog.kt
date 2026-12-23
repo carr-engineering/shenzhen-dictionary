@@ -109,7 +109,7 @@ internal val DataSourceCredits: List<Credit> = listOf(
         match = listOf("hanzi-writer"),
     ),
     Credit(
-        "Make Me a Hanzi", "Stroke-to-component mapping for character decomposition", "LGPL-3.0",
+        "Make Me a Hanzi", "Alternative character decompositions", "LGPL-3.0",
         listOf(CreditLink("Make Me a Hanzi", "https://github.com/skishore/makemeahanzi")),
         match = listOf("make me a hanzi", "makemeahanzi"),
     ),

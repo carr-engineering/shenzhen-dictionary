@@ -445,7 +445,7 @@ internal val SimplifiedChineseStrings: Map<String, String> = mapOf(
     "Simplified and Traditional Chinese conversion data" to "简繁转换数据",
     "Recorded syllable and word pronunciations" to "音节和词语的真人录音",
     "Stroke outlines, stroke order and medians" to "笔画轮廓、笔顺和中线",
-    "Stroke-to-component mapping for character decomposition" to "汉字拆分中笔画与部件的对应关系",
+    "Alternative character decompositions" to "部分汉字的另一种拆分方式",
     "Mandarin word pairs and triples for multi-word search combinations" to "用于多词组合搜索的普通话二元与三元词语序列",
     "Spoken Mandarin word sequences for multi-word search combinations" to "用于多词组合搜索的普通话口语词语序列",
     "Free to use with a link to opensubtitles.org and a citation of P. Lison and J. Tiedemann, 2016, OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles (LREC 2016)" to "可免费使用，须链接 opensubtitles.org 并引用 P. Lison 与 J. Tiedemann 2016 年论文 OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles（LREC 2016）",

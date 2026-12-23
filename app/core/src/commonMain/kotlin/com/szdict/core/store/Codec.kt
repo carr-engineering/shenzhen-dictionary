@@ -386,7 +386,7 @@ internal class SentenceRow(val id: Int, val zh: String, val zhAlt: String, val e
 
 internal class DecompRow(
     val ch: String, val ids: String, val parts: List<String>, val radical: String?, val strokes: Int?,
-    val name: String?, val svg: String?, val matches: List<List<Int>?>?,
+    val name: String?, val svg: String?,
 )
 
 /** Syllable inventory, aliases and abbreviation table (DATA-070, DATA-150): all language knowledge is data. */

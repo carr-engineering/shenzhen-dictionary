@@ -120,11 +120,8 @@ and, for the selected or hovered part of the tree, highlights the strokes or reg
 part occupies, linked to its tree row by a matching colour and a connector. The geometry is computed in
 shared `domain` code (`Decompose` returns, per part, either stroke indices or a region) and drawn by one
 shared renderer, so all platforms behave alike:
-- **Exact strokes** when the character has Make Me a Hanzi `matches` (stroke → component path; a
-  separate LGPL-3.0 data file, ~9k characters) and the stroke graphics already used for stroke order:
-  the glyph is drawn from those stroke paths and a part's strokes are those whose match path leads to
-  it. `matches` are used only where their component split equals the IDS being shown (`ENT-124`);
-  otherwise the region fallback applies.
+- **Exact strokes** whenever the character has a drawing: the `strokes` pack says which strokes belong
+  to each part, and its parts are the ones being shown (`DATA-197`).
 - **Approximate regions** otherwise, from the IDS operator applied recursively to the character's
   bounding box: ⿰ left/right halves, ⿱ top/bottom halves, ⿲ / ⿳ thirds, ⿴ ⿵ ⿶ ⿷ ⿸ ⿹ ⿺ the outer
   enclosure and its inner rectangle; any other operator highlights the whole box. Without stroke
@@ -672,8 +669,7 @@ processed artefact.
 `ARCH-141` `[MUST]` **Mobile installs everything except the voice model** (`PROD-070`). Android and
 iOS builds contain every other asset the app uses — both mode datasets with their language-model and
 abbreviation data, recorded audio, strokes, example sentences, the OCR model (Android), the handwriting
-models, the OpenCC dictionaries (`ARCH-196`), the decomposition data with its Make Me a Hanzi
-`matches` file (`DATA-191`, `ARCH-200`), the Unihan data
+models, the OpenCC dictionaries (`ARCH-196`), the decomposition data (`DATA-191`, `ARCH-200`), the Unihan data
 (`DATA-190`) and the bundled fonts. The **voice model is the only separate
 download**, managed by Play or iOS after the user requests it (`VOICE-095`).
 The direct APK bundles it. There is no in-app downloader and no app-initiated network request on
@@ -703,14 +699,14 @@ The Web build ships PP-OCR as its only text recognition model (`ARCH-013`).
 (first open of the handwriting sheet), the abbreviation and combination data (first multi-syllable
 pinyin query; single-word results never wait for it), the OpenCC dictionaries per config (`ARCH-196`;
 first text that shows the conversion split button — until the detection sets arrive, detection reports
-low confidence and the main action follows the script setting), the decomposition data with its
-Make Me a Hanzi `matches` file and the stroke graphics the Parts section draws (first display of
+low confidence and the main action follows the script setting), the decomposition data
+and the stroke graphics the Parts section draws (first display of
 a Parts section, `DATA-191`), and the media families at the granularity defined by the data
 contract (`DATA-170`…`DATA-173`). Every fetched file is verified against the SHA-256
 recorded in the dataset metadata or build manifest before use and discarded on mismatch. These files are
 kept in the browser (HTTP or service-worker) cache but are **not guaranteed offline**, except the
 members of the offline set (`ARCH-145`): the OCR model once fetched (`ARCH-197`, versioned by its own
-manifest) and the decomposition data with its `matches` file and stroke graphics once fetched
+manifest) and the decomposition data with its stroke graphics once fetched
 (versioned with the dataset). The Web CJK font is fetched by Compose's font fallback from its
 third-party host when text needs it and is likewise not guaranteed offline (`ARCH-005`). A fetch that fails or cannot run offline shows the feature's loading,
 absent or error state (`GLB-035`; recorded audio falls back to TTS, `MED-011`) and is retried on next
@@ -756,7 +752,7 @@ new directory adds.
   the next check, never in a loop.
 - The Web offline set is exactly: the app shell (code and bundled text such as the privacy policy,
   `ARCH-199`; the CJK font is not part of it, `ARCH-005`), the dataset, the OCR model once first
-  used (`ARCH-197`), and the decomposition data — with the Make Me a Hanzi `matches` file and the
+  used (`ARCH-197`), and the decomposition data — with the
   stroke graphics the Parts section has drawn — once first used (`ENT-120`…, `DATA-191`).
   Everything else is fetched when needed and only browser-cached (`ARCH-143`).
 - The decomposition files are written to OPFS after their first verified fetch, covered by the same
@@ -813,7 +809,7 @@ new directory adds.
 
 | Level | What | Where |
 |-------|------|-------|
-| Unit (host) | normalisation, classification, romanisation parsing, abbreviation spelling (token DAG), lattice decoder, ranking comparator, merge logic, segment parsing, sub-span ordering, HSK sorting, audio-plan selection, stroke recognition, OCR hit-testing geometry, handwriting candidate filtering and re-ranking, transcript commit and live re-segmentation, route parsing (including route-scoped link mode, `ARCH-053`), widget word selection, Android share-intent routing, Web dataset update (changeset apply, hash check, swap, full-download fallback), script detection thresholds and conversion view state (original kept, segment map, show original, Taiwan-with-phrases offered only for a Simplified source), decomposition tree building and root rule, decomposition glyph regions (`matches` → strokes, IDS operator → regions, fallback when they disagree; `ARCH-200`), image-input routing (camera, pick, drop, paste → one capture-review path), Web OCR model manifest check (unchanged → no download, changed → verify and swap, mismatch → discard), alternative-reading and Unihan ranking order, privacy text present in all three languages | shared, no platform |
+| Unit (host) | normalisation, classification, romanisation parsing, abbreviation spelling (token DAG), lattice decoder, ranking comparator, merge logic, segment parsing, sub-span ordering, HSK sorting, audio-plan selection, stroke recognition, OCR hit-testing geometry, handwriting candidate filtering and re-ranking, transcript commit and live re-segmentation, route parsing (including route-scoped link mode, `ARCH-053`), widget word selection, Android share-intent routing, Web dataset update (changeset apply, hash check, swap, full-download fallback), script detection thresholds and conversion view state (original kept, segment map, show original, Taiwan-with-phrases offered only for a Simplified source), decomposition tree building and root rule, decomposition glyph regions (IDS operator → regions; `ARCH-200`), image-input routing (camera, pick, drop, paste → one capture-review path), Web OCR model manifest check (unchanged → no download, changed → verify and swap, mismatch → discard), alternative-reading and Unihan ranking order, privacy text present in all three languages | shared, no platform |
 | Engine contract (host) | the golden-query suite of `PIPE-140` (including abbreviation and combination queries) against a small fixture dataset **and** against the real dataset in CI | shared |
 | State-holder (host) | latest-only behaviour, generation guards, route stack transitions, error recovery, settings restoration, voice transcript updates from a scripted fake `SpeechRecognizer` | shared |
 | Library conformance | OpenCC's own test cases on JVM, iOS and Wasm (`ARCH-196`) | `opencc-kmp` CI, before a version is pinned |
@@ -825,7 +821,7 @@ new directory adds.
 covering variants, redirects, HSK rows, a word with several HSK levels each with its own part of
 speech, HSK recognition characters, HSK levels reached through variants, multi-reading words,
 alternative readings, Unihan-only characters, decomposition rows down to root components with and
-without Make Me a Hanzi `matches`, an "HSK parser patch" entry, Latin
+without a drawing, an "HSK parser patch" entry, Latin
 headwords, supplementary-plane characters, and a tiny bigram table) must be buildable by the pipeline in CI, so engine tests do not
 need the full dataset.
 
@@ -839,7 +835,7 @@ language, including tone colouring on and off, boundary underlines on and off, a
 and hidden (`GLB-120`), with and without ruby readings (`GLB-121`), and for converted text
 (`ARCH-196`) with boundaries and tone colouring, so both keep working on Reading passages, OCR text and
 Voice transcripts after conversion. Also snapshot the Parts decomposition section with a part
-highlighted (from `matches` and from IDS regions, `ARCH-200`), and the OCR screen — camera feed with
+highlighted (from the drawing and from IDS regions, `ARCH-200`), and the OCR screen — camera feed with
 the pick button, the camera-unavailable state, and the drag-over highlight — at compact and expanded
 width (`ARCH-197`).
 
@@ -1222,7 +1218,7 @@ time; split into rows, the 90th-percentile frame while opening entries went from
 | Voice model (bilingual Mandarin–English streaming Paraformer, int8: encoder, decoder, tokens) | ~240 MB | Play: on-demand asset pack; direct APK: bundled (`ARCH-142`) |
 | sherpa-onnx native libraries | Remeasure per ABI | Android Voice |
 | OpenCC dictionaries for every config used (`ARCH-196`, `DATA-195`) | ~1.35 MB raw text, < ~0.5 MB gzipped (estimate; measure the compact binaries) | mobile: bundled; Web: lazy per config, browser-cached |
-| Decomposition data (BabelStone IDS + radical mappings, `DATA-191`) plus the Make Me a Hanzi stroke → component `matches` as a separate LGPL-3.0 file (~9k characters) | ≤ 3 MB (estimate; measure when built) | mobile: bundled; Web: lazy on first Parts section, then kept offline in OPFS, versioned with the dataset (`ARCH-145`) |
+| Decomposition data (BabelStone IDS + radical mappings, `DATA-191`) | ≤ 3 MB (estimate; measure when built) | mobile: bundled; Web: lazy on first Parts section, then kept offline in OPFS, versioned with the dataset (`ARCH-145`) |
 | Unihan data: fallback definitions and Unihan-only entries, per mode (`DATA-190`) | ≤ 2 MB (estimate; measure in the pipeline report) | in the dataset — mobile: both modes; Web: active mode |
 | Rare-character fallback font (OFL CJK, subset to dataset characters the platform fonts may lack; text tagged `zh-Hans` / `zh-Hant` / `zh-HK` — decided: `Q-109`) | ≤ 8 MB (estimate; re-baseline when the subset is built) | all mobile builds |
 
@@ -1246,7 +1242,7 @@ time; split into rows, the 90th-percentile frame while opening entries went from
 | Web — dataset update per release (`ARCH-145`) | changeset (`DATA-216`); the full dataset when the changeset would exceed half of it | ≤ 50% of the dataset line | in place in OPFS |
 | Web — on first use | LM + abbreviation data, handwriting model, OpenCC dictionaries, media (`ARCH-143`) | per `PERF-070` line | browser cache, not guaranteed offline |
 | Web — OCR on first use (`ARCH-197`) | PP-OCR models, labels, ONNX Runtime Web and manifest; afterwards only changed files | 31.05 MB uncompressed; server compression reduces transfer size | Cache Storage, kept offline |
-| Web — decomposition on first Parts section (`ARCH-143`, `ARCH-145`) | decomposition data, `matches` file and the stroke graphics shown; afterwards only on a dataset version change | per `PERF-070` lines | OPFS, kept offline |
+| Web — decomposition on first Parts section (`ARCH-143`, `ARCH-145`) | decomposition data and the stroke graphics shown; afterwards only on a dataset version change | per `PERF-070` lines | OPFS, kept offline |
 
 The direct APK carries the Paraformer model. Play downloads that model on demand. iOS installs
 any required system speech assets separately, then runs recognition offline.
@@ -1473,8 +1469,7 @@ rebuild.
 (CC BY-SA 4.0 dictionaries and the derived dataset, the HSK parser's CC BY-SA 4.0 patch entries
 merged as the labelled source "HSK parser patch" (`REL-042`), the LGPL-2.1+ language-model table as a
 separate replaceable file, the Arphic stroke data, the CC BY-SA Cantonese tables, the Unicode-3.0
-Unihan and UCD data, the BabelStone IDS decomposition data as its own file, the LGPL-3.0 Make Me a
-Hanzi `matches` as its own replaceable file (`ARCH-200`), and the Apache-2.0 OpenCC dictionaries carried by `opencc-kmp` with their `NOTICE`), each
+Unihan and UCD data, the BabelStone IDS decomposition data as its own file, and the Apache-2.0 OpenCC dictionaries carried by `opencc-kmp` with their `NOTICE`), each
 with its licence text
 alongside and listed in the attribution source of `REL-052` — `README`, `CONTRIBUTING` (workflow of `REL-020`, DCO, how to run the pipeline),
 `CODE_OF_CONDUCT`, `SECURITY.md` (private vulnerability reporting), issue and PR templates,
@@ -1488,7 +1483,7 @@ including committed data sources.
 (`SET-040`, `SET-043`), the README credits and the release notes. CI fails when a shipped asset or
 dependency has no entry. Entries include **BabelStone** (IDS data, Andrew West; credited although not
 required), **Unicode** (Unihan and UCD files, Unicode License v3 notice), **OpenCC** (dictionaries,
-Apache-2.0, via `opencc-kmp`), **Make Me a Hanzi** (stroke → component `matches`, LGPL-3.0), the
+Apache-2.0, via `opencc-kmp`), **Make Me a Hanzi** (alternative sequences, LGPL-3.0), the
 **HSK syllabus vocabulary parser** (MIT; its CEDICT patch CC BY-SA 4.0), and the Web OCR model alongside
 the Android one. The source supports
 per-item licences, and each grammar lesson names its own (`ARCH-198`).

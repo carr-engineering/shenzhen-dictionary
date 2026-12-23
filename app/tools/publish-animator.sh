@@ -44,7 +44,8 @@ cd "$ANIMATOR_DIR"
 # Generate the dictionary's extended packs in isolation, using the animator's own
 # HZB1 encoder. The animator preparation step downloads the pinned input on first use.
 if [ ! -f tools/fixtures/source-data.json.gz ]; then tools/prepare_bundled_data.sh; fi
-python3 "$APP_DIR/../pipeline/strokes/build.py" --animator "$PWD" --output "$INIT_DIR/review" \
+# numpy draws the characters of the stroke pack for the site's word pages.
+uv run -q --no-project --python 3.14 --with numpy==2.5.5 python "$APP_DIR/../pipeline/strokes/build.py" --animator "$PWD" --output "$INIT_DIR/review" \
     --stage-module "$INIT_DIR/bundled-data"
 # shellcheck disable=SC2086
 ./gradlew -I "$INIT" "-Ddictionary.strokeModule=$INIT_DIR/bundled-data" $TASKS "-PpublicationTestRepositoryUrl=file://$REPO" --no-configuration-cache

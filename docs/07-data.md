@@ -50,7 +50,7 @@ updated through changesets (`DATA-215`, `DATA-216`).
 | `has_hsk` | bool | `true` for both datasets (`DATA-187`) |
 | `sources` | list | per-source name, version/commit, date, licence, URL (`SET-042`) |
 | `asset_packs` | list | companion files and packs with their versions and SHA-256 (`DATA-170`) |
-| `decomposition_hashes` | object | SHA-256 of the `decomposition` pack, the `decomposition-matches` file and the `strokes` pack this dataset was built with (`DATA-191`, `DATA-197`); the Web client re-fetches its stored copies only when a hash changes (`DATA-215`) |
+| `decomposition_hashes` | object | SHA-256 of the `decomposition` pack and the `strokes` pack this dataset was built with (`DATA-191`, `DATA-197`); the Web client re-fetches its stored copies only when a hash changes (`DATA-215`) |
 | language-model fields | — | `has_bigram_model`, `has_trigram_model`, `lm_source`, `abbrev_penalty`, `partial_penalty`, … (`DATA-155`) |
 
 `DATA-003` `[MUST]` The app verifies `schema_version` against the range it supports **before** any
@@ -878,11 +878,10 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `lm` (per dataset) | first-letter index, bigram blocks | about 2.5 to 3.5 MB | key / left word id |
 | `audio-syllables` | per-syllable recordings | about 13 MB, 1707 clips | canonical syllable (`MED-007`) |
 | `audio-words` | full-word recordings | about 52 MB, 6657 clips | canonical word key (`MED-005`) |
-| `strokes` | outlines, medians, radical indices, parts | 1.03 MB, 22,926 characters | code point |
+| `strokes` | outlines, medians, radical indices, parts | 1.14 MB, 25,032 characters | code point |
 | `sentences` | Mandarin example pairs plus a word index | about 5.5 MB | simplified headword |
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |
-| `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
 | `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 5 MB gzipped (`DATA-178`); measured 2026-12: 117,132 entries, 7.0 MB installed, 4.3 MB gzipped, 3.9 MB Brotli | normalised English key (`DATA-175`) |
 
 | `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2.4 MB (639 lessons, 593 points) | lesson id; natural key |
@@ -1187,9 +1186,9 @@ Jyutping and sorts after the Jyutping rows of its level by its CC-CEDICT entry's
     entry has a `unihan` block.
 20. Decomposition (`DATA-191`): every component id resolves (code point or synthetic id with an SVG
     glyph); expansion is acyclic and terminates at roots; every radical form maps to a unified
-    ideograph; every curated primitive has a radical-name row in all three UI languages; in
-    `decomposition-matches` (`DATA-197`), every sequence and node reference exists in the `decomposition` pack and
-    every stroke index lies within the character's `strokes` record; `decomposition_hashes`
+    ideograph; every curated primitive has a radical-name row in all three UI languages; drawn
+    characters have the parts and stroke count of the library's table (`DATA-197`), and every part lists
+    its character in the reverse index; `decomposition_hashes`
     (`DATA-002`) match the published files.
 21. Alternative readings (`DATA-192`): every `alt` posting references an existing `also_pr` or
     `taiwan_pr` note of its entry and parses fully against the syllable inventory.
@@ -1204,8 +1203,7 @@ entries, readings-only headwords without an entry), Cantonese frequency and exam
 (`DATA-188`, `DATA-189`), Web changeset sizes (`PIPE-167`), alternative readings indexed and skipped
 (`DATA-192`), Unihan entries, senses and readings per dataset (`DATA-190`, `PIPE-080`), decomposition
 coverage, region fallbacks, unencoded and unknown parts and parts without an entry (`DATA-191`,
-`PIPE-081`), stroke-match coverage — characters and sequences with stroke indices, split mismatches,
-stroke-count mismatches (`DATA-191`, `PIPE-084`) —, HSK propagation counts per hop and conflicts
+`PIPE-081`), characters whose parts come from the stroke library's table (`PIPE-084`), HSK propagation counts per hop and conflicts
 (`DATA-193`, `PIPE-082`), HSK multi-entry links (`PIPE-041`), HSK character-list counts and
 primary-entry choices (`DATA-194`), and the diff in each of these against the previous version. A regression beyond declared thresholds
 fails the build.
@@ -1254,7 +1252,7 @@ crosses a `schema_version` change; that always takes a full download.
   persistent storage requested, and kept current through changesets (`DATA-216`, `ARCH-145`).
   The OCR model is stored offline once downloaded and versioned by its own manifest (`DATA-196`).
   **Decomposition data** (`DATA-191`): the first time the entry screen's decomposition section (Characters,
-  `ENT-120`…) loads, the `decomposition` pack and the `decomposition-matches` file (`DATA-197`) are
+  `ENT-120`…) loads, the `decomposition` pack is
   fetched whole, verified against the build manifest and stored in OPFS beside the dataset; each `strokes` record the section renders
   (the glyph's stroke graphics) is stored there too as it is fetched. From then on that section works
   offline — for a character whose stroke record was never fetched, offline, the glyph is drawn from
@@ -1379,29 +1377,21 @@ absent. Its readings and candidate entries come from the active dictionary’s e
 index. Distinct entries can share a displayed reading. The form menu prioritizes this word’s
 aligned spellings and requires artwork for each selectable form. Its presence has no effect
 on the senses or spelling of the headword. Licences: the pack carries the BabelStone terms, the Unicode licence for the UCD-derived
-mappings and metadata, and CC BY-SA 4.0 for the project's radical names and SVG glyphs; the
-`decomposition-matches` file carries LGPL-3.0 and the Make Me a Hanzi notice (`PIPE-018`). On Web the
-pack, the matches file and the stroke records it uses are stored offline after first use (`DATA-215`).
+mappings and metadata, and CC BY-SA 4.0 for the project's radical names and SVG glyphs. On Web the
+pack and the stroke records it uses are stored offline after first use (`DATA-215`).
 Character origins (etymology, historical forms) remain deferred; the decomposition does not depend on
 them.
 
-`DATA-197` `[MUST]` **Stroke-to-part matches** (built by `PIPE-084`; `ENT-124`, `ARCH-200`). So that
-the app can highlight which strokes of the glyph each part occupies, a separate file, `decomposition-matches` (`DATA-170`), holds data derived
-from Make Me a Hanzi `dictionary.txt` (about 9k characters; **LGPL-3.0**, kept as its own replaceable
-file and never merged into the `decomposition` pack or the dataset). For each covered character it
-stores, per IDS sequence of the `decomposition` pack (G, T, H, default) **whose component split equals
-Make Me a Hanzi's `decomposition`** for that character (compared after radical-form mapping,
-`DATA-190`, recursively for the parts Make Me a Hanzi decomposes further), the **stroke indices of each
-part** of that sequence's tree, obtained from the `matches` field (stroke → component path). Stroke
-indices refer to the character's stroke list in the `strokes` pack (`DATA-170`), which is the stroke
-graphics drawn for the glyph; the pipeline keeps a character only when Make Me a Hanzi's stroke count
-equals that record's. A sequence that does not equal Make Me a Hanzi's split, a character without
-`matches`, and a part that no stroke's match path leads to carry no stroke indices: for them the app
-derives an **approximate region** from the IDS operators on the character's bounding box (⿰ left /
-right halves, ⿱ top / bottom halves, ⿲ / ⿳ thirds, ⿴ ⿵ ⿶ ⿷ ⿸ ⿹ ⿺ outer enclosure and inner
-rectangle; any other operator the whole box), computed in shared app code
-(`ARCH-200`), not stored. The dataset metadata records the hashes of the `decomposition` pack, this file
-and the `strokes` pack (`DATA-002` `decomposition_hashes`).
+`DATA-197` `[MUST]` **One parts table.** The stroke library (the animator project) owns the parts of
+every character it draws: `tools/partgen/structure.tsv` there holds one sequence per character, and
+the drawings in the `strokes` pack are grouped by exactly those parts. The dictionary takes the parts
+and the stroke count of a drawn character from its export, `pipeline/strokes/parts.tsv`, and derives
+only the parts of characters without a drawing itself (`PIPE-081`). So the app, the website, the
+stroke counts and the reverse index agree by construction. Corrections are made in the library's
+`structure-decisions.tsv`, never in the export. Which strokes belong to a part comes with the drawing;
+the `matches` column of the `decomposition` pack is empty and stays only for installed versions that
+select it. The dataset metadata records the hashes of the `decomposition` and `strokes` packs
+(`DATA-002` `decomposition_hashes`).
 
 ### Deferred (post-v1) and withdrawn — Data Contract
 
@@ -1512,8 +1502,8 @@ with OpenCC at build time; Cantonese — Tatoeba `yue` sentences (`yue_sentences
 from Tatoeba's links and English sentences exports, all pinned (`DATA-188`, CC BY 2.0 FR). Recorded
 audio (audio-cmn / Shtooka), stroke data (hanzi-writer-data), the OFL CJK fallback font (`DATA-170`).
 Language-model and Cantonese corpus sources: `PIPE-070`, `PIPE-077`. Character sources: Unihan and
-the UCD radical mappings (`PIPE-080`), BabelStone IDS (`PIPE-081`), Make Me a Hanzi `dictionary.txt`
-for stroke-to-part matches (`PIPE-084`). English → Chinese: ECDICT `ecdict.csv` and `stardict.7z`
+the UCD radical mappings (`PIPE-080`), BabelStone IDS (`PIPE-081`), the stroke library's parts
+table (`PIPE-084`), Make Me a Hanzi `dictionary.txt` for alternative sequences. English → Chinese: ECDICT `ecdict.csv` and `stardict.7z`
 (`DATA-174`, `PIPE-067`). The HSK parser patch (`PIPE-012`, `PIPE-044`). Full
 attribution table: `SET-040`.
 
@@ -1533,8 +1523,6 @@ app code:
 - the `decomposition` pack (`DATA-191`) combines BabelStone IDS (free use, no attribution required;
   credited anyway), Unicode-3.0 mappings and the project's own radical names and component glyphs
   (CC BY-SA 4.0); the copyleft decomposition sources CHISE and CJKVI IDS (GPL) are **not** used;
-- the `decomposition-matches` file (`DATA-197`, `PIPE-084`), derived from Make Me a Hanzi
-  `dictionary.txt`, is a **separate, replaceable file under LGPL-3.0**, never merged into another file;
 - the `english` pack (`DATA-174`) is ECDICT data under its **MIT** licence (© 2017 Linwei), credited
   in the attributions; wordfreq (CC BY-SA 4.0 data) only orders its rows at build time and ships
   nothing;
@@ -1544,7 +1532,7 @@ app code:
 
 Licence compatibility is checked at build time and the resolved licence text and source metadata are
 emitted into each file (`DATA-002`, `SET-042`). Any further copyleft source needs an explicit
-allow-list decision; the libime model and the Make Me a Hanzi `matches` data are on that allow-list
+allow-list decision; the libime model and the Make Me a Hanzi `dictionary.txt` data are on that allow-list
 (decided: `Q-103`; user decision 2026-10-12). Non-commercial or
 unclear-rights sources are never used in v1 (`PIPE-077`). The only exception is the grammar
 pack (`PIPE-083`): the app is non-commercial (user decision 2026-12-23), so lessons under a non-commercial
@@ -1878,27 +1866,15 @@ example 氵 三点水 / 三點水 / "water"), and one **SVG glyph** per unencode
    report coverage per region, region fallbacks, unencoded, unknown and entry-less parts and the
    maximum depth (`DATA-201`).
 CHISE and CJKVI IDS (GPL) are not used; Make Me a Hanzi etymology (LGPL-3.0) is a possible later,
-separate file for origins only (deferred); its stroke `matches` are used now, by `PIPE-084`.
+separate file for origins only (deferred); its
+`decomposition` field only supplies alternative sequences.
 
-`PIPE-084` `[MUST]` **Stroke-to-part matches** (`DATA-191`, `ARCH-200`). Input: Make Me a Hanzi
-`dictionary.txt` (LGPL-3.0; pinned by commit and SHA-256 in the lock file, `PIPE-162`). For every
-character of the decomposition coverage set that has a `matches` field:
-1. Parse Make Me a Hanzi's `decomposition` (IDS-like, `？` for unknown parts) and map radical forms as
-   in `PIPE-081` step 2.
-2. Compare it with each of the character's stored sequences (G, T, H, default, `PIPE-081`): a sequence
-   is **matched** only when its operator and component split equals Make Me a Hanzi's, level by level,
-   for every part Make Me a Hanzi decomposes further; otherwise it gets no stroke data (the app uses
-   the IDS-operator regions, `DATA-191`).
-3. Check that the character's stroke count in Make Me a Hanzi equals its `strokes` record
-   (`PIPE-063`); on a mismatch the character gets no stroke data.
-4. For each matched sequence, turn each stroke's match path into the stroke's part in that sequence's
-   tree, and store per tree node the ascending stroke indices of the strokes under it; strokes whose
-   path is `null` belong to no part.
-5. Emit `decomposition-matches` as its own LGPL-3.0 file with the Make Me a Hanzi notice
-   (`PIPE-018`), and write the SHA-256 of the `decomposition` pack, this file and the `strokes` pack
-   into each dataset's `decomposition_hashes` (`DATA-002`).
-6. Validate (`DATA-200` gate 20) and report characters with matches, matched and unmatched sequences
-   per region, split mismatches and stroke-count mismatches (`DATA-201`).
+`PIPE-084` `[MUST]` **Parts table** (`DATA-197`). The library's `structure.py export` writes
+`pipeline/strokes/parts.tsv` (character, strokes as drawn, sequence; an empty sequence is a character
+that is not divided). The build fails when a drawn character's row in the `decomposition` pack differs
+from it, or when a part does not list the character under Appears in. The library's
+`structure.py check` verifies the drawings against the same table: every part drawn, no part across two
+others (`DATA-201`).
 
 `PIPE-067` `[MUST]` **English pack build** (`DATA-174`…`DATA-179`;
 `uv run pipeline/packs/build_packs.py --only english`, also part of the default run). Inputs: ECDICT
@@ -2186,7 +2162,7 @@ comes from the pinned HSK parser repository (`PIPE-012`, `PIPE-162`).
 78 MB zst), the Cantonese corpora (`PIPE-077`), the Tatoeba exports (sentences, links, `yue` and English
 sentences), the previous releases' dataset files used for changesets (`PIPE-167`), the fallback font, Unihan and
 the UCD radical files (`PIPE-080`), BabelStone `IDS.TXT` (`PIPE-081`), Make Me a Hanzi
-`dictionary.txt` (`PIPE-084`), and the voice, handwriting and OCR models (`DATA-170`, including the Web
+`dictionary.txt` (`PIPE-081`), and the voice, handwriting and OCR models (`DATA-170`, including the Web
 OCR model's source, `DATA-196`) are pinned in a lock file (URL plus SHA-256, with version and licence)
 and fetched and cached by CI. A hash mismatch fails the build. The same lock file pins the **HSK parser
 repository** (`PIPE-012`, `PROD-095`) as an external input — its commit or tag and the SHA-256 of each

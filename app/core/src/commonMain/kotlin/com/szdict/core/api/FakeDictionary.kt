@@ -216,7 +216,7 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
             path = path, kind = PartKind.CHARACTER, glyph = glyph, mapsTo = null, position = null, operator = split?.first,
             ids = split?.let { it.first + it.second.joinToString("") }.orEmpty(), isRoot = split == null, card = hit.firstOrNull()?.let { card(it, script) },
             entryIds = hit.map { it.id }, radicalName = null, svgPath = null, strokeCount = null,
-            highlight = PartHighlight(null, Region(0f, 0f, 1f, 1f), null), children = children.map { it.node },
+            highlight = PartHighlight(Region(0f, 0f, 1f, 1f), null), children = children.map { it.node },
         )
         return PartNode(node, split == null && glyph in setOf("亻", "女", "子", "小", "门"), false, false, children)
     }

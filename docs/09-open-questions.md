@@ -14,8 +14,8 @@ meaningful; their full discussion is in the git history of this file.
 - **Unicode-only entries:** one entry per character; they rank after all dictionary matches; in
   Cantonese mode the English page gets a third section `Unicode (Unihan)` (`SRCH-079`, `DATA-190`). In
   passages they count as covered single characters (tappable, included in stepping) (`TXT-012`).
-- **Decomposition highlighting:** exact stroke highlighting uses Make Me a Hanzi's per-stroke component
-  `matches` (LGPL-3.0, separate data file, ~9,000 characters); other characters get regions estimated from
+- **Decomposition highlighting:** each part's strokes come with the character's drawing, from the
+  one parts table of the stroke library (`DATA-197`); characters without a drawing get regions estimated from
   the IDS structure (left/right, top/bottom, enclosure). Unencoded components use SVG glyphs drawn by the
   project (CC BY-SA 4.0) (`ENT-120`…, `DATA-191`).
 - **Script conversion:** in Mandarin mode the Traditional target is OpenCC standard; Cantonese mode uses

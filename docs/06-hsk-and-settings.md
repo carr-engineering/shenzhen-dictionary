@@ -595,7 +595,7 @@ Data sources:
 | OpenCC data (dictionaries, pinned release) | simplified/traditional conversion: examples at build time; script conversion of Reading passages, OCR text and the Voice transcript at runtime (`TXT-081`…, `CAM-130`…, `VOICE-096`, `DATA-195`) | Apache-2.0 |
 | audio-cmn (Shtooka-derived) | recorded syllable and word pronunciations | CC BY-SA |
 | hanzi-writer-data (Make Me a Hanzi derived) | stroke outlines, order, medians | MIT / Arphic Public License |
-| Make Me a Hanzi `dictionary.txt` (`matches` field only; separate data file) | stroke-to-component mapping that highlights each decomposition part's strokes in the glyph (`ENT-120`…) | LGPL-3.0 |
+| Make Me a Hanzi `dictionary.txt` (`decomposition` field) | alternative sequences where BabelStone's has an unencoded part (`DATA-191`) | LGPL-3.0 |
 | libime language model (`lm_sc.arpa`, fcitx) | Mandarin word bigrams for multi-word combinations (`SRCH-060`…) | LGPL-2.1-or-later |
 | rime-cantonese `essay-cantonese.txt` | Cantonese frequency table (unigram base) and language model (`DATA-189`, `PIPE-077`) | CC BY 4.0 |
 | HKCanCor | Cantonese frequency counts and bigrams (`DATA-189`, `PIPE-077`) | CC BY 4.0 |
@@ -622,8 +622,8 @@ easily. Datasets and models are **separate files under their own licences**, nev
 CC BY-SA 4.0 dictionaries and the dictionary dataset derived from them (which stays CC BY-SA); the
 LGPL-2.1+ Mandarin language-model table, shipped as a separate, replaceable file with its licence
 notice and source availability; the Arphic Public License stroke data; the CC BY-SA Cantonese
-tables; the CC BY-SA 4.0 HSK parser data and patch entries; the LGPL-3.0 Make Me a Hanzi `matches`
-data, shipped as a separate, replaceable file; the Unicode-3.0 Unihan/UCD data; and the
+tables; the CC BY-SA 4.0 HSK parser data and patch entries; the LGPL-3.0 Make Me a Hanzi
+alternative sequences; the Unicode-3.0 Unihan/UCD data; and the
 BabelStone IDS decomposition file. CC BY and CC BY-SA sources require attribution (`SET-040`). *(Decided: `Q-100`.)*
 
 `SET-042` `[MUST]` Each source's exact version/commit/build date is recorded in the dataset metadata

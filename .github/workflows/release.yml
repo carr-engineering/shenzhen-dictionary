@@ -93,6 +93,8 @@ jobs:
         with:
           node-version: 22
       - if: steps.cache.outputs.cache-hit != 'true'
+        uses: astral-sh/setup-uv@v6
+      - if: steps.cache.outputs.cache-hit != 'true'
         run: ci/publish-deps.sh
 
   web:

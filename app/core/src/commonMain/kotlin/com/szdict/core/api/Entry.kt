@@ -177,12 +177,11 @@ enum class PartKind { CHARACTER, RADICAL_FORM, UNENCODED, UNKNOWN }
 data class Region(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 /**
- * Where a part sits in the top-level glyph (ENT-129): exact [strokes] (indices into the character's
- * stroke graphics) when the pack has matches for it, otherwise null; [region] is always set (the
- * approximate region from the IDS operators; for an enclosing part it is the parent box and
- * [cutout] the inner rectangle to exclude).
+ * About where a part sits in the top-level glyph (ENT-129), from the IDS operators; for an enclosing
+ * part [region] is the parent box and [cutout] the inner rectangle to exclude. The exact strokes of
+ * each part come with the drawing.
  */
-data class PartHighlight(val strokes: List<Int>?, val region: Region, val cutout: Region?)
+data class PartHighlight(val region: Region, val cutout: Region?)
 
 /** One row of a decomposition tree (ENT-121…123). */
 data class DecompNode(

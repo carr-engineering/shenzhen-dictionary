@@ -54,6 +54,28 @@ class PackTest(unittest.TestCase):
             build.read_pack(self.codec, 300)
 
 
+class WebRecordsTest(unittest.TestCase):
+    """The word pages show the same parts as the app (PackedStrokesTest.kt holds the same cases)."""
+
+    def parts(self, children, child_of, leaves, leaf_of):
+        return build.shown_parts(dict(children=children, childOf=child_of, leaves=leaves, leafOf=leaf_of))
+
+    def test_groups_by_direct_child(self):
+        self.assertEqual(self.parts('九耎', [0, 1, 1], '九而大', [0, 1, 2]), (['九', '耎'], [0, 1, 1]))
+
+    def test_opens_a_child_without_a_character(self):
+        self.assertEqual(self.parts(['亠', '⿱冖儿'], [0, 1, 1], '亠冖儿', [0, 1, 2]),
+                         (['亠', '冖', '儿'], [0, 1, 2]))
+
+    def test_never_splits_a_radical(self):
+        self.assertEqual(self.parts('冂一', [0, 0, 1], '囗', [0, 0, 0]), (['囗'], [0, 0, 0]))
+
+    def test_site_reads_as_many_files_as_are_written(self):
+        site = build.ROOT / 'site'
+        self.assertIn(f'SHARDS = {build.WEB_SHARDS},', (site / 'assets/site.js').read_text(encoding='utf-8'))
+        self.assertIn(f'STROKE_SHARDS = {build.WEB_SHARDS} ', (site / 'practice_sheet.py').read_text(encoding='utf-8'))
+
+
 class CorpusTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

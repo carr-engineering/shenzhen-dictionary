@@ -657,9 +657,7 @@ class RealDatasetTest {
         assertEquals(listOf(com.szdict.core.api.PartPosition.LEFT, com.szdict.core.api.PartPosition.RIGHT), yin.children.map { it.position })
         assertEquals(listOf("钅", "艮"), yin.children.map { it.glyph })
         assertTrue(yin.children.all { it.isRoot && it.card != null })
-        // Exact strokes partition the glyph; regions follow the operator.
-        val strokes = yin.children.map { assertNotNull(it.highlight.strokes) }
-        assertEquals(yin.highlight.strokes, (strokes[0] + strokes[1]).sorted())
+        // Regions follow the operator.
         assertEquals(0.5f, yin.children[1].highlight.region.left)
         // The top-level row of 行 follows the headword's reading (háng in 银行), ENT-122.
         assertEquals("háng", trees[1].root?.card?.reading?.display)

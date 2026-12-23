@@ -36,11 +36,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /** One cached-statement connection. Used by one coroutine at a time. */
 internal class Conn(private val raw: SQLiteConnection) {
@@ -1198,29 +1193,17 @@ internal class DictionaryStore private constructor(
         val out = HashMap<String, DecompRow>()
         withContext(io) {
             db.use { c ->
-                c.query("SELECT ch, ids, parts, radical, strokes, name, svg, matches FROM decomp WHERE ch IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonArray(chars)) }) {
+                c.query("SELECT ch, ids, parts, radical, strokes, name, svg FROM decomp WHERE ch IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonArray(chars)) }) {
                     val parts = try {
                         if (it.isNull(2)) emptyList() else Codec.json.decodeFromString(ListSerializer(String.serializer()), it.getText(2))
                     } catch (e: Exception) {
                         emptyList()
                     }
-                    val matches: List<List<Int>?>? = if (it.isNull(7)) null else try {
-                        (Codec.json.parseToJsonElement(it.getText(7)) as? JsonArray)?.map { m: JsonElement ->
-                            when (m) {
-                                is JsonNull -> null
-                                is JsonArray -> m.mapNotNull { v -> (v as? JsonPrimitive)?.intOrNull }
-                                is JsonPrimitive -> m.intOrNull?.let { v -> listOf(v) }
-                                else -> null
-                            }
-                        }
-                    } catch (e: Exception) {
-                        null
-                    }
                     val ch = it.getText(0)
                     out[ch] = DecompRow(
                         ch, if (it.isNull(1)) "" else it.getText(1), parts, if (it.isNull(3)) null else it.getText(3),
                         if (it.isNull(4)) null else it.getLong(4).toInt(), if (it.isNull(5)) null else it.getText(5),
-                        if (it.isNull(6)) null else it.getText(6), matches,
+                        if (it.isNull(6)) null else it.getText(6),
                     )
                 }
             }

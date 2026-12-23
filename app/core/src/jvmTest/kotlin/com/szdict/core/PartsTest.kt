@@ -300,12 +300,14 @@ class PartsTest {
         // Shared forms: 阝 written for 邑 in 都, 月 for 肉 in 脸.
         assertTrue(assertNotNull(parts("都").root).children[1].isParentRadical, "阝 in 都")
         assertTrue(assertNotNull(parts("脸").root).children[0].isParentRadical, "月 in 脸")
-        // 年 = ⿱𠂉㐄 does not list its radical 干: the tab names it as a part of its own.
-        val nian = parts("年")
-        assertEquals(listOf("𠂉", "㐄"), assertNotNull(nian.root).glyphs())
-        val rad = assertNotNull(nian.radicalPart)
-        assertEquals("干", rad.node.glyph)
+        // 来 = ⿻一米 does not list its radical 木: the tab names it as a part of its own.
+        val lai = parts("来")
+        assertEquals(listOf("一", "米"), assertNotNull(lai.root).glyphs())
+        val rad = assertNotNull(lai.radicalPart)
+        assertEquals("木", rad.node.glyph)
         assertTrue(rad.isParentRadical && rad.children.isEmpty() && rad.node.card != null)
+        // 年 is written with a stroke more than 𠂉 and 㐄 have: it stays whole, as in the drawing.
+        assertTrue(assertNotNull(parts("年").root).children.isEmpty())
         // Appears in follows the stored sequences.
         assertTrue("我" in dict.appearsIn("戈", s, 0, 400).items.map { it.character })
     }

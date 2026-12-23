@@ -295,13 +295,13 @@
     } catch (e) {}
   })();
 
-  // ---- Stroke order, from the animator library's HZB1 archives (one per code point % 1024).
+  // ---- Stroke order, from the animator library's HZB1 archives (one per code point % 4096).
   var Strokes = (function () {
-    var COORDS = [2, 2, 4, 6, 0], LETTERS = "MLQCZ", Y_BASE = 900, shards = {};
+    var COORDS = [2, 2, 4, 6, 0], LETTERS = "MLQCZ", Y_BASE = 900, SHARDS = 4096, shards = {};
 
     function shard(index) {
       if (!shards[index]) {
-        shards[index] = fetch("/strokes/" + index + ".hzb").then(function (r) {
+        shards[index] = fetch("/strokes/" + index + ".hzb?of=" + SHARDS).then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.arrayBuffer();
         }).then(function (buf) {
@@ -418,7 +418,7 @@
 
     function fill(card) {
       var ch = card.getAttribute("data-strokes"), cp = ch.codePointAt(0);
-      shard(cp % 1024).then(function (s) {
+      shard(cp % SHARDS).then(function (s) {
         var strokes = parse(s, cp);
         if (!strokes || !strokes.length) return;
         var stage = $(".stroke-stage", card);

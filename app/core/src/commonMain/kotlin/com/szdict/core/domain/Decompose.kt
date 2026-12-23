@@ -214,7 +214,7 @@ internal class Decomposer(private val store: DictionaryStore, private val cards:
         val shownCards = cards.build(all.filter { it.shown >= 0 }.map { RowRef(it.shown) }.distinct(), script, merge = false, exactInside = false).associateBy { it.id }
         val forms = store.entries(all.filter { kindOf(it.component) == PartKind.RADICAL_FORM && it.shown >= 0 }.map { it.shown }.toSet())
 
-        fun freeze(b: Build, topMatches: List<List<Int>?>?): DecompNode {
+        fun freeze(b: Build): DecompNode {
             val kind = if (b.synthetic != null) PartKind.CHARACTER else kindOf(b.component)
             val card: EntryCard? = shownCards[b.shown]
             val mapsTo = when {
@@ -222,22 +222,18 @@ internal class Decomposer(private val store: DictionaryStore, private val cards:
                 kind == PartKind.RADICAL_FORM -> forms[b.shown]?.headword(script)
                 else -> null
             }
-            val strokes = topMatches?.let { m ->
-                if (b.path.isEmpty()) m.indices.toList()
-                else m.indices.filter { i -> m[i]?.let { p -> p.size >= b.path.size && p.subList(0, b.path.size) == b.path } == true }.takeIf { it.isNotEmpty() }
-            }
             val tree = b.tree
             return DecompNode(
                 path = b.path, kind = kind, glyph = if (mapsTo != null && kind != PartKind.RADICAL_FORM) mapsTo else b.component, mapsTo = mapsTo,
                 position = b.position, operator = tree?.let { cpToString(it.op) }, ids = if (tree == null) "" else (b.row?.ids ?: tree.text),
                 isRoot = tree == null, card = card, entryIds = b.entryIds, radicalName = b.row?.name, svgPath = b.row?.svg,
-                strokeCount = b.row?.strokes, highlight = PartHighlight(strokes, b.region, b.cutout),
-                children = b.kids.map { freeze(it, topMatches) },
+                strokeCount = b.row?.strokes, highlight = PartHighlight(b.region, b.cutout),
+                children = b.kids.map { freeze(it) },
             )
         }
         return tops.map { t ->
             if (t.row == null) CharacterDecomposition(t.component, false, null)
-            else CharacterDecomposition(t.component, true, freeze(t, t.row?.matches))
+            else CharacterDecomposition(t.component, true, freeze(t))
         }
     }
 }

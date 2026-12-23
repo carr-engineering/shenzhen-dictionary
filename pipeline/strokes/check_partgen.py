@@ -20,7 +20,9 @@ SHARED = {
     '好': ('女', [1,2,3]), '语': ('讠', [1,2]), '語': ('言', [1,2,3,4,5,6,7]),
 }
 DETAIL = {
-    '𠈌': ('从', [1,2,5,6]), '为': ('力', [2,3]), '蘁': ('王', [4,5,12,19]), '㦪': ('忄', [1,2,3]),
+    '語': ('訁', [1,2,3,4,5,6,7]),
+    '螞': ('虫', [1,2,3,4,5,6]),            # as released: 虫 is finished first (build.py correct_playback)
+    '𠈌': ('从', [1,2,5,6]), '为': ('力', [2,3]), '州': ('川', [2,4,6]), '蘁': ('王', [4,5,12,19]), '㦪': ('忄', [1,2,3]),
     '㰔': ('木', [1,2,3,4]), '劚': ('刂', [22,23]), '蠹': ('丨', [3]),
     '縉': ('厶', [8,10]),
 }
@@ -86,11 +88,11 @@ def main():
                 check_anchor(c,'partgen ownership',parts,tests[c])
             if c in AXIS and row['op']!=AXIS[c]:
                 fail(c,'axis',row['op'],AXIS[c])
-            if row['op'] in ARITY and len(row['Q'])!=ARITY[row['op']]:
+            if row['op'] in ARITY and len(row['Q'])<ARITY[row['op']]:     # an unnamed group shows its own pieces
                 fail(c,'arity',len(row['Q']),ARITY[row['op']])
             if list(dict.fromkeys(row['p']))!=list(range(len(parts))):
                 fail(c,'first stroke',list(dict.fromkeys(row['p'])),'ascending')
-    if len(seen)!=22926 or seen!={r[0] for r in index} or len(seen)!=len(index) or (tests.keys()|AXIS.keys())-seen:
+    if len(seen)!=25032 or seen!={r[0] for r in index} or len(seen)!=len(index) or (tests.keys()|AXIS.keys())-seen:
         raise ValueError('Incomplete explorer')
     print(len(layer),'library records,',len(seen),'explorer records')
     print(dict(failures))

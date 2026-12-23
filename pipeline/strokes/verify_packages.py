@@ -1,4 +1,5 @@
-"""Check actual app publications: the stroke pack everywhere, the JVM archive and the web shards with their HTTP sidecars. Requires Node.js."""
+"""Check actual app publications: the stroke pack everywhere, the JVM archive and the web shards with their
+HTTP sidecars. Requires Node.js and numpy (uv run --no-project --python 3.14 --with numpy==2.5.5 python ...)."""
 import argparse
 import csv
 import gzip
@@ -30,12 +31,15 @@ def brotli(blobs):
 
 def read_packages(repo, version, codec, records):
     stem = 'shenzhen-hanzi-animator-bundled-data'
+    drawn = build.web_records(codec)
+    records = build.with_new(records, drawn)
     source = hashlib.sha256(codec.canonical(records)).hexdigest()
     index = ''.join(sorted(records))
     native = codec.archive(records)
     codec.verify(native, records)
-    shards = [{} for _ in range(1024)]
-    for c, row in records.items():
+    drawn_source = hashlib.sha256(codec.canonical(drawn)).hexdigest()
+    shards = [{} for _ in range(build.WEB_SHARDS)]
+    for c, row in drawn.items():
         shards[ord(c) % len(shards)][c] = row
     web = [codec.archive(s) for s in shards]
     pack = build.read_pack(codec, len(records))
@@ -55,7 +59,7 @@ def read_packages(repo, version, codec, records):
                     raise ValueError(f'{path}: stale manifest or a leftover archive')
                 print(path.name, len(records), 'verified', flush=True)
                 continue
-            if (manifest['sourceSha256'] != source or manifest['characterCount'] != len(records)
+            if (manifest['sourceSha256'] != (drawn_source if kind == 'http' else source) or manifest['characterCount'] != len(records)
                     or manifest['codec'] != kind or manifest['shardCount'] != len(expected)
                     or z.read(prefix + 'index.txt').decode() != index):
                 raise ValueError(f'{path}: stale manifest or character index')

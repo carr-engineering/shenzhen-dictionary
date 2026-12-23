@@ -18,7 +18,7 @@ standard library only (3.9+).
 - **`ui.py`**: the interface labels in English, Simplified and Traditional Chinese (GLB-115), the
   `?hl=` rule, and the English pack's marker tables (n. → Noun, [医] → Medicine …).
 - **`assets/site.js`**: the language switch (labels swapped in place, `?hl=` and
-  `localStorage["szdict.ui.lang"]` updated),  store banner, examples button, stroke animation (from `/strokes/*.hzb`), HSK
+  `localStorage["szdict.ui.lang"]` updated),  store banner, examples button, stroke animation (from `/strokes/*.hzb`, 4,096 small files with the app's drawings), HSK
   search and filters, and the handover: it stores the dataset through the app's own workers when the
   connection allows (or when asked) and opens the app at the same URL with `?app=1`.
 
