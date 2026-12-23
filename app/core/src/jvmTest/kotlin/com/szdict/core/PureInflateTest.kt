@@ -12,6 +12,16 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertTrue
 
+class Sha256Test {
+    @Test
+    fun sameDigestAsJava() {
+        for (n in listOf(0, 1, 3, 55, 56, 63, 64, 65, 200)) {
+            val data = Random(n).nextBytes(n)
+            assertContentEquals(java.security.MessageDigest.getInstance("SHA-256").digest(data), com.szdict.core.engine.Sha256.digest(data))
+        }
+    }
+}
+
 /** The plain-Kotlin inflater used on Web must produce exactly what `java.util.zip` produces. */
 class PureInflateTest {
     private fun deflate(data: ByteArray, level: Int, dictionary: ByteArray?, strategy: Int = Deflater.DEFAULT_STRATEGY): ByteArray {
@@ -55,15 +65,15 @@ class PureInflateTest {
     fun realEntryBodies() {
         val dir = System.getProperty("szdict.datasetDir") ?: return println("SKIPPED: no szdict.datasetDir")
         var compared = 0
-        for (name in listOf("mandarin.db", "cantonese.db", "fixture/mandarin.db")) {
+        for (name in listOf("mandarin.db", "cantonese.db", "packs/english.db", "fixture/mandarin.db")) {
             val file = File(dir, name).takeIf { it.isFile } ?: continue
             val conn = BundledSQLiteDriver().open(file.absolutePath, SQLITE_OPEN_READONLY)
             try {
                 var dict: ByteArray? = null
                 val hasDict = conn.prepare("SELECT 1 FROM sqlite_master WHERE name = 'body_dict'").use { it.step() }
                 if (hasDict) conn.prepare("SELECT dict FROM body_dict ORDER BY id LIMIT 1").use { if (it.step()) dict = it.getBlob(0) }
-                // Every 23rd entry: thousands of bodies of all sizes without reading the whole table.
-                conn.prepare("SELECT body FROM entry WHERE id % 23 = 0 AND body IS NOT NULL").use { st ->
+                // Every 5th block: hundreds of blocks of all sizes without reading the whole table.
+                conn.prepare("SELECT data FROM body WHERE block % 5 = 0").use { st ->
                     while (st.step()) {
                         val body = st.getBlob(0)
                         if (body.isEmpty()) continue

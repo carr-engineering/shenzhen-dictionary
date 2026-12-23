@@ -1,29 +1,31 @@
 """The English → Chinese pack (contract/SCHEMA.md "packs/english.db", docs/07-data.md DATA-174…DATA-179).
 
 Pure logic, used by build_packs.py (`--only english`): reading ECDICT, the usefulness order, the
-key and phonetic normalisation, the bodies and the preset dictionary, and writing one SQLite file
-with the first N rows. wordfreq is imported only by `zipf_scores`, so the tests can import the
+key and phonetic normalisation, the bodies and the preset dictionary, and writing one SQLite file. wordfreq is imported only by `zipf_scores`, so the tests can import the
 normalisation helpers without it.
+
+Steps: read ECDICT → order by usefulness → select (`select`) → apply the reviewed corrections and
+clean the text (`tidy`) → write the compact file (`write_pack`), sorted by key, bodies in blocks,
+regular inflections as rule numbers. Reading it, and what both sides share, is english_pack.py.
 """
 from __future__ import annotations
 
 import csv
 import re
 import sqlite3
-import unicodedata
 import zlib
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-WORDFREQ_VERSION = "3.1.1"   # keep equal to the pin in build_packs.py's PEP 723 header
-BUDGET_BYTES = 20_000_000    # gzip -9 of the finished file (DATA-178)
-DICT_SIZE = 32768            # preset DEFLATE dictionary (the window size)
-DICT_TRAIN_ROWS = 300_000    # bodies of the first rows the dictionary is trained on (independent of N)
+from english_pack import (BAND_STEPS, BODY_BLOCK, FORM_CODES, decode_forms, norm_key, order_codes,  # noqa: F401
+                          regular_forms, stems)
 
-# Exchange codes of an inflected form, in the order they are written: past tense, past participle,
-# present participle, third person singular, comparative, superlative, plural.
-FORM_CODES = "pdi3rts"
+WORDFREQ_VERSION = "3.1.1"   # keep equal to the pin in build_packs.py's PEP 723 header
+BUDGET_BYTES = 5_000_000     # gzip -9 of the finished file may not exceed this (DATA-178)
+DICT_SIZE = 32768            # preset DEFLATE dictionary (the window size)
+GENERAL_POSITION = 200_000   # DATA-178: general rows are kept up to this place in the usefulness order
+
 UNRANKED = 10 ** 7
 
 csv.field_size_limit(1 << 30)
@@ -32,19 +34,6 @@ csv.field_size_limit(1 << 30)
 # ------------------------------------------------------------------------------------------------
 # normalisation (the app does the same to a query)
 # ------------------------------------------------------------------------------------------------
-
-_APOSTROPHES = str.maketrans({"\u2019": "'", "`": "'"})
-_LETTER_HYPHENS = re.compile(r"(?<=[^\W\d_])-+(?=[^\W\d_])")
-_SPACES = re.compile(r"\s+")
-
-
-def norm_key(word: str) -> str:
-    """en_key.key: NFKC, lower case, ’ and ` folded to ', hyphens between letters and runs of white
-    space folded to one space, trimmed; accents kept ("Seat-Belt" → "seat belt")."""
-    s = unicodedata.normalize("NFKC", word).lower().translate(_APOSTROPHES)
-    s = _LETTER_HYPHENS.sub(" ", s)
-    return _SPACES.sub(" ", s).strip()
-
 
 _PHON = str.maketrans({"ә": "ə", "'": "ˈ", ",": "ˌ", ":": "ː", "/": None})
 
@@ -68,10 +57,6 @@ def parse_exchange(exchange: str) -> dict[str, str]:
         if sep and value.strip():
             out.setdefault(code.strip(), value.strip())
     return out
-
-
-def order_codes(codes) -> str:
-    return "".join(c for c in FORM_CODES if c in set(codes))
 
 
 def intval(s: str) -> int:
@@ -249,11 +234,6 @@ def deflate(text: str, zdict: bytes) -> bytes:
     return co.compress(text.encode()) + co.flush()
 
 
-def inflate(blob: bytes, zdict: bytes) -> str:
-    do = zlib.decompressobj(-15, zdict)
-    return (do.decompress(blob) + do.flush()).decode()
-
-
 def forms_of(r: Row) -> list[tuple[str, str]]:
     """(code, form) of this headword's own inflections, the headword itself left out."""
     return [(c, r.exchange[c]) for c in FORM_CODES
@@ -267,9 +247,191 @@ def lemma_of(r: Row) -> tuple[str | None, str | None]:
     return lemma, order_codes(r.exchange.get("1", "")) or None
 
 
+# ------------------------------------------------------------------------------------------------
+# selection and clean-up (DATA-174, DATA-178)
+# ------------------------------------------------------------------------------------------------
+
+_HAN = re.compile("[\u3007\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
+_BROKEN = re.compile("[\ufffd\ue000-\uf8ff\x00-\x08\x0b-\x1f]")
+_MARKER = re.compile(r"\s*(?:\[[^\]]+\]|(?:n|v|vt|vi|a|adj|adv|prep|conj|pron|int|interj|num|art|aux|abbr|pl|suf|pref)\.(?:\s*&)?)\s*")
+_NAME_LINE = re.compile(r"^\[人名\]|(?:男子名|女子名|姓氏|人名|姓)[）)]?$")
+_POINTER = re.compile(r"^(?:[a-z]+\.\s*)*[=＝]\s*(.+?)(?:\s*\(\d+\))?$")
+_ARTICLE = re.compile(r"^(?:to|a|an|the) ")
+
+
+def split_terms(text: str) -> list[tuple[str, str]]:
+    """(term, separator after it) of a line without its markers, split at , ， ; ； outside brackets."""
+    out, start, depth = [], 0, 0
+    for i, c in enumerate(text):
+        if c in "(（":
+            depth += 1
+        elif c in ")）":
+            depth = max(0, depth - 1)
+        elif c in ",，;；" and depth == 0:
+            out.append((text[start:i].strip(), c))
+            start = i + 1
+    out.append((text[start:].strip(), ""))
+    return [(t, sep) for t, sep in out if t]
+
+
+def split_marker(line: str) -> tuple[str, str]:
+    """A line's leading part-of-speech and field markers, and the rest."""
+    end = 0
+    while m := _MARKER.match(line, end):
+        end = m.end()
+    return line[:end].strip(), line[end:].strip()
+
+
+def clean_lines(lines: list[str]) -> list[str]:
+    """The lines without terms that hold a broken character, and without repeated terms: a term is
+    dropped when its own part of speech already has it, and from a field-labelled or unlabelled line
+    when any line above has it. A line that loses nothing stays as the source wrote it."""
+    out, seen_any, seen = [], set(), {}
+    for line in lines:
+        marker, rest = split_marker(line)
+        terms = split_terms(rest)
+        labelled = bool(marker) and not marker.startswith("[")
+        have = seen.setdefault(marker, set()) if labelled else seen_any
+        kept, here = [], set()
+        for term, sep in terms:
+            if _BROKEN.search(term) or term in have or term in here or (labelled and term in seen.get("", ())):
+                continue
+            here.add(term)
+            kept.append((term, sep))
+        seen_any |= here
+        seen.setdefault(marker, set()).update(here)
+        if not kept:
+            continue
+        if len(kept) == len(terms):
+            out.append(line)
+        else:
+            text = "".join(t + ({",": ", ", ";": "; "}.get(sep, sep) if i < len(kept) - 1 else "")
+                           for i, (t, sep) in enumerate(kept))
+            out.append(f"{marker} {text}".strip())
+    return out
+
+
+def gloss_terms(sources: list[Path]) -> set[str]:
+    """Keys of the English meanings in the Chinese dictionaries (CC-CEDICT format): what a user can
+    meet in the app as a definition, so an English entry for it is worth its bytes."""
+    out = set()
+    for path in sources:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or "/" not in line:
+                    continue
+                for part in re.split(r"[/;]", re.sub(r"\([^)]*\)", "", line[line.index("/"):])):
+                    if key := norm_key(part):
+                        out.add(_ARTICLE.sub("", key))
+    return out
+
+
+def read_corrections(path: Path) -> list[tuple[str, str, str | None, list[str]]]:
+    """(op, word, phon, lines) of sources-pinned/english/corrections.tsv."""
+    out = []
+    for line in path.read_text("utf-8").splitlines():
+        if not line or line.startswith("#") or line.startswith("op\t"):
+            continue
+        op, word, phon, text = line.split("\t")
+        if op not in ("set", "first"):
+            raise SystemExit(f"{path.name}: unknown op {op!r}")
+        out.append((op, word, phon or None, text.split(" / ")))
+    return out
+
+
+def resolve_pointers(rows: list[Row]) -> int:
+    """A row that only says "= schoolchild" takes the translation of that headword; returns how many."""
+    by_key: dict[str, Row] = {}
+    for r in rows:
+        by_key.setdefault(r.key, r)
+    n = 0
+    for r in rows:
+        if len(r.lines) == 1 and not _HAN.search(r.lines[0]) and (m := _POINTER.match(r.lines[0])):
+            target = by_key.get(norm_key(m[1]))
+            if target and target is not r and any(_HAN.search(line) for line in target.lines):
+                r.lines = list(target.lines)
+                n += 1
+    return n
+
+
+def select(rows: list[Row], glosses: set[str], pinned: set[str]) -> tuple[list[Row], dict]:
+    """The rows worth shipping, in usefulness order (DATA-178). `rows` is the whole ordered source."""
+    heads: dict[str, set[str]] = {}
+    for key, i in form_keys(rows):
+        heads.setdefault(key, set()).add(rows[i - 1].key)
+    stats: Counter[str] = Counter()
+    kept = []
+    for place, r in enumerate(rows, 1):
+        why = None
+        if r.key not in pinned and not r.listed:
+            technical = kind(r) == "technical"
+            if r.key in glosses:
+                pass
+            elif all(line.startswith("[网络]") for line in r.lines):
+                why = "web_translation_only"
+            elif technical:
+                why = "technical"
+            elif place > GENERAL_POSITION:
+                why = "rare"
+        if why:
+            stats["dropped_" + why] += 1
+        else:
+            kept.append(r)
+    # "parliaments" leads to "parliament" without a row of its own, as long as that row is there.
+    keys = {r.key for r in kept}
+    out = [r for r in kept if r.listed or r.key in pinned or not lemma_of(r)[0]
+           or not heads.get(r.key, set()) & keys]
+    stats["dropped_form_of_another_row"] = len(kept) - len(out)
+    return out, dict(stats)
+
+
+def tidy(rows: list[Row], corrections) -> tuple[list[Row], dict]:
+    """Merges spellings, applies the reviewed corrections and cleans the lines. Keeps the order."""
+    stats: Counter[str] = Counter()
+    by_key: dict[str, list[Row]] = {}
+    for r in rows:
+        by_key.setdefault(r.key, []).append(r)
+    for op, word, phon, lines in corrections:
+        key = norm_key(word)
+        have = by_key.get(key)
+        stats["corrections_" + op] += 1
+        if op == "first" and not have:
+            raise SystemExit(f"corrections.tsv: {word!r} is not in ECDICT; use set")
+        if not have:
+            stats["corrections_added"] += 1
+            by_key[key] = [Row(word=word, key=key, rank=None, listed=False, phon=phon, pos=None,
+                               exchange={}, lines=lines)]
+        elif op == "set":
+            first = have[0]
+            by_key[key] = [replace(first, word=word, phon=phon or first.phon, lines=lines)]
+        else:
+            have[0] = replace(have[0], word=word, phon=phon or have[0].phon, lines=lines + have[0].lines)
+    out = []
+    for key, same in by_key.items():
+        # Spellings of a phrase that differ in hyphens, spaces or capitals are one entry under the
+        # most useful spelling; single words that differ in capitals (polish, Polish) stay apart.
+        if len(same) > 1 and " " in key:
+            stats["merged_spellings"] += len(same) - 1
+            same = [replace(same[0], phon=next((r.phon for r in same if r.phon), None),
+                            exchange=next((r.exchange for r in same if forms_of(r)), {}),
+                            lines=[line for r in same for line in r.lines])]
+        for r in same:
+            lines = clean_lines(r.lines)
+            stats["lines_cleaned"] += lines != r.lines
+            if not any(_HAN.search(line) for line in lines):
+                stats["dropped_no_chinese"] += 1
+                continue
+            word = r.word
+            if re.fullmatch(r"(?!mc)[a-z]+", word) and all(_NAME_LINE.search(line) for line in lines):
+                word = word.capitalize()
+                stats["names_capitalised"] += 1
+            out.append(replace(r, word=word, lines=lines))
+    return out, dict(stats)
+
+
 def form_keys(rows: list[Row]) -> dict[tuple[str, int], str]:
-    """kind-1 keys over every row (id = position + 1): (form key, id of its headword) → merged codes.
-    From the headword's own exchange, and from every inflected-form row naming it as its lemma."""
+    """(form key, position + 1 of its headword) → merged codes, over every row: from the headword's
+    own exchange, and from every inflected-form row naming it as its lemma."""
     first_by_key: dict[str, int] = {}
     by_word: dict[str, int] = {}
     for i, r in enumerate(rows, 1):
@@ -290,35 +452,77 @@ def form_keys(rows: list[Row]) -> dict[tuple[str, int], str]:
 
 
 # ------------------------------------------------------------------------------------------------
+# regular inflections (rules: english_pack.py)
+# ------------------------------------------------------------------------------------------------
+
+def encode_forms(r: Row) -> str | None:
+    """`en.forms`: regular inflections as code + rule number ("p0d0i030s0"), then the others spelled
+    out, each after a slash ("i030s0/p:went/d:gone")."""
+    rules, spelled = "", ""
+    for code, form in forms_of(r):
+        regular = regular_forms(r.word, code)
+        if form in regular and r.key in stems(norm_key(form)):
+            rules += f"{code}{regular.index(form)}"
+        else:
+            spelled += f"/{code}:{form}"
+    return rules + spelled or None
+
+
+# ------------------------------------------------------------------------------------------------
 # the file
 # ------------------------------------------------------------------------------------------------
 
 SCHEMA = """
 CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);
-CREATE TABLE en(id INTEGER PRIMARY KEY, word TEXT NOT NULL, rank INTEGER, band INTEGER NOT NULL,
-  phon TEXT, pos TEXT, forms TEXT, lemma TEXT, lemma_forms TEXT, body BLOB NOT NULL);
-CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL, kind INTEGER NOT NULL, form TEXT,
-  PRIMARY KEY(key, kind, id)) WITHOUT ROWID;
+CREATE TABLE en(key TEXT NOT NULL, id INTEGER NOT NULL, word TEXT, use INTEGER NOT NULL, phon TEXT,
+  forms TEXT, PRIMARY KEY(key, id)) WITHOUT ROWID;
+CREATE TABLE en_form(key TEXT NOT NULL, head TEXT NOT NULL, form TEXT, PRIMARY KEY(key, head)) WITHOUT ROWID;
+CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL);
 """
+def use_steps(rows: list[Row]) -> list[int]:
+    """`en.use` of rows in usefulness order: 0 (most useful) … 255; its range gives the band."""
+    places: dict[int, list[int]] = {0: [], 1: [], 2: [], 3: []}
+    for i, r in enumerate(rows):
+        places[band(r.rank)].append(i)
+    out = [0] * len(rows)
+    for b, lo, hi in BAND_STEPS:
+        n = len(places[b])
+        for j, i in enumerate(places[b]):
+            out[i] = lo + j * (hi - lo) // n
+    return out
 
 
-def write_rows(db: sqlite3.Connection, rows: list[Row], bodies: list[bytes], zdict: bytes,
-               fkeys: dict[tuple[str, int], str], n: int) -> int:
+def write_pack(db: sqlite3.Connection, rows: list[Row], fkeys: dict[tuple[str, str], str]) -> dict:
+    """Writes `rows` (usefulness order). `fkeys`: (form key, key of its headword) → codes."""
     for statement in SCHEMA.split(";"):  # not executescript(): it would commit the open transaction
         if statement.strip():
             db.execute(statement)
+    texts = ["\n".join(r.lines) for r in rows]
+    zdict = train_dictionary(texts)
     db.execute("INSERT INTO body_dict VALUES(1, ?)", (zdict,))
-    db.executemany("INSERT INTO en VALUES(?,?,?,?,?,?,?,?,?,?)", (
-        (i, r.word, r.rank, band(r.rank), r.phon, r.pos,
-         "/".join(f"{c}:{f}" for c, f in forms_of(r)) or None, *lemma_of(r), bodies[i - 1])
-        for i, r in enumerate(rows[:n], 1)))
-    keys = {(r.key, 0, i): None for i, r in enumerate(rows[:n], 1)}
-    for (key, i), codes in fkeys.items():
-        if i <= n:
-            keys[(key, 1, i)] = codes
-    db.executemany("INSERT INTO en_key VALUES(?,?,?,?)", sorted(
-        (k, i, kd, f) for (k, kd, i), f in keys.items()))
-    return len(keys)
+    use = use_steps(rows)
+    order = sorted(range(len(rows)), key=lambda i: (rows[i].key, i))
+    own: dict[tuple[str, str], set[str]] = {}     # what the app finds from en.forms alone
+    for i in order:
+        r = rows[i]
+        for code, form in decode_forms(r.word, encode_forms(r)):
+            own.setdefault((norm_key(form), r.key), set()).add(code)
+    db.executemany("INSERT INTO en VALUES(?,?,?,?,?,?)", (
+        (rows[i].key, n, rows[i].word if rows[i].word != rows[i].key else None, use[i], rows[i].phon, encode_forms(rows[i]))
+        for n, i in enumerate(order)))
+    keys = {r.key for r in rows}
+    irregular = []
+    for (key, head), codes in sorted(fkeys.items()):
+        if head not in keys or key == head:
+            continue
+        same = order_codes(own.get((key, head), ())) == codes
+        if not same or head not in stems(key):
+            irregular.append((key, head, None if same else codes))
+    db.executemany("INSERT INTO en_form VALUES(?,?,?)", irregular)
+    for start in range(0, len(order), BODY_BLOCK):
+        db.execute("INSERT INTO body VALUES(?,?)", (
+            start // BODY_BLOCK, deflate("\0".join(texts[i] for i in order[start:start + BODY_BLOCK]), zdict)))
+    return {"en_form_rows": len(irregular), "body_blocks": -(-len(order) // BODY_BLOCK)}
 
 
 def gzip_size(path: Path) -> int:

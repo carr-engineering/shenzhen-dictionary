@@ -13,7 +13,7 @@ Outputs (pipeline/out/packs/, gitignored):
                         radical/strokes, names, Make Me a Hanzi matches, reverse component
                         index (part_of), written forms of radicals (radical_form)
     audio/              cmn-syl/, cmn-word/, yue-syl/ + catalog.json
-    english.db          English -> Chinese (ECDICT), the most useful rows within 20 MB gzipped
+    english.db          English -> Chinese (ECDICT), the useful part, compact, at most 5 MB gzipped
     grammar.db          HSK grammar points and the lessons that teach them
     en/audio-words.txt  the English headwords, one per line in id order (web clip generator)
     packs-report.json   counts and coverage of the run
@@ -1469,122 +1469,58 @@ def git_commit() -> str:
     return head + ("-dirty" if dirty else "")
 
 
-def build_english(budget: int = english.BUDGET_BYTES) -> dict:
+def build_english() -> dict:
     import time
     t0 = time.monotonic()
     base_csv, base_sha, base_src = pinned("ecdict_csv")
     full_csv, _, full_src = pinned("ecdict_stardict", "extract")
     _, full_sha, _ = pinned("ecdict_stardict")
     commit = re.search(r"/([0-9a-f]{40})/", base_src["url"]).group(1)
+    fixes_path = ROOT / "pipeline" / "sources-pinned" / "english" / "corrections.tsv"
+    fixes = english.read_corrections(fixes_path)
 
-    rows, stats = english.read_rows(base_csv, full_csv)
-    log(f"english: {len(rows)} rows with a translation ({time.monotonic() - t0:.0f} s)")
-    rank_source = english.zipf_scores(rows)
+    source, stats = english.read_rows(base_csv, full_csv)
+    log(f"english: {len(source)} rows with a translation ({time.monotonic() - t0:.0f} s)")
+    rank_source = english.zipf_scores(source)
+    source.sort(key=english.usefulness_key)
+    stats["pointers_resolved"] = english.resolve_pointers(source)
+    glosses = english.gloss_terms([REFS / "cedict_ts.u8", REFS / "cccanto-webdist.txt"])
+    kept, dropped = english.select(source, glosses, {english.norm_key(word) for _op, word, *_ in fixes})
+    rows, tidied = english.tidy(kept, fixes)
+    english.zipf_scores([r for r in rows if not r.score])           # the added headwords
     rows.sort(key=english.usefulness_key)
-    log(f"english: ranked ({time.monotonic() - t0:.0f} s)")
+    fkeys: dict[tuple[str, str], set] = {}
+    for (key, i), codes in english.form_keys(source).items():
+        fkeys.setdefault((key, source[i - 1].key), set()).update(codes)
+    log(f"english: {len(rows)} rows selected ({time.monotonic() - t0:.0f} s)")
 
-    texts = ["\n".join(r.lines) for r in rows]
-    zdict = english.train_dictionary(texts[:english.DICT_TRAIN_ROWS])
-    bodies = [english.deflate(t, zdict) for t in texts]
-    fkeys = english.form_keys(rows)
-    log(f"english: {len(bodies)} bodies, {len(fkeys)} form keys ({time.monotonic() - t0:.0f} s)")
-
-    meta = {
-        "pack_version": f"ecdict-{commit[:8]}-1",
+    path = OUT / "english.db"
+    db = open_db(path)
+    stats.update(english.write_pack(db, rows, {k: english.order_codes(v) for k, v in fkeys.items()}))
+    write_meta(db, {
+        "pack_version": f"ecdict-{commit[:8]}-2",
         "source_url": base_src["url"], "source_commit": commit,
         "source_sha256": base_sha, "source_full_sha256": full_sha,
+        "corrections_sha256": hashlib.sha256(fixes_path.read_bytes()).hexdigest(),
         "licence": "MIT",
         "attribution": "ECDICT, Copyright (c) 2017 Linwei (skywind3000), MIT licence, "
                        "https://github.com/skywind3000/ECDICT",
-        "rank_source": rank_source, "download_budget_bytes": str(budget),
-        "build_commit": git_commit(),
-        # Filled in after the build (same-length placeholders keep the probe sizes exact).
-        "installed_bytes": "0" * 8, "gzip_bytes": "0" * 8,
-    }
-    path = OUT / "english.db"
-    probe_path = OUT / "english.db.probe"
-
-    def build(n: int, target: Path) -> tuple[int, int, int]:
-        db = open_db(target, scratch=True)
-        keys = english.write_rows(db, rows, bodies, zdict, fkeys, n)
-        write_meta(db, {**meta, "entry_count": str(n)})
-        close_db(db)
-        return target.stat().st_size, english.gzip_size(target), keys
-
-    probes: dict[int, int] = {}
-
-    def fits(n: int) -> bool:
-        _, gz, _ = build(n, probe_path)
-        probes[n] = gz
-        log(f"english: N={n} gzip={gz} {'fits' if gz <= budget else 'over'}")
-        return gz <= budget
-
-    # Largest N that fits: Illinois (regula falsi) on f(N) = gzip(N) - budget, bisection once the
-    # bracket is small. lo fits, hi does not.
-    total = len(rows)
-    lo, hi = 0, total
-    if fits(total):
-        lo = total
-    else:
-        f_lo, f_hi = -budget, probes[total] - budget
-        side = 0
-        n = min(total - 1, 357_000)  # the first guess: what the prototype measured
-        while hi - lo > 1:
-            if n is None:
-                if hi - lo > 64:
-                    n = lo + round(-f_lo * (hi - lo) / (f_hi - f_lo))
-                    n = min(max(n, lo + 1), hi - 1)
-                else:
-                    n = (lo + hi) // 2
-            fn = probes.get(n, None)
-            ok = fits(n) if fn is None else fn <= budget
-            fn = probes[n] - budget
-            if ok:
-                lo, f_lo = n, fn
-                if side == 1:
-                    f_hi /= 2
-                side = 1
-            else:
-                hi, f_hi = n, fn
-                if side == -1:
-                    f_lo /= 2
-                side = -1
-            n = None
-    probe_path.unlink(missing_ok=True)
-
-    n = lo
-    while True:
-        installed, gz, keys = build(n, path)
-        for _ in range(8):  # record the sizes in meta; the gzip size moves by a few bytes
-            db = sqlite3.connect(path)
-            db.executemany("UPDATE meta SET value = ? WHERE key = ?",
-                           [(str(installed), "installed_bytes"), (str(gz), "gzip_bytes")])
-            db.commit()
-            db.close()
-            again = english.gzip_size(path)
-            if again == gz:
-                break
-            gz = again
-        if gz <= budget or n == 0:
-            break
-        n -= 1
-    installed = path.stat().st_size
+        "rank_source": rank_source, "entry_count": str(len(rows)), "build_commit": git_commit(),
+    })
+    close_db(db)
+    size = english.gzip_size(path)
+    if size > english.BUDGET_BYTES:
+        sys.exit(f"english.db: {size} bytes gzipped, over the budget of {english.BUDGET_BYTES} (DATA-178)")
 
     audio = OUT / "en" / "audio-words.txt"
     audio.parent.mkdir(parents=True, exist_ok=True)
-    audio.write_text("".join(r.word + "\n" for r in rows[:n]), encoding="utf-8")
+    audio.write_text("".join(r.word + "\n" for r in rows), encoding="utf-8")
 
-    kept = rows[:n]
-    kinds = defaultdict(int)
-    for r in kept:
-        kinds["listed" if r.listed else ("unseen_" + english.kind(r) if r.score == 0 else "wordfreq")] += 1
     stats.update({
-        "rows_with_translation": total, "entry_count": n, "installed_bytes": installed,
-        "gzip_bytes": gz, "budget_bytes": budget, "en_key_rows": keys,
-        "form_key_rows": sum(1 for (_, i) in fkeys if i <= n),
-        "bands": {b: sum(1 for r in kept if english.band(r.rank) == b) for b in (1, 2, 3)},
-        "kept": dict(sorted(kinds.items())), "last_word": kept[-1].word if kept else None,
-        "probes": len(probes), "rank_source": rank_source, "source_commit": commit,
+        "rows_with_translation": len(source), "entry_count": len(rows), **dropped, **tidied,
+        "installed_bytes": path.stat().st_size, "gzip_bytes": size, "budget_bytes": english.BUDGET_BYTES,
+        "bands": {b: sum(1 for r in rows if english.band(r.rank) == b) for b in (1, 2, 3)},
+        "rank_source": rank_source, "source_commit": commit,
         "build_seconds": round(time.monotonic() - t0),
     })
     log("english.db: " + jdump(stats))

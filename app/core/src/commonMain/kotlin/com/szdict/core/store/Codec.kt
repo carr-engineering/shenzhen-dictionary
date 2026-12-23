@@ -51,10 +51,37 @@ internal object Codec {
         return out.copyOf(n)
     }
 
-    fun body(blob: ByteArray, dictionary: ByteArray? = null): Body = try {
-        if (blob.isEmpty()) Body() else json.decodeFromString(Body.serializer(), inflateRaw(blob, dictionary).decodeToString())
+    fun body(text: ByteArray): Body = try {
+        if (text.isEmpty()) Body() else json.decodeFromString(Body.serializer(), text.decodeToString()).expanded()
     } catch (e: Exception) {
         Body()
+    }
+
+    /** Line [index] of a `body` block: the compact JSON of one entry (schema version 3), empty when there is none. */
+    fun line(block: ByteArray, index: Int): ByteArray {
+        var start = 0
+        var n = 0
+        for (i in 0..block.size) {
+            if (i < block.size && block[i] != '\n'.code.toByte()) continue
+            if (n == index) return block.copyOfRange(start, i)
+            n++
+            start = i + 1
+        }
+        return ByteArray(0)
+    }
+
+    /** The natural key schema version 3 leaves out: SHA-256 of the forms and the reading, a token capitalised where [storedDisplay]'s is. */
+    fun naturalKey(trad: String, simp: String, canonical: String, storedDisplay: String?): String {
+        var reading = canonical
+        if (storedDisplay != null) {
+            val tokens = canonical.split(' ')
+            val shown = storedDisplay.split(' ')
+            if (tokens.size == shown.size) reading = tokens.indices.joinToString(" ") { i ->
+                val s = shown[i].firstOrNull()
+                if (s != null && s != s.lowercaseChar()) tokens[i].replaceFirstChar { it.uppercaseChar() } else tokens[i]
+            }
+        }
+        return hex(com.szdict.core.engine.Sha256.digest("$trad $simp $reading".encodeToByteArray()).copyOf(8))
     }
 
     private const val HEX = "0123456789abcdef"
@@ -133,8 +160,12 @@ internal object Codec {
     }
 }
 
-// ---- entry.body (zjson) ----
+// ---- entry bodies ----
 
+/**
+ * What an entry shows. Schema version 3 stores it compact ([expanded] restores what it leaves out);
+ * versions 1 and 2 spell more of it out, which expands to itself.
+ */
 @Serializable
 internal class Body(
     val senses: List<SenseJ> = emptyList(),
@@ -142,7 +173,36 @@ internal class Body(
     val notes: List<NoteJ> = emptyList(),
     val redirect: RedirectJ? = null,
     val alt: List<AltJ> = emptyList(),
-)
+) {
+    fun expanded(): Body {
+        var at = 0
+        val blocks = blocks.map { b ->
+            val first = if (b.first >= 0) b.first else at
+            val count = if (b.count >= 0) b.count else senses.size - first
+            at = first + count
+            BlockJ(
+                b.kind, b.label.ifEmpty { "block_" + b.kind }, first, count, b.collapsed,
+                b.readings.map { r -> BlockReadingJ(marked(r.d, r.c), r.c, if (r.first >= 0) r.first else first, if (r.count >= 0) r.count else count) },
+            )
+        }
+        return Body(
+            senses.map { s ->
+                val seg = s.seg.map { it.expanded() }
+                SenseJ(s.t.ifEmpty { textOf(seg) }, s.src, s.tags, s.tok, seg, s.evr)
+            },
+            blocks,
+            notes.map { n -> NoteJ(n.kind, n.label.ifEmpty { n.kind }, n.refs.map { it.expanded() }, n.reading, n.extra) },
+            redirect?.let { r ->
+                val seg = r.seg.map { it.expanded() }
+                RedirectJ(r.kind, r.text.ifEmpty { textOf(seg) }, seg, r.target, r.resolved)
+            },
+            alt.map { AltJ(it.kind, marked(it.d, it.c), it.c) },
+        )
+    }
+
+    private fun textOf(seg: List<SegJ>): String = seg.joinToString("") { it.t ?: it.tr.orEmpty() }
+    private fun marked(display: String, canonical: String): String = display.ifEmpty { com.szdict.core.api.Romanisation.pinyinToMarked(canonical) }
+}
 
 @Serializable
 internal class SenseJ(
@@ -156,7 +216,7 @@ internal class SenseJ(
 
 @Serializable
 internal class SegJ(
-    val k: String = "ref",
+    val k: String = "",
     val t: String? = null,
     val d: String? = null,
     val rom: String? = null,
@@ -164,20 +224,29 @@ internal class SegJ(
     val si: String? = null,
     val c: String? = null,
     val id: Int? = null,
-)
+) {
+    /** Plain text needs no `k`; of a reference, `d`, `rom` and `si` are left out where they follow from the rest ("" = none). */
+    fun expanded(): SegJ = SegJ(
+        k = k.ifEmpty { if (t != null && tr == null && c == null) "t" else "ref" },
+        t = t,
+        d = if (d != null) d.ifEmpty { null } else c?.let { com.szdict.core.api.Romanisation.pinyinToMarked(it) },
+        rom = if (rom != null) rom.ifEmpty { null } else if (c != null) "pinyin" else null,
+        tr = tr, si = si ?: tr, c = c, id = id,
+    )
+}
 
 @Serializable
 internal class BlockJ(
     val kind: String = "mandarin",
     val label: String = "",
-    val first: Int = 0,
-    val count: Int = 0,
+    val first: Int = -1,
+    val count: Int = -1,
     val collapsed: Boolean = false,
     val readings: List<BlockReadingJ> = emptyList(),
 )
 
 @Serializable
-internal class BlockReadingJ(val d: String = "", val c: String = "", val first: Int = 0, val count: Int = 0)
+internal class BlockReadingJ(val d: String = "", val c: String = "", val first: Int = -1, val count: Int = -1)
 
 @Serializable
 internal class NoteJ(
@@ -252,18 +321,18 @@ internal class EntryRow(
     val flags: Int,
     val freqRank: Int,
     val charCount: Int,
-    val naturalKey: String,
+    naturalKey: () -> String,
     val mergeSimp: Int,
     val mergeTrad: Int,
     val hskJson: String,
     val hskViaJson: String,
     val audioKey: String?,
-    private val bodyBlob: ByteArray,
-    private val bodyDict: ByteArray? = null,
+    bodyText: () -> ByteArray,
     val ulp: Int = NO_ULP,
     val hskCharacterLevel: Int? = null,
 ) {
-    val body: Body by lazy { Codec.body(bodyBlob, bodyDict) }
+    val naturalKey: String by lazy(naturalKey)
+    val body: Body by lazy { Codec.body(bodyText()) }
     val proj: Proj get() = Proj(id, flags, freqRank, charCount, mergeSimp, mergeTrad, ulp, hskLevelOf(hskJson))
     val isProper get() = flags and FLAG_PROPER != 0
     val isUnihan get() = flags and FLAG_UNIHAN != 0
@@ -279,14 +348,14 @@ internal class EntryRow(
     }
 }
 
-/** One `en_key` row (SCHEMA `packs/english.db`): kind 0 = headword, 1 = an inflected form ([form] codes). */
-internal class EnKeyHit(val id: Int, val kind: Int, val form: String)
+/** One headword of `packs/english.db`, without its translation. */
+internal class EnHead(val id: Int, val key: String, val word: String, val use: Int, val phon: String?, val forms: List<Pair<Char, String>>) {
+    /** Frequency badge, from the range of [use]: 1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none. */
+    val band: Int get() = when { use < 16 -> 1; use < 48 -> 2; use < 96 -> 3; else -> 0 }
+}
 
-/** One `en` row with its body lines decoded. */
-internal class EnRow(
-    val id: Int, val word: String, val rank: Int?, val band: Int, val phon: String?, val pos: String?,
-    val forms: String?, val lemma: String?, val lemmaForms: String?, val lines: List<String>,
-)
+/** An answer to an English key: [head] itself (kind 0), or the headword the key is an inflected form of (kind 1, [form] codes). */
+internal class EnKeyHit(val head: EnHead, val kind: Int, val form: String)
 
 internal class HeadHit(val key: String, val kind: Int, val proj: Proj)
 

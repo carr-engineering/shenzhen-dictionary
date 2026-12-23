@@ -28,8 +28,8 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   `ecdict.csv` and `stardict.7z` in `sources.lock.json` (`ecdict_*`); `fetch.py` unpacks `stardict.csv`
   from the 7z with py7zr (pinned in its PEP 723 header, so `uv run` installs it) and checks all three
   SHA-256s. `uv run pipeline/packs/build_packs.py --only english` writes `out/packs/english.db` and
-  `out/packs/en/audio-words.txt` (about a minute: it bisects on the number of rows until gzip −9 of the
-  file is at most 20,000,000 bytes). Rows are ordered with [wordfreq](https://github.com/rspeer/wordfreq)
+  `out/packs/en/audio-words.txt` (about a minute; the build fails above 5,000,000 bytes under gzip −9). To
+  correct or add a word, edit `sources-pinned/english/corrections.tsv`. Rows are ordered with [wordfreq](https://github.com/rspeer/wordfreq)
   (version pinned in the script header; its data, CC BY-SA 4.0, only orders rows at build time and is not
   shipped). `uv run --with pytest pytest pipeline/packs/test_packs.py` checks it.
 - Grammar pack (`DATA-217`…`DATA-219`, `PIPE-083`): the HSK grammar points and lessons of

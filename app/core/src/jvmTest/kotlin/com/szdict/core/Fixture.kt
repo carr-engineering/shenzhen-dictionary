@@ -75,7 +75,6 @@ class Fixture(
         out.write(x)
     }
     private fun plain(ids: List<Int>) = ByteArrayOutputStream().also { o -> ids.forEach { varint(o, it) } }.toByteArray()
-    private fun delta(ids: List<Int>) = ByteArrayOutputStream().also { o -> var p = 0; ids.sorted().forEachIndexed { i, v -> varint(o, if (i == 0) v else v - p); p = v } }.toByteArray()
     private fun deflate(s: String): ByteArray {
         val d = Deflater(9, true)
         d.setInput(s.toByteArray()); d.finish()
@@ -142,7 +141,6 @@ class Fixture(
         db.execSQL("PRAGMA user_version = $schemaVersion")
 
         val headKeys = LinkedHashSet<Triple<String, Int, Int>>()
-        val substr = HashMap<String, MutableList<Int>>()
         val chars = HashMap<String, MutableList<E>>()
         val tokens = HashMap<String, MutableList<Pair<Int, Int>>>()
         val syllables = sortedSetOf("a", "e", "o", "men", "ma", "hen", "he", "shi", "de", "zhe", "ge", "xiang", "qu", "zai")
@@ -161,10 +159,9 @@ class Fixture(
                 val folded = Normaliser.matchingKey(form)
                 if (folded != form && folded.isNotEmpty()) headKeys.add(Triple(folded, e.id, 2))
                 val cps = form.cps()
-                for (start in 1 until cps.size) for (len in 1..minOf(4, cps.size - start)) {
-                    substr.getOrPut(Normaliser.matchingKey(cps.cpString(start, start + len))) { ArrayList() }.let { if (e.id !in it) it.add(e.id) }
-                }
                 for (cp in cps) if (isHanzi(cp)) chars.getOrPut(String(Character.toChars(cp))) { ArrayList() }.let { if (e !in it) it.add(e) }
+                // Under '': the entries with a character that is no Hanzi.
+                if (folded.cps().any { !isHanzi(it) }) chars.getOrPut("") { ArrayList() }.let { if (e !in it) it.add(e) }
             }
             if (e.syllables.isNotEmpty()) {
                 syllables.addAll(e.syllables.filter { it.length > 1 || it in "aeo" })
@@ -180,7 +177,6 @@ class Fixture(
             }
         }
         for ((k, id, kind) in headKeys) db.run("INSERT OR IGNORE INTO headword VALUES(?,?,?)", k, id, kind)
-        for ((k, ids) in substr) db.run("INSERT INTO substr_idx VALUES(?,?)", k, delta(ids))
         for ((ch, es) in chars) db.run("INSERT INTO char_idx VALUES(?,?)", ch, plain(es.sortedWith(compareBy({ it.freq }, { it.id })).map { it.id }))
         for ((tok, ps) in tokens) {
             val out = ByteArrayOutputStream()
@@ -364,7 +360,7 @@ class Fixture(
             "CREATE INDEX entry_freq ON entry(freq_rank, id)", "CREATE UNIQUE INDEX entry_natural ON entry(natural_key)",
             "CREATE TABLE headword(key TEXT, entry_id INTEGER, kind INTEGER, PRIMARY KEY(key, entry_id, kind)) WITHOUT ROWID",
             "CREATE TABLE reading(key TEXT, entry_id INTEGER, alt INTEGER, alt_note INTEGER, tones BLOB, PRIMARY KEY(key, entry_id, alt, alt_note)) WITHOUT ROWID",
-            "CREATE TABLE substr_idx(key TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID", "CREATE TABLE char_idx(ch TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID",
+            "CREATE TABLE char_idx(ch TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID",
             "CREATE TABLE en_token(token TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID",
             "CREATE TABLE merge_group(id INTEGER PRIMARY KEY, script INTEGER, members BLOB, variants TEXT)",
             "CREATE TABLE within(entry_id INTEGER PRIMARY KEY, rows BLOB)", "CREATE TABLE word_freq(key TEXT PRIMARY KEY, freq INTEGER, log_prob REAL) WITHOUT ROWID",

@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from szdict.core import expand_body
-from szdict.enc import body_dict, derive_reading_tokens, read_delta_list, read_varints, unzjson
+from szdict.enc import (NATURAL_COLUMNS, derive_reading_tokens, find_natural_key, iter_bodies, natural_key_of, read_body,
+                        read_varints)
 
 PIPELINE = Path(__file__).resolve().parents[1]
 OUT = PIPELINE / "out" / "fixture"
@@ -26,7 +27,7 @@ def db(path):
 
 
 def entry(con, simp, reading=None):
-    q = "SELECT id, trad, simp, reading_display, reading_canonical, flags, hsk, hsk_via, body FROM entry WHERE simp = ?"
+    q = "SELECT id, trad, simp, reading_display, reading_canonical, flags, hsk, hsk_via FROM entry WHERE simp = ?"
     rows = con.execute(q, (simp,)).fetchall()
     if reading is not None:
         rows = [r for r in rows if r[4] == reading]
@@ -34,7 +35,7 @@ def entry(con, simp, reading=None):
     r = rows[0]
     from szdict.roman import parse_pinyin
     display = parse_pinyin(r[4])[0] if r[3] is None else r[3]     # schema version 2: NULL display = re-marked canonical
-    body = expand_body(unzjson(r[8], body_dict(con)), display, r[4])
+    body = expand_body(read_body(con, r[0]), display, r[4])
     return {"id": r[0], "trad": r[1], "simp": r[2], "display": display, "canonical": r[4], "flags": r[5],
             "hsk": json.loads(r[6] or "[]"), "hsk_via": json.loads(r[7] or "[]"),
             "gloss": "; ".join(x["t"] for x in body["senses"]), "body": body}
@@ -53,7 +54,7 @@ def test_mandarin_entry_and_body(built):
     assert e["display"] == "nǐ hǎo" and e["canonical"] == "ni3 hao3" and e["hsk"][0]["l"] == 1
     assert e["body"]["senses"][0]["t"].startswith("hello")
     assert e["body"]["blocks"][0]["kind"] == "mandarin" and e["body"]["blocks"][0]["readings"][0]["c"] == "ni3 hao3"
-    assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert con.execute("PRAGMA user_version").fetchone()[0] == 3
     meta = dict(con.execute("SELECT key, value FROM meta"))
     assert meta["dataset_id"] == "mandarin" and meta["romanization"] == "pinyin" and meta["tone_count"] == "5"
     assert int(meta["entry_count"]) == con.execute("SELECT count(*) FROM entry").fetchone()[0]
@@ -72,8 +73,10 @@ def test_indexes(built):
         acc += love[i]
         ids.append(acc)
     assert ai["id"] in ids
-    sub = read_delta_list(con.execute("SELECT postings FROM substr_idx WHERE key = '究生'").fetchone()[0])
-    assert entry(con, "研究生")["id"] in sub
+    chars = dict(con.execute("SELECT ch, postings FROM char_idx"))
+    assert entry(con, "研究生")["id"] in set(read_varints(chars["究"])) & set(read_varints(chars["生"]))
+    # Entries with a character that is no Hanzi are listed under '' (DATA-074).
+    assert entry(con, "T恤")["id"] in read_varints(chars[""]) and eid not in read_varints(chars[""])
     lese = con.execute("SELECT entry_id, alt FROM reading WHERE key = 'le se'").fetchall()
     assert (entry(con, "垃圾")["id"], 2) in lese
 
@@ -147,13 +150,13 @@ def test_unihan_and_radical_form(built):
 
 def test_cantonese(built):
     con = db(built / "cantonese.db")
-    bank = con.execute("SELECT coalesce(reading_display, reading_canonical), reading_source, body FROM entry WHERE trad = '銀行'").fetchone()
+    bank = con.execute("SELECT coalesce(reading_display, reading_canonical), reading_source, id FROM entry WHERE trad = '銀行'").fetchone()
     assert bank[0] == "ngan4 hong4" and bank[1] == 2
-    body = unzjson(bank[2], body_dict(con))
+    body = read_body(con, bank[2])
     assert body["blocks"][0]["kind"] == "mandarin" and body["blocks"][0]["readings"][0]["d"] == "yín háng"
-    hang = con.execute("SELECT reading_canonical, body FROM entry WHERE trad = '行' ORDER BY id").fetchall()
+    hang = con.execute("SELECT reading_canonical, id FROM entry WHERE trad = '行' ORDER BY id").fetchall()
     assert len(hang) >= 5
-    blocks = [next(b for b in unzjson(b_, body_dict(con))["blocks"] if b["kind"] == "mandarin")["readings"] for _r, b_ in hang]
+    blocks = [next(b for b in read_body(con, i)["blocks"] if b["kind"] == "mandarin")["readings"] for _r, i in hang]
     assert all([g["c"] for g in b] == [g["c"] for g in blocks[0]] for b in blocks)      # one shared Mandarin block
     none = con.execute("SELECT id, coalesce(reading_display, reading_canonical), reading_source FROM entry WHERE trad = '上升'").fetchone()
     assert none[1] == "" and none[2] == 5
@@ -209,7 +212,7 @@ def test_quality_pass_data(built):
     ranked = con.execute("SELECT min(ulp) FROM entry WHERE freq_rank < 1000000").fetchone()[0]
     assert con.execute("SELECT count(*) FROM entry WHERE freq_rank = 1000000 AND ulp > ?", (ranked,)).fetchone()[0] == 0
     assert con.execute("SELECT name FROM sqlite_master WHERE name IN ('word_freq', 'entry_freq')").fetchall() == []
-    assert con.execute("SELECT typeof(natural_key), length(natural_key) FROM entry LIMIT 1").fetchone() == ("blob", 8)
+    assert {t for (t,) in con.execute("SELECT DISTINCT typeof(natural_key) FROM entry")} <= {"null", "blob"}
     # reading rank: one rank-0 entry per simplified headword among the dictionary entries
     bad = con.execute("SELECT simp FROM entry WHERE (flags & 4) = 0 GROUP BY simp HAVING sum((flags >> 4) = 0) != 1").fetchall()
     assert not bad, bad[:5]
@@ -228,3 +231,16 @@ def test_quality_pass_data(built):
     assert syl is None and len(derive_reading_tokens(canon)[0]) == len(derive_reading_tokens(canon)[1]) == 11
     yue = db(built / "cantonese.db")
     assert yue.execute("SELECT flags >> 4 FROM entry WHERE trad = '佢' AND reading_canonical = 'keoi5'").fetchone()[0] == 0
+
+
+def test_natural_keys_are_derived_and_searchable(built):
+    """Schema version 3: a key is stored only where it cannot be derived, and `natural_order` finds every one."""
+    for name in ("mandarin", "cantonese"):
+        con = db(built / f"{name}.db")
+        keys = {r[0]: natural_key_of(*r[1:]) for r in con.execute(f"SELECT id, {NATURAL_COLUMNS} FROM entry")}
+        assert len(set(keys.values())) == len(keys)
+        assert all(find_natural_key(con, k) == i for i, k in keys.items())
+        assert find_natural_key(con, b"\0" * 8) is None
+        widget = json.loads((built / f"{name}-widget.json").read_text("utf-8"))
+        assert all(keys[r["id"]].hex() == r["key"] for r in widget["rows"])
+        assert [i for i, _ in iter_bodies(con)] == sorted(keys)

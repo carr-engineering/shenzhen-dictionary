@@ -48,19 +48,14 @@ enum class EnglishForm(val code: Char, val label: String) {
 }
 
 /**
- * The redirect line of an English card (like a Chinese `variant of` header, ENT-047):
- * - [Kind.FORM_OF]: this headword is [forms] of [word] (`apples` → `Plural of apple`); [ownLines]
- *   tells whether the card's definitions are its own (`Also the past tense of seat`) or [word]'s;
- * - [Kind.HAS_FORM]: the searched [word] is [forms] of this headword (`bank`, searched as `banked`:
- *   `Its past tense and past participle: banked`).
+ * The redirect line of an English card (like a Chinese `variant of` header, ENT-047): the searched
+ * [word] is [forms] of this headword (`bank`, searched as `banked`: `Its past tense and past participle: banked`).
  */
-data class EnglishRedirect(val kind: Kind, val word: String, val forms: List<EnglishForm>, val ownLines: Boolean = true) {
-    enum class Kind { FORM_OF, HAS_FORM }
-}
+data class EnglishRedirect(val word: String, val forms: List<EnglishForm>)
 
 /** An English card (SRCH-094 layout shared with Chinese cards, ENT-150). */
 data class EnglishCard(
-    /** `en.id`: lower is more useful. */
+    /** `en.id`. */
     val id: Int,
     /** The headword as the source spells it (`seat belt`, `Marcus`). */
     val headword: String,
@@ -70,7 +65,7 @@ data class EnglishCard(
     val band: Int,
     val lines: List<EnglishLine>,
     val redirect: EnglishRedirect?,
-    /** The headword's own inflections (of the lemma when the card shows the lemma's lines). */
+    /** The headword's own inflections. */
     val forms: List<Pair<EnglishForm, String>>,
     /** For a phrase: its words that are headwords themselves, in order (`seat`, `belt`). */
     val wordsWithin: List<String>,

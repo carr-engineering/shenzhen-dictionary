@@ -8,7 +8,7 @@ from collections import Counter
 
 from .config import Config
 from .core import RSRC, UNRANKED, content_hash, expand_body
-from .enc import body_dict, derive_reading_tokens, read_delta_list, read_varints, unzjson
+from .enc import derive_reading_tokens, iter_bodies, natural_key_of, read_varints
 from .hsk import CHAR_COUNTS, LEVEL_COUNTS, WRITING_COUNTS
 from .norm import matching_key
 from .roman import parse_pinyin
@@ -67,10 +67,13 @@ def validate_dataset(cfg: Config, ds_id: str, fixture: bool) -> Gates:
     unihan_forms, dict_forms = set(), set()
     bodies: dict[int, dict] = {}
     hsk_of: dict[int, tuple] = {}
-    zdict = body_dict(con)
-    for (eid, trad, simp, disp, canon, rsrc, syl, tones, flags, rank, cc, nk, hsk, via, body) in con.execute(
+    stored = dict(iter_bodies(con))
+    g.check("03_entries", stored.keys() == ids, "the body blocks do not hold exactly the entries")
+    nkeys: dict[int, bytes] = {}
+    for (eid, trad, simp, disp, canon, rsrc, syl, tones, flags, rank, cc, nk, hsk, via) in con.execute(
             "SELECT id,trad,simp,reading_display,reading_canonical,reading_source,syllables,tones,flags,"
-            "freq_rank,char_count,natural_key,hsk,hsk_via,body FROM entry"):
+            "freq_rank,char_count,natural_key,hsk,hsk_via FROM entry"):
+        nkeys[eid] = nk = natural_key_of(trad, simp, canon, disp, nk)
         if disp is None:                                   # schema version 2 defaults
             disp = canon if ds_id != "mandarin" else parse_pinyin(canon)[0]
             g.check("10_reading_round_trip", ds_id != "mandarin" or parse_pinyin(canon)[5], f"{eid}: NULL display of {canon!r}")
@@ -83,7 +86,7 @@ def validate_dataset(cfg: Config, ds_id: str, fixture: bool) -> Gates:
         g.check("03_entries", len(syls) == len(tones), f"{eid}: syllables/tones length")
         g.check("03_entries", cc == len(simp), f"{eid}: char_count")
         max_len = max(max_len, len(simp))
-        b = expand_body(unzjson(body, zdict), disp, canon)
+        b = expand_body(stored.pop(eid, {"senses": []}), disp, canon)
         bodies[eid] = b
         pos = 0
         for blk in b["blocks"]:
@@ -130,18 +133,19 @@ def validate_dataset(cfg: Config, ds_id: str, fixture: bool) -> Gates:
         h, v = json.loads(hsk or "[]"), json.loads(via or "[]")
         hsk_of[eid] = (h, v)
         g.check("08_hsk", not (h and v), f"{eid}: both hsk and hsk_via")
+    order = con.execute("SELECT ids FROM natural_order").fetchone()[0]
+    by_key = [int.from_bytes(order[i:i + 3], "big") for i in range(0, len(order), 3)]
+    g.check("03_entries", set(by_key) == ids and len(by_key) == n and
+            all(nkeys[a] < nkeys[b] for a, b in zip(by_key, by_key[1:])), "natural_order is not the ids by natural key")
     g.check("19_unihan", not (unihan_forms & dict_forms), f"shared headwords: {sorted(unihan_forms & dict_forms)[:5]}")
     g.note("03_entries", "reading_parse_exceptions", parse_exc)
     g.note("03_entries", "reading_source_none", none_count)
     g.check("03_entries", parse_exc <= max(50, n // 100), f"{parse_exc} reading parse exceptions")
 
     # 4 postings
-    for table, col in (("substr_idx", "key"), ("char_idx", "ch")):
-        for key, blob in con.execute(f"SELECT {col}, postings FROM {table}"):
-            lst = read_delta_list(blob) if table == "substr_idx" else read_varints(blob)
-            if table == "substr_idx":
-                g.check("04_postings", all(a < b for a, b in zip(lst, lst[1:])), f"{table} {key}: not ascending")
-            g.check("04_postings", bool(lst) and max(lst) <= max_id and all(i in ids for i in lst[:50]), f"{table} {key}: bad id")
+    for ch, blob in con.execute("SELECT ch, postings FROM char_idx"):
+        lst = read_varints(blob)
+        g.check("04_postings", bool(lst) and len(set(lst)) == len(lst) and ids.issuperset(lst), f"char_idx {ch}: bad id")
     for tok, blob in con.execute("SELECT token, postings FROM en_token"):
         vals = read_varints(blob)
         eid = 0
@@ -244,8 +248,6 @@ def validate_dataset(cfg: Config, ds_id: str, fixture: bool) -> Gates:
         g.check("15_normalisation", key == matching_key(key), f"headword key {key!r}")
     for (key,) in con.execute("SELECT DISTINCT key FROM reading"):
         g.check("15_normalisation", key == matching_key(key), f"reading key {key!r}")
-    for (key,) in con.execute("SELECT key FROM substr_idx"):
-        g.check("15_normalisation", key == matching_key(key) or key.strip() != key, f"substr key {key!r}")
     for key, eid, alt, ordinal in con.execute("SELECT key, entry_id, alt, alt_note FROM reading WHERE alt > 0"):
         alts = bodies[eid].get("alt", [])
         ok = ordinal < len(alts) and alts[ordinal]["kind"] == ("taiwan_pr" if alt == 2 else "also_pr")

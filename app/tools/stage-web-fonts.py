@@ -98,7 +98,7 @@ def headword_order(db, column):
 
 def all_characters(path):
     """Every CJK character in the text columns of a dataset or pack, and in the compressed entry
-    bodies (`entry.body`; the English pack's `en.body`; the grammar pack's `lesson.body`)."""
+    bodies (the `body` blocks of a dataset or the English pack; the grammar pack's `lesson.body`)."""
     found = set()
     db = sqlite3.connect(path)
     tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
@@ -113,7 +113,7 @@ def all_characters(path):
             for value in row:
                 if isinstance(value, str):
                     found.update(CJK.findall(value))
-                elif isinstance(value, bytes) and table in ('entry', 'en', 'lesson') and len(value) > 2:
+                elif isinstance(value, bytes) and table in ('body', 'lesson') and len(value) > 2:
                     try:
                         inflater = zlib.decompressobj(-15, zdict=preset) if preset else zlib.decompressobj(-15)
                         found.update(CJK.findall(inflater.decompress(value).decode('utf-8', 'ignore')))

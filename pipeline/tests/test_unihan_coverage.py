@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from szdict.core import RSRC, natural_key
+from szdict.enc import natural_key_of
 from szdict.roman import parse_jyutping
 from szdict.unihan import read_unihan
 
@@ -42,16 +43,16 @@ def test_missing_readings_searchable_and_keys_stable():
     indexed = defaultdict(set)
     existing = set()
     with built_db("cantonese.db", source) as db:
-        for ch, src, flags, key, tones, canon, trad, simp, nkey in db.execute("""
+        for ch, src, flags, key, tones, canon, trad, simp, disp, nkey in db.execute("""
                 SELECT h.key, e.reading_source, e.flags, r.key, r.tones, e.reading_canonical,
-                       e.trad, e.simp, e.natural_key
+                       e.trad, e.simp, e.reading_display, e.natural_key
                 FROM headword h JOIN entry e ON e.id=h.entry_id LEFT JOIN reading r ON r.entry_id=e.id
                 WHERE h.kind=0 AND length(h.key)=1"""):
             available = indexed[ch]
             if key and len(tones) == 1 and tones[0]:
                 available.add(key + str(tones[0]))
             if src == RSRC["unihan"] and not (flags & 4):
-                assert nkey.hex() == natural_key(trad, simp, "")
+                assert natural_key_of(trad, simp, canon, disp, nkey).hex() == natural_key(trad, simp, "")
             elif canon:
                 existing.add(ch)
     data = read_unihan(source)

@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
-from szdict.enc import body_dict, unzjson
+from szdict.enc import find_natural_key, read_body
 from szdict.roman import parse_pinyin
 
 SITE = "https://szdict.com"
@@ -59,21 +59,21 @@ def shorten(text: str, limit: int) -> str:
 def lookup(release: Path, mode: str, key: str) -> Word | None:
     database = release / "data" / f"{MODES[mode]}.db"
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        id_ = find_natural_key(db, bytes.fromhex(key))
         row = db.execute(
-            "SELECT simp, trad, reading_display, reading_canonical, hsk, hsk_via, body "
-            "FROM entry WHERE natural_key = ?", (bytes.fromhex(key),)
+            "SELECT simp, trad, reading_display, reading_canonical, hsk, hsk_via "
+            "FROM entry WHERE id = ?", (id_,)
         ).fetchone()
         if row is None:
             return None
-        simplified, traditional, display, canonical, direct, inherited, payload = row
-        dictionary = body_dict(db)
-        body = unzjson(payload, dictionary)
+        simplified, traditional, display, canonical, direct, inherited = row
+        body = read_body(db, id_)
         redirect = body.get("redirect")
         senses = body["senses"]
         if not senses and redirect and redirect["resolved"]:
-            target = db.execute("SELECT body FROM entry WHERE id = ?", (redirect["target"],)).fetchone()
+            target = read_body(db, redirect["target"])
             if target is not None:
-                senses = unzjson(target[0], dictionary)["senses"]
+                senses = target["senses"]
 
     glosses = [sense["t"] for sense in senses if sense["t"].strip()]
     gloss = glosses[0] if glosses else ""

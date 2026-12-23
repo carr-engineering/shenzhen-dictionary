@@ -131,17 +131,10 @@ fun bandLabel(band: Int): String? = when (band) {
     else -> null
 }
 
-/** The redirect line's leading text (`Plural of`, `Its past tense and past participle:`). */
+/** The redirect line's leading text (`Its past tense and past participle:`). */
 fun redirectLead(strings: AppStrings, redirect: EnglishRedirect): String {
     val forms = formsText(strings, redirect.forms)
-    return when (redirect.kind) {
-        EnglishRedirect.Kind.FORM_OF -> when {
-            forms.isEmpty() -> strings.text("A form of")
-            redirect.ownLines -> strings.text("Also the {0} of", forms)
-            else -> strings.text("{0} of", forms).replaceFirstChar { it.uppercase() }
-        }
-        EnglishRedirect.Kind.HAS_FORM -> if (forms.isEmpty()) strings.text("Its form:") else strings.text("Its {0}:", forms)
-    }
+    return if (forms.isEmpty()) strings.text("Its form:") else strings.text("Its {0}:", forms)
 }
 
 private fun formsText(strings: AppStrings, forms: List<EnglishForm>): String {

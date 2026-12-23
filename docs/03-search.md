@@ -1029,7 +1029,7 @@ combinations to `PERF-025`.
 
 `SRCH-151` `[MUST]` `CONTAINS` matching must **not** be implemented as a full index scan. The
 reference implementation used a substring predicate over the whole headword index, twice per Hanzi
-query (cost evidence: `PERF-023`). The dataset must provide a substring-capable index (`DATA-074`);
+query (cost evidence: `PERF-023`). The dataset must answer it from an index (`DATA-074`);
 target `PERF-024`.
 
 `SRCH-152` `[MUST]` Entry hydration is **batched** (never one row per id) and only for ids that will

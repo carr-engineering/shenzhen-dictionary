@@ -48,9 +48,9 @@ pages list the points (`#grammar`). Descriptions in three languages go through `
 
 **English word pages (GLB-116).** `/en/word/{headword}` — the pack's `en.word` percent-encoded (space
 `%20`, case kept), so the segment decodes to the headword; `en_word_url` writes it, and another
-spelling of the same `en_key` or an inflected form answers 301 to it. Audio:
-`/data/packs/audio-en/{slug[:2]}/{slug}.ogg`, speech synthesis when it is missing. Sitemap: `en.id ≤
-50,000` (`EN_SITEMAP_MAX_ID`).
+spelling of the same `en.key` or an inflected form answers 301 to it. Audio:
+`/data/packs/audio-en/{slug[:2]}/{slug}.ogg`, speech synthesis when it is missing. Sitemap: the 50,000
+most useful headwords (`EN_SITEMAP_WORDS`).
 
 Caddy needs the English route next to the word routes, and the Chinese fixed pages for `?hl=`
 (already in `app/README.md`, "Static pages"; `/data/packs/audio-en/*` is a plain file under the

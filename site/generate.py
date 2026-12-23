@@ -35,8 +35,10 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 # In a checkout the helpers are in pipeline/; in a release's pages/_renderer/ they sit beside this file.
-sys.path.insert(0, str(HERE if (HERE / "szdict").is_dir() else ROOT / "pipeline"))
-from szdict.enc import body_dict, unzjson  # noqa: E402
+PACKAGED = (HERE / "szdict").is_dir()
+sys.path[:0] = [str(HERE)] if PACKAGED else [str(ROOT / "pipeline"), str(ROOT / "pipeline" / "packs")]
+from english_pack import EnglishEntry, EnglishReader, norm_key as en_key  # noqa: E402
+from szdict.enc import body_dict, find_natural_key, iter_bodies, natural_key_of, read_body, unzjson  # noqa: E402
 from szdict.roman import parse_pinyin  # noqa: E402
 sys.path.insert(0, str(HERE))
 import ui  # noqa: E402
@@ -332,13 +334,15 @@ class Dataset:
         self.meta = dict(db.execute("SELECT key, value FROM meta"))
         self.pos_labels = dict(db.execute("SELECT token, en FROM hsk_pos_label"))
         self.entries: dict[int, Entry] = {}
-        rows = db.execute("SELECT id, trad, simp, reading_display, reading_canonical, hex(natural_key), hsk, "
-                          "freq_rank, audio_key, body FROM entry")
-        for id_, trad, simp, display, canonical, key, hsk, freq, audio, raw in rows:
+        glosses = {i: _gloss(body) for i, body in iter_bodies(db)}
+        rows = db.execute("SELECT id, trad, simp, reading_display, reading_canonical, natural_key, hsk, "
+                          "freq_rank, audio_key FROM entry")
+        for id_, trad, simp, display, canonical, key, hsk, freq, audio in rows:
+            key = natural_key_of(trad, simp, canonical, display, key).hex()
             if display is None:
                 display = parse_pinyin(canonical)[0] if mode.code == "zh" else canonical
-            e = Entry(mode, id_, trad, simp, " ".join(display.split()), canonical, key.lower(),
-                      json.loads(hsk) if hsk and hsk != "[]" else (), freq, audio, _gloss(unzjson(raw, self.zdict)), None)
+            e = Entry(mode, id_, trad, simp, " ".join(display.split()), canonical, key,
+                      json.loads(hsk) if hsk and hsk != "[]" else (), freq, audio, glosses.get(id_, ""), None)
             self.entries[id_] = e
         # Per script: the entries of each headword, and for "Starting with" and "Containing" the most
         # frequent glossed entry of each headword, its sorted headwords and per-character postings.
@@ -403,8 +407,8 @@ class Dataset:
     def by_key(self, key: str) -> Entry | None:
         """The entry of a natural key (16 hex digits), for links of the earlier /{mode}/word/{key} form."""
         with self._db_lock:
-            row = self._db.execute("SELECT id FROM entry WHERE natural_key = ?", (bytes.fromhex(key),)).fetchone()
-        return self.entries.get(row[0]) if row else None
+            id_ = find_natural_key(self._db, bytes.fromhex(key))
+        return self.entries.get(id_) if id_ is not None else None
 
     def lesson_word(self, run: dict) -> Entry | None:
         """This mode's entry for a word of a grammar lesson. Lessons name the Mandarin entry; a Cantonese
@@ -418,8 +422,7 @@ class Dataset:
 
     def body(self, e: Entry) -> dict:
         with self._db_lock:
-            (raw,) = self._db.execute("SELECT body FROM entry WHERE id = ?", (e.id,)).fetchone()
-        return unzjson(raw, self.zdict)
+            return read_body(self._db, e.id, self.zdict) or {}
 
     def by_id(self, id_: int) -> Entry | None:
         return self.entries.get(id_)
@@ -1202,18 +1205,9 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
 # ---------------------------------------------------------------------------------------------
 # English word pages (packs/english.db, ECDICT; contract/SCHEMA.md "packs/english.db"; GLB-116)
 
-EN_SITEMAP_MAX_ID = 50_000   # en.id is the pack's usefulness order: the sitemaps list the first 50,000
+EN_SITEMAP_WORDS = 50_000    # the sitemaps list the most useful headwords only
 EN_AUDIO_ROOT = "/data/packs/audio-en"
 EN_FORM_CODES = "s3ipdrt"    # the inflection codes a page names, in this order
-
-
-def en_key(text: str) -> str:
-    """The pack's lookup key (SCHEMA.md, en_key.key): NFKC, lower case, ’ and ` as ', runs of white
-    space and of hyphens between letters as one space, trimmed; accents kept."""
-    import unicodedata
-    key = unicodedata.normalize("NFKC", text).lower().replace("’", "'").replace("`", "'")
-    key = re.sub(r"(?<=[^\W\d_])-+(?=[^\W\d_])", " ", key)
-    return re.sub(r"\s+", " ", key).strip()
 
 
 def en_audio_slug(word: str) -> str:
@@ -1235,58 +1229,32 @@ def en_word_url(word: str) -> str:
     return f"/en/word/{href_segment(word)}"
 
 
-@dataclass(frozen=True)
-class EnRow:
-    id: int
-    word: str
-    band: int
-    phon: str | None
-    forms: str | None
-    lemma: str | None
-    lemma_forms: str | None
-    lines: tuple[str, ...]
-
-
 class EnglishDataset:
     """The English → Chinese pack, read on request (a few rows per page)."""
 
     def __init__(self, path: Path):
         db = _connect(path)
-        self.zdict = body_dict(db)
         self.meta = dict(db.execute("SELECT key, value FROM meta"))
-        self._db, self._lock = db, threading.Lock()
+        self._reader, self._lock = EnglishReader(db), threading.Lock()
 
     @property
     def version(self) -> str:
         return self.meta.get("pack_version", "")
 
-    def _rows(self, where: str, args: tuple) -> list[EnRow]:
-        import zlib
+    def headwords(self, key: str) -> list[EnglishEntry]:
         with self._lock:
-            rows = self._db.execute("SELECT id, word, band, phon, forms, lemma, lemma_forms, body FROM en WHERE "
-                                    + where + " ORDER BY id", args).fetchall()
-        out = []
-        for id_, word, band, phon, forms, lemma, lemma_forms, body in rows:
-            do = zlib.decompressobj(-15, self.zdict) if self.zdict else zlib.decompressobj(-15)
-            text = (do.decompress(body) + do.flush()).decode("utf-8")
-            out.append(EnRow(id_, word, band or 0, phon, forms, lemma, lemma_forms,
-                             tuple(x for x in text.split("\n") if x.strip())))
-        return out
+            return self._reader.headwords(key)
 
-    def _ids(self, key: str, kind: int) -> list[int]:
+    def lemma(self, row: EnglishEntry) -> tuple[EnglishEntry, str] | None:
+        """The headword `row` is an inflected form of, and the codes of that form."""
         with self._lock:
-            return [i for (i,) in self._db.execute("SELECT id FROM en_key WHERE key = ? AND kind = ? ORDER BY id",
-                                                   (key, kind))]
+            return next(iter(self._reader.lemmas(row.key)), None)
 
-    def headwords(self, key: str) -> list[EnRow]:
-        ids = self._ids(key, 0)
-        return self._rows(f"id IN ({','.join('?' * len(ids))})", tuple(ids)) if ids else []
-
-    def word(self, word: str) -> EnRow | None:
+    def word(self, word: str) -> EnglishEntry | None:
         """The row spelt exactly `word`, or None."""
         return next((r for r in self.headwords(en_key(word)) if r.word == word), None)
 
-    def resolve(self, text: str) -> tuple[EnRow | None, str | None]:
+    def resolve(self, text: str) -> tuple[EnglishEntry | None, str | None]:
         """(row, None) for a headword spelt exactly `text`; (None, headword) when `text` only matches
         another spelling or an inflected form of one headword (the page answers 301); (None, None)."""
         key = en_key(text)
@@ -1296,16 +1264,13 @@ class EnglishDataset:
             return exact, None
         if rows:
             return None, rows[0].word
-        ids = self._ids(key, 1)
-        if ids:
-            with self._lock:
-                (word,) = self._db.execute("SELECT word FROM en WHERE id = ?", (ids[0],)).fetchone()
-            return None, word
-        return None, None
-
-    def sitemap_words(self, max_id: int = EN_SITEMAP_MAX_ID) -> list[str]:
         with self._lock:
-            return [w for (w,) in self._db.execute("SELECT word FROM en WHERE id <= ? ORDER BY id", (max_id,))]
+            lemmas = self._reader.lemmas(key)
+        return None, lemmas[0][0].word if lemmas else None
+
+    def sitemap_words(self, limit: int = EN_SITEMAP_WORDS) -> list[str]:
+        with self._lock:
+            return self._reader.most_useful(limit)
 
 
 _EN_POS = re.compile(r"([A-Za-z]+\.)\s*(?:[&/]\s*)?")
@@ -1371,7 +1336,7 @@ def render_english(en: EnglishDataset, word: str, lang: str = ui.DEFAULT) -> str
         return english_page(en, row)
 
 
-def english_page(en: EnglishDataset, row: EnRow) -> str:
+def english_page(en: EnglishDataset, row: EnglishEntry) -> str:
     url = en_word_url(row.word)
     audio_url = en_audio_url(row.word)
     audio = (f'<button class="audio" type="button"{ta(("aria-label", "en.audio"), word=row.word)} '
@@ -1380,11 +1345,10 @@ def english_page(en: EnglishDataset, row: EnRow) -> str:
     band = t(f"en.band{row.band}", cls="band-pill") if row.band in (1, 2, 3) else ""
 
     form_of = ""
-    if row.lemma and en_codes(row.lemma_forms or ""):
-        lemma_row = en.word(row.lemma)
-        lemma = (f'<a href="{en_word_url(row.lemma)}" lang="en">{h(row.lemma)}</a>' if lemma_row
-                 else f'<span lang="en">{h(row.lemma)}</span>')
-        names = [t(f"form.{c}") for c in en_codes(row.lemma_forms or "")]
+    if found := en.lemma(row):
+        base, codes = found
+        lemma = f'<a href="{en_word_url(base.word)}" lang="en">{h(base.word)}</a>'
+        names = [t(f"form.{c}") for c in en_codes(codes)]
         form_of = t("en.form_of", "p", cls="form-of", forms=en_join(names), lemma=lemma)
 
     items, terms_seen = [], []
@@ -1399,9 +1363,8 @@ def english_page(en: EnglishDataset, row: EnRow) -> str:
     forms_html = ""
     if row.forms:
         by_value: dict[str, list[str]] = {}
-        for part in row.forms.split("/"):
-            code, _, value = part.partition(":")
-            if code in EN_FORM_CODES and value and value != row.word:
+        for code, value in row.forms:
+            if value != row.word:
                 by_value.setdefault(value, []).append(code)
         pieces = []
         for value, codes in by_value.items():
@@ -2141,7 +2104,7 @@ def dataset_date(version: str, fallback: date) -> str:
 
 def copy_renderer(out: Path) -> None:
     """The renderer site/server.py runs from the live release (pages/_renderer/): this module, the
-    server and the two pipeline helpers it imports, so each release renders word pages with its own
+    server and the pipeline helpers it imports, so each release renders word pages with its own
     templates and datasets."""
     dest = out / "_renderer"
     (dest / "szdict").mkdir(parents=True)
@@ -2150,6 +2113,7 @@ def copy_renderer(out: Path) -> None:
         shutil.copy2(HERE / name, dest / name)
     for name in ("__init__.py", "enc.py", "roman.py"):
         shutil.copy2(ROOT / "pipeline" / "szdict" / name, dest / "szdict" / name)
+    shutil.copy2(ROOT / "pipeline" / "packs" / "english_pack.py", dest / "english_pack.py")
     shutil.copy2(ROOT / "pipeline" / "data" / "pinyin_syllables.txt", dest / "data" / "pinyin_syllables.txt")
 
 

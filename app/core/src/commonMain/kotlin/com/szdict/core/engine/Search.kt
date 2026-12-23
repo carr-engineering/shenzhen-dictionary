@@ -384,14 +384,8 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
 
     /** Headwords containing [needle] at position 1 or later, ranked (SRCH-151, DATA-074). */
     suspend fun contains(needle: String, script: Script): List<Proj> {
-        val cps = needle.cps()
-        if (cps.isEmpty()) return emptyList()
-        val ids = store.substrPostings(if (cps.size <= 4) needle else cps.cpString(0, 4))
-        if (ids.isEmpty()) return emptyList()
-        val rows: List<Proj> = if (cps.size <= 4) store.projections(ids).values.toList() else {
-            store.forms(ids).values.filter { f -> f.simp.indexOf(needle) > 0 || f.trad.indexOf(needle) > 0 ||
-                f.simp.lowercase().indexOf(needle) > 0 || f.trad.lowercase().indexOf(needle) > 0 }.map { it.proj }
-        }
+        if (needle.isEmpty()) return emptyList()
+        val rows = store.containing(needle)
         return Ranking.dedupeMerged(rows.sortedWith(Ranking.projComparator(cantonese)), script) { it }
     }
 

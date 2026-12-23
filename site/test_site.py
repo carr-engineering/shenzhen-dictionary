@@ -163,31 +163,26 @@ def make_english_db(path: Path) -> None:
     db.executescript("""
         CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
         CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);
-        CREATE TABLE en(id INTEGER PRIMARY KEY, word TEXT NOT NULL, rank INTEGER, band INTEGER NOT NULL, phon TEXT,
-          pos TEXT, forms TEXT, lemma TEXT, lemma_forms TEXT, body BLOB NOT NULL);
-        CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL, kind INTEGER NOT NULL, form TEXT,
-          PRIMARY KEY(key, kind, id)) WITHOUT ROWID;
+        CREATE TABLE en(key TEXT NOT NULL, id INTEGER NOT NULL, word TEXT, use INTEGER NOT NULL, phon TEXT,
+          forms TEXT, PRIMARY KEY(key, id)) WITHOUT ROWID;
+        CREATE TABLE en_form(key TEXT NOT NULL, head TEXT NOT NULL, form TEXT, PRIMARY KEY(key, head)) WITHOUT ROWID;
+        CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL);
     """)
     db.execute("INSERT INTO meta VALUES ('pack_version', '2026.12.20')")
     db.execute("INSERT INTO body_dict VALUES (1, ?)", (zdict,))
-
-    def body(text: str) -> bytes:
-        co = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_DEFAULT_STRATEGY, zdict)
-        return co.compress(text.encode("utf-8")) + co.flush()
     rows = [
-        (1, "bank", 700, 1, "bæŋk", "n:46/v:54", "p:banked/d:banked/i:banking/3:banks/s:banks", None, None,
+        ("apple", None, 20, "ˈæpl", "s0", "n. 苹果, 家伙"),
+        ("bank", None, 5, "bæŋk", "p0d0i030s0",
          "n. 银行, 堤, 岸\nvt. 存入银行; 筑堤\nvi. 存款\n[医] 库\n[网络] 银行业"),
-        (2, "banked", 9000, 3, "bæŋkt", None, None, "bank", "pd", "a. 有堤的, (使)倾斜的"),
-        (3, "apple", 1200, 2, "ˈæpl", "n:100", "s:apples", None, None, "n. 苹果, 家伙"),
-        (4, "seat belt", None, 0, None, None, "s:seat belts", None, None, "n. 安全带"),
-        (5, "Marcus", None, 0, "ˈmɑːkəs", None, None, None, None, "n. 马库斯（男子名）"),
+        ("banked", None, 60, "bæŋkt", None, "a. 有堤的, (使)倾斜的"),
+        ("go", None, 1, "gəʊ", "i031/p:went/d:gone", "vi. 去"),
+        ("marcus", "Marcus", 130, "ˈmɑːkəs", None, "n. 马库斯（男子名）"),
+        ("seat belt", None, 140, None, "s0", "n. 安全带"),
     ]
-    db.executemany("INSERT INTO en VALUES (?,?,?,?,?,?,?,?,?,?)",
-                   [r[:9] + (body(r[9]),) for r in rows])
-    keys = [("bank", 1, 0, None), ("banked", 2, 0, None), ("apple", 3, 0, None), ("seat belt", 4, 0, None),
-            ("marcus", 5, 0, None), ("banked", 1, 1, "pd"), ("banking", 1, 1, "i"), ("banks", 1, 1, "3s"),
-            ("apples", 3, 1, "s"), ("seat belts", 4, 1, "s")]
-    db.executemany("INSERT INTO en_key VALUES (?,?,?,?)", keys)
+    db.executemany("INSERT INTO en VALUES (?,?,?,?,?,?)", [(k, i, *r) for i, (k, *r, _) in enumerate(rows)])
+    db.executemany("INSERT INTO en_form VALUES (?,'go',NULL)", [("went",), ("gone",)])
+    co = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_DEFAULT_STRATEGY, zdict)
+    db.execute("INSERT INTO body VALUES (0, ?)", (co.compress("\0".join(r[-1] for r in rows).encode("utf-8")) + co.flush(),))
     db.commit()
     db.close()
 
@@ -257,6 +252,8 @@ class EnglishTest(unittest.TestCase):
         self.assertEqual("bank", self.en.resolve("bank")[0].word)
         self.assertEqual((None, "apple"), self.en.resolve("apples"))
         self.assertEqual((None, "seat belt"), self.en.resolve("Seat-Belt"))
+        self.assertEqual((None, "go"), self.en.resolve("went"))
+        self.assertEqual(["go", "bank", "apple"], self.en.sitemap_words(3))
         self.assertEqual((None, "Marcus"), self.en.resolve("marcus"))
         self.assertEqual((None, None), self.en.resolve("nowhere"))
         self.assertIsNone(g.render_english(self.en, "nowhere"))
@@ -320,7 +317,7 @@ class EnglishTest(unittest.TestCase):
             urls = [g.en_word_url(w) for w in self.en.sitemap_words()]
             count = g.sitemaps(root, [("main", ["/zh/hsk", ("/zh/hsk", "zh-Hans")], "2026-12-20"),
                                       ("en", urls, "2026-12-20")])
-            self.assertEqual(7, count)
+            self.assertEqual(8, count)
             en = gzip.decompress((root / "sitemap-en-1.xml.gz").read_bytes()).decode()
             self.assertIn("<loc>https://szdict.com/en/word/seat%20belt</loc>", en)
             self.assertIn("<loc>https://szdict.com/en/word/Marcus</loc>", en)

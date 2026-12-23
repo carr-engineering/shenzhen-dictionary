@@ -1,4 +1,4 @@
-# Dataset physical contract (schema_version 2)
+# Dataset physical contract (schema_version 3)
 
 Binding boundary between `pipeline/` (writer) and `app/core` (reader). The logical model is
 `docs/07-data.md` §2–§8, §12, §15; this file fixes the physical encoding (`DATA-140`… is `[REC]`,
@@ -61,7 +61,7 @@ CREATE TABLE entry(
                                       -- bit8 has grammar lessons (packs/grammar.db, word_lesson)
   freq_rank INTEGER NOT NULL,         -- 1 = most common, 1000000 = unranked
   char_count INTEGER NOT NULL,        -- code points of simp
-  natural_key BLOB NOT NULL,          -- 8 bytes: the first 8 bytes of
+  natural_key BLOB,                   -- NULL = derived (below). 8 bytes: the first 8 bytes of
                                       -- sha256(trad + ' ' + simp + ' ' + R), R = reading_canonical with the
                                       -- source capitalisation kept ('Wang2' vs 'wang2'; see Clarifications).
                                       -- The app's key string is its 16 lowercase hex characters.
@@ -70,13 +70,14 @@ CREATE TABLE entry(
                                       -- extra bracketed levels (x=1), ascending; '' when none
   hsk_via TEXT NOT NULL,              -- same shape, levels via variant (DATA-193); '' when none
   audio_key TEXT,                     -- canonical word audio key or NULL (MED-005)
-  ulp INTEGER NOT NULL,               -- unigram log-probability of the entry's word x 100 (natural log,
+  ulp INTEGER NOT NULL                -- unigram log-probability of the entry's word x 100 (natural log,
                                       -- note 5); -6000 for a non-segmentable entry
-  body BLOB NOT NULL                  -- zjson, see below
 );
-CREATE UNIQUE INDEX entry_natural ON entry(natural_key);
+CREATE TABLE natural_order(ids BLOB NOT NULL);  -- one row: every entry id, 3 bytes big-endian each, in the
+                                      -- order of the natural keys: a key is found by binary search
+CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL);    -- entry bodies, 64 to a block, see below
 CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);  -- one row (id 1): the preset DEFLATE
-                                      -- dictionary of every entry.body; no row = plain DEFLATE
+                                      -- dictionary of every body.data; no row = plain DEFLATE
 
 CREATE TABLE headword(key TEXT, entry_id INTEGER, kind INTEGER,   -- kind: 0 exact (simp/trad),
   PRIMARY KEY(key, entry_id, kind)) WITHOUT ROWID;                -- 1 folded, 2 lowercased, 3 radical_form
@@ -87,9 +88,10 @@ CREATE TABLE reading(key TEXT, entry_id INTEGER, alt INTEGER,     -- key: space-
 -- A second form with the syllables joined WITHOUT spaces is NOT stored; the app derives
 -- prefix ranges from parsed syllables.
 
-CREATE TABLE substr_idx(key TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;  -- id list (delta), DATA-074
 CREATE TABLE char_idx(ch TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;     -- id list (plain), (freq_rank,id) order
-                                      -- (the app re-ranks a list it shows: SRCH-070 caps freq_rank by HSK level)
+                                      -- (the app re-ranks a list it shows: SRCH-070 caps freq_rank by HSK level).
+                                      -- ch '' lists the entries whose matching key has a character that is no
+                                      -- Hanzi. "Containing" searches use this table too (DATA-074).
 CREATE TABLE en_token(token TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;
 -- en_token postings: sorted by (entry_id, sense): repeated [varint entry_id delta (0 allowed for
 -- further senses of the same entry), varint (sense_index << 2 | flags)]; flags bit0 CC-Canto, bit1 Unihan.
@@ -117,7 +119,17 @@ CREATE TABLE popular(rank INTEGER PRIMARY KEY, entry_id INTEGER);
 CREATE TABLE english_word(word TEXT PRIMARY KEY, freq INTEGER) WITHOUT ROWID;  -- note 19 (optional table)
 ```
 
-### `entry.body` (zjson)
+**Natural key of a row with `natural_key` NULL:** as above, with R = `reading_canonical`, each
+space-separated token's first letter capitalised where the token at the same place of the *stored*
+`reading_display` starts with a capital (only when both have as many tokens; `reading_display` NULL:
+`reading_canonical` as it is). The column is filled only where that gives another key.
+
+### Entry bodies (`body`)
+
+Entry `id` is line `id % 64` (from 0) of block `id // 64`. `data` is raw DEFLATE against the preset
+dictionary, as zjson; the text is one line of compact JSON per id, joined by `\n`, an empty line for an
+id without an entry. (Neighbours share most of their text, so blocks are a third smaller than single
+bodies; opening one entry inflates about 20 KB.) A line expands to this object:
 
 ```jsonc
 {
@@ -137,6 +149,21 @@ CREATE TABLE english_word(word TEXT PRIMARY KEY, freq INTEGER) WITHOUT ROWID;  -
 ```
 
 **Omitted defaults (the reader MUST apply them; they cut the body size by about 60 %):**
+
+First, what schema version 3 leaves out (`enc.compact_body` / `enc.expand_compact_body`; `Body.expanded()`):
+
+- block `first` absent ⇒ where the block before it ends (0 for the first), `count` ⇒ the rest of the
+  senses, `label` ⇒ `"block_" + kind`, `collapsed` ⇒ `false`; in its `readings`, `d` ⇒ rendered from
+  `c`, `first` / `count` ⇒ the block's;
+- sense `src` absent inside a block of kind `cantonese` ⇒ `"cccanto"`, `cantonese_adapted` ⇒
+  `"cccanto_adapted"`, `hsk_patch` ⇒ `"hsk_patch"`, `unihan` ⇒ `"unihan"`;
+- sense `t` / redirect `text` absent ⇒ the segments' text joined (`t`, else `tr`);
+- segment `k` absent ⇒ `"t"` when it has only `t`, otherwise `"ref"`; in a reference `si` absent ⇒ `tr`,
+  and when it has `c`: `d` absent ⇒ rendered from `c`, `rom` absent ⇒ `"pinyin"`; `""` for either = none;
+- note `label` absent ⇒ `kind`, `refs` ⇒ `[]`, `reading` / `extra` ⇒ none; alternative reading `d`
+  absent ⇒ rendered from `c`; `senses` absent ⇒ `[]`.
+
+Then, as in version 2:
 
 - sense `src` absent ⇒ `"cedict"`; `tags` absent ⇒ `[]`;
 - sense `seg` absent ⇒ `[{"k":"t","t": <the sense's t>}]` (the sense is plain text);
@@ -261,44 +288,44 @@ Source: ECDICT (skywind3000/ECDICT, MIT © Linwei) at a pinned commit; `ecdict.c
 ```sql
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
   -- pack_version, source_url, source_commit, source_sha256 (ecdict.csv), source_full_sha256
-  -- (stardict.7z), licence ('MIT'), attribution, entry_count, rank_source ('wordfreq <version>'),
-  -- download_budget_bytes, installed_bytes, gzip_bytes (the file's measured sizes), build_commit
+  -- (stardict.7z), corrections_sha256, licence ('MIT'), attribution, entry_count,
+  -- rank_source ('wordfreq <version>'), build_commit
 CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);   -- one row: preset DEFLATE dictionary
-CREATE TABLE en(id INTEGER PRIMARY KEY,   -- 1… in usefulness order (below): lower id = more useful
-  word TEXT NOT NULL,                     -- headword exactly as the source spells it ("seat belt", "Marcus")
-  rank INTEGER,                           -- source frequency rank (frq, else bnc), NULL when unranked
-  band INTEGER NOT NULL,                  -- frequency badge: 1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none
+CREATE TABLE en(key TEXT NOT NULL,        -- lookup key of the headword (below)
+  id INTEGER NOT NULL,                    -- 0… in key order; rows of one key (march, March) most useful first
+  word TEXT,                              -- headword as shown ("WeChat", "Marcus"); NULL = the key itself
+  use INTEGER NOT NULL,                   -- usefulness, 0 = most useful … 255; its range is the frequency
+                                          -- badge: 0–15 Top 1k, 16–47 Top 5k, 48–95 Top 20k, 96–255 none
   phon TEXT,                              -- IPA, normalised (ә→ə, '→ˈ, ,→ˌ, :→ː), without slashes; NULL if none
-  pos TEXT,                               -- part-of-speech shares "n:46/v:54" (stardict), NULL if none
-  forms TEXT,                             -- inflections of this headword "p:banked/d:banked/i:banking/3:banks/s:banks",
-                                          -- codes in the order p d i 3 r t s, the headword's own spelling left out
-  lemma TEXT,                             -- for an inflected form: its base headword ("apple" for "apples")
-  lemma_forms TEXT,                       -- which forms it is of the lemma: codes "s", "pd", "i", "3", "r", "t"
-                                          -- (several codes in the order p d i 3 r t s: "pd", "3s")
-  body BLOB NOT NULL);                    -- zjson-style raw DEFLATE (preset dict) of the translation:
-                                          -- UTF-8 lines joined by "\n", source line order, e.g.
-                                          -- "n. 银行, 堤, 岸\n[医] 库"
-CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL,
-  kind INTEGER NOT NULL,                  -- 0 = headword key of en.id; 1 = an inflected form of en.id
-  form TEXT,                              -- kind 1: the exchange code(s) of that form ("pd", "s", "i", …), merged
-                                          -- per spelling in the order p d i 3 r t s; from the row's own `forms`
-                                          -- and from every inflected-form row naming it as its lemma
-  PRIMARY KEY(key, kind, id)) WITHOUT ROWID;
+  forms TEXT,                             -- the headword's inflections, see Inflections; NULL if none
+  PRIMARY KEY(key, id)) WITHOUT ROWID;
+CREATE TABLE en_form(key TEXT NOT NULL,   -- key of an inflected form its ending does not lead home ("went")
+  head TEXT NOT NULL,                     -- en.key of its headword ("go")
+  form TEXT,                              -- its codes, for the first row of `head`; NULL = as en.forms says
+  PRIMARY KEY(key, head)) WITHOUT ROWID;
+CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL);     -- translations of the ids block*64 …
+                                          -- block*64+63: raw DEFLATE (preset dict) of their texts joined by
+                                          -- "\0"; a text is UTF-8 lines joined by "\n": "n. 银行, 堤, 岸\n[医] 库"
 ```
 
-- **Keys** (`en_key.key`): NFKC, lower case, ’ and ` folded to ', runs of white space and of
+- **Keys**: NFKC, lower case, ’ and ` folded to ', runs of white space and of
   hyphens-between-letters folded to one space ("Seat-Belt" → "seat belt"), trimmed; accents kept.
-  The app normalises a query the same way and looks up `kind 0` (headwords) and `kind 1` (forms).
-- **Lines** of `body`: each line may start with a part-of-speech marker (`n.` `v.` `vt.` `vi.` `a.`
+  The app normalises a query the same way.
+- **Inflections.** Codes: `p` past tense, `d` past participle, `i` present participle, `3` third person
+  singular, `r` comparative, `t` superlative, `s` plural; several are written in the order `p d i 3 r t s`.
+  `forms` = pairs of a code and a rule number, then the irregular ones spelled out: `i031/p:went/d:gone`.
+  With the endings p/d `ed`, i `ing`, r `er`, t `est`, 3/s `s`, the rules are: 0 = word + ending; 1 = after
+  a silent e (`liked`, `liking`), for 3/s `es`; 2 = y → i (`tried`, `cities`); 3 = last letter doubled
+  (`stopped`).
+  A query is a form of every headword whose `forms` give its key: try the stems its ending allows
+  (`stems()` in `pipeline/packs/english_pack.py`, `EnglishForms.stems` in the app) and the `head`s of `en_form`.
+- **Lines** of a text: each line may start with a part-of-speech marker (`n.` `v.` `vt.` `vi.` `a.`
   `adj.` `adv.` `prep.` `conj.` `pron.` `int.` `num.` `art.` `aux.`) or a field marker in brackets
   (`[医]`, `[计]`, `[网络]` …), then Chinese terms separated by `,` `，` `;` `；`. The app shows markers
   as labels and every Chinese term as its own tap target (no pre-computed links to Chinese entries).
-- **Usefulness order** (`en.id`): first every row with a source frequency rank, Collins/Oxford or
-  exam tag, by rank; then the rest by English frequency (wordfreq Zipf; a multiword entry counts
-  `1.2 + 0.4·(n−2)` lower, all-function-word phrases 2 lower, entries never seen last). The pack
-  keeps the most useful rows that fit `download_budget_bytes` (gzip −9 of the file, 20,000,000).
-- **Audio list**: the build also writes `packs/en/audio-words.txt` (one `en.word` per line, in id
-  order). The web host generates one clip per word into `data/packs/audio-en/<slug[:2]>/<slug>.ogg`,
+- **Order and selection**: `DATA-177`, `DATA-178`.
+- **Audio list**: the build also writes `packs/en/audio-words.txt` (one headword per line, most useful
+  first). The web host generates one clip per word into `data/packs/audio-en/<slug[:2]>/<slug>.ogg`,
   slug = NFKD → ASCII, lower case, runs of anything but `a-z0-9` → `_`, trimmed of `_`. A missing clip
   is a 404; the app then speaks with the platform voice.
 
@@ -350,7 +377,7 @@ CREATE TABLE sentence_word(id INTEGER PRIMARY KEY, key BLOB NOT NULL);  -- the e
 These are the points where the first pipeline build had to pin something this file left open, or
 change it. The app reads what is described here.
 
-1. **`entry.body` omits defaults** — see "Omitted defaults" above (schema change).
+1. **Entry bodies omit defaults** — see "Omitted defaults" above (schema change).
 2. **`natural_key`** hashes the reading *with the source capitalisation* (CC-CEDICT `Wang2` / `wang2`),
    because `reading_canonical` is lowercase and 王 `Wang2` / 王 `wang2` would otherwise collide in the
    unique index. Cantonese uses the Jyutping canonical reading. Entries without a reading and
@@ -504,7 +531,19 @@ change it. The app reads what is described here.
     Without the tables (an older Mandarin file, the Cantonese companion) the app uses `bigram` and the
     `lm_entry` unigrams and does not rescore; note 22 applies either way. **Schema version:** the
     change is additive to the companion — an older reader ignores the tables and keeps the segmentation
-    model, a newer one detects them at first use — so, as for notes 23 and 24, `schema_version` stays 2.
+    model, a newer one detects them at first use — so, as for notes 23 and 24, `schema_version` did not change.
+
+## Schema version 3 (2026-12) — what changed from version 2
+
+Size pass (`PERF-070`): `mandarin.db` 34.7 → 27.0 MB, `cantonese.db` 43.2 → 32.9 MB; Brotli downloads
+17.6 → 11.5 MB and 23.6 → 14.1 MB. Every entry and every "containing" result is unchanged.
+
+- `entry.body` is gone; bodies are compressed 64 to a row of `body`, with more defaults left out.
+- `entry.natural_key` is NULL where it can be derived, and its index is gone: `natural_order`.
+- `substr_idx` is gone; `char_idx` answers "containing" (`DATA-074`) and has the extra key `''`.
+- `meta.schema_version` / `PRAGMA user_version` = 3. The app still opens versions 1 and 2 (a web visitor's
+  stored file, until the update is installed); there a "containing" query with a non-Hanzi character
+  finds nothing.
 
 ## Schema version 2 (2026-11) — what changed from version 1
 
@@ -523,5 +562,4 @@ Size pass (`PERF-070`): `mandarin.db` 61.1 → 34.6 MB, `cantonese.db` 87.5 → 
   with one batched headword lookup of their sub-spans (both scripts), ordered longest span first,
   then start, then the canonical projection order (Unihan-only last, HSK-capped frequency rank (`SRCH-070`), common before
   proper, reading rank, id).
-- `meta.schema_version` / `PRAGMA user_version` = 2. The app (`DictionaryFactory.SUPPORTED_SCHEMA_VERSION`
-  = 2) still opens a version-1 file; `com.szdict.core.api` is unchanged.
+- `meta.schema_version` / `PRAGMA user_version` = 2. The app still opens a version-1 file; `com.szdict.core.api` is unchanged.

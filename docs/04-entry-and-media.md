@@ -618,10 +618,8 @@ opens its term sheet (`ENT-155`). The card as a whole is not one button.
 `ENT-152` `[MUST]` **Forms.** A query that is an inflected form shows:
 - when the form is a headword with definitions of its own (`banked`): its own card, then its lemma's
   card with the line `Its past tense and past participle: banked`;
-- when it has none of its own: one card, its headword with `Plural of apple` over the lemma's
-  definitions;
-- when it is only listed as a form: the lemma's card with `Its …: <form>`.
-The lemma's word in the line is a link to its page.
+- otherwise (`apples`): the lemma's card alone, with `Its plural: apples`.
+The form in the line is a link to its page.
 
 `ENT-153` `[MUST]` **Frequency badge only**, and on the English page only (`ENT-154`), never on a card,
 which must stay short. Band 1/2/3 → `Top 1k` / `Top 5k` / `Top 20k`. No exam,

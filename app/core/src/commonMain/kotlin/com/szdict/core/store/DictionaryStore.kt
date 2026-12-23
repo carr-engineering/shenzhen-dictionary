@@ -10,7 +10,13 @@ import com.szdict.core.api.DictException
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.DictionaryFactory
 import com.szdict.core.api.Label
+import com.szdict.core.domain.EnglishForms
+import com.szdict.core.domain.EnglishIndex
+import com.szdict.core.engine.Normaliser
+import com.szdict.core.engine.cpToString
+import com.szdict.core.engine.cps
 import com.szdict.core.engine.fileExists
+import com.szdict.core.engine.isHanzi
 import com.szdict.core.engine.lazyCompanionFiles
 import com.szdict.core.engine.openSqlite
 import com.szdict.core.engine.sqliteConnectionsPerFile
@@ -135,8 +141,10 @@ internal class DictionaryStore private constructor(
     /** Schema version 2 (SCHEMA.md "Schema version 2"): blob natural keys, `entry.ulp`, no `gloss` / `word_freq`. */
     private val v2: Boolean = (meta["schema_version"]?.toIntOrNull() ?: 1) >= 2
     private val PROJ_COLS = "e.id, e.flags, e.freq_rank, e.char_count, e.merge_simp, e.merge_trad, " + (if (v2) "e.ulp" else "NULL") + ", $HSK_LEVEL_SQL"
+    /** Schema version 3: bodies in blocks, natural keys derived and found through `natural_order`. */
+    private val v3: Boolean = "natural_order" in tables
     private val ENTRY_COLS = "e.id, e.trad, e.simp, e.reading_display, e.reading_canonical, e.reading_source, e.syllables, e.tones, " +
-        "e.flags, e.freq_rank, e.char_count, e.natural_key, e.merge_simp, e.merge_trad, e.hsk, e.hsk_via, e.audio_key, e.body, " +
+        "e.flags, e.freq_rank, e.char_count, e.natural_key, e.merge_simp, e.merge_trad, e.hsk, e.hsk_via, e.audio_key, " + (if (v3) "NULL" else "e.body") + ", " +
         (if (v2) "e.ulp" else "NULL") + ", " +
         if ("hsk_char" in tables) "CASE WHEN e.char_count = 1 THEN (SELECT level FROM hsk_char WHERE ch = e.simp) END" else "NULL"
 
@@ -216,7 +224,11 @@ internal class DictionaryStore private constructor(
 
     // ---- entries ----
 
-    private fun entryOf(st: SQLiteStatement): EntryRow {
+    private fun entryOf(st: SQLiteStatement, bodies: Map<Int, ByteArray>): EntryRow {
+        val id = st.getLong(0).toInt()
+        val trad = st.getText(1)
+        val simp = st.getText(2)
+        val display = if (st.isNull(3)) null else st.getText(3)
         val canonical = st.getText(4)
         // Schema version 2: a NULL display is the canonical reading rendered for the mode (tone marks for
         // Pinyin, verbatim Jyutping); NULL syllables / tones are the canonical reading split at spaces,
@@ -233,15 +245,20 @@ internal class DictionaryStore private constructor(
             syllables = if (syl.isEmpty()) emptyList() else syl.split(' ')
             tones = IntArray(toneBlob.size) { toneBlob[it].toInt() and 0xFF }
         }
+        val storedKey: (() -> String)? = if (st.isNull(11)) null else (if (v2) Codec.hex(st.getBlob(11)) else st.getText(11)).let { key -> { key } }
+        val bodyText: () -> ByteArray = if (v3) (bodies[id] ?: ByteArray(0)).let { text -> { text } } else {
+            val blob = st.getBlob(17)
+            ({ if (blob.isEmpty()) blob else com.szdict.core.engine.inflateRaw(blob, bodyDict) })
+        }
         return EntryRow(
-            id = st.getLong(0).toInt(), trad = st.getText(1), simp = st.getText(2), readingDisplay = if (st.isNull(3)) com.szdict.core.api.Romanisation.display(mode, canonical) else st.getText(3),
+            id = id, trad = trad, simp = simp, readingDisplay = display ?: com.szdict.core.api.Romanisation.display(mode, canonical),
             readingCanonical = canonical, readingSource = st.getLong(5).toInt(), syllables = syllables, tones = tones,
             flags = st.getLong(8).toInt(), freqRank = st.getLong(9).toInt(), charCount = st.getLong(10).toInt(),
-            naturalKey = if (v2) Codec.hex(st.getBlob(11)) else st.getText(11),
+            naturalKey = storedKey ?: { Codec.naturalKey(trad, simp, canonical, display) },
             mergeSimp = if (st.isNull(12)) -1 else st.getLong(12).toInt(),
             mergeTrad = if (st.isNull(13)) -1 else st.getLong(13).toInt(),
             hskJson = st.getText(14), hskViaJson = st.getText(15),
-            audioKey = if (st.isNull(16)) null else st.getText(16), bodyBlob = st.getBlob(17), bodyDict = bodyDict,
+            audioKey = if (st.isNull(16)) null else st.getText(16), bodyText = bodyText,
             ulp = if (st.isNull(18)) NO_ULP else st.getLong(18).toInt(),
             hskCharacterLevel = if (st.isNull(19)) null else st.getLong(19).toInt(),
         )
@@ -265,8 +282,9 @@ internal class DictionaryStore private constructor(
         if (missing.isNotEmpty()) {
             val loaded = ArrayList<EntryRow>(missing.size)
             read { c ->
+                val bodies = if (v3) bodyTexts(c, missing) else emptyMap()
                 c.query("SELECT $ENTRY_COLS FROM entry e WHERE e.id IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(missing)) }) {
-                    loaded.add(entryOf(it))
+                    loaded.add(entryOf(it, bodies))
                 }
             }
             cacheLock.withLock {
@@ -280,6 +298,17 @@ internal class DictionaryStore private constructor(
                     it.remove()
                 }
             }
+        }
+        return out
+    }
+
+    /** The body text of each of [ids]; a block shared by several is inflated once (schema version 3). */
+    private suspend fun bodyTexts(c: Conn, ids: Collection<Int>): Map<Int, ByteArray> {
+        val byBlock = ids.groupBy { it / BODY_BLOCK }
+        val out = HashMap<Int, ByteArray>(ids.size * 2)
+        c.query("SELECT block, data FROM body WHERE block IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(byBlock.keys)) }) {
+            val text = com.szdict.core.engine.inflateRaw(it.getBlob(1), bodyDict)
+            for (id in byBlock[it.getLong(0).toInt()].orEmpty()) out[id] = Codec.line(text, id % BODY_BLOCK)
         }
         return out
     }
@@ -300,13 +329,42 @@ internal class DictionaryStore private constructor(
 
     suspend fun idForNaturalKey(key: String): Int? = read { c ->
         var id: Int? = null
-        if (v2) {
+        if (v3) {
+            return@read searchNaturalKey(c, key.lowercase())
+        } else if (v2) {
             val blob = Codec.unhex(key) ?: return@read null
             c.query("SELECT id FROM entry WHERE natural_key = ?", { it.bindBlob(1, blob) }) { id = it.getLong(0).toInt() }
         } else {
             c.query("SELECT id FROM entry WHERE natural_key = ?", { it.bindText(1, key) }) { id = it.getLong(0).toInt() }
         }
         id
+    }
+
+    private var naturalOrder: ByteArray? = null
+
+    /** Binary search over `natural_order`: the entry ids (3 bytes each) in the order of their natural keys. */
+    private suspend fun searchNaturalKey(c: Conn, key: String): Int? {
+        val order = naturalOrder ?: run {
+            var blob = ByteArray(0)
+            c.query("SELECT ids FROM natural_order", {}) { blob = it.getBlob(0) }
+            blob.also { naturalOrder = it }
+        }
+        fun byte(i: Int) = order[i].toInt() and 0xFF
+        var lo = 0
+        var hi = order.size / 3 - 1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            val id = (byte(3 * mid) shl 16) or (byte(3 * mid + 1) shl 8) or byte(3 * mid + 2)
+            var found = ""
+            c.query("SELECT trad, simp, reading_canonical, reading_display, natural_key FROM entry WHERE id = ?", { it.bindLong(1, id.toLong()) }) {
+                found = if (it.isNull(4)) Codec.naturalKey(it.getText(0), it.getText(1), it.getText(2), if (it.isNull(3)) null else it.getText(3))
+                else Codec.hex(it.getBlob(4))
+            }
+            val sign = found.compareTo(key)
+            if (sign == 0) return id
+            if (sign < 0) lo = mid + 1 else hi = mid - 1
+        }
+        return null
     }
 
     private fun projOf(st: SQLiteStatement, o: Int): Proj = Proj(
@@ -425,10 +483,36 @@ internal class DictionaryStore private constructor(
 
     // ---- posting lists ----
 
-    suspend fun substrPostings(key: String): IntArray = read { c ->
-        var blob: ByteArray? = null
-        c.query("SELECT postings FROM substr_idx WHERE key = ?", { it.bindText(1, key) }) { blob = it.getBlob(0) }
-        Codec.deltaIds(blob)
+    /**
+     * Entries whose simplified or traditional form holds [needle] (a matching key) after its first
+     * character (DATA-074): the entries of all its Hanzi in `char_idx`, then a look at their forms.
+     * The rare needle with another character (卡拉ok) also goes through the list under `''`: the
+     * entries with such a character at all.
+     */
+    suspend fun containing(needle: String): List<Proj> {
+        val chars = needle.cps().distinct()
+        val hanzi = chars.filter { isHanzi(it) }.map { cpToString(it) }
+        val plain = hanzi.size == chars.size
+        val postings = charPostings(if (plain) hanzi else hanzi + "")
+        if (hanzi.any { it !in postings }) return emptyList()
+        val lists = postings.values.sortedBy { it.size }
+        var ids = lists.firstOrNull() ?: return emptyList()
+        for (list in lists.drop(1)) {
+            val here = ids.toHashSet()
+            ids = list.filter { it in here }.toIntArray()
+        }
+        if (ids.isEmpty()) return emptyList()
+        if (!plain) return forms(ids).values.filter { f ->
+            Normaliser.matchingKey(f.simp).indexOf(needle, 1) > 0 || Normaliser.matchingKey(f.trad).indexOf(needle, 1) > 0
+        }.map { it.proj }
+        val out = ArrayList<Proj>()
+        read { c ->
+            c.query(
+                "SELECT $PROJ_COLS FROM entry e WHERE e.id IN (SELECT value FROM json_each(?1)) AND (instr(substr(e.simp, 2), ?2) > 0 OR instr(substr(e.trad, 2), ?2) > 0)",
+                { it.bindText(1, Codec.jsonIntArray(ids)); it.bindText(2, needle) },
+            ) { out.add(projOf(it, 0)) }
+        }
+        return out
     }
 
     /** Character postings in (frequency rank, id) order (DATA-075). */
@@ -842,8 +926,8 @@ internal class DictionaryStore private constructor(
         val ok = runCatching {
             db.use { c ->
                 var tables = 0
-                c.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('en', 'en_key')", {}) { tables = it.getLong(0).toInt() }
-                if (tables < 2) return@use false
+                c.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('en', 'en_form', 'body')", {}) { tables = it.getLong(0).toInt() }
+                if (tables < 3) return@use false
                 var dict: ByteArray? = null
                 runCatching { c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { dict = it.getBlob(0) } }
                 englishDict = dict
@@ -887,56 +971,86 @@ internal class DictionaryStore private constructor(
         }
     }
 
-    /** `en_key` rows of [keys]: key → (id, kind, form codes), in (kind, id) order. */
+    /**
+     * What each of [keys] answers to: the headwords with that key (kind 0, most useful first), then the
+     * headwords it is an inflected form of (kind 1). A regular form is recognised by its ending
+     * ([EnglishForms.stems]); `en_form` names the headword of the others (`went` → `go`).
+     */
     suspend fun englishKeys(keys: Collection<String>): Map<String, List<EnKeyHit>> {
         val db = english() ?: return emptyMap()
         if (keys.isEmpty()) return emptyMap()
-        val out = HashMap<String, MutableList<EnKeyHit>>()
+        val irregular = HashMap<String, MutableList<Pair<String, String?>>>()
         withContext(io) {
             db.use { c ->
-                c.query("SELECT key, id, kind, form FROM en_key WHERE key IN (SELECT value FROM json_each(?)) ORDER BY key, kind, id", { it.bindText(1, Codec.jsonArray(keys)) }) {
-                    out.getOrPut(it.getText(0)) { ArrayList(2) }.add(EnKeyHit(it.getLong(1).toInt(), it.getLong(2).toInt(), if (it.isNull(3)) "" else it.getText(3)))
+                c.query("SELECT key, head, form FROM en_form WHERE key IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonArray(keys)) }) {
+                    irregular.getOrPut(it.getText(0)) { ArrayList(1) }.add(it.getText(1) to if (it.isNull(2)) null else it.getText(2))
+                }
+            }
+        }
+        val stems = keys.toSet().associateWith { EnglishForms.stems(it) }
+        val heads = englishHeads(stems.keys + stems.values.flatten() + irregular.values.flatMap { l -> l.map { it.first } })
+        val out = HashMap<String, List<EnKeyHit>>()
+        for ((key, regular) in stems) {
+            val given = irregular[key].orEmpty().toMap()
+            val lemmas = (regular + given.keys).distinct().flatMap { stem ->
+                heads[stem].orEmpty().mapIndexedNotNull { i, head ->
+                    val own = head.forms.filter { EnglishIndex.keyOf(it.second) == key }.map { it.first }.joinToString("")
+                    val codes = (if (i == 0) given[stem] else null) ?: EnglishForms.ordered(own)
+                    if (codes.isEmpty()) null else EnKeyHit(head, 1, codes)
+                }
+            }.sortedWith(compareBy({ it.head.use }, { it.head.id }))
+            val hits = heads[key].orEmpty().map { EnKeyHit(it, 0, "") } + lemmas
+            if (hits.isNotEmpty()) out[key] = hits
+        }
+        return out
+    }
+
+    /** Headwords by key; those of one key (polish, Polish) the most useful first. */
+    suspend fun englishHeads(keys: Collection<String>): Map<String, List<EnHead>> {
+        val db = english() ?: return emptyMap()
+        val out = HashMap<String, MutableList<EnHead>>()
+        withContext(io) {
+            db.use { c ->
+                c.query("SELECT key, id, word, use, phon, forms FROM en WHERE key IN (SELECT value FROM json_each(?)) ORDER BY key, id", { it.bindText(1, Codec.jsonArray(keys)) }) {
+                    val key = it.getText(0)
+                    val word = if (it.isNull(2)) key else it.getText(2)
+                    out.getOrPut(key) { ArrayList(1) }.add(
+                        EnHead(it.getLong(1).toInt(), key, word, it.getLong(3).toInt(), if (it.isNull(4)) null else it.getText(4), EnglishForms.decode(word, if (it.isNull(5)) null else it.getText(5))),
+                    )
                 }
             }
         }
         return out
     }
 
-    /** Ids of the headwords whose key holds [key] as whole words among others, one per key, by id (a scan of the keys). */
-    suspend fun englishContaining(key: String): List<Int> {
+    /** Keys of the headwords that hold [key] as whole words among others, by usefulness (a scan of the keys). */
+    suspend fun englishContaining(key: String): List<String> {
         val db = english() ?: return emptyList()
-        val out = ArrayList<Int>()
+        val out = LinkedHashSet<String>()
         withContext(io) {
             db.use { c ->
                 c.query(
-                    "SELECT MIN(id) AS i FROM en_key WHERE kind = 0 AND length(key) > length(?1) AND instr(' ' || key || ' ', ' ' || ?1 || ' ') > 0 GROUP BY key ORDER BY i",
+                    "SELECT key FROM en WHERE length(key) > length(?1) AND instr(' ' || key || ' ', ' ' || ?1 || ' ') > 0 ORDER BY use, id",
                     { it.bindText(1, key) },
-                ) { out.add(it.getLong(0).toInt()) }
+                ) { out.add(it.getText(0)) }
             }
         }
-        return out
+        return out.toList()
     }
 
-    /** `en` rows by id, bodies decoded into lines. */
-    suspend fun englishRows(ids: Collection<Int>): Map<Int, EnRow> {
+    /** The translation lines of the headwords [ids]. */
+    suspend fun englishLines(ids: Collection<Int>): Map<Int, List<String>> {
         val db = english() ?: return emptyMap()
         if (ids.isEmpty()) return emptyMap()
-        val out = HashMap<Int, EnRow>()
-        val dict = englishDict
+        val byBlock = ids.toSet().groupBy { it / BODY_BLOCK }
+        val out = HashMap<Int, List<String>>()
         withContext(io) {
             db.use { c ->
-                c.query(
-                    "SELECT id, word, rank, band, phon, pos, forms, lemma, lemma_forms, body FROM en WHERE id IN (SELECT value FROM json_each(?))",
-                    { it.bindText(1, Codec.jsonIntArray(ids)) },
-                ) {
-                    val blob = it.getBlob(9)
-                    val text = runCatching { if (blob.isEmpty()) "" else com.szdict.core.engine.inflateRaw(blob, dict).decodeToString() }.getOrDefault("")
-                    fun str(i: Int) = if (it.isNull(i)) null else it.getText(i).takeIf { s -> s.isNotEmpty() }
-                    val id = it.getLong(0).toInt()
-                    out[id] = EnRow(
-                        id, it.getText(1), if (it.isNull(2)) null else it.getLong(2).toInt(), it.getLong(3).toInt(), str(4), str(5), str(6), str(7), str(8),
-                        text.split('\n').map { l -> l.trim() }.filter { l -> l.isNotEmpty() },
-                    )
+                c.query("SELECT block, data FROM body WHERE block IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(byBlock.keys)) }) {
+                    val texts = com.szdict.core.engine.inflateRaw(it.getBlob(1), englishDict).decodeToString().split('\u0000')
+                    for (id in byBlock[it.getLong(0).toInt()].orEmpty()) {
+                        out[id] = texts.getOrElse(id % BODY_BLOCK) { "" }.split('\n').map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
+                    }
                 }
             }
         }
@@ -1183,6 +1297,8 @@ internal class DictionaryStore private constructor(
 
     companion object {
         private const val ENTRY_CACHE_SIZE = 2000
+        /** Entries per row of `body` (SCHEMA, dataset and English pack). */
+        private const val BODY_BLOCK = 64
         private const val CODEBOOK_KINDS = 8
         /** Bits of an LM word id in a trigram page key (DATA-156). */
         const val WORD_BITS = 17

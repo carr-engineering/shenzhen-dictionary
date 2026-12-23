@@ -272,6 +272,7 @@ import sys  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import english  # noqa: E402
+import english_pack  # noqa: E402
 
 
 @pytest.mark.parametrize("raw, key", [
@@ -312,78 +313,90 @@ def test_english_lines_and_scores():
     assert [english.band(r) for r in (None, 1, 1000, 1001, 5000, 20000, 20001)] == [0, 1, 1, 2, 2, 3, 0]
 
 
+@pytest.mark.parametrize("word, code, rule, form", [
+    ("bank", "p", 0, "banked"), ("like", "p", 1, "liked"), ("try", "d", 2, "tried"), ("stop", "p", 3, "stopped"),
+    ("bank", "i", 0, "banking"), ("like", "i", 1, "liking"), ("stop", "i", 3, "stopping"),
+    ("bank", "s", 0, "banks"), ("box", "3", 1, "boxes"), ("city", "s", 2, "cities"),
+    ("tall", "r", 0, "taller"), ("large", "t", 1, "largest"), ("happy", "r", 2, "happier"), ("big", "t", 3, "biggest"),
+])
+def test_english_regular_forms(word, code, rule, form):
+    """The app has the same rules and cases (EnglishPackTest.regularFormsFollowTheRules)."""
+    assert english_pack.regular_forms(word, code)[rule] == form
+    assert word in english_pack.stems(form)
+    assert (code, form) in english_pack.decode_forms(word, f"{code}{rule}")
+
+
+def test_english_clean_up():
+    assert english.clean_lines(["n. 银行, 银行, 堤"]) == ["n. 银行, 堤"]
+
+
 def _english():
     db = _db("english.db")
-    zdict = db.execute("SELECT dict FROM body_dict WHERE id = 1").fetchone()[0]
-    return db, zdict
+    return db, english_pack.EnglishReader(db)
 
 
-def _en(db, word):
-    row = db.execute("SELECT id, word, rank, band, phon, pos, forms, lemma, lemma_forms, body "
-                     "FROM en WHERE word = ?", (word,)).fetchone()
-    assert row, f"{word} is not in the pack"
-    return dict(zip(("id", "word", "rank", "band", "phon", "pos", "forms", "lemma", "lemma_forms", "body"), row))
+def _en(reader, word):
+    found = [e for e in reader.headwords(english.norm_key(word)) if e.word == word]
+    assert found, f"{word} is not in the pack"
+    return found[0]
 
 
 def test_english_bank():
-    db, zdict = _english()
-    bank = _en(db, "bank")
-    assert bank["band"] == 1 and bank["rank"] <= 1000 and bank["phon"] == "bæŋk"
-    assert "p:banked" in bank["forms"] and "d:banked" in bank["forms"] and "i:banking" in bank["forms"]
-    assert bank["pos"] and "n:" in bank["pos"]
-    lines = english.inflate(bank["body"], zdict).split("\n")
-    assert lines[0] == "n. 银行, 堤, 岸"
-    keys = db.execute("SELECT kind, id, form FROM en_key WHERE key = 'bank'").fetchall()
-    assert (0, bank["id"], None) in keys
+    db, reader = _english()
+    bank = _en(reader, "bank")
+    assert bank.band == 1 and bank.phon == "bæŋk"
+    assert {("p", "banked"), ("d", "banked"), ("i", "banking"), ("s", "banks")} <= set(bank.forms)
+    assert bank.lines[0] == "n. 银行, 堤, 岸"
 
 
 def test_english_banked_is_a_headword_and_a_form():
-    db, zdict = _english()
-    bank, banked = _en(db, "bank"), _en(db, "banked")
-    assert banked["lemma"] == "bank" and banked["lemma_forms"] == "pd"
-    assert banked["forms"] is None  # its own spurious p:banked is dropped
-    rows = set(db.execute("SELECT kind, id, form FROM en_key WHERE key = 'banked'").fetchall())
-    assert (0, banked["id"], None) in rows
-    assert (1, bank["id"], "pd") in rows
-    assert english.inflate(banked["body"], zdict).startswith("a. ")
+    _db_, reader = _english()
+    banked = _en(reader, "banked")
+    assert banked.forms == () and banked.lines[0].startswith("a. ")
+    assert [(e.word, codes) for e, codes in reader.lemmas("banked")] == [("bank", "pd")]
 
 
-def test_english_plural_and_phrase():
-    db, _ = _english()
-    apples = _en(db, "apples")
-    assert apples["lemma"] == "apple" and apples["lemma_forms"] == "s"
-    apple = _en(db, "apple")
-    assert ("s",) in db.execute("SELECT form FROM en_key WHERE key = 'apples' AND kind = 1 AND id = ?",
-                                (apple["id"],)).fetchall()
-    seat = _en(db, "seat belt")
-    assert db.execute("SELECT 1 FROM en_key WHERE key = 'seat belt' AND kind = 0 AND id = ?",
-                      (seat["id"],)).fetchone()
+@pytest.mark.parametrize("form, head, codes", [
+    ("apples", "apple", "s"), ("went", "go", "p"), ("children", "child", "s"), ("better", "good", "r"),
+    ("stopped", "stop", "pd"), ("cities", "city", "s")])
+def test_english_inflected_forms(form, head, codes):
+    _db_, reader = _english()
+    assert (head, codes) in [(e.word, c) for e, c in reader.lemmas(form)]
+
+
+def test_english_reviewed_words_and_merged_spellings():
+    _db_, reader = _english()
+    for word in ("social media", "WeChat", "blockchain", "cryptocurrency", "chatbot", "QR code"):
+        assert _en(reader, word).lines
+    assert len(reader.headwords("seat belt")) == 1
 
 
 def test_english_order_meta_and_audio_list():
-    db, zdict = _english()
+    db, reader = _english()
     meta = dict(db.execute("SELECT key, value FROM meta"))
     n = int(meta["entry_count"])
     assert meta["licence"] == "MIT" and "Linwei" in meta["attribution"]
     assert len(meta["source_commit"]) == 40 and meta["rank_source"].startswith("wordfreq ")
-    assert db.execute("SELECT count(*), min(id), max(id) FROM en").fetchone() == (n, 1, n)
-    assert int(meta["gzip_bytes"]) <= int(meta["download_budget_bytes"]) == 20_000_000
-    assert int(meta["installed_bytes"]) == (PACKS / "english.db").stat().st_size
+    assert db.execute("SELECT count(*), min(id), max(id) FROM en").fetchone() == (n, 0, n - 1)
+    assert english.gzip_size(PACKS / "english.db") <= english.BUDGET_BYTES
     assert db.execute("PRAGMA page_size").fetchone()[0] == 4096
-    # most useful first: the ranked core words lead
-    first = [w for (w,) in db.execute("SELECT word FROM en ORDER BY id LIMIT 50")]
-    assert "the" in first[:5]
-    assert _en(db, "bank")["id"] < 2000
-    # every body decodes, no English definitions, no empty lines
-    for (body,) in db.execute("SELECT body FROM en ORDER BY id LIMIT 2000"):
-        text = english.inflate(body, zdict)
-        assert text and "" not in text.split("\n")
+    # ids follow the keys; `use` orders by usefulness: the ranked core words lead
+    keys = [k for (k,) in db.execute("SELECT key FROM en ORDER BY id")]
+    assert keys == sorted(keys)
+    assert {"the", "be", "of"} <= set(reader.most_useful(80))
+    # every body decodes, no empty lines, every entry has Chinese
+    seen = 0
+    for (blob,) in db.execute("SELECT data FROM body ORDER BY block"):
+        for text in english_pack.inflate(blob, reader.zdict).split("\0"):
+            seen += 1
+            assert text and "" not in text.split("\n")
+            assert any("\u3007" <= c for c in text), text
+    assert seen == n
     words = (PACKS / "en" / "audio-words.txt").read_text("utf-8").split("\n")
     assert words[-1] == "" and len(words) - 1 == n
-    assert words[:3] == [w for (w,) in db.execute("SELECT word FROM en ORDER BY id LIMIT 3")]
-    # every kind-1 key points at a row in the pack and is not the row's own headword
-    assert db.execute("SELECT count(*) FROM en_key k LEFT JOIN en e ON e.id = k.id WHERE e.id IS NULL").fetchone()[0] == 0
-    assert db.execute("SELECT count(*) FROM en_key WHERE kind = 1 AND (form IS NULL OR form = '')").fetchone()[0] == 0
+    assert set(words[:200]) & set(reader.most_useful(200)) and "the" in words[:5]
+    # every listed form names a headword, and none is stored that the ending already gives
+    assert db.execute("SELECT count(*) FROM en_form WHERE head NOT IN (SELECT key FROM en)").fetchone()[0] == 0
 
 
 # ------------------------------------------------------------------------------------------------
@@ -483,7 +496,9 @@ def test_grammar_words_are_flagged_in_the_dataset():
     main = PACKS.parent / "mandarin.db"
     if not main.exists():
         pytest.skip("no mandarin.db")
-    flagged = {bytes(k) for (k,) in sqlite3.connect(main).execute("SELECT natural_key FROM entry WHERE flags & 256")}
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from szdict.enc import NATURAL_COLUMNS, natural_key_of
+    flagged = {natural_key_of(*r) for r in sqlite3.connect(main).execute(f"SELECT {NATURAL_COLUMNS} FROM entry WHERE flags & 256")}
     assert flagged == {bytes(k) for (k,) in db.execute("SELECT DISTINCT key FROM word_lesson")}
 
 

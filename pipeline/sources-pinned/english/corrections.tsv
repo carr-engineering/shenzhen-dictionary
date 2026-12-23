@@ -1,0 +1,181 @@
+# Reviewed additions and corrections to ECDICT for packs/english.db (DATA-174). Edited by hand.
+# op: set = the whole translation (a headword ECDICT lacks is added); first = lines put before ECDICT's own.
+# lines: separated by " / ", in the form of ECDICT lines ("n. 术语, 术语"). phon: IPA, may be empty.
+op	word	phon	lines
+set	social media		n. 社交媒体
+set	cryptocurrency	ˈkrɪptəʊˌkʌrənsi	n. 加密货币
+set	blockchain	ˈblɒktʃeɪn	n. 区块链
+set	chatbot	ˈtʃætbɒt	n. 聊天机器人
+set	app store		n. 应用商店
+set	online shopping		n. 网上购物, 网购
+set	smartwatch	ˈsmɑːtwɒtʃ	n. 智能手表
+set	e-cigarette		n. 电子烟
+set	livestream	ˈlaɪvstriːm	n. 直播, 网络直播 / v. 直播
+set	live streaming		n. 直播, 网络直播
+set	crowdfunding	ˈkraʊdfʌndɪŋ	n. 众筹
+set	video call		n. 视频通话, 视频电话
+set	binge-watch		vt. 刷剧, 追剧
+set	driver license		n. 驾照, 驾驶证
+set	power bank		n. 充电宝, 移动电源
+set	COVID	ˈkəʊvɪd	n. 新冠, 新型冠状病毒肺炎
+set	COVID-19		n. 新冠, 新型冠状病毒肺炎
+set	deepfake	ˈdiːpfeɪk	n. 深度伪造, 换脸视频
+set	ride-hailing		n. 网约车
+set	phone case		n. 手机壳
+set	deep learning		n. 深度学习
+set	big data		n. 大数据
+set	Internet of Things		n. 物联网
+set	self-driving car		n. 自动驾驶汽车, 无人驾驶汽车
+set	autonomous driving		n. 自动驾驶, 无人驾驶
+set	3D printing		n. 三维打印, 3D打印
+set	unfollow	ʌnˈfɒləʊ	vt. 取消关注
+set	vlogger	ˈvlɒɡə	n. 视频博主
+set	TikTok	ˈtɪktɒk	n. 抖音国际版
+set	WeChat	ˈwiːtʃæt	n. 微信
+set	QR code		n. 二维码
+set	mobile payment		n. 移动支付, 手机支付
+set	food delivery		n. 外卖, 送餐服务
+set	delivery fee		n. 配送费, 运费
+set	online banking		n. 网上银行, 网银
+set	Bitcoin	ˈbɪtkɔɪn	n. 比特币
+set	metaverse	ˈmetəvɜːs	n. 元宇宙
+set	gig economy		n. 零工经济
+set	remote work		n. 远程办公, 远程工作
+set	work from home		v. 居家办公, 在家工作
+set	coworking	kəʊˈwɜːkɪŋ	n. 共享办公, 联合办公
+set	group chat		n. 群聊
+set	friend request		n. 好友请求, 好友申请
+set	software update		n. 软件更新
+set	charging cable		n. 充电线
+set	wireless charging		n. 无线充电
+set	earbuds	ˈɪəbʌdz	n. 耳塞, 入耳式耳机
+set	smart home		n. 智能家居
+set	smart speaker		n. 智能音箱
+set	social distancing		n. 保持社交距离
+set	plant-based		a. 植物性的, 以植物为主的
+set	bubble tea		n. 珍珠奶茶
+set	milk tea		n. 奶茶
+set	air fryer		n. 空气炸锅
+set	robot vacuum		n. 扫地机器人
+set	high-speed rail		n. 高铁, 高速铁路
+set	high-speed train		n. 高速列车, 动车
+set	metro card		n. 地铁卡
+set	streaming service		n. 流媒体服务
+set	esports	ˈiːspɔːts	n. 电子竞技, 电竞
+set	fake news		n. 假新闻
+set	ransomware	ˈrænsəmweə	n. 勒索软件
+set	two-factor authentication		n. 双重认证, 双因素认证
+set	renewable energy		n. 可再生能源
+set	microplastics	ˌmaɪkrəʊˈplæstɪks	n. 微塑料
+set	LGBT		n. 性少数群体
+set	non-binary		a. 非二元性别的
+set	passive income		n. 被动收入
+set	side hustle		n. 副业
+set	fintech	ˈfɪntek	n. 金融科技
+set	smart city		n. 智慧城市
+set	large language model		n. 大语言模型
+set	generative AI		n. 生成式人工智能
+set	dark mode		n. 深色模式
+set	copy and paste		v. 复制粘贴
+set	contactless payment		n. 非接触式支付
+set	gift card		n. 礼品卡
+set	tracking number		n. 快递单号, 运单号
+set	escape room		n. 密室逃脱
+set	nail salon		n. 美甲店
+set	gym membership		n. 健身房会员
+set	yoga mat		n. 瑜伽垫
+set	protein powder		n. 蛋白粉
+set	energy drink		n. 能量饮料, 功能饮料
+set	sharing economy		n. 共享经济
+set	bike sharing		n. 共享单车
+set	shared bike		n. 共享单车
+set	e-bike		n. 电动自行车
+set	electric scooter		n. 电动滑板车
+set	hybrid car		n. 混合动力汽车
+set	charging station		n. 充电站
+set	dashcam	ˈdæʃkæm	n. 行车记录仪
+set	rice cooker		n. 电饭锅, 电饭煲
+set	soy milk		n. 豆浆, 豆奶
+set	night market		n. 夜市
+set	air purifier		n. 空气净化器
+set	wet wipes		n. 湿巾
+set	hand sanitizer		n. 洗手液, 免洗洗手液
+set	travel insurance		n. 旅行保险, 旅游保险
+set	aisle seat		n. 靠过道的座位
+set	room card		n. 房卡
+set	WhatsApp	ˈwɒtsæp	n. WhatsApp（一款聊天软件）
+set	online	ˌɒnˈlaɪn	a. 在线的, 网上的, 联网的 / adv. 在线, 在网上
+set	email		n. 电子邮件, 邮箱 / vt. 给…发电子邮件
+set	app	æp	n. 应用, 应用程序, 手机软件
+set	download		vt. 下载 / n. 下载
+set	upload		vt. 上传 / n. 上传
+set	Wi-Fi	ˈwaɪfaɪ	n. 无线网络, 无线局域网
+set	wifi	ˈwaɪfaɪ	n. 无线网络, 无线局域网
+set	NFT		n. 非同质化代币, 数字藏品
+set	Uber	ˈuːbə	n. 优步（打车软件）
+set	GPS		n. 全球定位系统
+set	Netflix	ˈnetflɪks	n. 网飞, 奈飞
+set	SSD		n. 固态硬盘
+set	text message		n. 短信
+set	cloud computing		n. 云计算
+set	child seat		n. 儿童座椅, 儿童安全座椅
+set	electric car		n. 电动汽车
+set	air conditioner		n. 空调, 空调机
+set	firewall		n. 防火墙 / [计] 防火墙
+set	ATM		n. 自动取款机, 自动柜员机
+set	flip-flops		n. 人字拖, 夹脚拖鞋
+first	laptop		n. 笔记本电脑
+first	search engine		n. 搜索引擎
+first	tablet		n. 平板电脑
+first	startup		n. 初创公司, 创业公司
+first	start-up		n. 初创公司, 创业公司
+first	influencer		n. 网红, 有影响力的人
+first	follower		n. 粉丝, 关注者
+first	blogger		n. 博主
+first	takeout		n. 外卖
+first	takeaway		n. 外卖
+first	courier		n. 快递员, 快递公司
+first	video conference		n. 视频会议
+first	debit card		n. 借记卡
+first	face mask		n. 口罩, 面膜
+first	lockdown		n. 封锁, 封城
+first	burnout		n. 倦怠, 过度劳累
+first	facial recognition		n. 人脸识别
+first	spoiler		n. 剧透
+first	gamer		n. 游戏玩家
+first	gaming		n. 玩游戏, 电子游戏
+first	video game		n. 电子游戏
+first	troll		n. 网络喷子, 巨怪
+first	recycling		n. 回收, 回收利用
+first	transgender		a. 跨性别的
+first	IPO		n. 首次公开募股, 上市
+first	outsourcing		n. 外包
+first	data center		n. 数据中心
+first	hard drive		n. 硬盘
+first	flash drive		n. U盘
+first	refund		n. 退款 / v. 退款
+first	tattoo		n. 纹身
+first	treadmill		n. 跑步机
+first	convenience store		n. 便利店
+first	security guard		n. 保安
+first	hair dryer		n. 吹风机
+first	power strip		n. 插线板, 插排
+first	extension cord		n. 延长线, 接线板
+first	remote control		n. 遥控器
+first	sunscreen		n. 防晒霜, 防晒
+first	hoodie		n. 连帽衫, 卫衣
+first	hotpot		n. 火锅
+first	layover		n. 转机, 中途停留
+first	front desk		n. 前台
+first	room service		n. 客房服务
+first	android		n. 安卓（操作系统）
+first	twitter		n. 推特（现名 X）
+first	drone		n. 无人机
+first	username		n. 用户名
+first	solar panel		n. 太阳能电池板
+first	venture capital		n. 风险投资, 风投
+first	gluten-free		a. 无麸质的
+first	boarding pass		n. 登机牌
+set	wouldn't		abbr. 不会, 不愿（would not 的缩写）
+set	haven't		abbr. 没有, 还没（have not 的缩写）
+set	hasn't		abbr. 没有, 还没（has not 的缩写）

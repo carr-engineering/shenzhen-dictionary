@@ -85,6 +85,19 @@ internal object SelfTest {
                 }
                 out.joinToString("; ")
             }
+            check("$tag containing timings") {
+                // The most common characters have the most candidates (DATA-074); each query runs once, uncached.
+                val out = ArrayList<String>()
+                for (q in listOf("人", "一", "不", "生", "大", "心", "学", "火车", "中国", "上海", "你好")) {
+                    var mark = TimeSource.Monotonic.markNow()
+                    val card = firstCard(d.search(q, script))
+                    val searched = mark.elapsedNow().inWholeMicroseconds / 1000.0
+                    mark = TimeSource.Monotonic.markNow()
+                    val words = d.related(card.id, com.szdict.core.api.RelatedKind.CONTAINING, script).total
+                    out.add("$q search $searched ms, $words words ${mark.elapsedNow().inWholeMicroseconds / 1000.0} ms")
+                }
+                out.joinToString("; ")
+            }
             check("$tag search sentence") { top(d.search(if (mode == DictMode.CANTONESE) "我哋今日去邊度食飯" else "我们今天去哪里吃饭", script)) }
             check("$tag entry detail") {
                 val card = firstCard(d.search("你好", script))

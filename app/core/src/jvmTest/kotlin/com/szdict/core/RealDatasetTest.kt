@@ -372,6 +372,21 @@ class RealDatasetTest {
         assertTrue(card.definitions.isNotEmpty() && card.notes.none { it.kind == "see" })
     }
 
+    /** "Containing" through the character index gives what a scan of every headword gives (DATA-074). */
+    @Test
+    fun containingEqualsAScan() = real { _ ->
+        val dir = System.getProperty("szdict.datasetDir")
+        for (mode in listOf(DictMode.MANDARIN, DictMode.CANTONESE)) {
+            val store = com.szdict.core.store.DictionaryStore.open(dir, mode)
+            val forms = store.forms(IntArray(200_000) { it }).values.map { f -> Triple(f.proj.id, com.szdict.core.engine.Normaliser.matchingKey(f.simp), com.szdict.core.engine.Normaliser.matchingKey(f.trad)) }
+            for (needle in listOf("人", "火车", "生", "海上", "ok", "拉ok", "a", "·", "十年怕井", "大学生运动", "𠮟", "鿿")) {
+                val scan = forms.filter { it.second.indexOf(needle, 1) > 0 || it.third.indexOf(needle, 1) > 0 }.map { it.first }.toSet()
+                assertEquals(scan, store.containing(needle).map { it.id }.toSet(), "$mode $needle")
+            }
+            store.close()
+        }
+    }
+
     /** ECDICT pack (SCHEMA `packs/english.db`): headword and form matches, term sheet. */
     @Test
     fun englishPack() = real { dict ->
@@ -387,8 +402,14 @@ class RealDatasetTest {
         assertTrue(fan.terms.isNotEmpty())
         val hospital = dict.englishContaining("hospital")
         println("hospital in -> ${hospital.total} " + hospital.cards.map { it.headword })
-        assertTrue(hospital.total > hospital.cards.size && hospital.cards.any { it.headword == "general hospital" })
-        assertEquals(emptySet(), hospital.cards.map { it.id }.toSet() intersect dict.englishContaining("hospital", 25).cards.map { it.id }.toSet())
+        assertTrue(hospital.cards.any { it.headword == "general hospital" })
+        val water = dict.englishContaining("water")
+        assertTrue(water.total > 25 && water.cards.size == 25)
+        assertEquals(emptySet(), water.cards.map { it.id }.toSet() intersect dict.englishContaining("water", 25).cards.map { it.id }.toSet())
+        // Reviewed corrections, a derived and a listed inflection.
+        assertEquals(listOf("微信"), dict.englishLookup("wechat").single().terms.map { it.text })
+        assertEquals("apple", dict.englishLookup("apples").first().headword)
+        assertEquals("go", dict.englishLookup("went").first().headword)
         val term = dict.englishTerm("银行", s)
         assertTrue(term.exact.any { it.headword == "银行" })
         val r = dict.search("bank", s)

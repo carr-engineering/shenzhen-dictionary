@@ -411,11 +411,12 @@ notes.
 `DATA-074` `[MUST]` **Substring (CONTAINS) index.** An index that answers "headwords containing X at
 position 1 or later" **without scanning**. Contract: given a query of one or more code points, return
 candidate entry ids in bounded time.
-Recommended construction (`[REC]`): index every substring of length 1 to 4 starting at position 1 or
-later of every headword; for longer queries, filter by the query's first 4 code points and verify the
-full match against the candidates' headwords. Measured on the reference data: 589211 (substring, entry)
-pairs over 164307 distinct keys for length at most 4 — small enough to ship, and it removes a
-full-index scan that cost about 6 ms per call on a desktop and much more on a phone.
+Construction: no table of its own. The character index (`DATA-075`) gives the entries that have every
+Hanzi of the query; the store keeps those whose simplified or traditional form holds the query after
+its first character. A query with another character (`卡拉ok`) also goes through the index's list of
+entries with a non-Hanzi character. At most about 2,400 candidates for the commonest characters, 5 on
+average. (Until schema version 2 a separate index held every substring of length 1 to 4: 485,000 to
+584,000 postings, about 2 MB of the download per dataset, with the same answers.)
 
 `DATA-075` `[MUST]` **Character index.** For each distinct Hanzi in either script form of an entry, a
 posting list of entry ids ordered by (frequency rank, id). Reference: 14178 keys, 427396 postings. Used
@@ -780,13 +781,12 @@ Main dataset file:
   Unihan-only (`DATA-190`); `blocks`: `DATA-022`; `hsk_levels`: levels plus per-level parts of speech
   (`DATA-126`); `hsk_via_variant`: levels plus per-level parts of speech (`DATA-193`);
   `lm_word`/`lm_unigram`: `DATA-152`
-- `entry_natural(natural_key BLOB PRIMARY KEY, entry_id INTEGER)`
+- `natural_order(ids BLOB)` — the entry ids in natural-key order
 - `headword(key TEXT, entry_id INTEGER, kind INTEGER)` — kind: exact / folded / lowercased /
   radical_form (`DATA-071`)
 - `reading(key TEXT, entry_id INTEGER, alt INTEGER, alt_note INTEGER, tones BLOB)` — `alt`: 0 main,
   1 `also_pr`, 2 `taiwan_pr`; `alt_note` and `tones` only on alternative postings (`DATA-192`)
-- `substr_idx(key TEXT PRIMARY KEY, postings BLOB)` — `DATA-074`
-- `char_idx(ch TEXT PRIMARY KEY, postings BLOB)` — `DATA-075`
+- `char_idx(ch TEXT PRIMARY KEY, postings BLOB)` — `DATA-075`, `DATA-074`
 - `en_token(token TEXT PRIMARY KEY, postings BLOB)` — `DATA-076`, entry plus sense pairs (plus the
   CC-Canto flag in the Cantonese dataset, and the Unihan flag in both)
 - `merge_group(id INTEGER PRIMARY KEY, members BLOB, variants TEXT)`
@@ -883,7 +883,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |
 | `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
-| `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, part-of-speech shares, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 20 MB gzipped (`DATA-178`); measured 2026-12: 353,509 rows, 33.3 MB installed, 20.0 MB gzipped | normalised English key (`DATA-175`) |
+| `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 5 MB gzipped (`DATA-178`); measured 2026-12: 117,132 entries, 7.0 MB installed, 4.3 MB gzipped, 3.9 MB Brotli | normalised English key (`DATA-175`) |
 
 | `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2.4 MB (639 lessons, 593 points) | lesson id; natural key |
 
@@ -957,35 +957,34 @@ destination's download state (`DATA-196`).
 `DATA-174` `[MUST]` **English pack** (`english.db`, physical layout: `contract/SCHEMA.md`
 "packs/english.db"; built by `PIPE-067`). English → Chinese entries from **ECDICT**
 (skywind3000/ECDICT, MIT © Linwei) at a commit pinned in the lock file (`PIPE-162`): the base list
-`ecdict.csv` gives the rows; the full list `stardict.csv` (from `stardict.7z`) adds part-of-speech
-shares and fills a row's inflections when the base list has none. Per row: the headword as the source
-spells it, the IPA (normalised: `ә`→`ə`, `'`→`ˈ`, `,`→`ˌ`, `:`→`ː`, no slashes), the source frequency
-rank (`frq`, else `bnc`) and its **band** (1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none), the
-part-of-speech shares, the inflections, and the Chinese translation as lines in source order (blank
-lines dropped), compressed with the pack's preset DEFLATE dictionary. It carries **no English
+`ecdict.csv` gives the rows; the full list `stardict.csv` (from `stardict.7z`) fills a row's
+inflections when the base list has none. Per row: the headword as the source
+spells it, the IPA (normalised: `ә`→`ə`, `'`→`ˈ`, `,`→`ˌ`, `:`→`ː`, no slashes), its **band** from the
+source frequency rank (`frq`, else `bnc`; 1 = Top 1k, 2 = Top 5k, 3 = Top 20k, 0 = none), the
+inflections, and the Chinese translation as cleaned lines in source order (`DATA-178`), compressed with the pack's preset DEFLATE dictionary. It carries **no English
 definitions** and no Collins, Oxford or exam tags; rows without a translation are dropped. The pack
 is the same file for Mandarin and Cantonese, versioned on its own (`meta.pack_version`), and its meta
-records the source URL, commit and SHA-256s, the licence and attribution, the entry count, the ranking
-source and the size budget with the measured installed and gzip sizes. Chinese terms in a line are not
+records the source URL, commit and SHA-256s, the licence and attribution, the entry count and the ranking
+source. Chinese terms in a line are not
 linked to Chinese entries at build time: the app splits a line into its marker (`n.`, `[医]` …) and
 terms and runs the normal Chinese lookup on the term the user taps.
 
-`DATA-175` `[MUST]` **English keys.** `en_key.key` is the headword normalised as: NFKC, lower case,
+`DATA-175` `[MUST]` **English keys.** `en.key` is the headword normalised as: NFKC, lower case,
 `’` and `` ` `` folded to `'`, hyphens between letters and runs of white space folded to one space,
-trimmed; accents kept ("Seat-Belt" → "seat belt"). Kind 0 is a headword key, kind 1 an inflected form
-of the row (`DATA-176`). The app normalises a query the same way and looks both kinds up; a row may
-answer under both (`banked` is its own headword and a form of `bank`).
+trimmed; accents kept ("Seat-Belt" → "seat belt"). The app normalises a query the same way and looks
+it up as a headword and as an inflected form (`DATA-176`); a query may be both (`banked` is its own
+headword and a form of `bank`).
 
 `DATA-176` `[MUST]` **Inflections.** A row's own inflections (exchange codes `p` past tense, `d` past
 participle, `i` present participle, `3` third person, `r` comparative, `t` superlative, `s` plural)
-are stored as `forms`, the headword's own spelling left out; each form also gets a kind-1 key to the
-row, with the codes of one spelling merged in the order `p d i 3 r t s` (`banked` → `bank` as `pd`).
-A row that is itself an inflected form (`0:` lemma, `1:` codes) stores `lemma` and `lemma_forms`, and
-its spelling gets a kind-1 key to the lemma's row when the lemma is in the pack, even when the
-lemma's own exchange omits it. The app shows an inflected-form row like a variant redirect ("Plural of
-apple") and lists the lemma's row for a form query.
+are stored as `forms`, the headword's own spelling left out: a regular form as the number of its
+spelling rule, an irregular one spelled out. The app finds the headwords of a form by the form's ending;
+`en_form` lists only the forms that this does not find or gets wrong (`went`), also those another row
+of the source names as an inflection of the headword. An inflected form is an entry of its own only
+when it says more than its base word (`DATA-178`). A form query lists the form's own entry, if any, then
+the base word's with the line that names the form.
 
-`DATA-177` `[MUST]` **Usefulness order** (`en.id`, 1 = most useful). First every row with a source
+`DATA-177` `[MUST]` **Usefulness order** (`en.use` holds it in 256 steps). First every row with a source
 frequency rank, a Collins or Oxford level or an exam tag, by rank (unranked ones after the ranked);
 then the rest by English frequency: the wordfreq Zipf value of the lower-cased headword, a multiword
 entry (words split at spaces and hyphens) `1.2 + 0.4·(n−2)` lower, a phrase of function words only a
@@ -995,13 +994,20 @@ every line is a field-labelled technical translation. Ties: shorter headword fir
 order. wordfreq (code MIT, data CC BY-SA 4.0) is used only to order the rows at build time; none of
 its data ships.
 
-`DATA-178` `[MUST]` **Size budget.** The pack keeps the first N rows of the usefulness order, N the
-largest for which gzip −9 of the finished file is at most `download_budget_bytes` (20,000,000), found
-by bisection on real builds (`PIPE-067`). The preset dictionary is trained on the first 300,000 rows
-so it does not depend on N. Measured 2026-12 (ECDICT 39cfb967, wordfreq 3.1.1): N = 353,509 of 770,238 rows with a translation, 33,284,096 bytes installed, 19,999,973 bytes gzipped.
+`DATA-178` `[MUST]` **Selection, cleaning and size.** The pack keeps the words a person looks up, at most
+5,000,000 bytes under gzip −9 (`english.BUDGET_BYTES`; the build fails above it). Kept: words with a source
+frequency rank, a level or an exam tag; phrases that are a gloss in CC-CEDICT or CC-Canto; other
+general entries up to place 200,000 of the usefulness order. Dropped: entries with only field-labelled
+technical translations or only web translations (`[网络]`), rare entries, entries without Chinese, and
+inflected forms that only repeat their base word. Cleaning: spellings of one phrase that differ in
+spaces, hyphens or capitals become one entry with every distinct meaning; repeated meanings and broken
+characters go; pointers (`= colour`) are replaced by what they point at; personal names get their capital.
+`pipeline/sources-pinned/english/corrections.tsv` then adds modern words the source lacks and corrects
+reviewed entries. Measured 2026-12 (ECDICT 39cfb967, wordfreq 3.1.1): 117,132 of 770,238 rows with a
+translation, 6.96 MB installed, 4.30 MB gzipped.
 
-`DATA-179` `[SHOULD]` **English audio.** The build writes `packs/en/audio-words.txt`, every `en.word`
-in id order, one per line. Mobile speaks English with the platform's on-device voice (no English
+`DATA-179` `[SHOULD]` **English audio.** The build writes `packs/en/audio-words.txt`, every headword,
+most useful first, one per line. Mobile speaks English with the platform's on-device voice (no English
 audio in the apps). The web host generates one clip per listed word into
 `data/packs/audio-en/<slug[:2]>/<slug>.ogg` (slug: NFKD → ASCII, lower case, runs of anything but
 `a-z0-9` → `_`, trimmed of `_`); a missing clip is a 404 and the web app falls back to the browser's
@@ -1899,11 +1905,11 @@ character of the decomposition coverage set that has a `matches` field:
 `ecdict.csv` and `stardict.7z` at the pinned commit, fetched by `pipeline/fetch.py`, which unpacks
 `stardict.csv` from the 7z (py7zr) and checks the SHA-256 of all three; wordfreq at the version
 pinned in the script header. Steps: read and clean the rows (`DATA-174`), order them (`DATA-177`),
-train the preset dictionary and compress every body, collect the kind-1 keys over all rows
-(`DATA-176`), then bisect on N (`DATA-178`): each probe writes the whole SQLite file (page size 4096,
-`VACUUM`, `ANALYZE`) and measures its gzip −9 size. The chosen file records N and its sizes in its
-meta and in `packs-report.json` (`english`), with the counts of kept rows by kind, bands, form keys,
-probes and build time. Output is deterministic for fixed inputs except `meta.build_commit`.
+select, clean and correct them (`DATA-178`), collect the inflected forms over all rows (`DATA-176`),
+train the preset dictionary on the kept texts and write the file sorted by key (page size 4096, `VACUUM`,
+`ANALYZE`). `packs-report.json` (`english`) records its sizes, the counts of kept, dropped and changed
+rows, bands and build time. Output is deterministic for fixed inputs except `meta.build_commit`.
+`pipeline/packs/english_pack.py` reads the file and holds the rules that the site and the app share.
 
 `PIPE-083` `[MUST]` **Grammar pack build** (`DATA-217`…`DATA-219`; `uv run pipeline/packs/build_packs.py --only
 grammar`, also part of the default run). Inputs, pinned in `pipeline/sources-pinned/grammar/`: `lessons.jsonl`

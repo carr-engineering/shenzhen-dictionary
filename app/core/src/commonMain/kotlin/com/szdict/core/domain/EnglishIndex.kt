@@ -24,8 +24,8 @@ import com.szdict.core.engine.cpString
 import com.szdict.core.engine.isHanzi
 import com.szdict.core.engine.normalizeNfkc
 import com.szdict.core.store.DictionaryStore
+import com.szdict.core.store.EnHead
 import com.szdict.core.store.EnKeyHit
-import com.szdict.core.store.EnRow
 
 /**
  * English → Chinese lookup over `packs/english.db` (SRCH-024, TXT-090…, ENT-150…): exact headword and
@@ -38,10 +38,9 @@ internal class EnglishIndex(private val store: DictionaryStore, private val card
     // ------------------------------------------------------------------ exact lookup
 
     /**
-     * Exact matches of [query] (SRCH-140): headwords spelled like the query (`en_key` kind 0, by
+     * Exact matches of [query] (SRCH-140): headwords spelled like the query (kind 0, by
      * usefulness), then the headwords the query is an inflected form of (kind 1), each with the redirect
-     * line that says how. A form whose lemma already heads a matching headword's card is left out
-     * (`apples` shows its own card with `Plural of apple`, not a second `apple` card).
+     * line that says how (`apples` shows the card of `apple` with `Its plural: apples`).
      */
     suspend fun lookup(query: String): List<EnglishCard> {
         val key = keyOf(query)
@@ -52,90 +51,56 @@ internal class EnglishIndex(private val store: DictionaryStore, private val card
 
     /** Cards of the hits of each key, keys in the given order, cards distinct by id. */
     private suspend fun cardsFor(keyed: List<Pair<String, List<EnKeyHit>>>, typed: String? = null): List<EnglishCard> {
-        if (keyed.all { it.second.isEmpty() }) return emptyList()
-        val rows = store.englishRows(keyed.flatMap { k -> k.second.map { it.id } }.toSet())
-        // Lemmas of headwords that are inflected forms (one batched key read, one row read).
-        val lemmaKeys = rows.values.mapNotNull { it.lemma?.let(::keyOf) }.toSet()
-        val lemmaHits = if (lemmaKeys.isEmpty()) emptyMap() else store.englishKeys(lemmaKeys)
-        val lemmaIdOf = HashMap<String, Int>()
-        for ((k, hs) in lemmaHits) hs.firstOrNull { it.kind == 0 }?.let { lemmaIdOf[k] = it.id }
-        val lemmaRows = store.englishRows(lemmaIdOf.values.filter { it !in rows }.toSet()) + rows
-        fun lemmaOf(row: EnRow): EnRow? = row.lemma?.let { lemmaIdOf[keyOf(it)] }?.let { lemmaRows[it] }?.takeIf { it.id != row.id }
-
+        val lines = store.englishLines(keyed.flatMap { k -> k.second.map { it.head.id } })
         val out = ArrayList<EnglishCard>()
         val seen = HashSet<Int>()
         for ((key, hits) in keyed) {
-            val heads = hits.filter { it.kind == 0 }.sortedBy { it.id }
-            // ENT-152: a form that is also a headword with definitions of its own (`banked`) shows its
-            // own card, then its lemma's card saying which form the query is; a form without
-            // definitions of its own (`apples`) shows one card: "Plural of apple" over apple's lines.
-            val lemmaCards = LinkedHashMap<Int, EnglishRedirect>()
-            val borrowed = HashSet<Int>()
-            for (h in heads) {
-                val row = rows[h.id] ?: continue
-                val lemma = lemmaOf(row)
-                val ownLines = row.lines.isNotEmpty()
-                if (seen.add(row.id)) out.add(card(row, lemma.takeIf { !ownLines }, null))
-                if (lemma != null && !ownLines) borrowed += lemma.id
-                if (lemma != null && ownLines) {
-                    lemmaCards.getOrPut(lemma.id) { EnglishRedirect(EnglishRedirect.Kind.HAS_FORM, row.word, EnglishForm.parse(row.lemmaForms)) }
+            // ENT-152: a form that is also a headword (`banked`) shows its own card, then its base word's
+            // card saying which form the query is; any other form (`apples`) shows the base word's only.
+            val own = hits.firstOrNull { it.kind == 0 }?.head?.word
+            for (hit in hits) {
+                if (!seen.add(hit.head.id)) continue
+                val redirect = if (hit.kind == 0) null else {
+                    EnglishRedirect(own ?: formWord(hit.head, key, typed), EnglishForm.parse(hit.form))
                 }
-            }
-            for (f in hits.filter { it.kind == 1 }.sortedBy { it.id }) {
-                if (f.id in lemmaCards || f.id in borrowed || heads.any { it.id == f.id }) continue
-                val row = rows[f.id] ?: continue
-                lemmaCards[f.id] = EnglishRedirect(EnglishRedirect.Kind.HAS_FORM, formWord(row, key, typed), EnglishForm.parse(f.form))
-            }
-            // The form codes of the key row win when the headword's own lemma forms are empty.
-            for ((id, redirect) in lemmaCards) {
-                val row = lemmaRows[id] ?: continue
-                if (!seen.add(row.id)) continue
-                val codes = hits.firstOrNull { it.kind == 1 && it.id == id }?.form
-                val fixed = if (redirect.forms.isEmpty() && codes != null) redirect.copy(forms = EnglishForm.parse(codes)) else redirect
-                out.add(card(row, null, fixed))
+                out.add(card(hit.head, lines[hit.head.id].orEmpty(), redirect))
             }
         }
         return withinWords(out)
     }
 
-    /** Key → ids of the last [containing] scan, so its next pages need none. */
-    private var lastContaining: Pair<String, List<Int>>? = null
+    /** Key → keys found by the last [containing] scan, so its next pages need none. */
+    private var lastContaining: Pair<String, List<String>>? = null
 
     /**
      * Headwords of several words that hold [word] as whole words (`hospital` → `general hospital`,
-     * ENT-154), by usefulness; spellings with the same key (`seat-belt`, `seat belt`) count once.
+     * ENT-154), by usefulness.
      */
     suspend fun containing(word: String, offset: Int, limit: Int): EnglishContaining {
         val key = keyOf(word)
         if (key.isEmpty() || !hasLatinLetter(key)) return EnglishContaining(0, emptyList())
-        val ids = lastContaining?.takeIf { it.first == key }?.second
+        val keys = lastContaining?.takeIf { it.first == key }?.second
             ?: store.englishContaining(key).also { if (it.isNotEmpty()) lastContaining = key to it }
-        val page = ids.drop(offset).take(limit)
-        if (page.isEmpty()) return EnglishContaining(ids.size, emptyList())
-        // cardsFor may add lemma cards: only the phrases themselves belong here.
-        val cards = cardsFor(page.map { it.toString() to listOf(EnKeyHit(it, 0, "")) }).associateBy { it.id }
-        return EnglishContaining(ids.size, page.mapNotNull { cards[it] })
+        val page = keys.drop(offset).take(limit)
+        if (page.isEmpty()) return EnglishContaining(keys.size, emptyList())
+        val heads = store.englishHeads(page)
+        return EnglishContaining(keys.size, cardsFor(page.map { k -> k to heads[k].orEmpty().take(1).map { EnKeyHit(it, 0, "") } }))
     }
 
-    /** The form of [row] whose key is [key], as the source spells it; else the typed text. */
-    private fun formWord(row: EnRow, key: String, typed: String?): String =
-        parseForms(row.forms).firstOrNull { keyOf(it.second) == key }?.second ?: typed?.trim()?.takeIf { keyOf(it) == key } ?: key
+    /** The form of [head] whose key is [key], as the source spells it; else the typed text. */
+    private fun formWord(head: EnHead, key: String, typed: String?): String =
+        head.forms.firstOrNull { keyOf(it.second) == key }?.second ?: typed?.trim()?.takeIf { keyOf(it) == key } ?: key
 
-    private fun card(row: EnRow, lemma: EnRow?, hasForm: EnglishRedirect?): EnglishCard {
-        val borrowed = row.lines.isEmpty() && lemma != null
-        val source = if (borrowed) lemma!! else row
-        val redirect = hasForm ?: lemma?.let {
-            EnglishRedirect(EnglishRedirect.Kind.FORM_OF, it.word, EnglishForm.parse(row.lemmaForms), ownLines = !borrowed)
-        }
+    private fun card(head: EnHead, lines: List<String>, redirect: EnglishRedirect?): EnglishCard {
         val counter = IntArray(1)
         return EnglishCard(
-            id = row.id,
-            headword = row.word,
-            ipa = row.phon?.takeIf { it.isNotBlank() },
-            band = if (row.band > 0) row.band else lemma?.band ?: 0,
-            lines = source.lines.map { parseLine(it, counter) },
+            id = head.id,
+            headword = head.word,
+            ipa = head.phon?.takeIf { it.isNotBlank() },
+            band = head.band,
+            lines = lines.map { parseLine(it, counter) },
             redirect = redirect,
-            forms = parseForms(row.forms ?: if (borrowed) lemma?.forms else null),
+            forms = head.forms.mapNotNull { (code, form) -> EnglishForm.of(code)?.let { it to form } },
             wordsWithin = emptyList(),
         )
     }
@@ -279,7 +244,7 @@ internal class EnglishIndex(private val store: DictionaryStore, private val card
         const val MAX_PHRASE = 6
         private const val MAX_TERM = 12
 
-        /** `en_key` normalisation (SCHEMA `packs/english.db`, Keys). */
+        /** `en.key` normalisation (SCHEMA `packs/english.db`, Keys). */
         fun keyOf(raw: String): String {
             val t = normalizeNfkc(raw).lowercase()
             val sb = StringBuilder(t.length)
@@ -347,13 +312,6 @@ internal class EnglishIndex(private val store: DictionaryStore, private val card
             }
             return true
         }
-
-        /** `p:banked/d:banked/…` → (form, word) pairs. */
-        fun parseForms(forms: String?): List<Pair<EnglishForm, String>> =
-            forms.orEmpty().split('/').mapNotNull { f ->
-                val c = f.indexOf(':')
-                if (c != 1) null else EnglishForm.of(f[0])?.let { it to f.substring(2) }?.takeIf { it.second.isNotBlank() }
-            }
 
         private fun hasHan(s: String): Boolean {
             var i = 0

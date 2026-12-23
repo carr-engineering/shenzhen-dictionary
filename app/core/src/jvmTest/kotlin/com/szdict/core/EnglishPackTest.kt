@@ -13,6 +13,7 @@ import com.szdict.core.api.SearchSide
 import com.szdict.core.api.SectionKind
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.SpanKind
+import com.szdict.core.domain.EnglishForms
 import com.szdict.core.domain.EnglishIndex
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
@@ -26,21 +27,23 @@ import kotlin.test.assertTrue
 
 /** A small `packs/english.db` in the format of contract/SCHEMA.md, written beside a fixture dataset. */
 object EnglishFixture {
-    class Row(val word: String, val phon: String?, val band: Int, val lines: List<String>, val forms: String? = null, val lemma: String? = null, val lemmaForms: String? = null)
+    class Row(val word: String, val phon: String?, val use: Int, val lines: List<String>, val forms: String? = null)
 
     val rows = listOf(
-        Row("bank", "bæŋk", 1, listOf("n. 银行, 堤, 岸", "[医] 库"), "p:banked/d:banked/i:banking/3:banks/s:banks"),
-        Row("fan", "fæn", 2, listOf("n. 风扇, 迷, 狂热者", "vt. 煽动, 刺激"), "p:fanned/d:fanned/i:fanning/3:fans/s:fans"),
-        Row("seat", "siːt", 1, listOf("n. 座, 座位", "vt. 使坐下"), "p:seated/d:seated/i:seating/3:seats/s:seats"),
-        Row("belt", "belt", 2, listOf("n. 带子, 地带"), "s:belts"),
-        Row("apple", "ˈæpl", 2, listOf("n. 苹果, 家伙"), "s:apples"),
-        Row("please", "pliːz", 1, listOf("adv. 请"), null),
-        Row("fasten", "ˈfɑːsən", 3, listOf("vt. 拴紧, 使固定, 系"), "p:fastened/d:fastened/i:fastening/3:fastens"),
-        Row("your", "jʊə", 1, listOf("pron. 你的, 你们的"), null),
-        Row("seat belt", null, 0, listOf("安全带"), "s:seat belts"),
-        Row("banked", "bæŋkt", 0, listOf("a. 有坡面的；堆积的"), null),
-        Row("apples", "ˈæplz", 0, emptyList(), null, lemma = "apple", lemmaForms = "s"),
-        Row("Marcus", "ˈmɑːkəs", 3, listOf("n. 马库斯（男子名）"), null),
+        Row("bank", "bæŋk", 2, listOf("n. 银行, 堤, 岸", "[医] 库"), "p0d0i030s0"),
+        Row("fan", "fæn", 20, listOf("n. 风扇, 迷, 狂热者", "vt. 煽动, 刺激"), "p3d3i330s0"),
+        Row("seat", "siːt", 3, listOf("n. 座, 座位", "vt. 使坐下"), "p0d0i030s0"),
+        Row("belt", "belt", 21, listOf("n. 带子, 地带"), "s0"),
+        Row("apple", "ˈæpl", 22, listOf("n. 苹果, 家伙"), "s0"),
+        Row("please", "pliːz", 4, listOf("adv. 请")),
+        Row("fasten", "ˈfɑːsən", 60, listOf("vt. 拴紧, 使固定, 系"), "p0d0i030"),
+        Row("your", "jʊə", 1, listOf("pron. 你的, 你们的")),
+        Row("seat belt", null, 150, listOf("安全带"), "s0"),
+        Row("banked", "bæŋkt", 160, listOf("a. 有坡面的；堆积的")),
+        Row("go", "ɡəʊ", 1, listOf("v. 去, 走"), "i031/p:went/d:gone"),
+        Row("Marcus", "ˈmɑːkəs", 70, listOf("n. 马库斯（男子名）")),
+        Row("Polish", "ˈpəʊlɪʃ", 61, listOf("a. 波兰的")),
+        Row("polish", "ˈpɒlɪʃ", 62, listOf("vt. 擦亮"), "p0d0i031"),
     )
 
     private fun deflate(s: String): ByteArray {
@@ -60,8 +63,9 @@ object EnglishFixture {
         val db = BundledSQLiteDriver().open(file.absolutePath)
         db.execSQL("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID")
         db.execSQL("CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL)")
-        db.execSQL("CREATE TABLE en(id INTEGER PRIMARY KEY, word TEXT NOT NULL, rank INTEGER, band INTEGER NOT NULL, phon TEXT, pos TEXT, forms TEXT, lemma TEXT, lemma_forms TEXT, body BLOB NOT NULL)")
-        db.execSQL("CREATE TABLE en_key(key TEXT NOT NULL, id INTEGER NOT NULL, kind INTEGER NOT NULL, form TEXT, PRIMARY KEY(key, kind, id)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE en(key TEXT NOT NULL, id INTEGER NOT NULL, word TEXT, use INTEGER NOT NULL, phon TEXT, forms TEXT, PRIMARY KEY(key, id)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE en_form(key TEXT NOT NULL, head TEXT NOT NULL, form TEXT, PRIMARY KEY(key, head)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL)")
         db.execSQL("INSERT INTO meta VALUES ('pack_version', 'fixture')")
         fun run(sql: String, vararg args: Any?) {
             val st = db.prepare(sql)
@@ -75,19 +79,13 @@ object EnglishFixture {
             }
             st.step(); st.close()
         }
-        val ids = HashMap<String, Int>()
-        rows.forEachIndexed { i, r ->
-            val id = i + 1
-            ids[r.word] = id
-            run("INSERT INTO en VALUES (?, ?, NULL, ?, ?, NULL, ?, ?, ?, ?)", id, r.word, r.band, r.phon, r.forms, r.lemma, r.lemmaForms, deflate(r.lines.joinToString("\n")))
-            run("INSERT INTO en_key VALUES (?, ?, 0, NULL)", EnglishIndex.keyOf(r.word), id)
+        val sorted = rows.sortedWith(compareBy({ EnglishIndex.keyOf(it.word) }, { it.use }))
+        sorted.forEachIndexed { id, r ->
+            val key = EnglishIndex.keyOf(r.word)
+            run("INSERT INTO en VALUES (?, ?, ?, ?, ?, ?)", key, id, r.word.takeIf { it != key }, r.use, r.phon, r.forms)
         }
-        // Forms: every inflection of a headword is a kind-1 key of it, codes merged per word.
-        rows.forEachIndexed { i, r ->
-            val byWord = LinkedHashMap<String, StringBuilder>()
-            EnglishIndex.parseForms(r.forms).forEach { (f, w) -> byWord.getOrPut(w) { StringBuilder() }.append(f.code) }
-            byWord.forEach { (w, codes) -> run("INSERT OR IGNORE INTO en_key VALUES (?, ?, 1, ?)", EnglishIndex.keyOf(w), i + 1, codes.toString()) }
-        }
+        for (form in listOf("went", "gone")) run("INSERT INTO en_form VALUES (?, 'go', NULL)", form)
+        sorted.chunked(64).forEachIndexed { i, block -> run("INSERT INTO body VALUES (?, ?)", i, deflate(block.joinToString("\u0000") { it.lines.joinToString("\n") })) }
         db.close()
     }
 }
@@ -116,6 +114,22 @@ class EnglishPackTest {
         assertEquals("seat belt", EnglishIndex.keyOf("seat \t belt"))
     }
 
+    /** The same cases as pipeline/packs/test_packs.py: both sides must agree on the rules. */
+    @Test
+    fun regularFormsFollowTheRules() {
+        for ((word, code, rule, form) in listOf(
+            listOf("bank", "p", "0", "banked"), listOf("like", "p", "1", "liked"), listOf("try", "d", "2", "tried"), listOf("stop", "p", "3", "stopped"),
+            listOf("bank", "i", "0", "banking"), listOf("like", "i", "1", "liking"), listOf("stop", "i", "3", "stopping"),
+            listOf("bank", "s", "0", "banks"), listOf("box", "3", "1", "boxes"), listOf("city", "s", "2", "cities"),
+            listOf("tall", "r", "0", "taller"), listOf("large", "t", "1", "largest"), listOf("happy", "r", "2", "happier"), listOf("big", "t", "3", "biggest"),
+        )) {
+            assertEquals(form, EnglishForms.regular(word, code[0], rule[0] - '0'))
+            assertTrue(word in EnglishForms.stems(form), "$form -> $word")
+        }
+        assertEquals(listOf('p' to "went", 'd' to "gone", 'i' to "going", '3' to "goes"), EnglishForms.decode("go", "i031/p:went/d:gone"))
+        assertEquals(emptyList(), EnglishForms.stems("bank"))
+    }
+
     @Test
     fun linesBecomeMarkersTermsAndSeparators() {
         val line = EnglishIndex.parseLine("n. 风扇, 迷；狂热者", IntArray(1))
@@ -142,18 +156,20 @@ class EnglishPackTest {
         assertEquals(listOf("banked", "bank"), banked.map { it.headword })
         assertNull(banked[0].redirect)
         val r = assertNotNull(banked[1].redirect)
-        assertEquals(EnglishRedirect.Kind.HAS_FORM, r.kind)
         assertEquals("banked", r.word)
         assertEquals(listOf(EnglishForm.PAST, EnglishForm.PAST_PARTICIPLE), r.forms)
 
-        // apples: one card, the plural of apple with apple's definitions.
-        val apples = dict.englishLookup("apples")
-        assertEquals(listOf("apples"), apples.map { it.headword })
-        val a = assertNotNull(apples[0].redirect)
-        assertEquals(EnglishRedirect.Kind.FORM_OF, a.kind)
-        assertEquals("apple", a.word)
-        assertEquals(false, a.ownLines)
-        assertEquals(listOf("苹果", "家伙"), apples[0].terms.map { it.text })
+        // apples: the card of apple, whose plural it is; went is found by its own row in en_form.
+        val apples = dict.englishLookup("apples").single()
+        assertEquals("apple", apples.headword)
+        assertEquals(EnglishRedirect("apples", listOf(EnglishForm.PLURAL)), apples.redirect)
+        assertEquals(listOf("苹果", "家伙"), apples.terms.map { it.text })
+        assertEquals(EnglishRedirect("went", listOf(EnglishForm.PAST)), dict.englishLookup("Went").single().redirect)
+        assertEquals(listOf("went", "gone", "going", "goes"), dict.englishLookup("go").single().forms.map { it.second })
+
+        // Two words of one key: the more useful first; polished belongs to the verb only.
+        assertEquals(listOf("Polish", "polish"), dict.englishLookup("polish").map { it.headword })
+        assertEquals(listOf("polish"), dict.englishLookup("polished").map { it.headword })
 
         // A form without its own headword: fastened → fasten.
         assertEquals(listOf("fasten"), dict.englishLookup("fastened").map { it.headword })

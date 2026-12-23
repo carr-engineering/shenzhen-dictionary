@@ -30,7 +30,7 @@ from build_components import load_animcjk
 from acjk import parse, strokes, radical_strokes
 from release import fingerprint
 from szdict.unihan import read_unihan
-from szdict.enc import unzjson, body_dict
+from szdict.enc import iter_bodies
 from szdict.roman import parse_pinyin
 
 
@@ -175,7 +175,7 @@ def review_refs(reviews, records):
 
 def dictionary(lang):
     con = db(OUT / (lang + ".db"))
-    z = body_dict(con)
+    bodies = dict(iter_bodies(con))
     keys = defaultdict(list)
     targets = {
         c
@@ -184,11 +184,11 @@ def dictionary(lang):
         for c in w
         if packs.is_han(c)
     }
-    for k, i, s, t, r, d, body, rank in con.execute("""
-      select distinct h.key,e.id,e.simp,e.trad,e.reading_canonical,e.reading_display,e.body,e.freq_rank
+    for k, i, s, t, r, d, rank in con.execute("""
+      select distinct h.key,e.id,e.simp,e.trad,e.reading_canonical,e.reading_display,e.freq_rank
       from headword h join entry e on e.id=h.entry_id where length(h.key)=1
       order by e.freq_rank,e.id"""):
-        senses = unzjson(body, z)["senses"]
+        senses = bodies[i]["senses"]
         display = d or (parse_pinyin(r)[0] if lang == "mandarin" and r else r)
         keys[k].append(
             dict(

@@ -10,12 +10,12 @@ import struct
 from collections import defaultdict
 from pathlib import Path
 
-from .enc import cjson, delta_list, derive_reading_tokens, plain_list, varint, zjson
+from .enc import body_blocks, cjson, deflate, derive_reading_tokens, derived_natural_key, plain_list, varint
 from .norm import en_tokens, fold, is_hanzi, matching_key
 from .roman import key_syllables, key_tones, reading_key
 from .senses import POINTER_KINDS, POINTER_SENSE_RE, POINTER_TAIL_RE, labels, plain_text, summarise_list
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 UNRANKED = 1_000_000
 RSRC = {"cedict": 0, "cccanto": 1, "cccedict_canto": 2, "hsk_patch": 3, "unihan": 4, "none": 5}
 BLOCK_LABEL = {"mandarin": "block_mandarin", "cantonese": "block_cantonese",
@@ -23,7 +23,6 @@ BLOCK_LABEL = {"mandarin": "block_mandarin", "cantonese": "block_cantonese",
                "unihan": "block_unihan"}
 MAX_WORD_LEN = 12
 WITHIN_MAX = 8
-SUBSTR_MAX = 4
 
 
 class BuildError(Exception):
@@ -707,23 +706,17 @@ def headword_rows(ds: Dataset) -> list[tuple[str, int, int]]:
     return sorted(rows)
 
 
-def substr_postings(ds: Dataset) -> dict[str, list[int]]:
-    post: dict[str, set[int]] = defaultdict(set)
-    for e in ds.entries:
-        for form in {matching_key(e["simp"]), matching_key(e["trad"])}:
-            n = len(form)
-            for start in range(1, n):
-                for length in range(1, min(SUBSTR_MAX, n - start) + 1):
-                    post[form[start:start + length]].add(e["id"])
-    return {k: sorted(v) for k, v in post.items() if k.strip()}
-
-
 def char_postings(ds: Dataset) -> dict[str, list[int]]:
+    """Hanzi -> entries with it in either form. The key '' lists the entries whose matching key has a
+    character that is no Hanzi (Latin letters, digits, spaces, dots), so that a "containing" query for
+    such a character has candidates too (DATA-074)."""
     post: dict[str, set[int]] = defaultdict(set)
     for e in ds.entries:
         for ch in set(e["simp"] + e["trad"]):
             if is_hanzi(ch):
                 post[ch].add(e["id"])
+        if any(not is_hanzi(ch) for form in (e["simp"], e["trad"]) for ch in matching_key(form)):
+            post[""].add(e["id"])
     return {ch: sorted(ids, key=lambda i: (ds.entries[i]["freq_rank"], i)) for ch, ids in post.items()}
 
 
@@ -759,14 +752,14 @@ CREATE TABLE entry(
   id INTEGER PRIMARY KEY, trad TEXT NOT NULL, simp TEXT NOT NULL,
   reading_display TEXT, reading_canonical TEXT NOT NULL, reading_source INTEGER NOT NULL,
   syllables TEXT, tones BLOB, flags INTEGER NOT NULL, freq_rank INTEGER NOT NULL,
-  char_count INTEGER NOT NULL, natural_key BLOB NOT NULL, merge_simp INTEGER, merge_trad INTEGER,
-  hsk TEXT NOT NULL, hsk_via TEXT NOT NULL, audio_key TEXT, ulp INTEGER NOT NULL, body BLOB NOT NULL);
-CREATE UNIQUE INDEX entry_natural ON entry(natural_key);
+  char_count INTEGER NOT NULL, natural_key BLOB, merge_simp INTEGER, merge_trad INTEGER,
+  hsk TEXT NOT NULL, hsk_via TEXT NOT NULL, audio_key TEXT, ulp INTEGER NOT NULL);
+CREATE TABLE natural_order(ids BLOB NOT NULL);
+CREATE TABLE body(block INTEGER PRIMARY KEY, data BLOB NOT NULL);
 CREATE TABLE body_dict(id INTEGER PRIMARY KEY, dict BLOB NOT NULL);
 CREATE TABLE headword(key TEXT, entry_id INTEGER, kind INTEGER, PRIMARY KEY(key, entry_id, kind)) WITHOUT ROWID;
 CREATE TABLE reading(key TEXT, entry_id INTEGER, alt INTEGER, alt_note INTEGER, tones BLOB,
   PRIMARY KEY(key, entry_id, alt, alt_note)) WITHOUT ROWID;
-CREATE TABLE substr_idx(key TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;
 CREATE TABLE char_idx(ch TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;
 CREATE TABLE en_token(token TEXT PRIMARY KEY, postings BLOB) WITHOUT ROWID;
 CREATE TABLE merge_group(id INTEGER PRIMARY KEY, script INTEGER, members BLOB, variants TEXT);
@@ -863,13 +856,22 @@ def write_main(ds: Dataset, path: Path) -> dict:
         if (" ".join(derived[0]), bytes(derived[1])) == (syl, tones):
             syl = tones = None                                  # the app derives them (schema version 2)
         display = None if derived_display(ds, e) == e["display"] else e["display"]
+        nkey = bytes.fromhex(e["nkey"])
+        if derived_natural_key(e["trad"], e["simp"], e["canonical"], display) == nkey:
+            nkey = None                                         # the app derives it (schema version 3)
         return (e["id"], e["trad"], e["simp"], display, e["canonical"], e["rsrc"], syl, tones, flags_of(e),
-                e["freq_rank"], len(e["simp"]), bytes.fromhex(e["nkey"]), e["merge_simp"], e["merge_trad"],
+                e["freq_rank"], len(e["simp"]), nkey, e["merge_simp"], e["merge_trad"],
                 cjson(e["hsk"]) if e["hsk"] else "", cjson(e["hsk_via"]) if e["hsk_via"] else "",
-                e["audio_key"], entry_ulp(ds, e), zjson(entry_body(e), zdict))
+                e["audio_key"], entry_ulp(ds, e))
 
-    con.executemany("INSERT INTO entry VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (row(e) for e in ents))
+    con.executemany("INSERT INTO entry VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (row(e) for e in ents))
     counts["entry"] = len(ents)
+    counts["natural_keys_stored"] = con.execute("SELECT count(natural_key) FROM entry").fetchone()[0]
+    order = sorted(ents, key=lambda e: e["nkey"])
+    con.execute("INSERT INTO natural_order VALUES(?)", (b"".join(e["id"].to_bytes(3, "big") for e in order),))
+    blocks = body_blocks({e["id"]: entry_body(e) for e in ents})
+    con.executemany("INSERT INTO body VALUES(?,?)", ((k, deflate(v, zdict)) for k, v in sorted(blocks.items())))
+    counts["body_blocks"] = len(blocks)
 
     hw = headword_rows(ds)
     con.executemany("INSERT INTO headword VALUES(?,?,?)", hw)
@@ -886,11 +888,6 @@ def write_main(ds: Dataset, path: Path) -> dict:
     rd = sorted(rd)
     con.executemany("INSERT INTO reading VALUES(?,?,?,?,?)", rd)
     counts["reading"] = len(rd)
-
-    sub = substr_postings(ds)
-    con.executemany("INSERT INTO substr_idx VALUES(?,?)", ((k, delta_list(v)) for k, v in sorted(sub.items())))
-    counts["substr_keys"] = len(sub)
-    counts["substr_postings"] = sum(len(v) for v in sub.values())
 
     ch = char_postings(ds)
     con.executemany("INSERT INTO char_idx VALUES(?,?)", ((k, plain_list(v)) for k, v in sorted(ch.items())))
