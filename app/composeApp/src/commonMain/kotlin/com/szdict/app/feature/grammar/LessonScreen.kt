@@ -57,13 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
-import com.szdict.app.WordSheetRequest
+import com.szdict.app.SheetTerm
 import com.szdict.app.feature.entry.EntryFrame
 import com.szdict.app.feature.entry.EntryFrameState
 import com.szdict.app.feature.entry.EntryShareButton
-import com.szdict.app.feature.entry.exampleAnnotatedString
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.openTerm
 import com.szdict.app.ui.kit.HskBadge
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
@@ -73,7 +73,6 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DictException
 import com.szdict.core.api.DictMode
-import com.szdict.core.api.Example
 import com.szdict.core.api.GrammarBlock
 import com.szdict.core.api.GrammarExample
 import com.szdict.core.api.GrammarLesson
@@ -85,6 +84,8 @@ import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.plainText
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Patterns, and HSK points, shown before "more". */
@@ -96,17 +97,41 @@ private class LessonActions(
     val session: AppSession,
     val route: DetailRoute.Lesson,
     val script: Script,
-    val onWord: (GrammarRun.Word) -> Unit,
+    private val scope: CoroutineScope,
     val onLink: (String) -> Unit,
     val onPoint: (GrammarPoint) -> Unit,
 ) {
     /** Analysed example sentences, so scrolling back does not analyse them again. */
     val passages = HashMap<String, AnalysedPassage>()
+
+    val sheetOwner: String get() = "lesson-${route.key}"
+    private var lookup: Job? = null
+
+    /**
+     * A tap on the word [index] of [words], one sentence or a single word of the text (ENT-161): its own
+     * entry, found by its characters and reading, else the sheet of the words within it.
+     */
+    fun open(words: List<GrammarRun.Word>, index: Int) {
+        lookup?.cancel()
+        lookup = scope.launch {
+            try {
+                val entry = session.dictionary(route.mode).grammarWordId(words[index])
+                if (entry != null) session.openEntry(entry, route.mode, nested = true)
+                else session.openTerm(sheetOwner, route.mode, script, sheetTerms(words), index)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The lesson stays readable; another tap tries again.
+            }
+        }
+    }
+
+    fun sheetTerms(words: List<GrammarRun.Word>): List<SheetTerm> = words.map { SheetTerm(it.text(script), it.text(script)) }
 }
 
 /**
  * A grammar lesson (ENT-160, ENT-161): title and HSK levels, the patterns, the explanation, example sentences
- * whose words open like any other example's, the HSK points it teaches, related lessons and its source.
+ * whose words open their entries, the HSK points it teaches, related lessons and its source.
  * The sentences and their voice are Mandarin in both modes; script and word lookup are those of the route's mode.
  */
 @Composable
@@ -136,12 +161,7 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
     val actions = remember(route.key, script, twoPane) {
         LessonActions(
             session, route, script,
-            onWord = { word ->
-                scope.launch {
-                    val id = runCatching { session.dictionary(route.mode).grammarWordId(word) }.getOrNull()
-                    if (id != null) session.openEntry(id, route.mode, nested = true)
-                }
-            },
+            scope,
             onLink = { session.env.links.open(it) },
             onPoint = { HskStates.of(session).showGrammarPoint(it.id, route.mode, keepLesson = twoPane) },
         )
@@ -244,7 +264,7 @@ private fun LazyListScope.lessonItems(
 @Composable
 private fun Prose(runs: List<GrammarRun>, actions: LessonActions, style: TextStyle, modifier: Modifier = Modifier, muted: Boolean = false) {
     val palette = LocalDictionaryPalette.current
-    val text = remember(runs, actions, palette) { lessonText(runs, actions.script, palette, actions.onWord, actions.onLink) }
+    val text = remember(runs, actions, palette) { lessonText(runs, actions.script, palette, { actions.open(listOf(it), 0) }, actions.onLink) }
     SelectionContainer(modifier) { Text(text, style = style, color = if (muted) palette.muted else palette.fg) }
 }
 
@@ -298,7 +318,7 @@ private fun ExamplesCard(items: List<GrammarExample>, incorrect: Boolean, action
                             Text(appStrings().text("Incorrect"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = palette.accent)
                         }
                     }
-                    ExampleSentence(example.text(actions.script), incorrect, actions)
+                    ExampleSentence(example, incorrect, actions)
                     SelectionContainer {
                         Column {
                             if (example.pinyin.isNotEmpty()) {
@@ -318,11 +338,12 @@ private fun ExamplesCard(items: List<GrammarExample>, incorrect: Boolean, action
     }
 }
 
-/** The Chinese of an example: a tap on a character opens the word sheet, as in the examples of an entry (MED-043). */
+/** The Chinese of an example, each word a tap target; an incorrect one is plain text. */
 @Composable
-private fun ExampleSentence(text: String, incorrect: Boolean, actions: LessonActions) {
+private fun ExampleSentence(example: GrammarExample, incorrect: Boolean, actions: LessonActions) {
     val palette = LocalDictionaryPalette.current
     val session = actions.session
+    val text = example.text(actions.script)
     // The pinyin under the sentence is Mandarin: Cantonese tone colours would contradict it.
     val toneColors = LocalDisplayPrefs.current.toneColors && actions.route.mode == DictMode.MANDARIN
     val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 29.sp)
@@ -330,24 +351,23 @@ private fun ExampleSentence(text: String, incorrect: Boolean, actions: LessonAct
         Text(text, style = style.copy(textDecoration = TextDecoration.LineThrough), color = palette.muted)
         return
     }
-    val owner = "lesson-${actions.route.key}"
     var passage by remember(text) { mutableStateOf(actions.passages[text]) }
-    LaunchedEffect(text) {
-        if (passage != null) return@LaunchedEffect
+    LaunchedEffect(text, toneColors) {
+        if (passage != null || !toneColors) return@LaunchedEffect
         passage = try {
             session.dictionary(actions.route.mode).analyse(text, SegmentationMode.HANZI).also { actions.passages[text] = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null   // The sentence stays readable, only without word lookup.
+            null   // The sentence stays readable, only without tone colours.
         }
     }
-    val current = passage
-    val selected = session.selectionFor(owner, current)
-    val shown = remember(text, current, selected, toneColors, palette) {
-        exampleAnnotatedString(Example(0, text, "", emptyList()), current, selected, toneColors, palette) { offset ->
-            current?.let { session.toggleWordSheet(WordSheetRequest(owner, it, it.normaliseOffset(offset), actions.route.mode, nested = true)) }
-        }
+    val words = remember(example) { example.words.map(example::word) }
+    val terms = remember(words, actions) { actions.sheetTerms(words) }
+    val selected = session.wordSheet?.takeIf { it.owner == actions.sheetOwner }?.term?.takeIf { it.terms == terms }?.index
+    val coloured = passage.takeIf { toneColors }
+    val shown = remember(example, text, coloured, selected, palette, actions) {
+        sentenceText(text, example.words, coloured, selected, palette) { actions.open(words, it) }
     }
     SelectionContainer { Text(shown, style = style, color = palette.fg) }
 }

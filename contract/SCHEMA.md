@@ -330,6 +330,7 @@ CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) 
 CREATE INDEX word_hans ON word(hans);
 CREATE TABLE word_lesson(key BLOB, ord, lesson, PRIMARY KEY(key, ord)) WITHOUT ROWID;
 -- key = entry.natural_key of the Mandarin dataset; Cantonese entries match word.hans + word.hant
+CREATE TABLE sentence_word(id INTEGER PRIMARY KEY, key BLOB NOT NULL);  -- the entries named in example sentences, most used first
 ```
 
 - **Runs**, the inline text of titles and bodies, are a JSON array of `{"t": text}`, `{"w": simplified,
@@ -337,7 +338,9 @@ CREATE TABLE word_lesson(key BLOB, ord, lesson, PRIMARY KEY(key, ord)) WITHOUT R
   `{"t": text, "u": url}` (a link), each with an optional `"s"`: 1 bold, 2 italic, 3 both.
 - **Body**: `{"pat": [runs], "x": [block], "ex": [example], "see": [lesson id], "src": runs}` — patterns,
   explanation, practice sentences, related lessons, and the source with its licence. Absent when empty.
-- **Example**: `[simplified, traditional, pinyin, english]`.
+- **Example**: `[simplified, traditional, pinyin, english, words]`. `words` is a flat array of three numbers
+  per word: characters (code points) since the end of the word before, its length, and its
+  `sentence_word.id`, 0 for a word without an entry. Incorrect examples have no `words`.
 - **Blocks** by `b`: `h` heading (`l` level 1 or 2, `r` runs), `p` paragraph (`r`), `pat` pattern (`r`), `ex` examples
   (`x`; `"bad": 1` marks incorrect sentences), `tab` table (`h` header cells, `c` rows, each cell runs),
   `ul` / `ol` list (`i` items). A reader skips a kind it does not know.

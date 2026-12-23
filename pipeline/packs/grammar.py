@@ -15,6 +15,8 @@ import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from grammar_words import Sentences
+
 PACK_VERSION = 1
 DICT_SIZE = 32768
 BOLD, ITALIC = 1, 2
@@ -69,6 +71,7 @@ CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) 
 CREATE INDEX word_hans ON word(hans);
 CREATE TABLE word_lesson(key BLOB NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL,
   PRIMARY KEY(key, ord)) WITHOUT ROWID;
+CREATE TABLE sentence_word(id INTEGER PRIMARY KEY, key BLOB NOT NULL);
 """
 
 
@@ -368,7 +371,27 @@ def compact(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
-def build(db: sqlite3.Connection, folder: Path, words: Words) -> dict:
+def mark_words(bodies: dict[str, dict], sentences: Sentences) -> list[str]:
+    """Adds its words to every example sentence but the incorrect ones, as a fifth element: characters
+    since the word before, length and number for each word, the number 0 for one without a dictionary entry. Returns the keys of the numbers from 1, the
+    most frequent first."""
+    found = []
+    for i, body in bodies.items():
+        for x in body["ex"] + [x for b in body["x"] if b["b"] == "ex" and not b.get("bad") for x in b["x"]]:
+            words = sentences.words(*x[:3])
+            if words is None:
+                raise GrammarError(f"{i}: the Pinyin does not fit the sentence: {x[:3]}")
+            found.append((x, words))
+    counts = Counter(key for _, words in found for _, _, key in words if key)
+    keys = sorted(counts, key=lambda k: (-counts[k], k))
+    number = {key: n for n, key in enumerate(keys, 1)}
+    for x, words in found:
+        ends = [0] + [at + n for at, n, _ in words]
+        x.append([v for end, (at, n, key) in zip(ends, words) for v in (at - end, n, number.get(key, 0))])
+    return keys
+
+
+def build(db: sqlite3.Connection, folder: Path, words: Words, sentences: Sentences) -> dict:
     """Writes the pack's tables into `db` and returns counts. Raises GrammarError on any broken input."""
     lessons, points, glosses = load(folder)
     by_id = {s["lesson_id"]: s for s in lessons}
@@ -398,16 +421,18 @@ def build(db: sqlite3.Connection, folder: Path, words: Words) -> dict:
             "see": [x for x in s["see_also"] if x in by_id and x != i],
             "src": source_runs(s, words),
         }
-        text = compact(body)
-        if "{{" in text:
+        if "{{" in compact(body):
             raise GrammarError(f"{i}: markup left in the text")
-        bodies[i] = text.encode()
+        bodies[i] = body
+    sentence_keys = mark_words(bodies, sentences)
+    bodies = {i: compact(body).encode() for i, body in bodies.items()}
 
     for statement in SCHEMA.split(";\n"):
         if statement.strip():
             db.execute(statement)
     zdict = train_dictionary([bodies[i] for i in sorted(bodies)])
     db.execute("INSERT INTO body_dict VALUES(1, ?)", (zdict,))
+    db.executemany("INSERT INTO sentence_word VALUES(?,?)", [(n, bytes.fromhex(k)) for n, k in enumerate(sentence_keys, 1)])
 
     cats = {}
     for p in points:
@@ -457,7 +482,7 @@ def build(db: sqlite3.Connection, folder: Path, words: Words) -> dict:
         db.executemany("INSERT INTO word_lesson VALUES(?,?,?)", [(bytes.fromhex(key), n, i) for n, i in enumerate(order)])
     return {"points": len(points), "points_by_level": {str(k): v for k, v in sorted(ords.items())},
             "lessons": len(lessons), "point_lessons": links, "words": len(per_word),
-            "word_lessons": sum(map(len, per_word.values())), "inline_words": len(words.used),
+            "word_lessons": sum(map(len, per_word.values())), "inline_words": len(words.used), "sentence_words": len(sentence_keys),
             "licences": dict(sorted(Counter(s["source"]["licence"] for s in lessons).items()))}
 
 

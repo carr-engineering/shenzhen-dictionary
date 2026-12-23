@@ -57,7 +57,20 @@ data class GrammarPoint(
     fun title(script: Script): String = if (script == Script.SIMPLIFIED) simplified else traditional
 }
 
-data class GrammarExample(val simplified: String, val traditional: String, val pinyin: String, val english: String) {
+/** A word of an example sentence, UTF-16 offsets that hold in both scripts; [naturalKey] as in [GrammarRun.Word]. */
+data class GrammarWord(val start: Int, val end: Int, val naturalKey: String?)
+
+/** [words]: the sentence divided as its Pinyin is, in order; empty for an incorrect sentence. */
+data class GrammarExample(
+    val simplified: String,
+    val traditional: String,
+    val pinyin: String,
+    val english: String,
+    val words: List<GrammarWord> = emptyList(),
+) {
+    fun word(at: GrammarWord): GrammarRun.Word =
+        GrammarRun.Word(simplified.substring(at.start, at.end), traditional.substring(at.start, at.end), at.naturalKey)
+
     fun text(script: Script): String = if (script == Script.SIMPLIFIED) simplified else traditional
 }
 

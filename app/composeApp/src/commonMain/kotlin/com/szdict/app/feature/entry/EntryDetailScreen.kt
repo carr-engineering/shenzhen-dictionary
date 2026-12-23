@@ -86,9 +86,8 @@ import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
 import com.szdict.app.SheetTerm
-import com.szdict.app.TermSheet
 import com.szdict.app.WordSheetRequest
-import com.szdict.app.lookupTerm
+import com.szdict.app.openTerm
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
@@ -424,23 +423,9 @@ private fun EntryReady(
                 // a term with a single candidate (one character, one reading) opens directly.
                 lookupJob[0] = scope.launch {
                     try {
-                        val term = terms[index]
-                        val dictionary = session.dictionary(route.mode)
-                        val found = dictionary.lookupTerm(term, script)
-                        val cards = (found.exact + found.groups.flatMap { it.cards }).distinctBy { it.id }
-                        when {
-                            cards.isEmpty() -> term.ref?.targetId?.let { session.openEntry(it, route.mode, nested = true) }
+                        if (!session.openTerm("entry-${route.key}", route.mode, script, terms, index)) {
+                            terms[index].ref?.targetId?.let { session.openEntry(it, route.mode, nested = true) }
                                 ?: run { lookupStatus = strings.text("No dictionary entry") }
-                            cards.size == 1 -> session.openEntry(cards[0].id, route.mode, nested = true)
-                            // ENT-106: never silently pick one of several readings.
-                            else -> session.openWordSheet(
-                                WordSheetRequest(
-                                    owner = "entry-${route.key}",
-                                    passage = AnalysedPassage.empty(term.text, route.mode, SegmentationMode.HANZI, dictionary.generation),
-                                    offset = 0, mode = route.mode, nested = true,
-                                    term = TermSheet(terms, index), restoreOnBack = true,
-                                ),
-                            )
                         }
                     } catch (e: CancellationException) {
                         throw e

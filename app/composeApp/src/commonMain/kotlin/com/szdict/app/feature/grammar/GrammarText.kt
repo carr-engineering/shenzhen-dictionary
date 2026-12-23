@@ -32,17 +32,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.hskLevelLabel
+import com.szdict.app.ui.kit.passageAnnotatedString
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.GrammarRun
+import com.szdict.core.api.GrammarWord
 import com.szdict.core.api.Script
 import com.szdict.core.api.plainText
 
 /** Lessons a list shows before its "more lessons" row. */
 internal const val LESSONS_SHOWN = 3
 
-/** Lesson text: dictionary words open their entry, links open the browser. */
+/** Lesson text: Chinese words go to [onWord], links open the browser. */
 internal fun lessonText(
     runs: List<GrammarRun>,
     script: Script,
@@ -57,7 +60,7 @@ internal fun lessonText(
             addStyle(SpanStyle(fontWeight = if (run.bold) FontWeight.SemiBold else null, fontStyle = if (run.italic) FontStyle.Italic else null), start, length)
         }
         when (run) {
-            is GrammarRun.Word -> if (run.naturalKey != null) {
+            is GrammarRun.Word -> {
                 val style = SpanStyle(color = palette.accent, fontWeight = if (run.bold) FontWeight.SemiBold else FontWeight.Medium)
                 addLink(LinkAnnotation.Clickable("word-$i", TextLinkStyles(style)) { onWord(run) }, start, length)
             }
@@ -67,6 +70,27 @@ internal fun lessonText(
             }
             is GrammarRun.Text -> Unit
         }
+    }
+}
+
+/**
+ * An example sentence whose [words] are one tap target each ([onWord] gets the index), never single
+ * characters. Tone colours come from [passage]; the word [selected] in the open sheet is marked.
+ */
+internal fun sentenceText(
+    text: String,
+    words: List<GrammarWord>,
+    passage: AnalysedPassage?,
+    selected: Int?,
+    palette: DictionaryPalette,
+    onWord: (Int) -> Unit,
+): AnnotatedString = buildAnnotatedString {
+    if (passage?.text == text) append(passageAnnotatedString(passage, null, toneColors = true, palette, ruby = false)) else append(text)
+    val pressed = SpanStyle(background = palette.accentSoft)
+    words.forEachIndexed { i, word ->
+        // A word keeps its tone colours and gets no link decoration.
+        val styles = TextLinkStyles(style = if (i == selected) pressed else SpanStyle(), hoveredStyle = pressed, pressedStyle = pressed)
+        addLink(LinkAnnotation.Clickable("sentence-word-$i", styles) { onWord(i) }, word.start, word.end)
     }
 }
 

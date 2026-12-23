@@ -19,6 +19,7 @@ import com.szdict.core.api.AudioPlan
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.EntryCard
+import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.Script
 import com.szdict.core.api.Settings
 import com.szdict.core.api.SettingsCodec
@@ -123,6 +124,31 @@ internal suspend fun com.szdict.core.api.Dictionary.lookupTerm(term: SheetTerm, 
     val matches = resolveReference(ref.traditional, ref.simplified, ref.readingCanonical, script).matches
     if (matches.isEmpty()) return found
     return found.copy(exact = matches.sortedBy { if (it.id == ref.targetId) 0 else 1 })
+}
+
+/**
+ * A tap on the Chinese text [index] of [terms] (ENT-054, ENT-161): the entry itself when there is only one
+ * choice, else the term sheet with the entries spelled like it and the words within it. False when the
+ * dictionary has none.
+ */
+internal suspend fun AppSession.openTerm(owner: Any, mode: DictMode, script: com.szdict.core.api.Script, terms: List<SheetTerm>, index: Int): Boolean {
+    val dictionary = dictionary(mode)
+    val found = dictionary.lookupTerm(terms[index], script)
+    val cards = (found.exact + found.groups.flatMap { it.cards }).distinctBy { it.id }
+    when (cards.size) {
+        0 -> return false
+        1 -> openEntry(cards[0].id, mode, nested = true)
+        // ENT-106: never silently pick one of several readings.
+        else -> openWordSheet(
+            WordSheetRequest(
+                owner = owner,
+                passage = AnalysedPassage.empty(terms[index].text, mode, SegmentationMode.HANZI, dictionary.generation),
+                offset = 0, mode = mode, nested = true,
+                term = TermSheet(terms, index), restoreOnBack = true,
+            ),
+        )
+    }
+    return true
 }
 
 /** Detail routes about the dictionary's content (Chinese entry, English headword, grammar lesson): the side pane hosts them (GLB-125). */

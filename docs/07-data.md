@@ -885,7 +885,7 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | `decomposition-matches` (shared by both datasets; LGPL-3.0, separate file) | per-character stroke-to-part mapping from Make Me a Hanzi `matches`, aligned to the `decomposition` trees (`DATA-197`) | about 0.5 to 1 MB for about 9k characters (estimate; measure) | code point |
 | `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, part-of-speech shares, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 20 MB gzipped (`DATA-178`); measured 2026-12: 353,509 rows, 33.3 MB installed, 20.0 MB gzipped | normalised English key (`DATA-175`) |
 
-| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2 MB (639 lessons, 593 points) | lesson id; natural key |
+| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2.4 MB (639 lessons, 593 points) | lesson id; natural key |
 
 **Non-dataset assets.** These are app assets, not part of any dataset: they are not covered by
 `content_hash`, are versioned independently of `dataset_version` (each pinned by version and SHA-256 in
@@ -1021,7 +1021,7 @@ dataset sets `entry.flags` bit 8 for exactly those entries, and the Cantonese da
 carry their definitions, so the other entries never touch the pack. Both datasets are therefore built after
 the pack. A Cantonese entry has a key of its own: it finds its lessons by its headword in the pack's `word`
 table, and a word in a lesson opens the Cantonese entry written the same way, first the one with the flag,
-then by reading rank.
+then by reading rank. Example sentences carry their words with the same keys, by way of `sentence_word`.
 
 ---
 
@@ -1911,7 +1911,10 @@ and `points.jsonl` of the HSK parser repository (`HSK-051`), copied with their S
 `pipeline/packs/pin_grammar.py`, and `point_glosses.tsv`, the point descriptions in the three interface
 languages. The lessons themselves are corrected in the parser repository, never here. Steps: convert each
 lesson's Markdown to blocks, resolve every inline word and word link to an entry of the Mandarin dataset,
-derive slugs and tidy the source notes. The build fails on an unknown word link, a point without a lesson or
+derive slugs, tidy the source notes and divide the example sentences into words (`grammar_words.py`): the
+Pinyin is aligned with the characters, its spaces give the words and its syllables the reading, and characters
+and reading together the entry; sentences whose Pinyin separates every syllable are divided by word frequency.
+Over 99% of the words have an entry. The build fails on Pinyin that does not fit its sentence, an unknown word link, a point without a lesson or
 a description, a related lesson that does not exist, or Markdown it cannot convert. `test_packs.py` checks the
 result and that the dataset flags exactly the linked words.
 

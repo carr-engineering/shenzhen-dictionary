@@ -203,7 +203,7 @@ interface Dictionary {
     /** One lesson with its text, or null when [id] names none; throws [DictError.AssetMissing] without the pack. */
     suspend fun grammarLesson(id: String): GrammarLesson? = null
 
-    /** This dictionary's entry for a word of a lesson, or null when it has none. */
+    /** This dictionary's entry for a word of a lesson, in its text or in an example sentence, or null when it has none. */
     suspend fun grammarWordId(word: GrammarRun.Word): Int? = null
 
     // ---- HSK (docs/06) ----

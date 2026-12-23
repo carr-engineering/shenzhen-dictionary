@@ -1615,10 +1615,18 @@ def mandarin_entry_keys():
                 yield trad, simp, cased, key
 
 
+def grammar_sentences():
+    """The finder of the words in example sentences (`grammar_words.py`)."""
+    from szdict.roman import pinyin_inventory
+    lines = (ROOT / "pipeline" / "sources-pinned" / "freq" / "zh_cn_freq.tsv").read_text("utf-8").splitlines()
+    counts = {w: int(n) for w, n in (line.split("\t") for line in lines if line.strip() and not line.startswith("#"))}
+    return grammar.Sentences(mandarin_entry_keys(), pinyin_inventory(), counts)
+
+
 def build_grammar() -> dict:
     path = OUT / "grammar.db"
     db = open_db(path)
-    stats = grammar.build(db, GRAMMAR_SOURCES, grammar.Words(mandarin_entry_keys()))
+    stats = grammar.build(db, GRAMMAR_SOURCES, grammar.Words(mandarin_entry_keys()), grammar_sentences())
     write_meta(db, {
         "pack_version": str(grammar.PACK_VERSION),
         "source_url": "https://github.com/Punpuf/hsk-syllabus-vocabulary-parser",

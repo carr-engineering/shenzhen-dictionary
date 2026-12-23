@@ -29,12 +29,12 @@ object GrammarFixture {
         "x":[{"b":"h","l":1,"r":[{"t":"When to use it"}]},
              {"b":"p","r":[{"t":"Use "},{"w":"发","h":"發","k":"0123456789abcdef","s":1},{"t":" here, see "},{"t":"a.example","u":"https://a.example/x"}]},
              {"b":"pat","r":[{"t":"A + B","s":3}]},
-             {"b":"ex","x":[["我发了。","我發了。","Wǒ fā le.","I sent it."]]},
+             {"b":"ex","x":[["我发了。","我發了。","Wǒ fā le.","I sent it.",[0,1,2,0,1,1,0,1,0]]]},
              {"b":"ex","x":[["我了发。","我了發。","","" ]],"bad":1},
              {"b":"tab","h":[[{"t":"Word"}]],"c":[[[{"t":"one"}]],[[{"t":"two"}]]]},
              {"b":"ul","i":[[{"t":"a"}],[{"t":"b"}]]},{"b":"ol","i":[[{"t":"c"}]]},
              {"b":"video","r":[{"t":"from a later pack"}]}],
-        "ex":[["他发了。","他發了。","Tā fā le.","He sent it."]],"see":["bbbbb2","gone00"],"src":[{"t":"Written for this test."}]}"""
+        "ex":[["𠮷：他发了。","𠮷：他發了。","Tā fā le.","He sent it.",[2,1,0,0,2,1]]],"see":["bbbbb2","gone00"],"src":[{"t":"Written for this test."}]}"""
 
     private fun deflate(s: String, dict: ByteArray): ByteArray {
         val d = Deflater(9, true)
@@ -59,6 +59,8 @@ object GrammarFixture {
         db.execSQL("CREATE TABLE point_lesson(point INTEGER NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL, PRIMARY KEY(point, ord)) WITHOUT ROWID")
         db.execSQL("CREATE TABLE word(key BLOB PRIMARY KEY, hans TEXT NOT NULL, hant TEXT NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE word_lesson(key BLOB NOT NULL, ord INTEGER NOT NULL, lesson TEXT NOT NULL, PRIMARY KEY(key, ord)) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE sentence_word(id INTEGER PRIMARY KEY, key BLOB NOT NULL)")
+        db.execSQL("INSERT INTO sentence_word VALUES (1, x'0123456789ABCDEF'), (2, x'00000000000000AA')")
         db.execSQL("INSERT INTO category VALUES (1, 'Special sentence patterns', '特殊句型', '特殊句型')")
         db.execSQL("INSERT INTO point VALUES (20, 3, 0, 1, '把字句', '把字句', 'The 把 sentence', '特殊句型', '特殊句型')")
         db.execSQL("INSERT INTO point VALUES (10, 1, 0, 1, '发', '發', 'To send', '动词', '動詞')")
@@ -118,11 +120,26 @@ class GrammarPackTest {
         assertEquals("https://a.example/x", ((lesson.blocks[1] as GrammarBlock.Paragraph).text[3] as GrammarRun.Link).url)
         assertEquals("我發了。", (lesson.blocks[3] as GrammarBlock.Examples).items.single().text(Script.TRADITIONAL))
         assertTrue((lesson.blocks[4] as GrammarBlock.Examples).incorrect)
+        assertTrue((lesson.blocks[4] as GrammarBlock.Examples).items.single().words.isEmpty())
         assertEquals(2, (lesson.blocks[5] as GrammarBlock.Table).rows.size)
         assertTrue((lesson.blocks[7] as GrammarBlock.Bullets).ordered)
         assertEquals(listOf(20), lesson.points.map { it.id })
         assertEquals(listOf("bbbbb2"), lesson.related.map { it.id })
         assertNull(dict.grammarLesson("zzzzz9"))
+    }
+
+    @Test
+    fun aSentenceHasItsWords() = with { dict, _ ->
+        val lesson = assertNotNull(dict.grammarLesson("aaaaa1"))
+        val sent = (lesson.blocks[3] as GrammarBlock.Examples).items.single()
+        assertEquals(
+            listOf(GrammarRun.Word("我", "我", "00000000000000aa"), GrammarRun.Word("发", "發", "0123456789abcdef"), GrammarRun.Word("了", "了", null)),
+            sent.words.map(sent::word),
+        )
+        // Offsets are UTF-16: 𠮷 before the first word takes two units.
+        val other = lesson.examples.single()
+        assertEquals(listOf(3 to 4, 4 to 6), other.words.map { it.start to it.end })
+        assertEquals(listOf("他", "發了"), other.words.map { other.word(it).traditional })
     }
 
     @Test

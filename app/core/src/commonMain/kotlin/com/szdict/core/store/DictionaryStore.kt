@@ -1003,6 +1003,13 @@ internal class DictionaryStore private constructor(
         out
     }.orEmpty()
 
+    /** Mandarin natural keys (hex) of the words with these numbers in example sentences; 0 has none. */
+    suspend fun grammarSentenceKeys(numbers: Set<Int>): Map<Int, String> = grammar { c ->
+        val out = HashMap<Int, String>()
+        for (n in numbers) if (n > 0) c.query("SELECT lower(hex(key)) FROM sentence_word WHERE id = ?", { it.bindLong(1, n.toLong()) }) { out[n] = it.getText(0) }
+        out
+    }.orEmpty()
+
     /** The JSON body of a lesson. */
     suspend fun grammarBody(id: String): String? = grammar { c ->
         if (grammarDict == null) c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { grammarDict = it.getBlob(0) }

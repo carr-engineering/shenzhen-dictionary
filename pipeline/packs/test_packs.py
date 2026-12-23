@@ -421,6 +421,29 @@ def test_grammar_structure_lines(text, pattern):
     assert grammar.is_pattern(text) is pattern
 
 
+SENTENCES = grammar.Sentences([
+    ("從來", "从来", "cong2 lai2", "a1"), ("他", "他", "ta1", "a2"), ("好", "好", "hao3", "a3"), ("好", "好", "hao4", "a4"),
+    ("學", "学", "xue2", "a5"), ("你", "你", "ni3", "a6"), ("你們", "你们", "ni3 men5", "a7"), ("一起", "一起", "yi1 qi3", "a8"),
+    ("別", "别", "bie2", "a9"), ("別", "别", "Bie2", "b1"), ("王", "王", "Wang2", "b2"), ("王", "王", "wang2", "b3"),
+    ("先生", "先生", "xian1 sheng5", "b4"), ("問", "问", "wen4", "b5"), ("來", "来", "lai2", "b6"), ("們", "们", "men5", "b7"),
+    ("二十", "二十", "er4 shi2", "b8"), ("歲", "岁", "sui4", "b9"),
+], frozenset({"er", "shi", "si"}), {"你们": 90, "你": 100, "好": 100, "来": 50})
+
+
+@pytest.mark.parametrize("simp,trad,pinyin,words", [
+    ("他从来好学。", "他從來好學。", "Tā cónglái hào xué.", [(0, 1, "a2"), (1, 2, "a1"), (3, 1, "a4"), (4, 1, "a5")]),   # hào, not hǎo
+    ("问问他！", "問問他！", "Wènwen tā!", [(0, 2, None), (2, 1, "a2")]),                       # a word without an entry stays one word
+    ("一起来", "一起來", "yìqǐ lái", [(0, 2, "a8"), (2, 1, "b6")]),                             # 一 changes its tone
+    ("你们好", "你們好", "Nǐ men hǎo", [(0, 2, "a7"), (2, 1, "a3")]),                           # syllables written apart
+    ("别来", "別來", "Bié lái", [(0, 1, "a9"), (1, 1, "b6")]),                                  # the capital of a sentence, not a surname
+    ("王先生好", "王先生好", "Wáng xiānsheng hǎo", [(0, 1, "b2"), (1, 2, "b4"), (3, 1, "a3")]),
+    ("B：他24岁", "B：他24歲", "Tā èrshí-sì suì", [(2, 1, "a2"), (5, 1, "b9")]),                # a speaker, a number
+    ("他好", "他好", "Tā hǎo ma", None),
+])
+def test_grammar_sentence_words(simp, trad, pinyin, words):
+    assert SENTENCES.words(simp, trad, pinyin) == words
+
+
 def _grammar():
     db = _db("grammar.db")
     return db, db.execute("SELECT dict FROM body_dict").fetchone()[0]
@@ -435,13 +458,24 @@ def test_grammar_pack_is_complete():
     assert not db.execute("SELECT key FROM word_lesson EXCEPT SELECT key FROM word").fetchall()
     for table in ("point_lesson", "word_lesson"):
         assert {r[0] for r in db.execute(f"SELECT lesson FROM {table}")} <= lessons
+    numbers = db.execute("SELECT max(id) FROM sentence_word").fetchone()[0]
+    total = found = 0
     for lesson, slug, body in db.execute("SELECT id, slug, body FROM lesson"):
         assert re.fullmatch(r"[a-z0-9]{6}", lesson) and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug), (lesson, slug)
         b = json.loads(grammar.inflate(body, zdict))
         assert b["x"] and b["src"], lesson
         assert set(b["see"]) <= lessons, lesson
+        for x in b["ex"] + [x for block in b["x"] if block["b"] == "ex" and not block.get("bad") for x in block["x"]]:
+            at = 0
+            for gap, n, number in zip(*[iter(x[4])] * 3):
+                assert gap >= 0 and n > 0 and number <= numbers, (lesson, x)
+                at += gap + n
+                total += 1
+                found += number > 0
+            assert at <= len(x[0]) == len(x[1]), (lesson, x)
         text = json.dumps(b, ensure_ascii=False)
         assert not re.search(r"\*\*|\{\{|\]\(|</?[a-z]+>", text), lesson      # no markup left
+    assert total > 60_000 and found / total > 0.99      # a tap on a word of a sentence opens its entry (ENT-161)
 
 
 def test_grammar_words_are_flagged_in_the_dataset():

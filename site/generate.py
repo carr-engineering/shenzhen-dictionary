@@ -1600,7 +1600,7 @@ def grammar_section(grammar: GrammarDataset, level: int) -> str:
 
 def lesson_examples(items: list, incorrect: bool = False) -> str:
     out = []
-    for hans, hant, pinyin, english in items:
+    for hans, hant, pinyin, english, *_words in items:
         mark = f'<p class="g-bad-mark">✕ {t("lesson.incorrect")}</p>' if incorrect else ""
         play = "" if incorrect else (
             f'<button class="row-audio" type="button"{ta(("aria-label", "lesson.play"))} data-audio="" data-tts="{h(hans)}" '

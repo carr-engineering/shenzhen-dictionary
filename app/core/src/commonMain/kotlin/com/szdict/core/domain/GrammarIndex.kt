@@ -8,6 +8,7 @@ import com.szdict.core.api.GrammarLesson
 import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.GrammarRun
+import com.szdict.core.api.GrammarWord
 import com.szdict.core.store.Codec
 import com.szdict.core.store.DictionaryStore
 import com.szdict.core.store.EntryRow
@@ -65,11 +66,13 @@ internal class GrammarIndex(private val store: DictionaryStore, private val cant
         val all = catalogue()
         val ref = all.lessons[id] ?: return null
         val body = parse(store.grammarBody(id) ?: return null).jsonObject
+        val sentences = body.list("ex") + body.list("x").flatMap { b -> b.jsonObject.takeIf { it.string("b") == "ex" }?.list("x").orEmpty() }
+        val keys = store.grammarSentenceKeys(sentences.flatMapTo(HashSet()) { s -> numbers(s).filterIndexed { i, _ -> i % 3 == 2 } })
         return GrammarLesson(
             ref = ref,
             patterns = body.list("pat").map(::runs),
-            blocks = body.list("x").mapNotNull { block(it.jsonObject) },
-            examples = body.list("ex").map(::example),
+            blocks = body.list("x").mapNotNull { block(it.jsonObject, keys) },
+            examples = body.list("ex").map { example(it, keys) },
             points = all.points.filter { p -> p.lessons.any { it.id == id } },
             related = body.list("see").mapNotNull { all.lessons[it.jsonPrimitive.content] },
             source = body["src"]?.let(::runs).orEmpty(),
@@ -94,17 +97,31 @@ internal class GrammarIndex(private val store: DictionaryStore, private val cant
         }
     }
 
-    private fun example(e: JsonElement): GrammarExample {
-        val cells = e.jsonArray.map { it.jsonPrimitive.content }
-        return GrammarExample(cells[0], cells[1], cells[2], cells[3])
+    /** The words of a sentence: per word the characters since the one before, its length and its number (0: no entry). */
+    private fun numbers(example: JsonElement): List<Int> =
+        (example.jsonArray.getOrNull(4) as? JsonArray).orEmpty().map { it.jsonPrimitive.int }
+
+    private fun example(e: JsonElement, keys: Map<Int, String>): GrammarExample {
+        val cells = e.jsonArray.take(4).map { it.jsonPrimitive.content }
+        // The pack counts characters; the app's offsets are UTF-16 (GLB-002).
+        val offsets = ArrayList<Int>(cells[0].length + 1)
+        cells[0].forEachIndexed { i, c -> if (!(c.isLowSurrogate() && i > 0)) offsets += i }
+        offsets += cells[0].length
+        var at = 0
+        val words = numbers(e).chunked(3).map { (gap, length, number) ->
+            val start = at + gap
+            at = start + length
+            GrammarWord(offsets[start], offsets[at], keys[number])
+        }
+        return GrammarExample(cells[0], cells[1], cells[2], cells[3], words)
     }
 
     /** Null for a kind this build does not know: the rest of the lesson still shows. */
-    private fun block(o: JsonObject): GrammarBlock? = when (o.string("b")) {
+    private fun block(o: JsonObject, keys: Map<Int, String>): GrammarBlock? = when (o.string("b")) {
         "h" -> GrammarBlock.Heading(o["l"]!!.jsonPrimitive.int, runs(o["r"]!!))
         "p" -> GrammarBlock.Paragraph(runs(o["r"]!!))
         "pat" -> GrammarBlock.Pattern(runs(o["r"]!!))
-        "ex" -> GrammarBlock.Examples(o.list("x").map(::example), incorrect = "bad" in o)
+        "ex" -> GrammarBlock.Examples(o.list("x").map { example(it, keys) }, incorrect = "bad" in o)
         "tab" -> GrammarBlock.Table(o.list("h").map(::runs), o.list("c").map { row -> row.jsonArray.map(::runs) })
         "ul", "ol" -> GrammarBlock.Bullets(o.list("i").map(::runs), ordered = o.string("b") == "ol")
         else -> null

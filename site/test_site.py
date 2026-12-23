@@ -339,7 +339,7 @@ def make_grammar_db(path: Path) -> None:
                   {"b": "ex", "bad": 1, "x": [["从来吃", "從來吃", "cónglái chī", "wrong"]]},
                   {"b": "tab", "h": [[{"t": "A"}], [{"t": "B"}]], "c": [[[{"t": "a1"}], [{"t": "b1"}]]]},
                   {"b": "ol", "i": [[{"t": "one"}], [{"t": "two"}]]}],
-            "ex": [["他从来不吃肉。", "他從來不吃肉。", "Tā cónglái bù chī ròu.", "He never eats meat."]],
+            "ex": [["他从来不吃肉。", "他從來不吃肉。", "Tā cónglái bù chī ròu.", "He never eats meat.", [0, 1, 0, 0, 2, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0]]],
             "see": ["bbbbb2"], "src": [{"t": "Adapted from "}, {"t": "a wiki", "u": "https://example.org/x"}]}
 
     def deflate(value) -> bytes:
