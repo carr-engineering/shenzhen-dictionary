@@ -8,7 +8,8 @@
 
 The service account needs the "Release to production" permission on the app in Play Console.
 Play reviews the release before it reaches users; the edit is committed so that happens without
-anyone opening Play Console. When the app uses managed publishing, the release waits there until
+anyone opening Play Console. The same edit puts the screenshots and feature graphic of store/images/
+on the listing (store_images.py). When the app uses managed publishing, the release waits there until
 it is published by hand (Play refuses to send such an edit for review automatically; the script
 then commits it without sending it).
 """
@@ -20,6 +21,8 @@ import time
 import requests
 from google.auth.transport.requests import Request
 from google.oauth2 import service_account
+
+import store_images
 
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
@@ -61,6 +64,7 @@ def main() -> None:
             "releaseNotes": [{"language": "en-US", "text": notes}],
         }],
     })
+    store_images.sync_play(call, f"{API}/{package}/edits/{edit}", f"{UPLOAD}/{package}/edits/{edit}")
     r = session.post(f"{API}/{package}/edits/{edit}:commit", timeout=600)
     if not r.ok and "changesNotSentForReview" in r.text:
         print("managed publishing: committing without sending for review")

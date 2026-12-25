@@ -1,0 +1,20 @@
+<!-- The calm skies behind the Android widgets, which take their colours from it. android-sky-blue.jpg is drawn from this
+     in Chrome; android-sky-dawn.jpg too, with the sky's three colours #d98a7a, #eebda3 and #f3dcc6. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="2560" viewBox="0 0 2560 2560">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop offset="0" stop-color="#6fa4d0"/><stop offset=".5" stop-color="#a3c8dd"/><stop offset="1" stop-color="#bad0d4"/>
+    </linearGradient>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#bbb"/><stop offset=".55" stop-color="#000"/>
+    </linearGradient>
+    <mask id="upper"><rect width="2560" height="2560" fill="url(#fade)"/></mask>
+    <filter id="cloud" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".0011 .0034" numOctaves="6" seed="11"/>
+      <feColorMatrix values="0 0 0 0 .95  0 0 0 0 .97  0 0 0 0 .99  3.2 0 0 0 -1.5"/>
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+  </defs>
+  <rect width="2560" height="2560" fill="url(#sky)"/>
+  <g mask="url(#upper)"><rect width="2560" height="2560" filter="url(#cloud)" opacity=".8"/></g>
+</svg>

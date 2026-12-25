@@ -18,6 +18,11 @@ SEARCH THE WAY YOU THINK
 • Draw a character by hand when you cannot type it.
 • Sentence mode: paste or type a whole sentence and it is split into words. Tap any character to see every word it could belong to at that position.
 
+FROM ENGLISH TO CHINESE
+• Look up 117,000 English words and phrases and see their meanings in Chinese, each with its Pinyin and tones.
+• Tap any meaning to open it in the Chinese dictionary.
+• English and Chinese results come from the same search box, also offline.
+
 UNDERSTAND EVERY WORD
 • Clear definitions, example sentences and audio for each entry.
 • Parts: see the components each character is built from, highlighted inside the character itself.
@@ -36,7 +41,11 @@ READ THE WORLD AROUND YOU
 THE NEW HSK 3.0, COMPLETE
 • The full word list of the 2026 HSK 3.0 syllabus: 11,000 words across levels 1 to 7–9.
 • The full list of 3,088 HSK characters, level by level.
-• HSK levels shown on every entry, and a home-screen widget with an HSK word of the day.
+• 593 grammar points of the syllabus, level by level, with lessons in plain English.
+• HSK levels shown on every entry.
+
+A NEW WORD EVERY DAY
+• Home screen widgets: pick your HSK levels and see a new word each day, with its reading and meaning.
 
 DESIGNED TO BE READ
 • A calm ink-and-paper design with light and dark themes.

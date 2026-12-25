@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- One store image. Open as template.html?locale=en-US&form=phone&slide=1 (form=feature needs no slide). -->
+<!-- One store image. Open as template.html?locale=en-US&form=phone&slide=hero (form=feature needs no slide). -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -25,9 +25,13 @@
   /* App logo and name, on the first image only. */
   .brand { display: flex; align-items: center; gap: .35em; font-weight: 700; margin-left: -.12em; }
   .brand img { height: 2.3em; width: auto; filter: drop-shadow(0 .12em .2em var(--shadow)); }
+  /* What the app promises, under the first image's text; the first tag is the filled one. */
+  .tags { display: flex; flex-wrap: wrap; gap: .37em; margin-top: .8em; font-size: 38px; font-weight: 600; line-height: 1; }
+  .tags div { padding: .29em .66em .37em; border-radius: 9em; border: .065em solid #CFC6B4; background: #FFFDF8; color: #221F1A; white-space: nowrap; }
+  .tags div:first-child { background: #A53A2B; border-color: #A53A2B; color: #FFFDF8; }
   .title { font-weight: 700; line-height: 1.04; letter-spacing: -.015em; white-space: pre-line; margin: 0 0 .3em; }
   .brand + .title { margin-top: .22em; }
-  .sub { color: var(--muted); font-weight: 400; line-height: 1.3; }
+  .sub { text-wrap: balance; color: var(--muted); font-weight: 400; line-height: 1.3; }
 
   .device { position: absolute; box-sizing: border-box; background: var(--bezel); box-shadow: 0 0 0 2px var(--bezel-edge), 0 30px 70px var(--shadow); }
   .screen { position: relative; width: 100%; overflow: hidden; background: var(--panel); }
@@ -73,6 +77,7 @@
   .square .brand { font-size: 34px; }
   .square .title { font-size: 74px; }
   .square .sub { font-size: 36px; }
+  .square .tags { font-size: 29px; margin-top: .6em; }
 
   /* Landscape images: caption on the left, the whole device on the right. */
   .landscape .glyph { font-size: 1300px; right: -180px; top: -330px; }
@@ -80,6 +85,39 @@
   .landscape .brand { font-size: 50px; }
   .landscape .title { font-size: 92px; }
   .landscape .sub { font-size: 53px; }
+  .landscape .tags { font-size: 36px; }
+
+  /* The folded Duo and the open foldable: the text in two lines on top, so that the device below has the width.
+     Not the Duo's hero, with its tags. */
+  .landscape.topped .caption { left: 0; right: 0; top: 78px; width: auto; transform: none; text-align: center; }
+  .landscape.topped .title { font-size: 122px; white-space: normal; margin-bottom: .16em; }
+  .landscape.topped .sub { font-size: 56px; }
+
+  /* The Chinese posters: a big word, the question, the answer. Sizes follow the caption's font size, 1em being the
+     line under the answer. Songti's heaviest cut has no traditional characters: theirs is the bold one, thickened. */
+  .poster { --panel: #FFFDF8; --border: #DDD6C8; --muted: inherit; }
+  .poster.red   { --bg: #A53A2B; --fg: #FFF6E6; --accent: #FFF6E6; --shadow: rgba(40, 8, 0, .4); }
+  .poster.cream { --bg: #F7F0E1; --fg: #A53A2B; --accent: #A53A2B; }
+  .poster.ink   { --bg: #1B1712; --fg: #F3E6CC; --accent: #F3E6CC; --shadow: rgba(0, 0, 0, .5); }
+  .poster .caption { font-size: 41px; white-space: nowrap; }
+  .poster .title { font: 900 5.5em/1.05 'Songti SC'; letter-spacing: -.03em; margin: 0 0 .05em -.045em; }
+  .poster .q { font: 900 1.95em/1.15 'Songti SC'; margin-bottom: .22em; }
+  .poster .answer { font-weight: 700; font-size: 2.2em; line-height: 1.15; margin-bottom: .16em; }
+  .poster .answer small { font-size: .555em; font-weight: 400; opacity: .82; margin-left: .48em; }
+  .poster .sub { color: inherit; font-size: 1em; font-weight: 500; line-height: 1.4; opacity: .88; }
+  .poster .tags { font-size: .93em; margin-top: .75em; flex-wrap: nowrap; gap: .47em; }
+  .poster .tags div { padding: .32em .74em .4em; background: none; border: .08em solid #FFF6E688; color: inherit; }
+  .poster .tags div:first-child { background: #FFF6E6; border-color: #FFF6E6; color: #A53A2B; }
+  .poster:lang(zh-Hant) .title, .poster:lang(zh-Hant) .q { font-family: 'Songti TC'; font-weight: 700; -webkit-text-stroke: .02em currentColor; }
+  .poster.portrait .caption { top: 80px; }
+  .poster.landscape .caption { width: 870px; left: 120px; }
+  .poster.landscape:not(.topped) .title.long { font-size: 4.6em; }
+  .poster.landscape .q { white-space: normal; word-break: keep-all; }
+  /* The big word beside the three lines, over the device. */
+  .poster.topped .caption { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 1.5em; left: 0; right: 0; top: 56px; width: auto; text-align: left; }
+  .poster.topped .q { white-space: nowrap; }
+  .poster.topped .title { grid-row: 1 / 4; font-size: 5.5em; margin: 0; }
+  .poster.topped .sub { font-size: 1em; }
 
   /* Feature graphic. */
   .feature .glyph { font-size: 520px; left: 250px; top: -40px; }
@@ -89,23 +127,31 @@
   .feature .title { font-size: 54px; margin: .3em 0 .25em; }
   .feature .sub { font-size: 23px; }
   .feature .ph::before { border-width: 2px; }
+  .poster.feature .caption { font-size: 25px; }
+  .poster.feature .title { font-size: 5.5em; margin: 0 0 .05em -.045em; }
+  .poster.feature .sub { font-size: .92em; }
 </style>
 <script src="slides.js"></script>
 <script src="frames/frames.js"></script>
+<script src="frames/frames-android.js"></script>
 </head>
 <body>
 <div id="stage"></div>
 <script>
-  const L = window.LISTING;
   const q = new URLSearchParams(location.search);
   const locale = q.get('locale') || 'en-US';
+  const poster = locale.startsWith('zh');
+  const L = { ...window.LISTING, ...(poster ? window.LISTING.chinese : {}) };
   const group = q.get('form') || 'phone';          // capture folder
   // A foldable image takes its shape from its slide.
-  const formName = group === 'foldable' ? L.foldable[Number(q.get('slide') || 1) - 1] : group;
+  const apple = Boolean(L.forms[group] && L.forms[group].phone || L.forms[group] && L.forms[group].pair);
+  const slideId = q.get('slide') || 'hero';
+  const formName = group === 'foldable' ? L.foldable[L.order.play.indexOf(slideId)] : group;
   const form = L.forms[formName];
   const zoom = form.zoom || 1;
   const copy = L.copy[locale];
   const stage = document.getElementById('stage');
+  document.documentElement.lang = locale;
   stage.style.width = form.w / zoom + 'px';
   stage.style.height = form.h / zoom + 'px';
   stage.style.zoom = zoom;
@@ -177,47 +223,102 @@
     return frame;
   }
 
-  // Where the frames sit, per form. `second` is the phone laid over the hero image.
+  // Where the frames sit, per form. `second` is the device laid over the first in a two-device image, and a slide's
+  // own entry goes before its form's. Two devices of one kind have the same width and the same margin at both sides.
   const LAYOUT = {
-    phone:    { main: { width: 665, left: 207, top: 530 },
-                heroMain: { width: 560, left: 70, top: 680 }, second: { width: 560, left: 450, top: 800 } },
-    tablet7:  { main: { width: 900, left: 90, top: 560 },
-                heroMain: { width: 860, left: 60, top: 690 }, second: { width: 430, left: 600, top: 1040 } },
-    tablet10: { main: { width: 1500, left: 1005, top: 228 },
-                heroMain: { width: 1320, left: 1020, top: 240 }, second: { width: 340, left: 2120, top: 560 } },
+    phone:    { main: { width: 730, left: 175, top: 530 },   // large enough for the gesture bar to run off the edge
+                heroMain: { width: 620, left: 44, top: 745 }, second: { width: 620, left: 416, top: 1040 },
+                // Two wallpapers, two sets of colours; every widget of the front phone is in the picture.
+                widgets: { heroMain: { width: 660, left: 44, top: 584 }, second: { width: 610, left: 426, top: 960 } },
+                hsk: { heroMain: { width: 720, left: 36, top: 540 }, second: { width: 720, left: 324, top: 1070 } } },
+    tablet7:  { main: { width: 984, left: 48, top: 530 },
+                heroMain: { width: 880, left: 44, top: 745 }, second: { width: 430, left: 606, top: 1080 },
+                widgets: { heroMain: { width: 900, left: 44, top: 600 }, second: { width: 430, left: 606, top: 1060 } },
+                hsk: { heroMain: { width: 960, left: 36, top: 545 }, second: { width: 460, left: 584, top: 1040 } } },
+    tablet10: { main: { width: 1490, left: 1030, top: 231 },
+                heroMain: { width: 1360, left: 1030, top: 240 }, second: { width: 340, left: 2160, top: 560 } },
+    // The phone beside the foldable is to scale: a Pixel 9 is 72 mm wide and an open Pixel Fold 158.7 mm.
     'fold-square': { main: { width: 780, left: 150, top: 372 },
-                heroMain: { width: 690, left: 110, top: 462 }, second: { width: 214, left: 740, top: 590 } },
-    'fold-wide':   { main: { width: 1470, left: 1020, top: 345 },
-                heroMain: { width: 1400, left: 1040, top: 350 }, second: { width: 340, left: 2120, top: 760 } },
-    'fold-outer':  { main: { width: 620, left: 230, top: 520 },
-                heroMain: { width: 760, left: 160, top: 640 }, second: { width: 400, left: 620, top: 1000 } },
+                heroMain: { width: 700, left: 50, top: 540 }, second: { width: 318, left: 712, top: 600 } },
+    'fold-wide':   { main: { width: 1690, left: 435, top: 390 },
+                heroMain: { width: 1550, left: 120, top: 450 }, second: { width: 703, left: 1737, top: 390 } },
+    'fold-outer':  { main: { width: 740, left: 170, top: 500 } },
     // App Store forms, in the 1080 px design width (zoomed to the output size).
     iphone:      { main: { width: 800, left: 140, top: 560 },
-                   heroMain: { width: 660, left: 60, top: 700 }, second: { width: 560, left: 470, top: 940 } },
+                   heroMain: { width: 756, left: 30, top: 745 }, second: { width: 756, left: 294, top: 1250 },
+                   widgets: { heroMain: { width: 756, left: 30, top: 540 }, second: { width: 756, left: 294, top: 1125 } },
+                   hsk: { heroMain: { width: 756, left: 30, top: 540 }, second: { width: 756, left: 294, top: 1125 } },
+                   english: { main: { width: 1000, left: 40, top: 560 } } },
     ipad13:      { main: { width: 880, left: 100, top: 520 },
-                   heroMain: { width: 800, left: 60, top: 680 }, second: { width: 330, left: 690, top: 900 } },
-    // Landscape, in the 2560 px design width (1760 px tall).
-    // The Duo's hero shows it folded and open, side by side at the same scale (bodies 706 and 697 pt wide).
-    'duo-outer': { main: { width: 1420, left: 1020, top: 378 },
-                   heroMain: { width: 847, left: 1000, top: 900, zIndex: '1' }, second: { width: 836, left: 1600, top: 290 } },
+                   heroMain: { width: 800, left: 60, top: 715 }, second: { width: 330, left: 690, top: 950 },
+                   widgets: { heroMain: { width: 900, left: 40, top: 520 }, second: { width: 380, left: 660, top: 925 } },
+                   hsk: { heroMain: { width: 900, left: 40, top: 520 }, second: { width: 380, left: 660, top: 850 } } },
+    // Landscape, in the 2560 px design width (1760 px tall): the text on top and the phone under it, as large as fits.
+    // Folded and open are at the same scale (bodies 706 and 697 pt wide).
+    'duo-outer': { main: { width: 1870, left: 345, top: 378 },
+                   heroMain: { width: 960, left: 1020, top: 925, zIndex: '1' }, second: { width: 948, left: 1552, top: 210 },
+                   // The folded phone stands upright here, as its Home Screen does.
+                   widgets: { heroMain: { width: 1165, left: 82, top: 544, transform: 'rotate(90deg)' }, second: { width: 1150, left: 1161, top: 378 } },
+                   hsk: { heroMain: { width: 1290, left: 60, top: 620, zIndex: '1' }, second: { width: 1273, left: 1232, top: 378 } } },
     'duo-inner': { main: { width: 880, left: 100, top: 520 },
-                   heroMain: { width: 700, left: 50, top: 640 }, second: { width: 709, left: 360, top: 1010 } },
+                   heroMain: { width: 800, left: 40, top: 720 }, second: { width: 810, left: 230, top: 1085 },
+                   widgets: { heroMain: { width: 760, left: 40, top: 520 }, second: { width: 760, left: 398, top: 1208, transform: 'rotate(90deg)' } },
+                   // Smaller, for the word choices at the bottom of the screen.
+                   ...Object.fromEntries(['ocr', 'voice', 'sentence'].map(id => [id, { main: { width: 750, left: 165, top: 505 } }])),
+                   hsk: { heroMain: { width: 860, left: 36, top: 510 }, second: { width: 871, left: 173, top: 985 } } },
     desktop:  { main: { width: 1420, left: 1040, top: 290 },
-                heroMain: { width: 1240, left: 1040, top: 300 }, second: { width: 340, left: 2110, top: 540 } },
+                heroMain: { width: 1200, left: 1105, top: 312 }, second: { width: 340, left: 2130, top: 540 } },
   };
+
+  // The posters' own places; what is missing here is as above. `text` is the caption's font size.
+  const POSTER = {
+    iphone:        { main: { width: 800, left: 140, top: 690 }, say: { heroMain: { width: 756, left: 30, top: 775 }, second: { width: 756, left: 294, top: 1240 } },
+                     widgets: { heroMain: { width: 756, left: 30, top: 690 }, second: { width: 756, left: 294, top: 1250 } } },
+    ipad13:        { text: 34, main: { width: 860, left: 110, top: 575 }, say: { heroMain: { width: 830, left: 40, top: 640 }, second: { width: 350, left: 690, top: 900 } },
+                     widgets: { heroMain: { width: 880, left: 40, top: 575 }, second: { width: 380, left: 660, top: 925 } } },
+    'duo-outer':   { text: 42, say: { heroMain: { width: 960, left: 1020, top: 925, zIndex: '1' }, second: { width: 948, left: 1552, top: 210 } } },
+    'duo-inner':   { text: 34, main: { width: 850, left: 115, top: 575 }, say: { heroMain: { width: 780, left: 40, top: 650 }, second: { width: 810, left: 230, top: 1060 } },
+                     ...Object.fromEntries(['ocr', 'voice', 'reading'].map(id => [id, { main: { width: 720, left: 180, top: 575 } }])),
+                     widgets: { heroMain: { width: 760, left: 40, top: 575 }, second: { width: 760, left: 398, top: 1208, transform: 'rotate(90deg)' } } },
+    // Where the answer is in the sheet at the bottom, the phone is small enough to show it.
+    phone:         { text: 36, main: { width: 730, left: 175, top: 610 }, ...Object.fromEntries(['ocr', 'voice', 'reading'].map(id => [id, { main: { width: 660, left: 210, top: 600 } }])), say: { heroMain: { width: 620, left: 44, top: 690 }, second: { width: 620, left: 416, top: 1040 } },
+                     widgets: { heroMain: { width: 640, left: 44, top: 610 }, second: { width: 590, left: 446, top: 985 } } },
+    tablet7:       { text: 36, main: { width: 960, left: 60, top: 610 }, say: { heroMain: { width: 880, left: 44, top: 690 }, second: { width: 430, left: 606, top: 1080 } },
+                     widgets: { heroMain: { width: 900, left: 44, top: 610 }, second: { width: 430, left: 606, top: 1060 } } },
+    tablet10:      { text: 39, say: LAYOUT.tablet10, widgets: LAYOUT.tablet10 },
+    desktop:       { text: 39, say: LAYOUT.desktop, widgets: LAYOUT.desktop },
+    'fold-square': { text: 27, say: { heroMain: { width: 700, left: 50, top: 520 }, second: { width: 318, left: 712, top: 580 } } },
+    'fold-wide':   { text: 44, widgets: LAYOUT['fold-wide'] },
+    'fold-outer':  { text: 33, main: { width: 740, left: 170, top: 560 } },
+  };
+  // The caption of a poster.
+  function words(text, sub) {
+    const cap = el('caption', stage);
+    if (formName !== 'feature' && POSTER[formName].text) cap.style.fontSize = POSTER[formName].text + 'px';
+    el('title' + (text.title.length > 3 ? ' long' : ''), cap, text.title);
+    el('q', cap, text.q);
+    const answer = el('answer', cap, text.answer);
+    if (text.note) { const note = document.createElement('small'); note.textContent = text.note; answer.appendChild(note); }
+    el('sub', cap, sub);
+    if (text.tags) { const tags = el('tags', cap); text.tags.forEach(t => el('', tags, t)); }
+  }
+  if (poster) Object.entries(POSTER).forEach(([name, own]) => Object.assign(LAYOUT[name] = { ...LAYOUT[name] }, own));
 
   if (formName === 'feature') {
     const f = L.feature;
-    stage.className = `feature ${f.theme}`;
-    el('glyph', stage, '典');
-    const cap = el('caption', stage);
-    const brand = el('brand', cap);
-    const icon = new Image();
-    icon.src = 'assets/cards.svg';
-    brand.appendChild(icon);
-    el('', brand, copy.name);
-    el('title', cap, copy.feature.title);
-    el('sub', cap, copy.feature.sub);
+    stage.className = `feature ${poster ? 'poster ' : ''}${f.theme}`;
+    if (poster) words(copy.feature, copy.feature.sub);
+    else {
+      el('glyph', stage, '典');
+      const cap = el('caption', stage);
+      const brand = el('brand', cap);
+      const icon = new Image();
+      icon.src = 'assets/cards.svg';
+      brand.appendChild(icon);
+      el('', brand, copy.name);
+      el('title', cap, copy.feature.title);
+      el('sub', cap, copy.feature.sub);
+    }
     const boxes = [
       { width: 216, left: 574, top: 46, transform: 'rotate(-5deg)' },
       { width: 216, left: 786, top: 96, transform: 'rotate(5deg)' },
@@ -229,39 +330,45 @@
     });
     document.title = 'feature';
   } else {
-    const index = Number(q.get('slide') || 1);
-    const slide = L.slides[index - 1];
+    const slide = L.slides.find(s => s.id === slideId);
     const text = copy[slide.id];
-    stage.className = `${form.w > form.h ? 'landscape' : form.w === form.h ? 'square' : 'portrait'} ${slide.theme}`;
-    el('glyph', stage, slide.glyph);
-    const cap = el('caption', stage);
-    if (index === 1) {
-      const brand = el('brand', cap);
-      const logo = new Image();
-      logo.src = 'assets/cards.svg';
-      brand.appendChild(logo);
-      el('', brand, copy.name);
+    stage.className = `${form.w > form.h ? 'landscape' : form.w === form.h ? 'square' : 'portrait'} ${poster ? 'poster ' : ''}${slide.theme}${['duo-outer', 'fold-wide'].includes(formName) && slide.id !== L.order.play[0] ? ' topped' : ''}`;
+    const sub = !apple && text.play || text.sub;
+    if (poster) words(text, sub);
+    else {
+      el('glyph', stage, slide.glyph);
+      const cap = el('caption', stage);
+      if (slide.id === 'hero') {
+        const brand = el('brand', cap);
+        const logo = new Image();
+        logo.src = 'assets/cards.svg';
+        brand.appendChild(logo);
+        el('', brand, copy.name);
+      }
+      el('title', cap, text.title);
+      el('sub', cap, sub);
+      if (text.tags) { const tags = el('tags', cap); text.tags.forEach(t => el('', tags, t)); }
     }
-    el('title', cap, text.title);
-    el('sub', cap, text.sub);
-    const hero = slide.shots.length > 1;
-    const place = LAYOUT[formName];
-    slide.shots.forEach((shot, i) => {
+    const shots = slide.shots;
+    const hero = shots.length > 1;
+    const place = { ...LAYOUT[formName], ...(LAYOUT[formName][slide.id] || {}) };
+    shots.forEach((shot, i) => {
       const box = i === 0 ? (hero ? place.heroMain : place.main) : place.second;
       // The Duo pairs its two displays: the second device is the other one, showing another feature.
       if (i > 0 && form.pair) {
-        const other = L.slides.find(s => s.id === form.pair.slide);
-        const pairShot = other.shots[0];
-        device(L.forms[form.pair.form].device, other.theme, box, `captures/${locale}/${form.pair.form}/${other.id}.png`,
+        const other = L.slides.find(s => s.id === (slide.id === 'hero' ? form.pair.slide : slide.id));
+        const pairShot = shot.slide ? shot : other.shots[0];
+        device(L.forms[form.pair.form].device, shot.slide ? shot.theme : other.theme, box, `captures/${locale}/${form.pair.form}/${shot.slide || other.id}.png`,
           pairShot.brief, L.forms[form.pair.form].capture);
         return;
       }
       // An iOS image takes its second phone from the iPhone captures, not the Android phone.
       const from = shot.from ? (form.phone || shot.from) : formName;
       const folder = shot.from ? (form.phone || shot.from) : group;
-      const suffix = i === 0 ? '' : '-b';
+      // The phone's first widget shot (the iPhone's Lock Screen) also lies over a larger device's Home Screen.
+      const suffix = i === 0 || shot.slide || slide.id === 'widgets' && !['iphone', 'phone'].includes(group) ? '' : '-b';
       device(L.forms[from].device, shot.theme, box,
-        `captures/${locale}/${folder}/${slide.id}${suffix}.png`, shot.brief, L.forms[from].capture);
+        `captures/${locale}/${folder}/${shot.slide || slide.id}${suffix}.png`, shot.brief, L.forms[from].capture);
     });
     document.title = slide.id;
   }

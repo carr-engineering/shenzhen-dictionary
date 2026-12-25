@@ -5,7 +5,12 @@ workflow can submit every build from `main` for review automatically (`ci/appsto
 iOS job runs only while the repository variable `APPSTORE_SUBMIT` is `true`. It is off for the first
 version, which is uploaded from Xcode's Organizer and submitted by hand (2026-12-08). Once it is on, Apple
 refuses a submission until the items below are complete, and the workflow log then names what is
-missing. Text is in `store/listing/appstore-en-US/`, screenshots in `store/graphics/out/en-US/`.
+missing. Text is in `store/listing/appstore-en-US/`, screenshots in `store/images/appstore/en-US/`.
+
+The Chinese pages have texts of their own, not translations: they are for people learning English, like their images.
+They are in `store/listing/appstore-zh-Hans/` and `appstore-zh-Hant/`, with the same file names, and for Google Play in
+`store/listing/zh-Hans/` (Play's zh-CN) and `zh-Hant/` (zh-TW and zh-HK). Texts are pasted by hand: add the language in
+App Store Connect (App Information and the version page) or Play Console first, and the next release uploads its images.
 
 ## App Information (left column → General → App Information)
 
@@ -38,9 +43,7 @@ risks a rejection or a later re-rating, since reviewers can find vulgar entries 
 ## Pricing and Availability
 
 - Price: **Free**.
-- Availability: all countries or regions. **China mainland** needs an **ICP filing number** (MIIT
-  App filing) entered in App Store Connect before the app can be offered there. Without one,
-  untick China mainland for now; Hong Kong, Macao and Taiwan do not need it.
+- Availability: all countries or regions, China mainland included (the app is live and downloadable there).
 
 ## App Privacy
 
@@ -67,56 +70,100 @@ risks a rejection or a later re-rating, since reviewers can find vulgar entries 
 
 ### Screenshots
 
-Drag these in, in order: `01` to `08`. The Voice capture (`03`) comes from a Debug build with a
-scripted transcript (`defaults write com.szdict.app DemoTranscript -bool YES` in the simulator; see
-`DemoSpeech` in `SystemSpeech.swift`), since the simulator has no microphone to transcribe from.
-The Word of the Day on the search home is pinned to 火锅 with
-`defaults write com.szdict.app DemoEpochDay -int 20808` (Debug builds only; the pick for 2026-12-21).
-Every capture shows 12:00 in the status bar
-(`xcrun simctl status_bar <device> override --time 2026-12-07T04:00:00.000Z`, which shows 12:00 on a Mac set to
-UTC+8). The time needs the ISO form with fractional seconds. A `+08:00` offset showed the iPad's date as "Thu".
+The release workflow uploads them: `ci/appstore-submit.py` compares `store/images/appstore/<locale>/` with
+the App Asset Library and uploads only what changed (`ci/store_images.py`). To change one, take the capture
+again, commit `store/graphics/captures/` and `store/images/`, and release. A device or size that Apple's API does not
+list is a warning in the run, and its images then go up by hand. The order is `order` in `store/graphics/slides.js`.
 
-| Display | Size | Files | Captures |
+| Display | Size | Command | Simulator |
 | --- | --- | --- | --- |
-| iPhone 6.3" (Dynamic Island, medium) | 1206 × 2622 | `store/graphics/out/en-US/iphone/NN.png` | done (iPhone 17 simulator) |
-| iPad 13" | 2064 × 2752 | `store/graphics/out/en-US/ipad13/NN.png` | done (iPad Pro 13" simulator) |
-| iPhone Duo, outer display | 2034 × 1398 | `store/graphics/out/en-US/duo-outer/NN.png` | done (iPhone Duo simulator, folded, landscape) |
-| iPhone Duo, inner display | 2007 × 2853 | `store/graphics/out/en-US/duo-inner/NN.png` | done (iPhone Duo simulator, open, portrait) |
+| iPhone 6.3" (Dynamic Island, medium) | 1206 × 2622 | `store/graphics/capture/ios.sh iphone` | iPhone 17 Pro |
+| iPad 13" | 2064 × 2752 | `store/graphics/capture/ios.sh ipad13` | iPad Pro 13-inch (M5) |
+| iPhone Duo, outer display | 2034 × 1398 | `store/graphics/capture/ios.sh duo-outer` | iPhone Duo, folded, landscape |
+| iPhone Duo, inner display | 2007 × 2853 | `store/graphics/capture/ios.sh duo-inner` | iPhone Duo, open, portrait |
 
-Every capture is taken at the display's own size, so nothing is cropped. On the iPhone Duo simulator
-`xcrun simctl io <device> screenshot --display=1` captures the outer display and `--display=3` the inner
-one; fold or open the device first. Take the outer display in landscape (its natural orientation): in portrait
-iOS keeps a status column down its right edge, which cut the app's content off. Take the inner display in
-portrait. The first
-image of the iPhone and iPad sets also shows the iPhone capture `captures/en-US/iphone/01-hero-b.png` (dark,
-多謝 in Cantonese mode); the first iPhone Duo image shows the device folded and open, the other display
-showing the sentence (`duo-inner/05-sentence.png`) or the transcript (`duo-outer/03-voice.png`).
+The command builds the Debug app, makes the simulator on its first run, takes the captures with a UI test
+(`store/graphics/capture/StoreShotsUITests/`) and renders the images. Add shot names to take only those
+(`ios.sh iphone ocr,grammar`). `store/graphics/render.sh [form…]` only renders. `ios.sh <form> widgets` takes the
+widget screens: it puts our widgets on the Home Screen (and an iPhone's Lock Screen), removes the other icons from
+that page, and gives the widgets short words (`widget_words.py`, in a test copy of the app only). The wallpaper is
+Weather, the live sky over Shenzhen, so take these by day there and look at the result: at night it is dark.
+
+The iPhone Duo has a simulator of its own, a second download beside the usual one (`xcrun simctl list runtimes` shows
+it as `iOS-27-2-iPhone19-4`); `xcodebuild -downloadPlatform iOS` gets both, 8.3 GB each. No command folds or turns it, and a
+UI test cannot either: before each of its two runs use Simulator's Device menu, folded and turned left for
+`duo-outer`, open and upright for `duo-inner`. The run stops with a message when the phone is held wrong. Its first
+start may report "Data Migration Failed" and works all the same; the script starts it again by itself.
+
+A restart, which a change of language brings too, leaves it folded and upright: fold or turn it again before the next run.
+
+Its widget screens need a hand as well: lock it with Device > Lock, and press Lock once more to wake its Lock Screen,
+right before `ios.sh duo-outer widgets` (on the dimmed screen the wallpaper step finds nothing), and take the two
+icons out of the dock at the side yourself (touch and hold, Remove from Home Screen). The Home Screen stays upright
+when the folded phone is turned, so that picture is stored on its side and the image stands the phone up again. Open
+and turned sideways the Home Screen shows two pages at once, other apps included: keep it upright. Once the widgets are
+placed, `xcrun simctl io <device> screenshot --display=1` (folded) or `--display=3` (open) takes them in a second.
+
+The HSK image shows two captures, `hsk` and over it `grammar`, so that the English-to-Chinese image (`english`, the word
+“book”) fits in the ten. Google Play's images are taken the same way by `store/graphics/capture/android.py <form>`, on an
+Android emulator; its header says what it needs. The Android widgets are the Material You ones, which take their colours
+from the wallpaper: `widgets` is taken on our dawn sky and `widgets-b` on the blue one (`store/graphics/assets/`), and a
+larger device shows its own page in blue with the phone's dawn page over it. Take `phone` first.
+
+Where a screen has room for two panes, the search on the left has the word that is open on the right.
+
+The Debug build has two hooks for the captures: `DemoTranscript` plays a scripted transcript in Voice, since the simulator
+has no microphone to transcribe from (`DemoSpeech` in `SystemSpeech.swift`), and `DemoEpochDay` pins the Word of
+the Day (`word_day.py` works out the day for 火锅). The status bar shows 12:00; its time needs the ISO form in UTC with fractional
+seconds, since an offset showed the iPad's date a day off.
+
+#### Chinese images
+
+`LOCALE=zh-Hans` or `LOCALE=zh-Hant` before `ios.sh`, `android.py` or `render.sh` makes the images for Chinese speakers
+who are learning English. They have eight slides of their own (`chinese` in `slides.js`): a big word, the question
+someone would ask, and the answer. The folders are named by script, not by country. The App Store uses the same names;
+Google Play files its Chinese listings by region, so `ci/store_images.py` sends `zh-Hans` to zh-CN, and `zh-Hant` to zh-TW
+and zh-HK. Images go up only for languages whose texts the store page already has; the others are a warning in the run.
+
+The app runs in that language and script, without pinyin and tone colours, and Voice plays an English meeting. The
+simulator itself stays in English while the script finds its way through iOS and changes language for the widget screens.
+By night, `SKY=33.4484,-112.0740 ios.sh <form> widgets` takes the wallpaper's sky from a place where it is day.
+
+The menu on the photo (`assets/ocr-menu-*.jpg`) is
+[Menu of Malt Cafe 2025-11-30 (3)](https://commons.wikimedia.org/wiki/File:Menu_of_Malt_Cafe_2025-11-30_(3).jpg) by Andy Li,
+released to the public domain (CC0), cropped.
+
+Every capture is taken at the display's own size, so nothing is cropped. The outer display of the Duo is taken in
+landscape: in portrait iOS keeps a status column down its right edge, which cut the app's content off.
 
 The device frames are the iOS Simulator's own artwork, drawn by `store/graphics/tools/frames.swift` from the
 local Xcode install into `store/graphics/frames/` (not committed); `render.sh` draws them when they are missing.
-Delete that folder to draw them again after an Xcode update.
+Google Play's phone, foldable and tablets are the Android SDK's emulator skins (Pixel 9, Pixel Fold, Pixel Tablet),
+drawn the same way by `store/graphics/tools/android_frames.py`. The phone beside the foldable is to scale with it, and
+the tablet, white in the SDK, is tinted dark.
 
-Rebuild them with `store/graphics/render.sh` after replacing a capture in
-`store/graphics/captures/en-US/<form>/`.
+Apple takes the Duo's images in fixed sizes only: 1398 × 2034 or 2034 × 1398 for the outer display, 2007 × 2853 or
+2853 × 2007 for the inner one. The outer display's are landscape with the text on top, where the phone is largest.
+Delete that folder to draw them again after an Xcode update.
 
 ### Product page header and search results (iOS 27)
 
-Two creative assets, uploaded on the version page or in Asset Library. The header is the wide image at the top
+Two creative assets. The release workflow uploads the search results image; the header is uploaded by hand, on the version page or in Asset Library. The header is the wide image at the top
 of the product page, above the icon and name. The search results image shows under the app's name in Search.
 
 | Placement | Size | File | Shows |
 | --- | --- | --- | --- |
 | Product page header | 3840 × 1646 (21:9) | `store/graphics/out/en-US/appstore-art/header-a.png` | The trail sign photo with 为什么 recognised and looked up; "Read the world around you" |
-| Search results | 3840 × 2560 (3:2) | `store/graphics/out/en-US/appstore-art/search-a.png` | Three iPhones: OCR, sentence, entry, each with a two-line label |
+| Search results | 3840 × 2560 (3:2) | `store/images/appstore/en-US/search-banner.jpg` | A wall of iPhones without text, the Lock Screen and Home Screen widgets in the middle |
 
-Leave "Use header asset in search results" off, since each placement has its own image. Both are PNG without
+Leave "Use header asset in search results" off, since each placement has its own image. Neither has
 an alpha channel, which Apple refuses. Keep captions, the looked-up word and its card inside Apple's art safe area,
 which is centred: 1646 × 661 in the header and 2168 × 1030 in search results. Everything outside it can be cropped
 on some devices. `<name>-safe.png` next to each image outlines that area. Check both images in App Store Connect's
 Preview, in light and dark, before submitting. The images must not show prices, URLs or other app stores.
 
 `store/graphics/art.html` draws them, along with the variants that were not picked (`header-b` to `-d`,
-`search-b` to `-d`, `universal-a` and `-b`). `store/graphics/render-art.sh` renders them all, or only the
+`search-a` to `-d`, `universal-a` and `-b`). `store/graphics/render-art.sh` renders them all, or only the
 variants it is given.
 
 ### App Review Information
@@ -147,4 +194,4 @@ and `/privacy`, and Apple's CDN serves it. Nothing to set in App Store Connect.
 
 ## Google Play (for comparison)
 
-The Play listing text is `store/listing/en-US/`; graphics are `store/graphics/out/en-US/{phone,tablet7,tablet10,foldable,desktop}/` and `feature.png`. The release workflow uploads every build from `main` to the production track with its "What's new" text; the service account needs the "Release to production" permission.
+The Play listing text is `store/listing/en-US/`; images are `store/images/play/<locale>/`. The release workflow uploads the phone and tablet screenshots and `feature.jpg` when they changed; `foldable/` and `desktop/` (Chromebook) go up by hand in Play Console, since Google's API has no type for them. The release workflow uploads every build from `main` to the production track with its "What's new" text; the service account needs the "Release to production" permission.

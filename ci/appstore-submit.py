@@ -12,7 +12,8 @@
    queue, so the newest build replaces it; one already in review (or approved, waiting for
    release) is left alone and this build is not submitted: the next release picks it up.
 3. Sets the version string, "release after approval", the build and the "What's New" text.
-4. Submits it for review.
+4. Puts the screenshots and the search banner of store/images/ on the version (store_images.py).
+5. Submits it for review.
 
 Apple refuses the submission while the listing is incomplete (screenshots, description, privacy
 answers, age rating …); the error then names what is missing.
@@ -23,6 +24,8 @@ import time
 
 import jwt
 import requests
+
+import store_images
 
 API = "https://api.appstoreconnect.apple.com/v1"
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
@@ -63,6 +66,20 @@ class Client:
         if not r.ok:
             raise SystemExit(f"{method} {path} -> {r.status_code}: {r.text}")
         return r.json() if r.content else {}
+
+    def upload(self, method: str, url: str, headers: dict, data: bytes) -> None:
+        """One part of a file, to a signed URL that takes no token."""
+        for attempt in range(4):
+            r = requests.request(method, url, headers=headers, data=data, timeout=300)
+            if r.status_code < 500 and r.status_code != 429:
+                break
+            time.sleep(10 * (attempt + 1))
+        if not r.ok:
+            raise SystemExit(f"upload -> {r.status_code}: {r.text}")
+
+
+# An update needs its "What's New" in every language of the page. The notes come from the commits, in English.
+WHATS_NEW = {"zh-Hans": "改进功能，修复问题。", "zh-Hant": "改善功能，修正問題。"}
 
 
 def state(version: dict) -> str:
@@ -129,12 +146,15 @@ def main() -> None:
     asc.call("PATCH", f"/appStoreVersions/{version}/relationships/build", json={"data": {"type": "builds", "id": build}})
     print(f"version {version_string} has build {build_number}")
     for loc in asc.call("GET", f"/appStoreVersions/{version}/appStoreVersionLocalizations")["data"]:
-        if loc["attributes"]["locale"].startswith("en"):
-            # Not accepted on an app's first version, which has nothing to compare against.
-            asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}", ok_conflict=True, json={"data": {
-                "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": notes}}})
+        # Not accepted on an app's first version, which has nothing to compare against.
+        asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}", ok_conflict=True, json={"data": {
+            "type": "appStoreVersionLocalizations", "id": loc["id"],
+            "attributes": {"whatsNew": WHATS_NEW.get(loc["attributes"]["locale"], notes)}}})
 
-    # 4. Submit.
+    # 4. Screenshots and search banner.
+    store_images.sync_app_store(asc, app, version)
+
+    # 5. Submit.
     open_submissions = asc.call("GET", "/reviewSubmissions", params={
         "filter[app]": app, "filter[platform]": "IOS", "filter[state]": "READY_FOR_REVIEW"})["data"]
     if open_submissions:
