@@ -146,7 +146,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
     val fade = LocalAppearanceFade.current
     AppSheet(onDismiss, wide, strings.text("Reading options")) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BookCover(reader.displayTitle, book.color, rememberCover(library, book), Modifier.size(44.dp, 60.dp).clip(RoundedCornerShape(6.dp)))
+            BookCover(reader.displayTitle, book.color, rememberCover(library, book), Modifier.size(44.dp, 60.dp).clip(RoundedCornerShape(6.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(reader.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.fg)
                 if (reader.displayAuthor.isNotBlank()) Text(reader.displayAuthor, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

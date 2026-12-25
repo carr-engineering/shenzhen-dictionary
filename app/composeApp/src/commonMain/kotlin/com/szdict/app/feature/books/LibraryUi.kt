@@ -160,7 +160,7 @@ internal fun LibraryShelf(session: AppSession, modifier: Modifier = Modifier) {
                                 .combinedClickable(
                                     role = Role.Button, onLongClickLabel = strings.text("About this book"), onLongClick = { sheetFor = book.file },
                                 ) { session.openBook(book.file) },
-                        ) { ShelfCover(title, author, book.progress, book.color, rememberCover(library, book), item, { carouselItemDrawInfo.maskRect }) }
+                        ) { ShelfCover(title, author, book.progress, book.color, rememberCover(library, book), item, { carouselItemDrawInfo.maskRect }, titled = book.untitledPicture) }
                     }
                 } else if (library.loaded) {
                     Box(
@@ -322,7 +322,7 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
     }
     AppSheet(onDismiss, isWideWindow(), title) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {
-            BookCover(title, book.color, rememberCover(library, book), Modifier.size(60.dp, 84.dp).clip(RoundedCornerShape(8.dp)))
+            BookCover(title, book.color, rememberCover(library, book), Modifier.size(60.dp, 84.dp).clip(RoundedCornerShape(8.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodyLarge, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)

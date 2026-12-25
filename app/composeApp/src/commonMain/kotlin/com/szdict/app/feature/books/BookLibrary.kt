@@ -301,11 +301,15 @@ class BookLibrary(private val session: AppSession) {
 
     private var lastContent: Pair<String, BookContent>? = null
 
+    /** The picture that comes with a book, or null. */
+    internal suspend fun fileCover(file: String): ByteArray? =
+        if (file.startsWith(BookRecord.SAMPLE_PREFIX)) BookSamples.cover(file) else content(file)?.cover
+
     /** The bytes of the picture [book] shows, or null for a cover with only the title. */
     internal suspend fun coverBytes(book: BookRecord): ByteArray? = when (book.cover) {
         CoverKind.TITLE -> null
         CoverKind.PICTURE -> platform?.folder()?.read(pictureName(book.file.replace(':', '_')))
-        CoverKind.FILE -> content(book.file)?.cover
+        CoverKind.FILE -> fileCover(book.file)
     }
 
     // ---- the folder ----

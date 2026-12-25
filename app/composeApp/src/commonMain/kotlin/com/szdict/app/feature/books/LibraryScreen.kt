@@ -153,7 +153,7 @@ private fun BookRow(session: AppSession, library: BookLibrary, book: BookRecord,
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BookCover(title, book.color, rememberCover(library, book), Modifier.size(72.dp, 100.dp).clip(RoundedCornerShape(8.dp)))
+            BookCover(title, book.color, rememberCover(library, book), Modifier.size(72.dp, 100.dp).clip(RoundedCornerShape(8.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -178,7 +178,7 @@ private fun BookTile(session: AppSession, library: BookLibrary, book: BookRecord
         Modifier.widthIn(max = 220.dp).clip(RoundedCornerShape(14.dp))
             .combinedClickable(role = Role.Button, onLongClickLabel = strings.text("About this book"), onLongClick = onMore) { session.openBook(book.file) },
     ) {
-        BookCover(title, book.color, rememberCover(library, book), Modifier.fillMaxWidth().aspectRatio(0.7f).clip(RoundedCornerShape(14.dp)))
+        BookCover(title, book.color, rememberCover(library, book), Modifier.fillMaxWidth().aspectRatio(0.7f).clip(RoundedCornerShape(14.dp)), titled = book.untitledPicture)
         Row(Modifier.padding(top = 8.dp)) {
             Column(Modifier.weight(1f).padding(start = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)

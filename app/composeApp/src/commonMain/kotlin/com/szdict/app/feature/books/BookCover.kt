@@ -43,19 +43,21 @@ internal fun coverColor(rgb: Int): Color = Color(0xFF000000.toInt() or rgb)
 /**
  * A book's cover (TXT-121): its picture, or its title on its colour, Chinese titles written down the page. The
  * size of the letters follows the cover, not the text size of the app: the cover is a picture of the book.
+ * A [titled] cover has its title written over its picture, unless it is too small for both.
  */
 @Composable
-internal fun BookCover(title: String, color: Int, picture: ImageBitmap?, modifier: Modifier = Modifier, top: Boolean = false) {
+internal fun BookCover(title: String, color: Int, picture: ImageBitmap?, modifier: Modifier = Modifier, top: Boolean = false, titled: Boolean = false) {
     BoxWithConstraints(modifier.background(coverColor(color)).clipToBounds()) {
         if (picture != null) {
             Image(picture, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            return@BoxWithConstraints
+            if (!titled || maxWidth < 64.dp) return@BoxWithConstraints
         }
+        val high = top || picture != null
         val width = maxWidth
         val height = maxHeight
         val short = minOf(width, height)
-        Box(Modifier.fillMaxSize().padding(short * 0.12f), contentAlignment = if (top) Alignment.TopCenter else Alignment.Center) {
-            CoverTitle(title, width * 0.76f, if (top) height * 0.62f else height * 0.8f)
+        Box(Modifier.fillMaxSize().padding(short * 0.12f), contentAlignment = if (high) Alignment.TopCenter else Alignment.Center) {
+            CoverTitle(title, width * 0.76f, if (high) height * 0.62f else height * 0.8f)
         }
     }
 }
@@ -95,11 +97,11 @@ private fun CoverTitle(title: String, width: Dp, height: Dp) {
 
 /** A cover of the carousel: the title at the top, author and progress at the bottom, wide enough to be read. */
 @Composable
-internal fun ShelfCover(title: String, author: String, progress: Float, color: Int, picture: ImageBitmap?, fullWidth: Dp, visible: () -> Rect, modifier: Modifier = Modifier) {
+internal fun ShelfCover(title: String, author: String, progress: Float, color: Int, picture: ImageBitmap?, fullWidth: Dp, visible: () -> Rect, modifier: Modifier = Modifier, titled: Boolean = false) {
     // The carousel narrows a cover from both sides: the title stays where it is, the line below keeps to the part in view.
     Box(modifier.fillMaxSize().clipToBounds().background(coverColor(color)), contentAlignment = Alignment.Center) {
         Box(Modifier.requiredWidth(fullWidth).fillMaxSize()) {
-            BookCover(title, color, picture, Modifier.fillMaxSize(), top = true)
+            BookCover(title, color, picture, Modifier.fillMaxSize(), top = true, titled = titled)
         }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()

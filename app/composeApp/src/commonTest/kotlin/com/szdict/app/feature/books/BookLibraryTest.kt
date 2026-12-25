@@ -32,6 +32,15 @@ class BookLibraryTest {
     }
 
     @Test
+    fun samplesOfAnOlderLibraryGetTheirPicture() {
+        val sample = BookSamples.all.first().copy(cover = CoverKind.TITLE)
+        val now = LibraryJson.write(listOf(sample, BookRecord("a.txt", "a")), emptySet())
+        assertEquals(CoverKind.TITLE, LibraryJson.read(now).books[0].cover)
+        val before = LibraryJson.read(now.replace("\"version\":2", "\"version\":1")).books
+        assertEquals(listOf(CoverKind.FILE, CoverKind.TITLE), before.map { it.cover })
+    }
+
+    @Test
     fun scriptFollowsTheAppUntilTheUserChooses() {
         val book = BookRecord("a", "a", source = ScriptVariant.TRADITIONAL_HK)
         assertEquals(ScriptVariant.SIMPLIFIED, book.conversion(Script.SIMPLIFIED, DictMode.MANDARIN)?.target)

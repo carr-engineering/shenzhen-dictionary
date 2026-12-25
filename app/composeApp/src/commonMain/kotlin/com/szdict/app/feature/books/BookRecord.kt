@@ -51,6 +51,9 @@ data class BookRecord(
 ) {
     val isSample: Boolean get() = file.startsWith(SAMPLE_PREFIX)
 
+    /** Its picture has no title on it: covers write it over the picture. */
+    val untitledPicture: Boolean get() = isSample && cover == CoverKind.FILE
+
     /** The conversion this book is shown with, or null when it is shown as it is in the file. */
     fun conversion(script: Script, mode: DictMode): ConversionPair? {
         val from = source ?: return null
@@ -75,7 +78,7 @@ internal object LibraryJson {
 
     fun write(books: List<BookRecord>, hiddenSamples: Set<String>): String = JsonObject(
         mapOf(
-            "version" to JsonPrimitive(1),
+            "version" to JsonPrimitive(2),
             "hiddenSamples" to JsonArray(hiddenSamples.sorted().map(::JsonPrimitive)),
             "books" to JsonArray(books.map(::book)),
         ),
@@ -105,7 +108,10 @@ internal object LibraryJson {
     /** Reads what [write] wrote; a damaged file or entry is left out, never an error: the books themselves are still there. */
     fun read(text: String?): Library {
         val root = runCatching { Json.parseToJsonElement(text ?: "").jsonObject }.getOrNull() ?: return Library(emptyList(), emptySet())
+        // Before version 2 the sample books had no picture to choose.
+        val old = (runCatching { root["version"]?.jsonPrimitive?.intOrNull }.getOrNull() ?: 1) < 2
         val books = (root["books"] as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.let(::record) }
+            .map { if (old && it.isSample && it.cover == CoverKind.TITLE) it.copy(cover = CoverKind.FILE) else it }
         val hidden = (root["hiddenSamples"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
         return Library(books.distinctBy { it.file }, hidden)
     }

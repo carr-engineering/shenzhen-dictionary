@@ -493,7 +493,8 @@ It needs no permission. Web keeps books in the browser's storage for the site.
 `TXT-126` `[MUST]` **Books to start with.** Three classics written for ordinary readers, easiest first: 落花生
 (許地山, 1922), 一件小事 (魯迅, 1919) and 呼蘭河傳 (蕭紅, 1940), from the proofread texts of Chinese Wikisource.
 They are stored in Traditional, because Traditional → Simplified is nearly free of ambiguity, and shown in the
-user's script like any other book. They are part of the app: `Remove from library` takes one out and
+user's script like any other book. Each has a cover drawn for the app without letters; the title is written over it
+in the shown script. They are part of the app: `Remove from library` takes one out and
 keeps its place, and the + sheet then offers `Bring back the sample books`.
 
 `TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round

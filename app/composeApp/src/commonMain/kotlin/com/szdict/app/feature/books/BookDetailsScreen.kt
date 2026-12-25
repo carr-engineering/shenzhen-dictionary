@@ -100,7 +100,7 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
     var picture by remember(file) { mutableStateOf<ByteArray?>(null) }
     var pictureShown by remember(file) { mutableStateOf<ImageBitmap?>(null) }
     var asking by remember { mutableStateOf(false) }
-    val fileCover by produceState<ByteArray?>(added?.content?.cover, file) { if (file != null) value = library.content(file)?.cover }
+    val fileCover by produceState<ByteArray?>(added?.content?.cover, file) { if (file != null) value = library.fileCover(file) }
     val fileCoverShown by produceState<ImageBitmap?>(null, fileCover) { value = fileCover?.let { withContext(Dispatchers.Default) { decodePicture(it, 700) } } }
     val storedCover = if (file != null) rememberCover(library, original) else null
     val shownPicture = when (record.cover) {
@@ -143,7 +143,7 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        BookCover(shownTitle, record.color, shownPicture, Modifier.size(if (wide) 180.dp else 128.dp, if (wide) 252.dp else 180.dp).clip(RoundedCornerShape(14.dp)))
+                        BookCover(shownTitle, record.color, shownPicture, Modifier.size(if (wide) 180.dp else 128.dp, if (wide) 252.dp else 180.dp).clip(RoundedCornerShape(14.dp)), titled = record.untitledPicture)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             FieldLabel(strings.text("Cover"))
                             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -8,6 +8,7 @@ import com.szdict.app.resources.Res
  * who died more than 80 years ago; the texts are the proofread Traditional ones of Chinese Wikisource, with old
  * character forms (旣, 喫, 着/著) in today's spelling and, in 落花生, the particle 底 written 的 as in school books.
  * Traditional is what is kept: turning it into Simplified loses nothing, the other way has to guess.
+ * The covers are drawn for the app and carry no letters: the title goes over them in the reader's script.
  */
 internal object BookSamples {
     val all = listOf(
@@ -21,9 +22,12 @@ internal object BookSamples {
 
     private fun sample(name: String, title: String, author: String, color: Int) = BookRecord(
         file = BookRecord.SAMPLE_PREFIX + name, title = title, author = author, color = color,
-        source = ScriptVariant.TRADITIONAL,
+        source = ScriptVariant.TRADITIONAL, cover = CoverKind.FILE,
     )
 
     suspend fun bytes(file: String): ByteArray? =
         runCatching { Res.readBytes("files/books/${file.removePrefix(BookRecord.SAMPLE_PREFIX)}.md") }.getOrNull()
+
+    suspend fun cover(file: String): ByteArray? =
+        runCatching { Res.readBytes("files/books/${file.removePrefix(BookRecord.SAMPLE_PREFIX)}.webp") }.getOrNull()
 }
