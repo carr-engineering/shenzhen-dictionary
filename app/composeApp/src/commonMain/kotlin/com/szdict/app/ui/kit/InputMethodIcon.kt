@@ -42,6 +42,7 @@ internal fun InputMethodIcon(
 ) {
     val stop = if (keyboard) 1 else 0
     val turn = remember { Animatable(stop.toFloat()) }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(stop) {
         val current = turn.value
         val lastStop = current.toInt()
@@ -50,8 +51,9 @@ internal fun InputMethodIcon(
         // Advance to the next matching stop even when a tap interrupts the previous turn.
         val nextStop = lastStop + 1
         val target = if (nextStop % 2 == stop) nextStop else nextStop + 1
-        turn.animateTo(
+        turn.moveTo(
             target.toFloat(),
+            reduceMotion,
             tween(durationMillis = ((target - current) * TurnDurationMillis).roundToInt(), easing = LinearEasing),
         )
         turn.snapTo(stop.toFloat())

@@ -1,8 +1,8 @@
 package com.szdict.app.feature.entry.practice
 
-import engineering.carr.hanzianimator.core.GlyphPoint
-import engineering.carr.hanzianimator.core.OutlineCommand
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.core.GlyphPoint
+import engineering.carr.strokes.core.OutlineCommand
+import engineering.carr.strokes.core.StrokeOrder
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot

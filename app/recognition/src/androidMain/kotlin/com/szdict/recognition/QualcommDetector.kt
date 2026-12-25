@@ -135,10 +135,11 @@ internal class QualcommGpuDetector(private val runtime: QualcommRuntime, private
 
 /**
  * The detector on the Hexagon NPU, which computes in 16-bit whole numbers: another file than the
- * CPU's (in the add-on `:qualcomm_npu`, made by `ocr-baseline/tools/pack_npu_detector.py`; the one
- * with 8-bit weights is for the full landscape size, which does not fit otherwise). The
- * phone compiles it for its own chip, 10 to 40 s for each input size, once; the result is kept in
- * [directory] and loads in under half a second.
+ * CPU's (made by `ocr-baseline/tools/pack_npu_detector.py`; the one with 8-bit weights is for the full
+ * landscape size, which does not fit otherwise). It has to be compiled for the chip's generation and
+ * each input size, and then loads in under half a second. The add-on of a generation brings it compiled
+ * (V73; `tools/compile-qualcomm-detector.sh`), or the phone gets the compiler (`:qualcomm_compiler`)
+ * and compiles it once, 10 to 50 s for each size; that result is kept in [directory].
  */
 internal class QualcommNpuDetector(private val context: Context, private val runtime: QualcommRuntime, private val hexagon: Int, private val directory: File) : DetectorEngine {
     override val name = "qualcomm-npu"
@@ -149,10 +150,15 @@ internal class QualcommNpuDetector(private val context: Context, private val run
     }
 
     override fun open(height: Int, width: Int): DetectorSession {
-        val compiled = File(directory, "det-${height}x$width.onnx")
-        if (!compiled.exists()) compile(height, width, compiled)
+        val name = "det-${height}x$width.onnx"
+        val assets = context.assets
+        val delivered = if (name in assets.list(MODELS).orEmpty()) assets.loadModel("$MODELS/$name") else null
+        val compiled = File(directory, name)
+        if (delivered == null && !compiled.exists()) compile(height, width, compiled)
         options { runtime.addTo(this, settings) }.use {
-            return QnnSession(runtime.environment, runtime.environment.createSession(compiled.path, it), height, width)
+            val environment = runtime.environment
+            val session = if (delivered != null) environment.createSession(delivered, it) else environment.createSession(compiled.path, it)
+            return QnnSession(environment, session, height, width)
         }
     }
 
@@ -163,7 +169,7 @@ internal class QualcommNpuDetector(private val context: Context, private val run
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
         try {
             val name = if (height == 1920 && width == 2560) "det-npu-w8.onnx" else "det-npu.onnx"
-            val model = context.assets.open("models/ocr2-npu/$name").use { it.readBytes() }
+            val model = context.assets.open("$MODELS/$name").use { it.readBytes() }
             options {
                 fix(height, width)
                 addConfigEntry("ep.context_enable", "1")
@@ -194,6 +200,9 @@ internal class QualcommNpuDetector(private val context: Context, private val run
         Os.setenv("ADSP_LIBRARY_PATH", folder.path, true)
     }
 
+    private companion object {
+        const val MODELS = "models/ocr2-npu"
+    }
 }
 
 /**

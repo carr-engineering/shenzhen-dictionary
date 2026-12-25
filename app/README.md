@@ -8,19 +8,20 @@ Kotlin Multiplatform + Compose Multiplatform. Targets: Android, iOS (iPhone and 
 | `composeApp` | UI, state holders, Android platform layer (widget, shortcuts, share targets), iOS platform layer (`iosMain`), Web platform layer (`wasmJsMain`) |
 | `iosApp` | Xcode project hosting the `composeApp` framework: Swift entry point, Info.plist, icon, entitlements, the HSK widget extension |
 | `speech` | standalone iOS sherpa-onnx benchmark (not in the app: iOS Voice uses the system's on-device `SpeechAnalyzer`) |
-| `recognition` | OCR with per-character alternatives and handwriting. OCR on Android and iOS: PP-OCRv4 detector, orientation classifier and PP-OCRv6 Small recogniser on ONNX Runtime (`ocr2`); OCR on Web: the extracted graphs on the TFLite Web runtime in a worker (`ocr`). Handwriting: LiteRT on Android, TensorFlow Lite C on iOS, the TFLite Web runtime on Web |
+| `recognition` | OCR with per-character alternatives and handwriting. OCR on Android and iOS: PP-OCRv4 detector, orientation classifier and PP-OCRv6 Small recogniser on ONNX Runtime (`ocr2`); OCR on Web: the extracted graphs on the TFLite Web runtime in a worker (`ocr`). Handwriting: ONNX Runtime on Android (the same weights, converted by `tools/pack_ink_onnx.py`), TensorFlow Lite C on iOS, the TFLite Web runtime on Web |
 | `voice` | sherpa-onnx streaming Paraformer wrapper (Android Voice) |
 
 ## One-time setup (large files are not in git)
 
 ```bash
 uv run pipeline/fetch.py && uv run pipeline/packs/build_packs.py && uv run pipeline/build.py   # datasets + packs -> pipeline/out
-app/tools/publish-animator.sh        # stroke-order library (Android, JVM, Wasm, iOS) -> app/local-maven (needs ../shenzhen_hanzi_animator_kmp; ANIMATOR_SKIP_IOS=1 without Xcode)
+uv run pipeline/packs/build_packs.py --only audio && uv run pipeline/build.py   # first time only: leaves out Cantonese clips no entry uses
+app/tools/stage-strokes.sh           # strokes of the site's word pages, for Web builds -> app/web-strokes (a few minutes; again after changing strokesVersion)
 (cd app && ./gradlew :recognition:fetchModels)   # handwriting model (Google ML Kit's download) and the TFLite Web runtime
 (cd app && ./gradlew :recognition:fetchOcr2Models)   # shared OCR models (16 MB; downloads 31 MB from ModelScope, needs uv)
 sh app/recognition/tools/fetch_ort_web.sh   # ONNX Runtime Web for OCR (~15 MB)
 app/tools/fetch-voice-model.sh       # Android Voice: sherpa-onnx library + voice model (~280 MB)
-app/tools/fetch-qualcomm.sh          # optional: Qualcomm NPU/GPU add-ons of the Play bundle (86 MB)
+app/tools/fetch-qualcomm.sh          # optional: Qualcomm NPU/GPU add-ons of the Play bundle (110 MB)
 (cd app && uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)   # iOS/Android interface font with rare characters (below)
 ```
 
@@ -65,11 +66,15 @@ cd app
 - **NPU and GPU (`ARCH-201`).** The text detector moves to a faster processor where the phone has one
   the app can use; everything else, and every phone without one, stays on the CPU.
   - *iPhone and iPad:* ONNX Runtime's Core ML provider, already in the linked framework. Nothing to set up.
-  - *Android:* `tools/fetch-qualcomm.sh` restores Qualcomm's libraries (86 MB) into the add-on modules
-    `qualcomm/{runtime,npu,v73,v75,v79,v81}`; with them in place the Play bundle carries six add-ons,
+  - *Android:* `tools/fetch-qualcomm.sh` restores Qualcomm's libraries (110 MB) into the add-on modules
+    `qualcomm/{runtime,npu,compiler,v73,v75,v79,v81}`; with them in place the Play bundle carries seven add-ons,
     which Google Play installs only on the chips of `composeApp/device_targeting_config.xml`. Without
     them the app builds as before. A new chip needs a line there and in `QualcommChips.HEXAGON`, and a
     new generation its own module.
+    V73 phones get the detector compiled ahead, from `tools/compile-qualcomm-detector.sh` on a connected
+    Snapdragon 8s Gen 3; run it again after a change of `ci/qualcomm.lock` or of the detector, upload the
+    file to the release `onnxruntime-reduced` and pin it in the lock. The other generations get
+    Qualcomm's compiler instead (`:qualcomm_compiler`) and compile on the phone.
   - The direct APK never contains the add-ons. To try them on a phone, add its set to the installed
     direct APK of the same version: `adb install-multiple -r -p engineering.carr.szdict <runtime, npu and
     v73 APKs>`, from `./gradlew :composeApp:assembleDirectRelease :qualcomm_runtime:assembleDirectRelease …`.
@@ -84,7 +89,8 @@ cd app
   them as the assets `fonts/` of every variant, stored uncompressed (`noCompress` "otf": Compose maps
   a weight in under a millisecond instead of inflating it); `AndroidAppFonts.kt` sets them as the
   interface family in `MainActivity` and the widget configuration. Without them the build warns and
-  the app uses the Source Sans resources (rare characters as boxes). Release APK +4.8 MB. The
+  the app uses the Source Sans resources (rare characters as boxes); the release workflow stages them
+  and passes `-PrequireAppFonts`, which makes their absence a build error. Release APK +4.8 MB. The
   recording `tools/android-system-cjk.txt` is Noto Sans CJK's coverage
   (`tools/stage-app-fonts.py --record-android NotoSansCJK-Regular.ttc`, pulled from an emulator's
   `/system/fonts`): only characters Noto lacks are added, so every other hanzi still comes from the
@@ -187,8 +193,10 @@ Every push to `main` runs `.github/workflows/release.yml`:
    `YYYYMMDD × 100 + X` (`REL-002`). Gradle reads `-PappVersionName` / `-PappVersionCode`, and falls back
    to the literal in `composeApp/build.gradle.kts` for local builds.
 2. **Inputs that are not in git.**
-   - `ci/publish-deps.sh` checks out the stroke-order animator and opencc-kmp at the commits in
-     `ci/deps.lock` and publishes them. Bump a SHA there after pushing a library change.
+   - `ci/publish-deps.sh` checks out opencc-kmp at the commit in `ci/deps.lock` and publishes it (bump the
+     SHA there after pushing a library change), and draws the word pages' strokes with `app/tools/stage-strokes.sh`.
+   - The stroke library, `engineering.carr:shenzhen-strokes-*`, comes from Maven Central. `strokesVersion` in
+     `app/gradle.properties` picks the release. After changing it, run `app/tools/stage-strokes.sh`.
    - `ci/fetch-build-inputs.sh` restores `pipeline/out` from the snapshot pinned in
      `ci/build-inputs.lock` and runs `recognition/tools/fetch_models.sh`. The handwriting model comes
      from Google ML Kit's own download URL; the TFLite Web runtime comes from npm.
@@ -418,8 +426,7 @@ static releases. Installing the service and updating the Caddy configuration req
 ## iOS
 
 Needs Xcode 26 or later with an iOS simulator runtime (licence accepted: `sudo xcodebuild -license`),
-and the one-time setup above — `publish-animator.sh` publishes the iOS variants of the stroke
-library, and `./gradlew :recognition:fetchIosFrameworks` restores the TensorFlow Lite C runtime
+and the one-time setup above — `./gradlew :recognition:fetchIosFrameworks` restores the TensorFlow Lite C runtime
 (handwriting) and the ONNX Runtime xcframework (OCR) into `recognition/ios-frameworks/` (the iOS
 cinterop tasks run it too). Voice needs no download at build time: iOS downloads its speech models
 per language when the user asks (`VOICE-095`). No CocoaPods, no Swift packages.

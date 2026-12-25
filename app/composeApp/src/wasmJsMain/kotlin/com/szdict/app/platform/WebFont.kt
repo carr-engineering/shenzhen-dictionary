@@ -137,11 +137,18 @@ fun WithCjkFont(session: AppSession, initialMode: DictMode?, content: @Composabl
     // Paragraphs are cached by their inputs (Skia compares font sizes with a tolerance of 1/4096 px);
     // an imperceptibly different font scale is a new input for every one of them, so glyphs that
     // were missing are shaped again with the fallback font.
+    val browserScale = remember { browserTextScale() }
     val refreshed = remember(density, generation) {
-        if (generation == 0) density else Density(density.density, density.fontScale * (1f + generation * REFRESH_STEP))
+        if (generation == 0 && browserScale == 1f) density
+        else Density(density.density, density.fontScale * browserScale * (1f + generation * REFRESH_STEP))
     }
     CompositionLocalProvider(LocalDensity provides refreshed) { content(coreReady) }
 }
+
+/** GLB-082: the browser's default font size against the usual 16 px, which a page drawn on a canvas has to read for itself. */
+private fun browserTextScale(): Float = (jsRootFontSize() / 16.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0.8f, 3f) ?: 1f
+
+private fun jsRootFontSize(): Double = js("parseFloat(getComputedStyle(document.documentElement).fontSize) || 16")
 
 private enum class CjkVariant(val key: String, @Suppress("unused") val file: String, val hostPath: String) {
     SC("sc", "NotoSansCJKsc-Regular.otf", "SimplifiedChinese/NotoSansCJKsc-Regular.otf"),

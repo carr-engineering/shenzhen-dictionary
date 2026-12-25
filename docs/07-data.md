@@ -843,7 +843,10 @@ disabled (read-only), and set the file's user-version to `schema_version`.
 ships a 90 MB SQLite asset **and** copies it to the app's database directory, so the installed footprint
 is about 180 MB. Read the installed file in place (store it uncompressed in the APK or install-time
 asset pack and open it via a platform file descriptor or a read-only VFS; read it directly from the iOS
-bundle). On Web, the fetched file lives once in OPFS. The raw 6.3 MB gzipped JSON source was **also**
+bundle). On Web, the fetched file lives once in OPFS. *Built 2026-12-24 on Android:* the APK stores the
+databases uncompressed and SQLite reads them there through a small read-only file layer
+(`core/src/androidMain/cpp/packaged_db.c`, `PackagedDatabases.kt`). A file that cannot be read that way
+is copied out as before, and copies of earlier versions are deleted. The raw 6.3 MB gzipped JSON source was **also**
 shipped in the reference package and must not be.
 
 `DATA-147` `[REC]` Expected size for the Mandarin dataset under this encoding: **10 to 16 MB**
@@ -876,15 +879,15 @@ the voice model**, the only separately delivered asset (`DATA-215`, `VOICE-095`;
 | Pack / file | Contents | Reference size | Access key |
 |-------------|----------|----------------|------------|
 | `lm` (per dataset) | first-letter index, bigram blocks | about 2.5 to 3.5 MB | key / left word id |
-| `audio-syllables` | per-syllable recordings | about 13 MB, 1707 clips | canonical syllable (`MED-007`) |
-| `audio-words` | full-word recordings | about 52 MB, 6657 clips | canonical word key (`MED-005`) |
+| `audio-syllables` | per-syllable recordings, Opus 16 kbps; Cantonese only the syllables an entry is read with | about 9 MB; 1,461 Mandarin and 2,264 Cantonese clips | canonical syllable (`MED-007`) |
+| `audio-words` | full-word recordings, Opus 16 kbps | about 17.5 MB, 6,709 clips | canonical word key (`MED-005`) |
 | `strokes` | outlines, medians, radical indices, parts | 1.14 MB, 25,048 characters | code point |
 | `sentences` | Mandarin example pairs plus a word index | about 5.5 MB | simplified headword |
 | `sentences-yue` | Cantonese example sentences with English translations plus a word index (`DATA-188`) | about 0.5 MB (estimate; measure) | traditional headword |
 | `decomposition` (shared by both datasets) | per-character IDS per region, radical and stroke data, synthetic-component SVG glyphs, curated radical names (`DATA-191`) | about 1 to 2 MB (estimate; measure) | code point / synthetic id |
 | `english` (shared by both datasets; MIT, ECDICT) | English → Chinese: headword, IPA, frequency band, inflections and Chinese translation lines (`DATA-174`…`DATA-179`) | at most 5 MB gzipped (`DATA-178`); measured 2026-12: 117,132 entries, 7.0 MB installed, 4.3 MB gzipped, 3.9 MB Brotli | normalised English key (`DATA-175`) |
 
-| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2.4 MB (639 lessons, 593 points) | lesson id; natural key |
+| `grammar` (shared by both datasets; per-lesson licences) | HSK grammar points, lessons and their word links (`DATA-217`…`DATA-219`) | about 2.2 MB (523 lessons, 593 points) | lesson id; natural key |
 
 **Non-dataset assets.** These are app assets, not part of any dataset: they are not covered by
 `content_hash`, are versioned independently of `dataset_version` (each pinned by version and SHA-256 in
@@ -1372,7 +1375,7 @@ The `decomposition` pack (`DATA-170`), shared by both datasets, holds for each c
   `kDefinition` and JSON arrays from `kSimplifiedVariant` and `kTraditionalVariant`.
   Older packs without this table still supply structure.
 
-The build also includes characters from the animator’s base archive, Cantonese recipes and
+The build also includes characters from the stroke library’s base archive, Cantonese recipes and
 approved expansions. A decomposition card uses only the Unicode gloss, omitting it when
 absent. Its readings and candidate entries come from the active dictionary’s exact headword
 index. Distinct entries can share a displayed reading. The form menu prioritizes this word’s
@@ -1383,8 +1386,8 @@ pack and the stroke records it uses are stored offline after first use (`DATA-21
 Character origins (etymology, historical forms) remain deferred; the decomposition does not depend on
 them.
 
-`DATA-197` `[MUST]` **One parts table.** The stroke library (the animator project) owns the parts of
-every character it draws: `tools/partgen/structure.tsv` there holds one sequence per character, and
+`DATA-197` `[MUST]` **One parts table.** The stroke library ([Shenzhen Strokes](https://github.com/carr-engineering/shenzhen-strokes)) owns the parts of
+every character it draws: `strokes/tools/partgen/structure.tsv` there holds one sequence per character, and
 the drawings in the `strokes` pack are grouped by exactly those parts. The dictionary takes the parts
 and the stroke count of a drawn character from its export, `pipeline/strokes/parts.tsv`, and derives
 only the parts of characters without a drawing itself (`PIPE-081`). So the app, the website, the
@@ -1832,7 +1835,8 @@ in the same run as the datasets. Word keys are canonical numbered readings (`MED
 that cannot be attributed to exactly one reading is **excluded** (`MED-012`), and the exclusion list is
 emitted for review. A manual override file, hash-bound to the source audio, may resolve reviewed cases.
 
-`PIPE-062` `[MUST]` Audio generation never modifies source recordings.
+`PIPE-062` `[MUST]` Audio generation never modifies source recordings. The packs ship the 16 kbps sets of the
+audio repository, chosen in a blind listening test (user decision 2026-12-24: 12 kbps is clearly worse).
 
 `PIPE-063` `[MUST]` **Strokes.** Convert the source stroke records into the compact geometry format,
 validating that each character has at least one stroke path and reporting characters whose medians are
@@ -1892,12 +1896,14 @@ rows, bands and build time. Output is deterministic for fixed inputs except `met
 grammar`, also part of the default run). Inputs, pinned in `pipeline/sources-pinned/grammar/`: `lessons.jsonl`
 and `points.jsonl` of the HSK parser repository (`HSK-051`), copied with their SHA-256 by
 `pipeline/packs/pin_grammar.py`, and `point_glosses.tsv`, the point descriptions in the three interface
-languages. The lessons themselves are corrected in the parser repository, never here. Steps: convert each
+languages. The lessons themselves are corrected in the parser repository, never here. Its 116 lessons written by
+AI without a source are not for the app (user decision 2026-12-25): `pin_grammar.py` leaves them out and the
+build stops on one. Steps: convert each
 lesson's Markdown to blocks, resolve every inline word and word link to an entry of the Mandarin dataset,
 derive slugs, tidy the source notes and divide the example sentences into words (`grammar_words.py`): the
 Pinyin is aligned with the characters, its spaces give the words and its syllables the reading, and characters
 and reading together the entry; sentences whose Pinyin separates every syllable are divided by word frequency.
-Over 99% of the words have an entry. The build fails on Pinyin that does not fit its sentence, an unknown word link, a point without a lesson or
+Over 99% of the words have an entry. The build fails on Pinyin that does not fit its sentence, an unknown word link, a point without
 a description, a related lesson that does not exist, or Markdown it cannot convert. `test_packs.py` checks the
 result and that the dataset flags exactly the linked words.
 

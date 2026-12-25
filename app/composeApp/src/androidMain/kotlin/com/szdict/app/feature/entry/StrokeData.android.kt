@@ -3,8 +3,8 @@ package com.szdict.app.feature.entry
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import engineering.carr.hanzianimator.data.StrokeOrderProvider
-import engineering.carr.hanzianimator.data.androidBundledDataSource
+import engineering.carr.strokes.data.StrokeOrderProvider
+import engineering.carr.strokes.data.androidBundledDataSource
 
 private val lock = Any()
 private var shared: StrokeOrderProvider? = null

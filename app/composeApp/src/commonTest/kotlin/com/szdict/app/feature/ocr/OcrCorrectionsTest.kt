@@ -98,4 +98,26 @@ class OcrCorrectionsTest {
         val stale = ReviewText(listOf("你们"), listOf(passage("你好", listOf(0, 1))), DictMode.MANDARIN, 7)
         assertTrue(stale.passage.coveredOffsets.isEmpty())
     }
+
+    @Test
+    fun aLetterMarksItsWholeEnglishWordAndAHanziOnlyItself() {
+        val english = CorrectedLine(line("Pan-seared scallops, don't 18"))
+        val text = english.text
+        fun marked(at: Int) = text.substring(english.marked(at))
+        for (i in text.indexOf("scallops") until text.indexOf("scallops") + 8) assertEquals("scallops", marked(i))
+        assertEquals("Pan-seared", marked(3))
+        assertEquals("don't", marked(text.indexOf('\'')))
+        assertEquals(",", marked(text.indexOf(',')))
+        assertEquals("1", marked(text.indexOf('1')))
+        val mixed = CorrectedLine(line("去KTV玩"))
+        assertEquals(0..0, mixed.marked(0))
+        assertEquals(1..3, mixed.marked(2))
+        assertEquals(4..4, mixed.marked(4))
+    }
+
+    @Test
+    fun aCorrectedLetterStaysInItsWord() {
+        val fixed = CorrectedLine(line("sca11op", alternatives = mapOf(3 to listOf("l"), 4 to listOf("l")))).withPick(3, "l").withPick(4, "l")
+        assertEquals("scallop", fixed.text.substring(fixed.marked(4)))
+    }
 }

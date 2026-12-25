@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.kit.AppMenu
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +31,7 @@ import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.ui.theme.LocalIsDark
 import com.szdict.core.api.*
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOrder
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -219,14 +221,13 @@ internal fun FormPicker(state: ExplorerState, word: EntryCard, orders: Map<Strin
     val palette = LocalDictionaryPalette.current
     var expanded by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, palette.border, RoundedCornerShape(12.dp))
+        Row(Modifier.focusReturnsHere(expanded).clip(RoundedCornerShape(12.dp)).border(1.dp, palette.border, RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClickLabel = strings.text("Character form")) { expanded = true }
             .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(state.form, fontSize = 18.sp, color = palette.fg)
             Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = palette.muted)
         }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }, containerColor = palette.panel,
-            tonalElevation = 0.dp, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, palette.border)) {
+        AppMenu(expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(12.dp), tonalElevation = 0.dp) {
             for ((heading, choices) in listOf("In this word" to forms, "Other forms" to others)) {
                 if (choices.isEmpty()) continue
                 if (choices === others && forms.isNotEmpty()) HorizontalDivider(color = palette.border)

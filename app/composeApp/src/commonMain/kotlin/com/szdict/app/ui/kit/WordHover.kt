@@ -1,12 +1,13 @@
 package com.szdict.app.ui.kit
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -36,7 +37,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.szdict.app.feature.conversion.inUserScript
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.i18n.AppStrings
@@ -62,6 +63,56 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal data class WordLookup(val passage: AnalysedPassage, val offset: Int)
+
+/** What the pointer is on: the [cell] of the character and the [word] around it on that line, which the preview hangs from. */
+internal data class WordHoverHit(val lookup: WordLookup, val cell: Rect, val word: Rect)
+
+/** The word holding [offset], or the character alone where no word covers it. */
+internal fun wordRangeAt(passage: AnalysedPassage, offset: Int): IntRange {
+    passage.englishWordAt(offset)?.let { return it.start until it.end }
+    passage.segmentAt(offset)?.takeIf { it.matched && it.length > 0 && it.end <= passage.text.length }?.let { return it.start until it.end }
+    return offset until (offset + codePointLength(passage.text, offset))
+}
+
+/** The hover target of [passage], laid out as [layout], at [position]. */
+internal fun wordHoverHit(layout: TextLayoutResult, passage: AnalysedPassage, position: Offset): WordHoverHit? {
+    val offset = passageOffsetAt(layout, passage, position) ?: return null
+    val range = wordRangeAt(passage, offset)
+    val line = layout.getLineForOffset(offset)
+    var word = layout.getBoundingBox(offset)
+    for (i in range) if (layout.getLineForOffset(i) == line) word = word.union(layout.getBoundingBox(i))
+    val end = passage.englishWordAt(offset)?.end ?: (offset + codePointLength(passage.text, offset))
+    return WordHoverHit(WordLookup(passage, offset), layout.firstLineBox(offset, end), word)
+}
+
+internal fun Rect.union(other: Rect) =
+    Rect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
+
+/**
+ * Where the preview of [panel] size goes: under the word and level with its start, or over it when
+ * only that has room, clear of the [pinned] word window. Never on the word itself, as long as the
+ * panel fits one of the two sides.
+ */
+internal fun hoverPlacement(word: Rect, panel: IntSize, window: IntSize, margin: Int, gap: Int, pinned: Rect?): IntOffset {
+    val maxX = (window.width - margin - panel.width).coerceAtLeast(margin)
+    val maxY = (window.height - margin - panel.height).coerceAtLeast(margin)
+    val start = word.left.roundToInt().coerceIn(margin, maxX)
+    val below = word.bottom.roundToInt() + gap
+    val above = word.top.roundToInt() - gap - panel.height
+    val rows = buildList {
+        if (below <= maxY) add(below)
+        if (above >= margin) add(above)
+        if (isEmpty()) add(if (window.height - word.bottom >= word.top) maxY else margin)
+    }
+    if (pinned != null) {
+        val columns = listOf(start, pinned.left.roundToInt() - margin - panel.width, pinned.right.roundToInt() + margin)
+        for (x in columns) for (y in rows) {
+            if (x !in margin..maxX) continue
+            if (!Rect(Offset(x.toFloat(), y.toFloat()), Size(panel.width.toFloat(), panel.height.toFloat())).overlaps(pinned)) return IntOffset(x, y)
+        }
+    }
+    return IntOffset(start, rows.first())
+}
 
 /**
  * Everything the word choices at [offset] depend on (Dictionary.spansAt, TXT-020…025): the text
@@ -118,19 +169,22 @@ internal data class WordHoverPresentation(
 internal class WordHoverState {
     var lookup by mutableStateOf<WordLookup?>(null)
         private set
-    var pointer by mutableStateOf(Offset.Zero)
+    /** The hovered word in the root; the pointer moving within the character changes nothing. */
+    var word by mutableStateOf(Rect.Zero)
         private set
     var visit by mutableIntStateOf(0)
         private set
     private var presentation: WordHoverPresentation? = null
     private var owner: Any? = null
 
-    fun show(target: Any, word: WordLookup, position: Offset) {
-        if (owner !== target || lookup != word) visit++
+    fun show(target: Any, at: WordLookup, bounds: Rect) {
+        if (owner !== target || lookup != at) visit++
         owner = target
-        lookup = word
-        pointer = position
+        lookup = at
+        word = bounds
     }
+
+    fun isShowing(target: Any): Boolean = owner === target
 
     fun clear(target: Any) {
         if (owner !== target) return
@@ -156,7 +210,7 @@ internal val LocalWordHover = staticCompositionLocalOf<WordHoverState?> { null }
 internal fun Modifier.wordHover(
     key: Any?,
     onHoverEnd: () -> Unit = {},
-    hitTest: (Offset) -> WordLookup?,
+    hitTest: (Offset) -> WordHoverHit?,
 ): Modifier {
     val state = LocalWordHover.current ?: return this
     val target = remember(key) { Any() }
@@ -170,12 +224,17 @@ internal fun Modifier.wordHover(
         }
     }
     return onGloballyPositioned { coordinates = it }.pointerInput(state, target) {
+        // A pencil held over the glass trembles: a character keeps the hover a little past its edge.
+        val slack = 3.dp.toPx()
         awaitPointerEventScope {
+            var last: WordHoverHit? = null
+            var lastSize = size
             while (true) {
                 val event = awaitPointerEvent()
                 val mouse = event.changes.firstOrNull { it.type == PointerType.Mouse } ?: continue
                 when (event.type) {
                     PointerEventType.Exit, PointerEventType.Scroll -> {
+                        last = null
                         state.clear(target)
                         hoverEnded()
                     }
@@ -183,11 +242,16 @@ internal fun Modifier.wordHover(
                         val coords = coordinates?.takeIf { it.isAttached }
                         val inside = Rect(Offset.Zero, Size(size.width.toFloat(), size.height.toFloat()))
                             .contains(mouse.position)
-                        val word = if (coords != null && inside && !mouse.pressed) lookupAt(mouse.position) else null
-                        if (word == null || coords == null) {
+                        val kept = last?.takeIf {
+                            state.isShowing(target) && lastSize == size && it.cell.inflate(slack).contains(mouse.position)
+                        }
+                        val hit = if (coords != null && inside && !mouse.pressed) kept ?: lookupAt(mouse.position) else null
+                        last = hit
+                        lastSize = size
+                        if (hit == null || coords == null) {
                             state.clear(target)
                             hoverEnded()
-                        } else state.show(target, word, coords.localToRoot(mouse.position))
+                        } else state.show(target, hit.lookup, Rect(coords.localToRoot(hit.word.topLeft), coords.localToRoot(hit.word.bottomRight)))
                     }
                 }
             }
@@ -201,6 +265,9 @@ internal fun wordChoicesTitle(strings: AppStrings, choices: SpanCandidates): Str
     SpanKind.NONE -> strings.text("At 「{0}」", choices.character)
     SpanKind.ENGLISH -> strings.text("Words at 「{0}」", choices.englishWord)
 }
+
+/** The choices on screen and the word they belong to. */
+private class ReadyHover(val visit: Int, val lookup: WordLookup, val choices: SpanCandidates, val word: Rect)
 
 /** A pointer-transparent preview rendered in the same Compose window as the source glyph. */
 @Composable
@@ -216,58 +283,47 @@ internal fun WordHoverOverlay(
     if (handoff?.visit == visit && handoff.lookup == lookup) return
     val mode = lookup.passage.mode
     val script = session.settings.value.script(mode)
-    var choices by remember(lookup, script) { mutableStateOf<SpanCandidates?>(null) }
+    // The last word stays until the next one is looked up: no blink on the way through a sentence.
+    var ready by remember(script) { mutableStateOf<ReadyHover?>(null) }
     LaunchedEffect(lookup, script) {
         delay(65)
         try {
-            choices = session.dictionary(mode).spansAt(lookup.passage, lookup.offset, script)
+            ready = ReadyHover(visit, lookup, session.dictionary(mode).spansAt(lookup.passage, lookup.offset, script), hover.word)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Moving again or clicking the glyph can retry the lookup.
+            ready = null
         }
     }
-    val shown = choices ?: return
+    val current = ready ?: return
+    val shown = current.choices
+    val word = if (current.lookup == lookup) hover.word else current.word
     val palette = LocalDictionaryPalette.current
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
-        val window = constraints
         val margin = with(density) { 8.dp.roundToPx() }
-        val gap = with(density) { 16.dp.roundToPx() }
-        var panel by remember { mutableStateOf(IntSize.Zero) }
+        val gap = with(density) { 6.dp.roundToPx() }
+        // As tall as the roomier side of the word allows, so that the word stays in view.
+        val room = with(density) { (maxOf(word.top, constraints.maxHeight - word.bottom) - gap - margin).toDp() }
         WordHoverContent(
             shown = shown,
-            modifier = Modifier.absoluteOffset {
-                val cursor = hover.pointer
-                val x = cursor.x.roundToInt()
-                val y = cursor.y.roundToInt()
-                val right = x + gap
-                val below = y + gap
-                val left = if (right + panel.width <= window.maxWidth - margin) right else x - gap - panel.width
-                val top = if (below + panel.height <= window.maxHeight - margin) below else y - gap - panel.height
-                val maxX = (window.maxWidth - margin - panel.width).coerceAtLeast(margin)
-                val maxY = (window.maxHeight - margin - panel.height).coerceAtLeast(margin)
-                fun clamp(px: Int, py: Int) = IntOffset(px.coerceIn(margin, maxX), py.coerceIn(margin, maxY))
-                val preferred = clamp(left, top)
-                fun bounds(at: IntOffset) = Rect(
-                    at.x.toFloat(), at.y.toFloat(), (at.x + panel.width).toFloat(), (at.y + panel.height).toFloat(),
-                )
-                if (pinnedBounds == null || !bounds(preferred).overlaps(pinnedBounds)) preferred
-                else listOf(
-                    clamp(pinnedBounds.left.roundToInt() - panel.width - margin, preferred.y),
-                    clamp(pinnedBounds.right.roundToInt() + margin, preferred.y),
-                    clamp(preferred.x, pinnedBounds.top.roundToInt() - panel.height - margin),
-                    clamp(preferred.x, pinnedBounds.bottom.roundToInt() + margin),
-                ).firstOrNull { at ->
-                    val candidate = bounds(at)
-                    !candidate.overlaps(pinnedBounds) && !candidate.contains(cursor)
-                } ?: preferred
+            mode = current.lookup.passage.mode,
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.place(
+                        hoverPlacement(
+                            word, IntSize(placeable.width, placeable.height), IntSize(constraints.maxWidth, constraints.maxHeight),
+                            margin, gap, pinnedBounds,
+                        ),
+                    )
+                }
             }
                 .width(minOf(400.dp, (maxWidth - 16.dp).coerceAtLeast(0.dp)))
-                .heightIn(max = minOf(510.dp, (maxHeight - 16.dp).coerceAtLeast(0.dp)))
-                .onSizeChanged { panel = it }
-                .onGloballyPositioned { hover.record(WordHoverPresentation(visit, lookup, script, shown, it.boundsInRoot())) }
+                .heightIn(max = minOf(510.dp, maxOf(room, 120.dp), (maxHeight - 16.dp).coerceAtLeast(0.dp)))
+                .onGloballyPositioned { hover.record(WordHoverPresentation(current.visit, current.lookup, script, shown, it.boundsInRoot())) }
                 .shadow(6.dp, shape)
                 .clip(shape)
                 .background(palette.panel)
@@ -280,7 +336,7 @@ internal fun WordHoverOverlay(
 
 /** Fit complete entries into the preview, using the remaining lines for a long entry. */
 @Composable
-private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
+private fun WordHoverContent(shown: SpanCandidates, mode: DictMode, modifier: Modifier) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val definitionLine = MaterialTheme.typography.bodyMedium.lineHeight
@@ -313,7 +369,7 @@ private fun WordHoverContent(shown: SpanCandidates, modifier: Modifier) {
                 androidx.compose.foundation.layout.Column {
                     Text(card.headword + (ipaText(card.ipa).takeIf { it.isNotEmpty() }?.let { "  $it" } ?: ""),
                         style = MaterialTheme.typography.titleSmall, color = palette.fg)
-                    Text(card.gloss, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 2,
+                    Text(inUserScript(card, mode).gloss, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }.single().measure(loose)

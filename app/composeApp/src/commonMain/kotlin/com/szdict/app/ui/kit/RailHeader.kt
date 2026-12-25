@@ -45,7 +45,7 @@ fun RailHeader(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             color = palette.fg,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }

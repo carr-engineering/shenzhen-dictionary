@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.szdict.app.ui.kit.LinkedText
 import com.szdict.app.AppSession
 import com.szdict.app.DetailRoute
 import com.szdict.app.SheetTerm
@@ -260,7 +261,7 @@ private fun Prose(runs: List<GrammarRun>, actions: LessonActions, style: TextSty
     val terms = remember(runs, actions) { lessonTerms(runs, actions.script) }
     val selected = actions.session.wordSheet?.takeIf { it.owner == actions.sheetOwner }?.term?.takeIf { it.terms == terms }?.index
     val text = remember(runs, actions, palette, selected) { lessonText(runs, actions.script, palette, selected, { actions.open(terms, it) }, actions.onLink) }
-    SelectionContainer(modifier) { Text(text, style = style, color = if (muted) palette.muted else palette.fg) }
+    SelectionContainer(modifier) { LinkedText(text, style, if (muted) palette.muted else palette.fg) }
 }
 
 @Composable

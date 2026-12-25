@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.szdict.app.i18n.appStrings
@@ -72,9 +71,7 @@ fun ExpandableFooter(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = palette.accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             )
             Icon(
                 if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
@@ -85,8 +82,8 @@ fun ExpandableFooter(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(200), expandFrom = Alignment.Top) + fadeIn(tween(160)),
-            exit = shrinkVertically(tween(160), shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
+            enter = (expandVertically(tween(200), expandFrom = Alignment.Top) + fadeIn(tween(160))).orFade(),
+            exit = (shrinkVertically(tween(160), shrinkTowards = Alignment.Top) + fadeOut(tween(110))).orFade(),
         ) {
             // Flush rows on the card's own background, separated by hairlines (SRCH-131).
             Column(Modifier.fillMaxWidth(), content = content)

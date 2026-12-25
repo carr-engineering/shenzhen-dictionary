@@ -2,6 +2,10 @@
 
 package com.szdict.app
 
+import com.szdict.app.ui.kit.WithTextSize
+import com.szdict.app.ui.kit.LocalTooltipHost
+import com.szdict.app.ui.kit.PageLayerHost
+import com.szdict.app.ui.kit.TooltipHostState
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +24,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -47,7 +53,9 @@ internal fun DatasetUpdatedNotice(session: AppSession, datasets: WebDatasets) {
     if (!datasets.updateInstalled) return
     val settings by session.settings.collectAsState()
     val strings = AppStrings(settings.uiLanguage.resolve(session.env.systemLocaleTag()))
-    DictionaryTheme(settings.themeMode, session.routeMode()) {
+    // Outside App(): its tooltip must be drawn inside the page as well.
+    val tooltips = remember { TooltipHostState() }
+    DictionaryTheme(settings.themeMode, session.routeMode()) { CompositionLocalProvider(LocalTooltipHost provides tooltips) { WithTextSize(settings.textSize) { PageLayerHost(null, tooltips) {
         val palette = LocalDictionaryPalette.current
         Box(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
             Row(
@@ -71,7 +79,7 @@ internal fun DatasetUpdatedNotice(session: AppSession, datasets: WebDatasets) {
                 }
             }
         }
-    }
+    } } } }
 }
 
 private fun jsHistoryLength(): Int = js("history.length")

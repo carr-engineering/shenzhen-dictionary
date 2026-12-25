@@ -94,11 +94,12 @@ fun WordSheet(
     val maxPx = with(density) { maxHeight.toPx() }.coerceAtLeast(0f)
     val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }
     val height = remember { Animatable(0f) }
+    val reduceMotion = LocalReduceMotion.current
     if (!asDialog) {
         // The available height changes on every frame of the bottom bar's exit. Clamp to it
         // without restarting the sheet's opening animation when the peek height is unchanged.
         SideEffect { height.updateBounds(lowerBound = 0f, upperBound = maxPx) }
-        LaunchedEffect(peekPx) { if (height.value < peekPx) height.animateTo(peekPx) }
+        LaunchedEffect(peekPx) { if (height.value < peekPx) height.moveTo(peekPx, reduceMotion) }
         LaunchedEffect(height.value) { onVisibleHeight(with(density) { height.value.toDp() }) }
     }
 
@@ -176,7 +177,7 @@ fun WordSheet(
             else -> maxPx
         }
         scope.launch {
-            height.animateTo(target)
+            height.moveTo(target, reduceMotion)
             if (target == 0f && session.wordSheet?.owner == request.owner) session.closeWordSheet()
         }
     }

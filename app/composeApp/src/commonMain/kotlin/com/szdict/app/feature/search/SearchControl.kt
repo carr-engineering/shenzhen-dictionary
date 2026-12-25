@@ -1,5 +1,8 @@
 package com.szdict.app.feature.search
 
+import com.szdict.app.ui.kit.moveToItem
+import com.szdict.app.ui.kit.LocalReduceMotion
+import com.szdict.app.ui.kit.orFade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -172,8 +175,8 @@ internal fun SearchControl(
             )
             AnimatedVisibility(
                 visible = indicatorVisible && cells.size > 1,
-                enter = fadeIn(tween(150)) + expandVertically(tween(190), expandFrom = Alignment.Top),
-                exit = fadeOut(tween(110)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top),
+                enter = (fadeIn(tween(150)) + expandVertically(tween(190), expandFrom = Alignment.Top)).orFade(),
+                exit = (fadeOut(tween(110)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top)).orFade(),
             ) {
                 // Keep the last row on screen while it shrinks away.
                 val shown = remember { arrayOf(cells) }
@@ -210,11 +213,12 @@ private fun ControlIcon(label: String, onClick: () -> Unit, content: @Composable
 private fun SectionRow(cells: List<CategoryChip>, countsShown: Boolean, selected: Int, onCell: (Int) -> Unit) {
     val row = androidx.compose.foundation.lazy.rememberLazyListState()
     // The selected chip is kept in view as the list scrolls.
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(selected, cells) {
         if (cells.isEmpty()) return@LaunchedEffect
         val item = row.layoutInfo.visibleItemsInfo.firstOrNull { it.index == selected }
         val end = row.layoutInfo.viewportEndOffset
-        if (item == null || item.offset < 0 || item.offset + item.size > end) row.animateScrollToItem(selected.coerceIn(0, cells.size - 1))
+        if (item == null || item.offset < 0 || item.offset + item.size > end) row.moveToItem(selected.coerceIn(0, cells.size - 1), reduceMotion)
     }
     androidx.compose.foundation.lazy.LazyRow(
         state = row,
@@ -254,7 +258,7 @@ private fun CategoryChipView(chip: CategoryChip, countsShown: Boolean, selected:
             onClick = onClick, shape = CircleShape, color = Color.Transparent,
             modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = spoken; this.selected = selected },
         ) {
-            Box(Modifier.padding(horizontal = 4.dp).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 Surface(
                     shape = CircleShape,
                     color = if (selected) palette.accentSoft else palette.bgSoft,

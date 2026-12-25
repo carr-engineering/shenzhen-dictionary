@@ -1,5 +1,6 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -377,13 +378,12 @@ private fun VoiceRecordButton(holder: VoiceStateHolder) {
                 role = Role.Button
             },
         ) {
+            val enter = (fadeIn(tween(150, delayMillis = 35)) + scaleIn(tween(180, delayMillis = 35), initialScale = 0.12f)).orFade()
+            val exit = (fadeOut(tween(110)) + scaleOut(tween(150), targetScale = 0.12f)).orFade()
             AnimatedContent(
                 targetState = stop,
                 contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    (fadeIn(tween(150, delayMillis = 35)) + scaleIn(tween(180, delayMillis = 35), initialScale = 0.12f))
-                        .togetherWith(fadeOut(tween(110)) + scaleOut(tween(150), targetScale = 0.12f))
-                },
+                transitionSpec = { enter togetherWith exit },
                 label = "voice-record-button",
             ) { active ->
                 Surface(

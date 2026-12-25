@@ -143,10 +143,10 @@ class GrammarPackTest {
     }
 
     @Test
-    fun aFlaggedWordHasItsLessonsInOrder() = with { dict, id ->
+    fun aFlaggedWordHasItsLessonsByLevelThoseWithoutOneLast() = with { dict, id ->
         val entry = dict.entryDetail(id, Script.SIMPLIFIED)
         assertEquals(1, entry.grammarKeys.size)
-        assertEquals(listOf("bbbbb2", "aaaaa1"), dict.grammarOf(entry).map { it.id })
+        assertEquals(listOf("aaaaa1", "bbbbb2"), dict.grammarOf(entry).map { it.id })
         val other = dict.search("你好", Script.SIMPLIFIED).chinese.sections.flatMap { s -> s.groups.flatMap { it.cards } + s.cards }.first()
         assertTrue(dict.entryDetail(other.id, Script.SIMPLIFIED).grammarKeys.isEmpty())
     }
@@ -163,7 +163,7 @@ class GrammarPackTest {
     fun cantoneseHasTheSameLessonsWithItsOwnEntries() = with(DictMode.CANTONESE, wordKey = "00000000000000aa") { dict, id ->
         assertEquals(listOf(10, 20), dict.grammarPoints().map { it.id })
         assertNotNull(dict.grammarLesson("aaaaa1"))
-        assertEquals(listOf("bbbbb2", "aaaaa1"), dict.grammarOf(dict.entryDetail(id, Script.TRADITIONAL)).map { it.id })
+        assertEquals(listOf("aaaaa1", "bbbbb2"), dict.grammarOf(dict.entryDetail(id, Script.TRADITIONAL)).map { it.id })
         assertNull(dict.idForKey("00000000000000aa"))
         assertEquals(id, dict.grammarWordId(GrammarRun.Word("发送", "發送", "00000000000000aa")))
         assertNull(dict.grammarWordId(GrammarRun.Word("发送", "发送", "00000000000000aa")))

@@ -372,12 +372,12 @@ is visible (`HW-001`…).
 | `bgSoft` | `#F2EEE5` | `#242019` | inert rows, skeleton blocks, segmented track |
 | `panel` | `#FFFDF8` | `#1E1A14` | cards, sheets, bars |
 | `fg` | `#221F1A` | `#EAE4D8` | primary text |
-| `muted` | `#6F695E` | `#A69E8F` | secondary text, labels |
+| `muted` | `#6D675C` | `#A69E8F` | secondary text, labels |
 | `border` | `#DDD6C8` | `#3C362B` | hairline borders, dividers, baselines |
-| `accent` | `#A53A2B` | `#D46A58` | seal red: links, active segment, play buttons |
-| `accentSoft` | `#F3E4DF` | `#43241D` | pill/expander wash |
+| `accent` | `#A53A2B` | `#D87969` | seal red: links, active segment, play buttons |
+| `accentSoft` | `#F3E4DF` | `#3B1F19` | pill/expander wash |
 | `onAccent` | `#FFFFFF` | `#1B0E0B` | text on accent |
-| `highlight` | `#F4E9C8` | `#4A3F1E` | selected character background, in-sentence match |
+| `highlight` | `#F4E9C8` | `#332205` | selected character background, in-sentence match |
 | `indigoGray` | `#5A6478` | `#97A0B4` | secondary accent |
 
 `GLB-061` `[SHOULD]` Word-boundary underline shades: `segA = #1E6FD0` at 25% / 35% alpha, `segB` at
@@ -387,14 +387,14 @@ is visible (`HW-001`…).
 the floating search surface 16 dp, pills fully rounded.
 
 `GLB-063` `[SHOULD]` Mandarin tone colours (light / dark): T1 `#B3382C`/`#E0685A`,
-T2 `#B07514`/`#D99C2E`, T3 `#33803F`/`#63AC70`, T4 `#2B5F9E`/`#6F9FD6`,
-T5 (neutral) `#8A857C`/`#9C968B`.
+T2 `#8D5E10`/`#D99C2E`, T3 `#2E7439`/`#63AC70`, T4 `#2B5F9E`/`#6F9FD6`,
+T5 (neutral) `#6A665F`/`#9C968B`.
 
 `GLB-064` `[MUST]` Cantonese mode requires **six** tone colours. Recommended: reuse T1–T4 for
 Jyutping 1–4, add T5 `#7A5A24`/`#C49A4E` and T6 `#5A6478`/`#97A0B4`. The palette must be indexed by
 tone number with a safe fallback for out-of-range values.
 
-`GLB-065` `[SHOULD]` HSK level colours 1–7 (light): `#33803F`, `#1F7F74`, `#2B5F9E`, `#5D4D9C`,
+`GLB-065` `[SHOULD]` HSK level colours 1–7 (light): `#2E7439`, `#1D796E`, `#2B5F9E`, `#5D4D9C`,
 `#9C3F74`, `#B3382C`, `#7A5A24`; dark: `#63AC70`, `#4FAB9E`, `#6F9FD6`, `#9688CE`, `#C677A2`,
 `#E0685A`, `#C49A4E`. Matching paper tints for card backgrounds (light): `#EDF3E8`, `#E8F2EE`,
 `#E9EFF5`, `#EEEBF4`, `#F5EAF0`, `#F7EBE7`, `#F4EEE1`; dark: `#1E2A1B`, `#182A26`, `#1A222D`,
@@ -485,13 +485,18 @@ script-conversion split button (`GLB-009`): its main action is labelled by what 
 part `Conversion options`. Drag and drop and paste of an image on the OCR screen have no dedicated
 control and so no label; a successful drop or paste is announced to assistive technology (e.g.
 `Image dropped` / `Image pasted`) (`CAM-130`…`CAM-135`).
-Each of these controls also shows its label as a standard Material 3 plain tooltip on pointer hover and on long-press; the tooltip adds no second announcement.
+Each of these controls also shows its label as a standard Material 3 plain tooltip on pointer hover, on keyboard focus and on long-press; the tooltip adds no second announcement.
+On the web tooltips, dialogs and menus are drawn inside the page (`AppDialog`, `AppAlertDialog`, `AppMenu`), not as popups: Compose for Web (1.11.1) shows screen readers only the layer opened last, and the page beneath stays gone after it closes. A dialog or menu holds the keyboard focus until Escape, a choice or a click outside closes it, and gives it back to the control that opened it.
 
-`GLB-081` `[MUST]` Interactive targets are at least 40×40 dp; the compact pills and chips that render
-smaller must expand their touch area to 40 dp. The camera shutter is 72 dp.
+`GLB-081` `[MUST]` The touch area of an interactive target is at least 48×48 dp. A control may be drawn
+at 40 dp, or smaller for compact pills and chips, when nothing else claims the space around it: Compose
+extends the touch area of a small target to 48 dp, so neighbours need 8 dp between them. The camera shutter is 72 dp.
 
-`GLB-082` `[MUST]` Text scales with the platform font-size setting. Headwords, definitions, and
-pronunciation must remain readable and must wrap rather than clip at the largest supported scale.
+`GLB-082` `[MUST]` Text scales with the platform font-size setting (on Web the browser's default font size) times the app's own
+text size (`SET-027`). Headwords, definitions, and
+pronunciation must remain readable and must wrap rather than clip at the largest supported scale, 200%.
+Labels in the navigation bars stop growing earlier, and one-line labels that share a width (tabs, segments) grow as far as
+there is room. The breakpoints of the side-by-side panes and the wide rail count larger text as a narrower window.
 Long headwords (CC-CEDICT contains headwords up to 19 characters) step down one type size above 8
 characters and wrap across lines.
 
@@ -501,16 +506,24 @@ off-switchable; matched vs unmatched spans differ in both colour and, for unmatc
 `NO MATCH` label.
 
 `GLB-084` `[MUST]` A screen reader must be able to reach every result card, read headword +
-pronunciation + definitions as one coherent label, and activate it. Tappable characters inside
-passages expose per-character actions rather than one opaque blob. When pronunciation is hidden, the
+pronunciation + definitions as one coherent label, and activate it. A passage is the
+whole text followed by one named button per word (per character where no word covers it), never one
+opaque blob; the word's sheet steps to its other characters. With a keyboard the passage is one Tab
+stop: the arrow keys, Home and End move between words, Enter or Space opens the word. Every link inside
+other text (example sentences, definitions, lessons) is a named button too, except that the English
+words of a definition are actions of the paragraph where the platform offers them. When pronunciation is hidden, the
 reading is omitted from these labels (`GLB-122`).
 
 `GLB-085` `[SHOULD]` Respect the platform reduce-motion setting: route transitions, sheet motion,
 pulse animations, and the stroke animation reduce to cross-fades or static states.
 
 `GLB-086` `[SHOULD]` Contrast: body and label text meets WCAG AA against its background in both
-themes. Tone colours are exempt (decorative) but the underlying text colour without tone colouring
-must meet AA.
+themes. The light tone colours, the light HSK level colours and the accent on its soft background meet AA
+(4.5:1) as well, because readings are drawn in them at 12 sp. The tone colours also meet it on `highlight` and `accentSoft`,
+which mark a word or character inside coloured text.
+
+`GLB-087` `[MUST]` Whatever holds the keyboard focus has a 2 dp outline in the accent colour (at least
+3:1 against the page). It shows only while the person moves with the keyboard, never after a click.
 
 ---
 

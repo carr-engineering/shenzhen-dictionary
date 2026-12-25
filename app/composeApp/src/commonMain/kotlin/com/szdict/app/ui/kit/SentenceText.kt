@@ -2,7 +2,6 @@ package com.szdict.app.ui.kit
 
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,14 +64,14 @@ internal fun SentenceText(
     }
     SelectionContainer {
         var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
-        Text(
+        LinkedText(
             shown,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = lineHeight),
             color = palette.fg,
             onTextLayout = { layout = it },
-            modifier = Modifier.wordHover(current) { position ->
+            textModifier = Modifier.wordHover(current) { position ->
                 val source = current ?: return@wordHover null
-                layout?.let { passageOffsetAt(it, source, position) }?.let { WordLookup(source, it) }
+                layout?.takeIf { it.layoutInput.text.length == source.text.length }?.let { wordHoverHit(it, source, position) }
             },
         )
     }

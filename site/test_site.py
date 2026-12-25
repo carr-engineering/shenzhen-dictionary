@@ -15,7 +15,9 @@ import re
 import sqlite3
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 from urllib.parse import unquote
 import zlib
 
@@ -426,6 +428,11 @@ class GrammarTest(unittest.TestCase):
         self.assertEqual(["Always", "一直", "一直"], labels["labels"]["g.point.1"])
         for key in set(re.findall(r'data-t="([^"]+)"', html)):
             self.assertIn(key, labels["labels"])
+
+    def test_lessons_by_level_those_without_one_last(self):
+        lessons = [SimpleNamespace(levels=l) for l in ([], [5], [2, 7])]
+        with mock.patch.object(self.grammar, "of_words", return_value=lessons):
+            self.assertEqual([[2, 7], [5], []], [l.levels for l in self.grammar.of_entries(CantoneseWords(), [])])
 
     def test_cantonese(self):
         """The same lessons with Cantonese entries behind the words, found by their form (DATA-219)."""

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.szdict.app.AppSession
+import com.szdict.app.feature.conversion.inUserScript
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.DictionaryPalette
@@ -177,7 +178,7 @@ fun EnglishCardView(
                     var expanded by remember(card.id) { mutableStateOf(false) }
                     ExpandableFooter(
                         label = strings.text("+ {0} more words within", card.wordsWithin.size),
-                        spoken = strings.text("Show {0} words within {1}", card.wordsWithin.size, card.headword),
+                        spoken = strings.text("{0} more words within {1}", card.wordsWithin.size, card.headword),
                         expanded = expanded,
                         onToggle = { expanded = !expanded },
                     ) {
@@ -196,7 +197,8 @@ fun EnglishCardView(
 
 /** Everything of a card but its frame and footer; also a row of `+ N more words within`. */
 @Composable
-private fun EnglishCardContent(card: EnglishCard, actions: EnglishCardActions, compact: Boolean) {
+private fun EnglishCardContent(source: EnglishCard, actions: EnglishCardActions, compact: Boolean) {
+    val card = inUserScript(source, actions.readings.mode)
     val side = if (compact) 12.dp else 16.dp
     val edge = if (compact) 8.dp else 12.dp
     Column {
@@ -299,7 +301,7 @@ fun RedirectLine(redirect: EnglishRedirect, onWord: (String) -> Unit, style: Tex
             )
         }
     }
-    Text(text, style = style, color = palette.muted)
+    LinkedText(text, style, palette.muted)
 }
 
 @Composable
@@ -403,13 +405,20 @@ private fun DefinitionText(
         if (!showRuby || analysed == null || l == null || l.layoutInput.text.length != termsOnly.length) null
         else rubyPlan(analysed, termsOnly, l, measurer, rubyStyle, with(density) { 2.dp.toPx() }, trailing)
     }
-    Text(
+    val readingOf = analysed?.takeIf { showRuby }
+    LinkedText(
         text,
         style = style,
         color = palette.muted,
         inlineContent = inline,
         onTextLayout = { layout = it },
-        modifier = modifier.semantics { contentDescription = description }.drawBehind {
+        modifier = modifier,
+        description = description,
+        label = { start, end ->
+            val reading = readingOf?.segments?.filter { it.matched && it.start >= start && it.end <= end }?.joinToString(" ") { it.reading.display }?.trim()
+            built.text.text.substring(start, end) + if (reading.isNullOrEmpty()) "" else ", $reading"
+        },
+        textModifier = Modifier.drawBehind {
             val l = layout ?: return@drawBehind
             if (l.layoutInput.text.length != built.text.length) return@drawBehind
             dottedUnderlines(l, built.termRanges, dotColor, 1.5.dp.toPx(), 4.dp.toPx(), trailing)

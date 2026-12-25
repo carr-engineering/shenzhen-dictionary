@@ -1,7 +1,6 @@
 package com.szdict.app.feature.settings
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -9,6 +8,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import com.szdict.app.ui.kit.LinkedText
 import com.szdict.app.AppName
 import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
@@ -36,7 +36,7 @@ internal fun FeedbackNote(session: AppSession) {
         ) { append(strings.text("send me an email")) }
         append(template.substringAfter("{0}", ""))
     }
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+    LinkedText(text, MaterialTheme.typography.bodyMedium, palette.muted)
 }
 
 internal fun feedbackEmailUrl(strings: AppStrings, platform: AppPlatform, version: String): String {

@@ -135,12 +135,12 @@ internal class AndroidTextRecognizer(private val context: Context, private val a
 }
 
 internal class AndroidHandwritingRecognizer(private val context: Context) : HandwritingRecognizer {
-    private class Loaded(val net: LiteRtInkNet, val pipeline: InkPipeline)
+    private class Loaded(val net: OrtInkNet, val pipeline: InkPipeline)
 
     private val guarded = Guarded(
         load = {
             val assets = context.assets
-            val net = LiteRtInkNet(assets, CpuCores.inferenceThreads.coerceAtMost(2))
+            val net = OrtInkNet(assets.loadModel("$MODEL_DIR/ink/chinese_lstm_4x192.onnx"), CpuCores.inferenceThreads.coerceAtMost(2))
             val labels = assets.loadLabels("$MODEL_DIR/ink/labels.txt")
             val scripts = assets.open("$MODEL_DIR/ink/script-classes.txt").use { it.readBytes() }.toString(Charsets.UTF_8)
             Loaded(net, InkPipeline(net, labels, ScriptClasses(labels, scripts)))

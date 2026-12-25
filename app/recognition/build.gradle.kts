@@ -13,7 +13,7 @@ val reducedOnnxRuntime = file("libs/onnxruntime-android.aar")
 
 // On-device text recognition (OCR with per-character alternatives) and handwriting recognition.
 // commonMain holds the platform-neutral contract plus all geometry, image preparation and decoding;
-// androidMain only runs the neural graphs (ONNX Runtime for OCR, LiteRT for handwriting) and loads
+// androidMain only runs the neural graphs (ONNX Runtime) and loads
 // the bundled model assets.
 kotlin {
     androidTarget {
@@ -54,8 +54,7 @@ kotlin {
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
         androidMain.dependencies {
-            implementation("com.google.ai.edge.litert:litert:1.4.2")
-            // OCR graphs (ocr2). Qualcomm's plugin (app/qualcomm) needs 1.24.1 or later; from 1.29 the
+            // The OCR (ocr2) and handwriting (ink) graphs. Qualcomm's plugin (app/qualcomm) needs 1.24.1 or later; from 1.29 the
             // library merges network permissions.
             if (reducedOnnxRuntime.isFile) {
                 implementation(files(reducedOnnxRuntime))
@@ -98,21 +97,20 @@ android {
     }
     // Models are memory-mapped straight out of the APK.
     androidResources {
-        noCompress += listOf("tflite", "onnx")
+        noCompress += listOf("onnx")
+        // The TensorFlow Lite original of the handwriting graph lies beside the converted one, for
+        // the iOS and Web builds, which still run it; Android ships only the converted one.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.tflite"
     }
 }
 
 tasks.withType<Test>().configureEach {
     systemProperty("recognition.goldenDir", file("src/androidUnitTest/resources/golden").absolutePath)
     systemProperty("recognition.modelDir", file("src/androidMain/assets/models").absolutePath)
-    // Optional host harness: runs the handwriting graph through a Python LiteRT process (tools/host_nets.py).
-    System.getenv("RECOGNITION_HOST_PYTHON")?.let { systemProperty("recognition.hostPython", it) }
     // Benchmark run of the OCR pipeline on the host (Ocr2BenchmarkRun).
     for (name in listOf("RECOGNITION_OCR2_IMAGES", "RECOGNITION_OCR2_OUT", "RECOGNITION_OCR2_OPTIONS")) {
         System.getenv(name)?.let { environment(name, it); outputs.upToDateWhen { false } }
     }
-    // Host-harness runs depend on a model outside git (tools/fetch_models.sh): never treat them as up to date.
-    if (System.getenv("RECOGNITION_HOST_PYTHON") != null) outputs.upToDateWhen { false }
     maxHeapSize = "2g"
 }
 

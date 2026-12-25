@@ -1,5 +1,8 @@
 package com.szdict.app.feature.english
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import com.szdict.app.ui.kit.LinkedText
 import com.szdict.app.feature.entry.EntryShareButton
 import com.szdict.core.api.Routes
 import com.szdict.core.api.Route
@@ -57,6 +60,7 @@ import com.szdict.app.ui.kit.BandPill
 import com.szdict.app.ui.kit.CardAudio
 import com.szdict.app.ui.kit.EnglishCardActions
 import com.szdict.app.ui.kit.EnglishCardView
+import com.szdict.app.feature.conversion.inUserScript
 import com.szdict.app.ui.kit.EnglishDefinitions
 import com.szdict.app.ui.kit.EnglishTermSizeLarge
 import com.szdict.app.ui.kit.EntryCardView
@@ -200,7 +204,7 @@ fun EnglishEntryScreen(
         title = headword,
         frame = frame,
         titleVisible = titleVisible,
-        action = page?.card?.let { card -> { EntryShareButton(shareUrl, headword, englishShareText(card, strings)) } },
+        action = page?.card?.let { card -> { EntryShareButton(shareUrl, headword, englishShareText(inUserScript(card, route.mode), strings)) } },
     ) {
         val current = page
         when {
@@ -212,7 +216,7 @@ fun EnglishEntryScreen(
                 Text(strings.text("No dictionary entry"), color = palette.muted, modifier = Modifier.padding(24.dp))
             }
             else -> {
-                val card = current.card
+                val card = inUserScript(current.card, route.mode)
                 val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val side = Modifier.padding(horizontal = 16.dp)
                 val glossCount = current.glossSections.sumOf { it.second.size }
@@ -234,9 +238,10 @@ fun EnglishEntryScreen(
                 }
                 LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
                     item(key = "head") {
-                        Column(side.padding(top = 8.dp)) {
+                        // The chip row brings almost no space of its own; the definitions need room above it.
+                        Column(side.padding(top = 8.dp, bottom = if (nav) 16.dp else 0.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(card.headword, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = palette.fg, modifier = Modifier.weight(1f, fill = false))
+                                Text(card.headword, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = palette.fg, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
                                 englishAudio(session, card.headword, playing)?.let { PlayButton(enabled = true, playing = it.playing, onClick = it.onPlay) }
                             }
                             val ipa = ipaText(card.ipa)
@@ -375,7 +380,7 @@ private fun FormsLine(card: EnglishCard, onWord: (String) -> Unit) {
             }
             Row(verticalAlignment = Alignment.Top) {
                 Text("•", style = MaterialTheme.typography.bodyLarge, color = palette.muted, modifier = Modifier.padding(end = 10.dp))
-                Text(text, style = MaterialTheme.typography.bodyLarge, color = palette.muted)
+                LinkedText(text, MaterialTheme.typography.bodyLarge, palette.muted)
             }
         }
     }

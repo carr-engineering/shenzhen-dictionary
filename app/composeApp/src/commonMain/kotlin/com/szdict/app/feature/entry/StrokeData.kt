@@ -2,19 +2,19 @@ package com.szdict.app.feature.entry
 
 import androidx.compose.runtime.Composable
 import com.szdict.core.api.EntryCard
-import engineering.carr.hanzianimator.codec.PackedCharacter
-import engineering.carr.hanzianimator.core.Stroke
-import engineering.carr.hanzianimator.core.StrokeOrder
-import engineering.carr.hanzianimator.data.PackedStrokeOrderProvider
-import engineering.carr.hanzianimator.data.StrokeDataSource
-import engineering.carr.hanzianimator.data.StrokeOrderProvider
+import engineering.carr.strokes.codec.PackedCharacter
+import engineering.carr.strokes.core.Stroke
+import engineering.carr.strokes.core.StrokeOrder
+import engineering.carr.strokes.data.PackedStrokeOrderProvider
+import engineering.carr.strokes.data.StrokeDataSource
+import engineering.carr.strokes.data.StrokeOrderProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * The app-wide stroke-graphics provider (the animator's stroke pack `strokes/strokes.hzp`,
+ * The app-wide stroke-graphics provider (the stroke library's pack `strokes/strokes.hzp`,
  * MED-061/071): one instance for the process so its bounded cache is shared by every entry (MED-081).
  */
 @Composable

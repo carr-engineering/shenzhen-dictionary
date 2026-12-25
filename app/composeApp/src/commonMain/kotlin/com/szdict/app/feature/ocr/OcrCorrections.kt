@@ -44,6 +44,22 @@ class CorrectedLine(val original: OcrLine, val picks: Map<Int, String> = emptyMa
         return lo
     }
 
+    /**
+     * The symbols the photo marks when [index] is selected (CAM-065): the whole word for a letter of an
+     * English word, the symbol alone otherwise.
+     */
+    fun marked(index: Int): IntRange {
+        fun letter(i: Int) = chars.getOrNull(i)?.let { c -> c.isNotEmpty() && c.all { it.isLetter() && it.code < 0x250 } } == true
+        // An apostrophe or a hyphen belongs to the word only between two letters: don't, well-known.
+        fun inWord(i: Int) = letter(i) || (chars.getOrNull(i) in JOINERS && letter(i - 1) && letter(i + 1))
+        if (!inWord(index)) return index..index
+        var first = index
+        var last = index
+        while (inWord(first - 1)) first--
+        while (inWord(last + 1)) last++
+        return first..last
+    }
+
     fun isCorrected(index: Int): Boolean = picks.containsKey(index)
 
     /**
@@ -59,6 +75,8 @@ class CorrectedLine(val original: OcrLine, val picks: Map<Int, String> = emptyMa
     }
 
     companion object {
+        private val JOINERS = setOf("'", "’", "-")
+
         fun isHanzi(c: Char): Boolean = c in '㐀'..'䶿' || c in '一'..'鿿' || c in '豈'..'﫿' || c.isSurrogate()
     }
 }

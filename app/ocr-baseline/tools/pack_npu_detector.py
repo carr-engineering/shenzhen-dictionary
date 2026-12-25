@@ -1,4 +1,4 @@
-"""Makes the text detector of the Qualcomm NPU add-on (app/qualcomm/npu, ARCH-201) from the app's own.
+"""Makes the text detector of the Qualcomm NPU add-on (app/qualcomm/compiler, ARCH-201) from the app's own.
 
   data/model-bench/venv/bin/python tools/pack_npu_detector.py [<det-npu.onnx>]      (from ocr-baseline/)
 
@@ -12,6 +12,8 @@ stay free under the names the app fixes them by.
 A second file, det-npu-w8.onnx, keeps the weights in 8 bits. The app uses it for 1920 x 2560, where the
 chip compiler finds no room for the 16-bit ones on a Snapdragon 8s Gen 3. Measured on the chip itself (Snapdragon 8s Gen 3, 83
 labelled photographs): 93.9 % of the characters found against 92.2 % on the CPU.
+
+Compile it for V73 afterwards: app/tools/compile-qualcomm-detector.sh.
 
 Derived from Apache-2.0 PaddleOCR weights.
 """
@@ -34,7 +36,7 @@ from onnxruntime.quantization.execution_providers.qnn import get_qnn_qdq_config
 
 BASE = Path(__file__).resolve().parents[1]
 SOURCE = BASE.parent / "recognition/src/androidMain/assets/models/ocr2/det.onnx"
-TARGET = BASE.parent / "qualcomm/npu/src/main/assets/models/ocr2-npu/det-npu.onnx"
+TARGET = BASE.parent / "qualcomm/compiler/src/main/assets/models/ocr2-npu/det-npu.onnx"
 DIMS = ("p2o.DynamicDimension.0", "p2o.DynamicDimension.1", "p2o.DynamicDimension.2")
 HEIGHT, WIDTH, PHOTOS = 1280, 960, 24
 

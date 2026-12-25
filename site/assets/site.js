@@ -295,7 +295,7 @@
     } catch (e) {}
   })();
 
-  // ---- Stroke order, from the animator library's HZB1 archives (one per code point % 4096).
+  // ---- Stroke order, from the stroke library's drawings as HZB1 archives (one per code point % 4096).
   var Strokes = (function () {
     var COORDS = [2, 2, 4, 6, 0], LETTERS = "MLQCZ", Y_BASE = 900, SHARDS = 4096, shards = {};
 

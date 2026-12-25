@@ -239,6 +239,12 @@ class SettingsTest {
     }
 
     @Test
+    fun textSizeRoundTripsAndFallsBack() {
+        for (size in com.szdict.core.api.TextSize.entries) assertEquals(size, SettingsCodec.decode(SettingsCodec.encode(Settings(textSize = size))).textSize)
+        assertEquals(com.szdict.core.api.TextSize.DEFAULT, SettingsCodec.decode(mapOf(SettingsKeys.TEXT_SIZE to "huge")).textSize)
+    }
+
+    @Test
     fun corruptValuesFallBackPerKey() {
         val stored = mapOf(
             SettingsKeys.DICTIONARY_MODE to "klingon", SettingsKeys.script(DictMode.MANDARIN) to "traditional", SettingsKeys.TONE_COLORS to "maybe",

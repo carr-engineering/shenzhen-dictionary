@@ -5,10 +5,10 @@
 @font-face { font-family: "Source Sans 3"; font-weight: 700; font-display: swap; src: url(/composeResources/com.szdict.app.resources/font/source_sans_3_bold.otf) format("opentype"); }
 
 :root {
-  --bg: #FAF7F1; --bg-soft: #F2EEE5; --panel: #FFFDF8; --fg: #221F1A; --fg-2: #4A453C; --muted: #6F695E;
-  --border: #DDD6C8; --accent: #A53A2B; --accent-hover: #7E2B20; --accent-soft: #F3E4DF; --ghost: #E7E0D2;
-  --t1: #B3382C; --t2: #B07514; --t3: #33803F; --t4: #2B5F9E; --tn: #8A857C; --t5: #7A5A24; --t6: #5A6478;
-  --h1: #33803F; --h2: #1F7F74; --h3: #2B5F9E; --h4: #5D4D9C; --h5: #9C3F74; --h6: #B3382C; --h7: #7A5A24;
+  --bg: #FAF7F1; --bg-soft: #F2EEE5; --panel: #FFFDF8; --fg: #221F1A; --fg-2: #4A453C; --muted: #6D675C;
+  --border: #DDD6C8; --accent: #A53A2B; --accent-hover: #7E2B20; --accent-soft: #F3E4DF; --on-accent: #fff; --ghost: #E7E0D2;
+  --t1: #B3382C; --t2: #8D5E10; --t3: #2E7439; --t4: #2B5F9E; --tn: #6A665F; --t5: #7A5A24; --t6: #5A6478;
+  --h1: #2E7439; --h2: #1D796E; --h3: #2B5F9E; --h4: #5D4D9C; --h5: #9C3F74; --h6: #B3382C; --h7: #7A5A24;
   --scrim: rgba(23, 20, 15, .45); --shadow: 0 12px 40px rgba(23, 20, 15, .22);
   --radius: 16px;
   color-scheme: light dark;
@@ -16,7 +16,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17140F; --bg-soft: #221E17; --panel: #1E1A14; --fg: #EAE4D8; --fg-2: #CFC7B8; --muted: #A69E8F;
-    --border: #3C362B; --accent: #D46A58; --accent-hover: #E68B7B; --accent-soft: #3A221C; --ghost: #332D24;
+    --border: #3C362B; --accent: #D87969; --on-accent: #1B0E0B; --accent-hover: #E68B7B; --accent-soft: #3A221C; --ghost: #332D24;
     --t1: #E0685A; --t2: #D99C2E; --t3: #63AC70; --t4: #6F9FD6; --tn: #A69E8F; --t5: #C49A5A; --t6: #9AA4BC;
     --h1: #63AC70; --h2: #4FB3A6; --h3: #6F9FD6; --h4: #9A8BD8; --h5: #D27AAE; --h6: #E0685A; --h7: #C49A5A;
     --scrim: rgba(0, 0, 0, .6);
@@ -34,6 +34,9 @@ body {
 :lang(zh-Hant-HK) { font-family: "PingFang HK", "Noto Sans HK", "Noto Sans CJK HK", "Microsoft JhengHei", sans-serif; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); }
+/* Links inside running text are marked by more than their colour. */
+.site-footer a, .credit-links a, .note a, .fine a { text-decoration: underline; text-underline-offset: .15em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
 p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -73,15 +76,15 @@ main { display: flex; flex-direction: column; gap: 28px; }
 .banner-close { border: 0; background: none; color: var(--muted); width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .banner-text { flex: 1; display: flex; flex-direction: column; font-size: 14px; line-height: 1.3; }
 .banner-text span { color: var(--muted); }
-.banner-cta { padding: 6px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
-.banner-cta:hover { color: #fff; }
+.banner-cta { padding: 6px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; }
+.banner-cta:hover { color: var(--on-accent); }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px;
   border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--fg);
   font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-primary:hover { color: #fff; background: var(--accent-hover); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { color: var(--on-accent); background: var(--accent-hover); }
 .btn-outline { border-color: var(--accent); color: var(--accent); background: none; }
 .btn-text { border: 0; background: none; color: var(--accent); }
 .btn-block { display: flex; width: 100%; }
@@ -106,7 +109,7 @@ main { display: flex; flex-direction: column; gap: 28px; }
 .reading-row { display: flex; align-items: center; gap: 14px; }
 .reading { font-size: 26px; font-weight: 500; }
 .audio { width: 52px; height: 52px; border-radius: 26px; border: 0; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; cursor: pointer; }
-.audio.playing { background: var(--accent); color: #fff; }
+.audio.playing { background: var(--accent); color: var(--on-accent); }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .hsk-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; border: 1.5px solid currentColor; font-size: 14px; font-weight: 600; }
 .hsk1 { color: var(--h1); } .hsk2 { color: var(--h2); } .hsk3 { color: var(--h3); } .hsk4 { color: var(--h4); }
@@ -140,7 +143,7 @@ a.hsk7:hover { color: var(--h7); }
 .parts-grid { display: grid; gap: 28px; }
 .part-block + .part-block { border-top: 1px solid var(--border); padding-top: 24px; }
 .part-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.part-block h4 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.part-block h3 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 .part-char { display: flex; align-items: center; gap: 16px; color: var(--fg); }
 .part-char .big { font-size: 56px; line-height: 1; }
 .part-char > span:last-child { display: flex; flex-direction: column; }
@@ -247,7 +250,7 @@ a.hsk7:hover { color: var(--h7); }
 .site-footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 12px; }
 /* Credits */
 .credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.credit { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.credit { min-width: 0; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .credit h3 { font-size: 18px; }
 .credit p { color: var(--fg-2); font-size: 15px; }
 .credit-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; }
@@ -365,7 +368,8 @@ a.hsk7:hover { color: var(--h7); }
 }
 
 /* The app takes over with a crossfade (index.html has the same rule). */
-@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+@media (prefers-reduced-motion: reduce) { .need-app-sheet, .toast { animation: none; } }
 
 /* Stroke order before the script has drawn it: the character itself. */
 .play[hidden] { display: none; }
@@ -531,6 +535,7 @@ a.hsk7:hover { color: var(--h7); }
 .g-points { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
 .g-points > li + li { border-top: 1px solid var(--border); }
 .g-points > li > .g-point { padding: 12px 16px; background: color-mix(in srgb, var(--lc) 8%, var(--panel)); }
+.g-points > li > .g-point:only-child { grid-column: 1 / -1; }
 .g-points > li:target > .g-point { background: color-mix(in srgb, var(--lc) 20%, var(--panel)); }
 .g-point { display: flex; flex-direction: column; min-width: 0; }
 .g-zh { font-size: 19px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }

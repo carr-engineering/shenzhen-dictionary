@@ -902,10 +902,10 @@ def parts_block(ds: Dataset, ch: str, script: str) -> str:
             f'<a class="tile" href="{e.url_in(script)}"><span lang="{lang}">{toned(e.head, e.tones, lang)}</span>'
             f'<span class="tr">{toned_reading(e.display, e.tones)}</span><span class="tg">{h(short(e.gloss, 28))}</span></a>'
             for e in found[:8])
-        appears = f'<h4>{t("parts.appears_in")} <span class="count">{len(found)}</span></h4><div class="tiles">{tiles}</div>'
+        appears = f'<h3>{t("parts.appears_in")} <span class="count">{len(found)}</span></h3><div class="tiles">{tiles}</div>'
     else:
-        appears = f'<h4>{t("parts.appears_in")}</h4>{t("parts.none_appears", "p", cls="note")}'
-    return f'<div class="part-block">{head}<h4>{t("parts.made_of")}</h4><div class="part-cards">{made_of}</div>{appears}</div>'
+        appears = f'<h3>{t("parts.appears_in")}</h3>{t("parts.none_appears", "p", cls="note")}'
+    return f'<div class="part-block">{head}<h3>{t("parts.made_of")}</h3><div class="part-cards">{made_of}</div>{appears}</div>'
 
 
 def notes_html(e: Entry, body: dict, script: str) -> str:
@@ -1467,8 +1467,10 @@ class GrammarDataset:
         """The lessons about these entries. The pack names words by their Mandarin key, so a Cantonese
         entry finds them by its form (DATA-219)."""
         taught = [e for e in entries if e.id in ds.taught]
-        return self.of_words([e.key for e in taught] if ds.mode.code == "zh"
-                             else [k for e in taught for k in self.by_form.get((e.simp, e.trad), ())])
+        lessons = self.of_words([e.key for e in taught] if ds.mode.code == "zh"
+                                else [k for e in taught for k in self.by_form.get((e.simp, e.trad), ())])
+        # By HSK level, those outside the syllabus last, as in the app (ENT-127).
+        return sorted(lessons, key=lambda l: l.levels[0] if l.levels else 99)
 
     def body(self, lesson: Lesson) -> dict:
         with self._lock:
@@ -1554,7 +1556,8 @@ def grammar_section(grammar: GrammarDataset, level: int) -> str:
             blocks.append(ui.own(f"g.cat.{category[0]}", category, "h3", cls="g-cat") + '<ul class="g-points">')
         links = "".join(f'<a href="{l.url}">{runs_html(l.title, None)}</a>' for l in (grammar.lessons[i] for i in p.lessons))
         blocks.append(f'<li id="g{p.id}"><div class="g-point">{both_scripts(p.hans, p.hant, cls="g-zh")}'
-                      f'{ui.own(f"g.point.{p.id}", p.gloss, cls="g-gloss")}</div><div class="g-lessons">{links}</div></li>')
+                      f'{ui.own(f"g.point.{p.id}", p.gloss, cls="g-gloss")}</div>'
+                      + (f'<div class="g-lessons">{links}</div>' if links else "") + "</li>")
     blocks.append("</ul>")
     return (f'<section class="section hsk-grammar hsk-tint{level}" id="grammar" aria-labelledby="grammar-h">'
             f'<h2 id="grammar-h">{t("hsk.level_grammar", level=h(hsk_level_label(level)))} '

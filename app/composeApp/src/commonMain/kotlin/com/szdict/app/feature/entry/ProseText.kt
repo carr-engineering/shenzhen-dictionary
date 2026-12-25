@@ -15,8 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -30,6 +28,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.szdict.app.ui.kit.LinkedText
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -43,6 +42,10 @@ import androidx.compose.ui.text.TextLayoutResult
 
 // Annotation tag Compose Foundation uses for inline content (`appendInlineContent`).
 private const val INLINE_CONTENT_TAG = "androidx.compose.foundation.text.inlineContent"
+
+private const val ENGLISH_LINK = "english-"
+
+private fun isEnglishLink(link: LinkAnnotation.Clickable): Boolean = link.tag.startsWith(ENGLISH_LINK)
 
 /** Turns a [Prose] plan into styled text: bold numbers, link ranges, hidden readings, tag slots. */
 internal fun proseAnnotatedString(
@@ -61,7 +64,7 @@ internal fun proseAnnotatedString(
     if (onEnglish != null) english.forEach { word ->
         addLink(
             LinkAnnotation.Clickable(
-                tag = "english-${word.start}",
+                tag = "$ENGLISH_LINK${word.start}",
                 styles = TextLinkStyles(style = SpanStyle(background = if (word.start == selectedEnglish) palette.hlBg else Color.Unspecified)),
                 linkInteractionListener = { onEnglish(word) },
             ),
@@ -157,12 +160,11 @@ internal fun ProseText(
             plain
         }
     }
-    val textModifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     if (selectable) {
         SelectionContainer(modifier) {
-            Text(text, textModifier.then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
+            LinkedText(text, style, color, textModifier = underline, description = description, inlineContent = inline, minor = ::isEnglishLink, onTextLayout = { layout = it })
         }
     } else {
-        Text(text, modifier.then(textModifier).then(underline), style = style, color = color, inlineContent = inline, onTextLayout = { layout = it })
+        LinkedText(text, style, color, modifier, underline, description, inline, minor = ::isEnglishLink, onTextLayout = { layout = it })
     }
 }

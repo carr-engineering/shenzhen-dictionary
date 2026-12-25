@@ -1,5 +1,6 @@
 package com.szdict.app.feature.search
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -253,6 +254,6 @@ internal fun EmptyHeading(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = LocalDictionaryPalette.current.fg,
-        modifier = modifier.padding(top = 12.dp, bottom = 8.dp),
+        modifier = modifier.padding(top = 12.dp, bottom = 8.dp).semantics { heading() },
     )
 }

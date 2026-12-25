@@ -1,5 +1,6 @@
 # Model binaries over 1 MB are restored by tools/fetch_models.sh (./gradlew :recognition:fetchModels).
 src/androidMain/assets/models/ink/*.tflite
+src/androidMain/assets/models/ink/*.onnx
 # The TFLite Web runtime of the browser build, restored by the same script.
 web-runtime/
 # ONNX Runtime Web, restored by tools/fetch_ort_web.sh.

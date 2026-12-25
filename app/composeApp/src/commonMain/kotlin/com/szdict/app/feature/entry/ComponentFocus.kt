@@ -3,9 +3,9 @@ package com.szdict.app.feature.entry
 import com.szdict.app.ui.kit.codePointStrings
 import com.szdict.core.api.CharacterInfo
 import com.szdict.core.api.PartPosition
-import engineering.carr.hanzianimator.core.GlyphPoint
-import engineering.carr.hanzianimator.core.Stroke
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.core.GlyphPoint
+import engineering.carr.strokes.core.Stroke
+import engineering.carr.strokes.core.StrokeOrder
 import kotlin.math.abs
 
 /** IDs are always zero-based paths in the original drawing, including repeated components. */

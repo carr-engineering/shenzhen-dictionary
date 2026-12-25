@@ -465,7 +465,7 @@ the script and mode (G for Simplified, T for Traditional in Mandarin mode, H in 
 falling back to the default sequence, `DATA-191`), so changing script refreshes the section
 (`ENT-092`). A route saved on the former `PARTS` tab restores to `DICT` (`ENT-034`).
 
-`ENT-128` The DICT drawing uses the animator’s explicit membership for each stroke. The parts of a
+`ENT-128` The DICT drawing uses the stroke library’s explicit membership for each stroke. The parts of a
 character are its direct children (㐡 = 九 + 耎). A child that has no character of its own opens into
 its smallest parts (売 = 士 + 冖 + 儿), and a radical is never split between children. To reuse
 a standalone child split, check that each child’s strokes can be matched by normalized position
@@ -477,7 +477,8 @@ one child preserves its membership. Keep the original numbering throughout.
 `ENT-127` `[MUST]` **Grammar section** (decided 2026-12-23). In both modes an entry whose word is taught by
 grammar lessons (`packs/grammar.db`, `word_lesson`) shows a **Grammar** section in the DICT tab directly
 below its definitions and notes, above Examples: a `SectionLabel` with the count and one row per lesson
-(title, HSK levels as `HSK 3–5` in the first level's colour, chevron). Three rows show, the rest behind
+(title, HSK levels as `HSK 3–5` in the first level's colour, chevron). Rows are ordered by first HSK level,
+lessons without a level last (user decision 2026-12-23). Three rows show, the rest behind
 `{0} more lessons`; a single extra row is shown instead of the button. A row pushes the lesson
 (`ENT-160`). An entry without lessons shows nothing, and never reads the pack: the dataset flags the
 words that have some (`DATA-219`).
@@ -606,7 +607,9 @@ starts with its **marker** drawn as the small outlined tag of `ENT-058` — part
 `vt.`/`vi.`/`v.` → Verb, `a.`/`adj.` → Adjective, `adv.`, `prep.`, `conj.`, `pron.`, `int.`…) or field
 (`[医]` → Medicine, `[计]` → Computing, `[化]` → Chemistry, `[网络]` → Internet…), localised — then its
 Chinese **terms**, each its own tap target, larger than body text (21 sp on cards, 23 sp on the page)
-with a dotted underline. Terms look like any passage: tone colours (`GLB-066`) and, while pronunciation is
+with a dotted underline. The source writes them in Simplified; while the mode's script setting is Traditional they are
+converted (OpenCC, as Reading does; Hong Kong characters in Cantonese mode), also in the hover preview, the term sheet's
+title and the shared text. Terms look like any passage: tone colours (`GLB-066`) and, while pronunciation is
 shown (`GLB-120`), the reading above each character (Pinyin, Jyutping in Cantonese mode), from the same analysis as
 passages (`TXT-010`); hiding it only closes the lines up. `、` separates terms and `；` groups. A trailing `（…）` note stays plain
 text. The header opens the English page: its tap area runs from edge to edge of the card and from the

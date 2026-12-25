@@ -44,6 +44,20 @@ class OcrGeometryTest {
     }
 
     @Test
+    fun theOutlineOfAWordHoldsEveryLetterAndTiltsWithIt() {
+        fun corners(line: OcrLine) = line.chars.map { c -> c.box.points.map { Offset(it.x, it.y) } }
+        val word = rotated(line("scallops"), -8.0)
+        val outline = markedOutline(corners(word), minGap = 2f)!!
+        val quad = outline.map { Point(it.x, it.y) }.let { Quad(it[0], it[1], it[2], it[3]) }
+        for (p in word.chars.flatMap { it.box.points }) assertTrue(quad.contains(p.x, p.y))
+        assertEquals(kotlin.math.tan(-8.0 * kotlin.math.PI / 180).toFloat(), (outline[1] - outline[0]).let { it.y / it.x }, 0.001f)
+        // One symbol keeps its upright box.
+        val single = markedOutline(corners(word).take(1), minGap = 2f)!!
+        assertEquals(single[0].y, single[1].y)
+        assertEquals(null, markedOutline(emptyList(), minGap = 2f))
+    }
+
+    @Test
     fun aBentLineCoversItsBandAndNotItsRectangle() {
         // An arch: 0..80 across, its ends 30 lower than its middle, 10 thick.
         fun top(i: Int) = (i - 4) * (i - 4) * 30f / 16

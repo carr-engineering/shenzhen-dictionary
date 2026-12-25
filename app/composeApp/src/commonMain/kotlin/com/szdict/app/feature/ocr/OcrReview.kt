@@ -1,5 +1,10 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.union
+import com.szdict.app.ui.kit.WordHoverHit
+import com.szdict.app.ui.kit.moveToItem
+import com.szdict.app.ui.kit.LocalReduceMotion
+import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.kit.BarShadow
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedVisibility
@@ -70,7 +75,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -114,6 +118,7 @@ import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.recognition.Quad
 
 /** Review of a capture (CAM-060…CAM-070): header and the Image / Text views. */
 @Composable
@@ -140,9 +145,10 @@ internal fun ReviewPhase(
 
     // Stepping from the sheet scrolls the text list to the owning line, below the header (CAM-070).
     val focus = holder.focusRequest
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(focus, holder.viewMode) {
         if (focus != null && holder.viewMode == OcrViewMode.TEXT && holder.takeFocus(focus)) {
-            listState.animateScrollToItem(focus.line + if (hasAllTextCard) 1 else 0)
+            listState.moveToItem(focus.line + if (hasAllTextCard) 1 else 0, reduceMotion)
         }
     }
 
@@ -183,7 +189,7 @@ internal fun ReviewPhase(
             val error = holder.recognitionError
             val message = when {
                 error != null -> strings.text(error.first) + (error.second?.let { ": $it" } ?: "")
-                holder.noChinese && !holder.recognising -> strings.text("No Chinese text found. Retake to try again.")
+                holder.reportsNoChinese -> strings.text("No Chinese text found. Retake to try again.")
                 holder.incomplete -> strings.text("Stopped at the time limit. Small text may be missing.")
                 else -> null
             }
@@ -400,22 +406,26 @@ private fun OcrImageViewer(
     } else null
 
     // Stepping pans so the newly selected glyph is centred, 220 ms (CAM-067).
+    val reduceMotion = LocalReduceMotion.current
     val focus = holder.focusRequest
     LaunchedEffect(focus, viewport) {
         val ref = focus?.ref ?: return@LaunchedEffect
         if (!viewport.valid) return@LaunchedEffect
-        val quad = ocrLines.getOrNull(ref.line)?.chars?.getOrNull(ref.char)?.box ?: return@LaunchedEffect
+        // The middle of the whole word, so stepping through its letters leaves the picture still.
+        val quads = holder.markedAround(ref).mapNotNull { ocrLines.getOrNull(it.line)?.chars?.getOrNull(it.char)?.box?.takeIf(Quad::hasArea) }
+        if (quads.isEmpty()) return@LaunchedEffect
         if (!holder.takeFocus(focus)) return@LaunchedEffect
         cycle.reset()
         hovered = null
-        val centre = Offset(quad.center.x, quad.center.y)
+        val centre = Offset((quads.first().center.x + quads.last().center.x) / 2, (quads.first().center.y + quads.last().center.y) / 2)
         if (focus.zoomIn) {
             holder.zoom = maxOf(holder.zoom, 2f)
             holder.translation = viewport.centreOn(centre, holder.zoom)
         } else {
             val start = holder.translation
             val target = viewport.centreOn(centre, holder.zoom)
-            animate(0f, 1f, animationSpec = tween(220)) { progress, _ -> holder.translation = start + (target - start) * progress }
+            if (reduceMotion) holder.translation = target
+            else animate(0f, 1f, animationSpec = tween(220)) { progress, _ -> holder.translation = start + (target - start) * progress }
         }
     }
 
@@ -465,7 +475,15 @@ private fun OcrImageViewer(
                     else hitTestChar(ocrLines, point.x, point.y, 0f)
                 } else null
                 hovered = ref
-                ref?.let(holder::hoverChar)
+                ref?.let { r ->
+                    val lookup = holder.hoverChar(r) ?: return@let null
+                    fun bounds(at: CharRef): Rect? = ocrLines.getOrNull(at.line)?.chars?.getOrNull(at.char)?.box?.let { quad ->
+                        val points = quad.points.map { viewport.toView(Offset(it.x, it.y), holder.zoom, holder.translation) }
+                        Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
+                    }
+                    val cell = bounds(r) ?: return@let null
+                    WordHoverHit(lookup, cell, holder.wordAround(r).mapNotNull(::bounds).fold(cell) { a, b -> a.union(b) })
+                }
             }
             .pointerInput(viewport, cycle, overlapControl != null) {
                 if (!viewport.valid) return@pointerInput
@@ -545,18 +563,20 @@ private fun OcrImageViewer(
                 val hairline = 1.5.dp.toPx() / zoom
                 val outlineUnit = 1.dp.toPx() / zoom
                 val dots = PathEffect.dashPathEffect(floatArrayOf(hairline * 0.1f, hairline * 3.2f))
-                val glyphBounds = selected?.let { ref ->
-                    val quad = lines.getOrNull(ref.line)?.original?.chars?.getOrNull(ref.char)?.box ?: return@let null
-                    val points = quad.points.map { map(it.x, it.y) }
-                    val bounds = Rect(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
-                    bounds.inflate(maxOf(5.dp.toPx() / zoom, minOf(bounds.width, bounds.height) * 0.06f))
-                }
+                val marked = holder.marked
+                // Slimmer around a word: its neighbours are only a space away.
+                val word = marked.size > 1
+                val glyphOutline = markedOutline(
+                    marked.mapNotNull { lines.getOrNull(it.line)?.original?.chars?.getOrNull(it.char)?.box }
+                        .map { quad -> quad.points.map { map(it.x, it.y) } },
+                    minGap = (if (word) 1.5f else 5f) * outlineUnit,
+                )
                 fun drawLineOutline(lineIndex: Int, active: Boolean) {
                     val line = lines[lineIndex].original
                     val points = line.outline.ifEmpty { line.box.points }.map { map(it.x, it.y) }
                     val outline = when {
-                        lineIndex != selected?.line || glyphBounds == null -> points
-                        line.outline.isEmpty() -> paddedLineOutline(points, glyphBounds, 5 * outlineUnit)
+                        lineIndex != selected?.line || glyphOutline == null -> points
+                        line.outline.isEmpty() -> paddedLineOutline(points, glyphOutline, 5 * outlineUnit)
                         else -> paddedCurveOutline(points, 5 * outlineUnit + 5.dp.toPx() / zoom)
                     }
                     val path = Path().apply {
@@ -579,7 +599,7 @@ private fun OcrImageViewer(
                 selected?.line?.takeIf { it in lines.indices }?.let { drawLineOutline(it, true) }
                 lines.forEachIndexed { lineIndex, line ->
                     line.original.chars.forEachIndexed glyph@{ charIndex, char ->
-                        if (lineIndex == selected?.line && charIndex == selected.char) return@glyph
+                        if (lineIndex == selected?.line && marked.any { it.char == charIndex }) return@glyph
                         val corrected = line.isCorrected(charIndex)
                         if (!corrected && !char.isUncertain()) return@glyph
                         // Marker just under the glyph: dotted where the recogniser was unsure, solid once corrected.
@@ -598,21 +618,10 @@ private fun OcrImageViewer(
                         )
                     }
                 }
-                glyphBounds?.let { glyph ->
-                    drawRoundRect(
-                        color = Color.Black,
-                        topLeft = glyph.topLeft,
-                        size = glyph.size,
-                        cornerRadius = CornerRadius(4.dp.toPx() / zoom),
-                        style = Stroke(5 * outlineUnit),
-                    )
-                    drawRoundRect(
-                        color = Color.White,
-                        topLeft = glyph.topLeft,
-                        size = glyph.size,
-                        cornerRadius = CornerRadius(4 * outlineUnit),
-                        style = Stroke(2.5f * outlineUnit),
-                    )
+                glyphOutline?.let { outline ->
+                    val path = roundedOutline(outline, 4 * outlineUnit)
+                    drawPath(path, Color.Black, style = Stroke((if (word) 3f else 5f) * outlineUnit))
+                    drawPath(path, Color.White, style = Stroke((if (word) 1.5f else 2.5f) * outlineUnit))
                 }
             }
         }
@@ -750,8 +759,8 @@ internal fun AlternativesRow(holder: OcrStateHolder) {
     LaunchedEffect(shownRef) { rowState.scrollToItem(0) }
     AnimatedVisibility(
         visible = choices.isNotEmpty(),
-        enter = fadeIn(tween(140)) + expandVertically(tween(160)),
-        exit = fadeOut(tween(100)) + shrinkVertically(tween(140)),
+        enter = (fadeIn(tween(140)) + expandVertically(tween(160))).orFade(),
+        exit = (fadeOut(tween(100)) + shrinkVertically(tween(140))).orFade(),
     ) {
         LazyRow(
             state = rowState,

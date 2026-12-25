@@ -2,6 +2,7 @@
 
 package com.szdict.app
 
+import com.szdict.app.ui.kit.WithTextSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -137,7 +138,7 @@ private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, ini
     if (progress == null && !failed && !datasets.initialOpenPending) return
     val settings by session.settings.collectAsState()
     val strings = AppStrings(settings.uiLanguage.resolve(session.env.systemLocaleTag()))
-    DictionaryTheme(settings.themeMode, session.routeMode()) {
+    DictionaryTheme(settings.themeMode, session.routeMode()) { WithTextSize(settings.textSize) {
         val palette = LocalDictionaryPalette.current
         // The shell underneath cannot answer anything yet: the scrim takes its pointer input.
         Box(
@@ -174,7 +175,7 @@ private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, ini
                 }
             }
         }
-    }
+    } }
 }
 
 private fun megabytes(bytes: Long): String {

@@ -261,8 +261,8 @@ private final class SpeechAudioConverter {
 }
 
 #if DEBUG
-/// Store screenshots only: launched with `-DemoTranscript YES`, Voice shows this scripted Mandarin
-/// transcript instead of recognising the microphone. Not compiled into release builds.
+/// Store screenshots only: launched with `-DemoTranscript YES`, Voice shows this scripted transcript,
+/// Mandarin or English as Voice is set, instead of recognising the microphone. Not compiled into release builds.
 @MainActor
 final class DemoSpeech: NSObject, @preconcurrency AppleSpeechBackend {
     static var requested: Bool { UserDefaults.standard.bool(forKey: "DemoTranscript") }
@@ -272,27 +272,32 @@ final class DemoSpeech: NSObject, @preconcurrency AppleSpeechBackend {
     }
 
     func open(localeTag: String, listener: any AppleSpeechTranscriptListener) -> any AppleSpeechSession {
-        DemoSpeechSession(listener: listener)
+        DemoSpeechSession(lines: localeTag.hasPrefix("en") ? DemoSpeechSession.english : DemoSpeechSession.mandarin, listener: listener)
     }
 }
 
 @MainActor
 private final class DemoSpeechSession: NSObject, @preconcurrency AppleSpeechSession {
-    private static let lines = [
+    static let mandarin = [
         "深圳位于广东省南部，毗邻香港。",
         "一九七九年这里还是一个边陲小镇，",
         "一九八零年深圳经济特区正式成立，",
         "成为中国改革开放的窗口。",
         "如今这座城市已经成为全球重要的科技创新中心。",
     ]
+    static let english = [
+        "So we're a bit behind schedule on the launch.",
+        "The client wants to see a revised quote.",
+        "Can we confirm before the deadline?",
+    ]
     private let listener: any AppleSpeechTranscriptListener
     private var task: Task<Void, Never>?
 
-    init(listener: any AppleSpeechTranscriptListener) {
+    init(lines: [String], listener: any AppleSpeechTranscriptListener) {
         self.listener = listener
         super.init()
         task = Task { @MainActor [listener] in
-            for line in Self.lines {
+            for line in lines {
                 try? await Task.sleep(for: .milliseconds(400))
                 if Task.isCancelled { return }
                 listener.onResult(text: line, isFinal: true)

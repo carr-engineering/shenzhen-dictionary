@@ -14,8 +14,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Both recognisers end to end on a device: the bundled models through ONNX Runtime (OCR) and LiteRT
- * (handwriting), on the reference test images and ink drawings. Alternatives and timings are logged under the
+ * Both recognisers end to end on a device: the bundled models through ONNX Runtime,
+ * on the reference test images and ink drawings. Alternatives and timings are logged under the
  * `RecognitionTest` tag.
  */
 @RunWith(AndroidJUnit4::class)

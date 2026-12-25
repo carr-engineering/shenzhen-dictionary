@@ -1,5 +1,9 @@
 package com.szdict.app.feature.conversion
 
+import com.szdict.app.ui.kit.FittingLabels
+import com.szdict.app.ui.kit.growingWithText
+import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.kit.AppAlertDialog
 import com.szdict.app.ui.kit.bleedHorizontally
 import androidx.compose.ui.draw.clip
 import com.szdict.app.ui.kit.WithTooltip
@@ -24,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -90,7 +93,7 @@ fun ScriptConversionButton(
     val content = if (enabled) palette.accent else palette.accent.copy(alpha = 0.38f)
     val border = BorderStroke(1.dp, if (enabled) palette.border else palette.border.copy(alpha = 0.6f))
 
-    Row(modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(40.dp.growingWithText()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         val actionLabel = strings.text(action.label)
         SplitSegment(
             onClick = onMainAction,
@@ -99,6 +102,8 @@ fun ScriptConversionButton(
             border = border,
             contentColor = content,
             contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 16.dp, end = 12.dp),
+            // The options segment always keeps its place.
+            modifier = Modifier.weight(1f, fill = false),
         ) {
             if (compact) {
                 WithTooltip(actionLabel) {
@@ -109,10 +114,10 @@ fun ScriptConversionButton(
                     )
                 }
             } else {
-                Text(actionLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                FittingLabels(listOf(actionLabel), MaterialTheme.typography.labelLarge, taken = 0.dp) { Text(actionLabel, style = it, maxLines = 1) }
             }
         }
-        WithTooltip(strings.text("Conversion options")) {
+        WithTooltip(strings.text("Conversion options"), Modifier.focusReturnsHere(dialogOpen && enabled)) {
             SplitSegment(
                 onClick = { dialogOpen = true },
                 enabled = enabled,
@@ -147,6 +152,7 @@ private fun SplitSegment(
     border: BorderStroke,
     contentColor: Color,
     contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -156,7 +162,7 @@ private fun SplitSegment(
         color = Color.Transparent,
         contentColor = contentColor,
         border = border,
-        modifier = Modifier.height(40.dp).defaultMinSize(minWidth = 40.dp),
+        modifier = modifier.height(40.dp.growingWithText()).defaultMinSize(minWidth = 40.dp),
     ) {
         Box(Modifier.padding(contentPadding), contentAlignment = Alignment.Center) { content() }
     }
@@ -175,11 +181,8 @@ fun ConversionDialog(
     var source by rememberSaveable { mutableStateOf(initial.source) }
     var target by rememberSaveable { mutableStateOf(ConversionRules.coerceTarget(initial.source, initial.target, mode)) }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.panel,
-        titleContentColor = palette.fg,
-        textContentColor = palette.fg,
         title = { Text(strings.text("Convert script")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

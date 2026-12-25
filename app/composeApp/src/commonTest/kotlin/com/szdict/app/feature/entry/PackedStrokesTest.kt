@@ -1,11 +1,11 @@
 package com.szdict.app.feature.entry
 
-import engineering.carr.hanzianimator.codec.PackedCharacter
-import engineering.carr.hanzianimator.codec.StrokeChild
-import engineering.carr.hanzianimator.core.GlyphPoint
-import engineering.carr.hanzianimator.core.Stroke
-import engineering.carr.hanzianimator.core.StrokeOrder
-import engineering.carr.hanzianimator.core.StrokeOutline
+import engineering.carr.strokes.codec.PackedCharacter
+import engineering.carr.strokes.codec.StrokeChild
+import engineering.carr.strokes.core.GlyphPoint
+import engineering.carr.strokes.core.Stroke
+import engineering.carr.strokes.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOutline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -1,5 +1,8 @@
 package com.szdict.app.feature.conversion
 
+import com.szdict.core.api.EnglishCard
+import com.szdict.core.api.EnglishLine
+import com.szdict.core.api.EnglishPart
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,6 +23,23 @@ class OpenCcScriptConverterTest {
     fun simplifiedToTraditional() = runTest {
         assertEquals("漢字", converter.convert("汉字", s, t).text)
         assertEquals("汉字", converter.convert("漢字", t, s).text)
+    }
+
+    @Test
+    fun meaningsOfAnEnglishWordInTraditional() = runTest {
+        val card = EnglishCard(
+            1, "pay attention", null, 0,
+            listOf(
+                EnglishLine(listOf(EnglishPart.Marker("v.", "Verb"), EnglishPart.Term("专心", "专心", 0), EnglishPart.Separator("、"), EnglishPart.Term("发货单", "发货单", 1))),
+                EnglishLine(listOf(EnglishPart.Term("专心", "专心", 2), EnglishPart.Plain("(only)"))),
+            ),
+            null, emptyList(), emptyList(),
+        )
+        val shown = converter.convertMeanings(card, t)
+        assertEquals(listOf("專心", "發貨單", "專心"), shown.terms.map { it.text })
+        assertEquals(listOf("专心", "发货单", "专心"), shown.terms.map { it.lookup })   // looked up as the source writes them
+        assertEquals("專心、發貨單", shown.gloss)
+        assertEquals(EnglishPart.Plain("(only)"), shown.lines[1].parts[1])
     }
 
     @Test

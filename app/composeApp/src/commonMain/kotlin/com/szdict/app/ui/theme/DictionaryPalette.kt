@@ -57,7 +57,7 @@ val LightDictionaryPalette = DictionaryPalette(
     bgSoft = Color(0xFFF2EEE5),
     panel = Color(0xFFFFFDF8),
     fg = Color(0xFF221F1A),
-    muted = Color(0xFF6F695E),
+    muted = Color(0xFF6D675C),
     border = Color(0xFFDDD6C8),
     accent = Color(0xFFA53A2B),
     accentSoft = Color(0xFFF3E4DF),
@@ -66,14 +66,14 @@ val LightDictionaryPalette = DictionaryPalette(
     onAccent = Color.White,
     tones = listOf(
         Color(0xFFB3382C),
-        Color(0xFFB07514),
-        Color(0xFF33803F),
+        Color(0xFF8D5E10),
+        Color(0xFF2E7439),
         Color(0xFF2B5F9E),
-        Color(0xFF8A857C)
+        Color(0xFF6A665F)
     ),
     hskColors = listOf(
-        Color(0xFF33803F),
-        Color(0xFF1F7F74),
+        Color(0xFF2E7439),
+        Color(0xFF1D796E),
         Color(0xFF2B5F9E),
         Color(0xFF5D4D9C),
         Color(0xFF9C3F74),
@@ -100,9 +100,9 @@ val DarkDictionaryPalette = DictionaryPalette(
     fg = Color(0xFFEAE4D8),
     muted = Color(0xFFA69E8F),
     border = Color(0xFF3C362B),
-    accent = Color(0xFFD46A58),
-    accentSoft = Color(0xFF43241D),
-    hlBg = Color(0xFF4A3F1E),
+    accent = Color(0xFFD87969),
+    accentSoft = Color(0xFF3B1F19),
+    hlBg = Color(0xFF332205),
     indigoGray = Color(0xFF97A0B4),
     onAccent = Color(0xFF1B0E0B),
     tones = listOf(

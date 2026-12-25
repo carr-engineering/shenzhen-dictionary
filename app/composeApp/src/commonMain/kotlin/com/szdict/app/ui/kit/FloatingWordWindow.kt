@@ -111,12 +111,13 @@ internal fun FloatingWordWindow(
         }
         val height = with(density) { (constraints.maxHeight - placed.y - margin).coerceAtLeast(0f).toDp() }
         val motion = remember { Animatable(if (handoff == null) 1f else 0f) }
+        val reduceMotion = LocalReduceMotion.current
         var size by remember { mutableStateOf(IntSize.Zero) }
         SideEffect {
             if (size != IntSize.Zero) onBounds(Rect(placed, Size(size.width.toFloat(), size.height.toFloat())))
         }
         LaunchedEffect(size != IntSize.Zero) {
-            if (size != IntSize.Zero && motion.value < 1f) motion.animateTo(1f, tween(250))
+            if (size != IntSize.Zero && motion.value < 1f) motion.moveTo(1f, reduceMotion, tween(250))
         }
         val movement = appStrings().text("Drag to move, or use the arrow keys")
         val keyboardStep = with(density) { 16.dp.toPx() }

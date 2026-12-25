@@ -422,7 +422,9 @@ class RealDatasetTest {
         if (dir == null || !File(dir, "packs/grammar.db").isFile) return@real println("SKIPPED: no packs/grammar.db")
         val points = dict.grammarPoints()
         assertEquals(593, points.size)
-        assertTrue(points.all { it.lessons.isNotEmpty() && it.gloss.en.isNotEmpty() })
+        assertTrue(points.all { it.gloss.en.isNotEmpty() })
+        // Points only an AI-written lesson taught have none (HSK-101).
+        assertTrue(points.count { it.lessons.isNotEmpty() } in 400..<593)
         val lessons = points.flatMap { it.lessons }.distinctBy { it.id }
         for (ref in lessons) {
             val lesson = dict.grammarLesson(ref.id)!!

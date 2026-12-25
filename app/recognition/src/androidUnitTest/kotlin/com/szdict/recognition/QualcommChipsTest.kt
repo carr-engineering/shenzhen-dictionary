@@ -23,6 +23,15 @@ class QualcommChipsTest {
         assertEquals(QualcommChips.HEXAGON, delivered.toMap())
     }
 
+    /** Every generation has the detector compiled for it (V73) or gets the compiler, never both. */
+    @Test
+    fun theCompilerGoesToTheGenerationsWithoutACompiledDetector() {
+        val manifest = File(System.getProperty("recognition.modelDir"), "../../../../../qualcomm/compiler/src/main/AndroidManifest.xml").canonicalFile
+        val groups = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest).getElementsByTagName("dist:device-group")
+        val delivered = List(groups.length) { (groups.item(it) as Element).getAttribute("dist:name").removePrefix("qualcomm_v").toInt() }
+        assertEquals(QualcommChips.HEXAGON.values.toSet() - 73, delivered.toSet())
+    }
+
     @Test
     fun variantsOfAChipCountAsTheChip() {
         assertEquals(73, QualcommChips.hexagon("SM8635"))

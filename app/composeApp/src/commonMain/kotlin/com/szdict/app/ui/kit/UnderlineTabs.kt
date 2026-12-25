@@ -37,41 +37,44 @@ fun UnderlineTabs(
 ) {
     val palette = LocalDictionaryPalette.current
     val tabGap = 4.dp
-    Row(
-        modifier = modifier.fillMaxWidth().drawWithContent {
-            drawContent()
-            val height = 2.dp.toPx()
-            val gap = tabGap.roundToPx()
-            val top = size.height - height
-            drawRect(palette.border, Offset(0f, top), Size(size.width, height))
-            if (labels.isNotEmpty()) {
-                val width = (size.width - gap * (labels.size - 1)) / labels.size
-                val position = indicatorPosition().coerceIn(0f, labels.lastIndex.toFloat())
-                val start = position * (width + gap)
-                val left = if (layoutDirection == LayoutDirection.Ltr) start else size.width - start - width
-                drawRect(palette.accent, Offset(left, top), Size(width, height))
-            }
-        },
-        horizontalArrangement = Arrangement.spacedBy(tabGap),
-    ) {
-        labels.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Column(
-                modifier = Modifier.weight(1f).clickable { onSelect(index) },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = appStrings().text(label).uppercase(),
-                    // One line: four tabs share a 360 dp phone width.
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                    color = if (selected) palette.accent else palette.muted
-                )
-                Spacer(Modifier.height(4.dp))
+    val strings = appStrings()
+    val names = labels.map { strings.text(it).uppercase() }
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    FittingLabels(names, labelStyle, taken = 8.dp + tabGap, modifier = modifier.fillMaxWidth()) { style ->
+        Row(
+            modifier = Modifier.fillMaxWidth().drawWithContent {
+                drawContent()
+                val height = 2.dp.toPx()
+                val gap = tabGap.roundToPx()
+                val top = size.height - height
+                drawRect(palette.border, Offset(0f, top), Size(size.width, height))
+                if (labels.isNotEmpty()) {
+                    val width = (size.width - gap * (labels.size - 1)) / labels.size
+                    val position = indicatorPosition().coerceIn(0f, labels.lastIndex.toFloat())
+                    val start = position * (width + gap)
+                    val left = if (layoutDirection == LayoutDirection.Ltr) start else size.width - start - width
+                    drawRect(palette.accent, Offset(left, top), Size(width, height))
+                }
+            },
+            horizontalArrangement = Arrangement.spacedBy(tabGap),
+        ) {
+            names.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Column(
+                    modifier = Modifier.weight(1f).clickable { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = label,
+                        // One line: four tabs share a 360 dp phone width.
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = style,
+                        color = if (selected) palette.accent else palette.muted
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
             }
         }
     }

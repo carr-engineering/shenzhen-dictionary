@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.growingWithText
+import com.szdict.app.ui.kit.LocalReduceMotion
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -55,14 +57,14 @@ import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalSession
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.ui.theme.LocalIsDark
-import engineering.carr.hanzianimator.compose.StrokeOrderCanvas
-import engineering.carr.hanzianimator.compose.StrokeOrderController
-import engineering.carr.hanzianimator.compose.StrokeOrderDefaults
-import engineering.carr.hanzianimator.compose.StrokeOrderMode
-import engineering.carr.hanzianimator.compose.StrokeOrderStyle
-import engineering.carr.hanzianimator.compose.rememberStrokeOrderController
-import engineering.carr.hanzianimator.core.StrokeAnimationConfig
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.compose.StrokeOrderCanvas
+import engineering.carr.strokes.compose.StrokeOrderController
+import engineering.carr.strokes.compose.StrokeOrderDefaults
+import engineering.carr.strokes.compose.StrokeOrderMode
+import engineering.carr.strokes.compose.StrokeOrderStyle
+import engineering.carr.strokes.compose.rememberStrokeOrderController
+import engineering.carr.strokes.core.StrokeAnimationConfig
+import engineering.carr.strokes.core.StrokeOrder
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.StrokeSpeed
 
@@ -82,7 +84,7 @@ internal fun strokeCanvasCap(windowHeight: Dp): Dp =
 
 /**
  * STROKES tab (ENT-066, MED-060…070): one card per distinct character with stroke data. Every card
- * starts animating at once; practice is the guided quiz of shenzhen-hanzi-animator. Each card shares
+ * starts animating at once; practice is the guided quiz of the Shenzhen Strokes library. Each card shares
  * the available drawings and the active form with its DICT explorer.
  */
 @Composable
@@ -155,10 +157,12 @@ private fun StrokePane(card: ExplorerState, word: EntryCard, actions: EntryActio
     var mode by rememberSaveable(card.original) { mutableStateOf(StrokePaneMode.ANIMATION) }
     val canPractice = order.supportsPractice   // MED-070: unusable medians still render, without practice
 
+    // GLB-085: with reduced motion the character stands complete; Replay still writes it.
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(controller, mode, canPractice) {
         when {
             mode == StrokePaneMode.PRACTICE && canPractice && controller.startQuiz() -> Unit
-            else -> { mode = StrokePaneMode.ANIMATION; controller.play() }
+            else -> { mode = StrokePaneMode.ANIMATION; if (reduceMotion) controller.showFullCharacter() else controller.play() }
         }
     }
 
@@ -234,7 +238,7 @@ private fun PaneTextButton(icon: ImageVector, label: String, onClick: () -> Unit
     val palette = LocalDictionaryPalette.current
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
+        modifier = Modifier.height(40.dp.growingWithText()),
         contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.accent),
         border = BorderStroke(1.dp, palette.border),

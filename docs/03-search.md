@@ -890,8 +890,8 @@ card, and has none.
   爸 once), and the count on the button counts it once. When the list is empty the button is omitted.
 - **Button.** A collapsed pill directly below the card, aligned to its leading edge, reading
   `+ N more within 「word」`. It is its own tap target: tapping it toggles the expander and never opens
-  the entry. Its accessibility label states the action, the count and the word, and exposes the
-  expanded state (`GLB-080`).
+  the entry. Its accessibility label is its visible text plus the word (`3 more words within 你好`), and
+  exposes the expanded state (`GLB-080`).
 - **Expanded.** The rows appear as compact cards (`SRCH-097`) behind a 2 dp left indent bar, animated
   (instant with reduce motion, `GLB-085`), each with its definitions clamped as in `SRCH-095` and its
   reading following `GLB-120`. Tapping a row opens that row's entry (`SRCH-131`). Rows carry no

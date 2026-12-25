@@ -1,5 +1,6 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.wordRangeAt
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,6 +114,10 @@ class OcrStateHolder(
     /** CAM-054: nothing recognised contains Hanzi. */
     var noChinese: Boolean by mutableStateOf(false)
         private set
+
+    /** An English photo has words to tap as well, so it is not reported as empty. */
+    val reportsNoChinese: Boolean
+        get() = noChinese && !recognising && !busy && review?.passage?.english.isNullOrEmpty()
 
     /** The lines on screen, corrections applied; consistent with [review]. */
     var lines: List<CorrectedLine> by mutableStateOf(emptyList())
@@ -609,6 +614,13 @@ class OcrStateHolder(
             return CharRef(line, char)
         }
 
+    /** What the photo marks for [selected]: a whole English word, or the one symbol. */
+    internal val marked: List<CharRef>
+        get() = selected?.let(::markedAround).orEmpty()
+
+    internal fun markedAround(ref: CharRef): List<CharRef> =
+        lines.getOrNull(ref.line)?.marked(ref.char)?.map { CharRef(ref.line, it) }.orEmpty()
+
     /** Selected offset inside text-view line [line], in the text that view shows. */
     fun selectedOffsetIn(line: Int): Int? {
         val current = textReview ?: return null
@@ -637,6 +649,14 @@ class OcrStateHolder(
         val current = review ?: return null
         if (busy && current.passage.mode != session.mode) return null
         return imageWordOffset(ref, current)?.let { WordLookup(current.passage, it) }
+    }
+
+    /** The symbols of the word around [ref] on its line, itself included. */
+    internal fun wordAround(ref: CharRef): List<CharRef> {
+        val current = review ?: return emptyList()
+        val offset = imageWordOffset(ref, current) ?: return emptyList()
+        val line = lines.getOrNull(ref.line) ?: return emptyList()
+        return wordRangeAt(current.passage, offset).mapNotNull { line.charIndexAt(it - current.lineStart(ref.line)) }.distinct().map { CharRef(ref.line, it) }
     }
 
     private fun imageWordOffset(ref: CharRef, current: ReviewText): Int? {

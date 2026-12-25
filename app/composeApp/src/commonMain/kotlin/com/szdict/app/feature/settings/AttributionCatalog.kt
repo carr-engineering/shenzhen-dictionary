@@ -174,14 +174,14 @@ internal val ModelCredits: List<Credit> = listOf(
     // The handwriting model is Google's, taken from ML Kit's own download (recognition/tools/fetch_models.sh).
     Credit(
         "ML Kit Digital Ink Recognition (Chinese)",
-        "Handwriting recognition model on Android, iOS and Web: the Chinese model of ML Kit Digital Ink Recognition (© Google), run on the device with LiteRT rather than through the ML Kit SDK",
+        "Handwriting recognition model on Android, iOS and Web: the Chinese model of ML Kit Digital Ink Recognition (© Google), run on the device rather than through the ML Kit SDK",
         "Google ML Kit terms",
         listOf(
             CreditLink("ML Kit Digital Ink Recognition", "https://developers.google.com/ml-kit/vision/digital-ink-recognition"),
             CreditLink("ML Kit terms", "https://developers.google.com/ml-kit/terms"),
         ),
     ),
-    Credit("LiteRT", "On-device runtime for handwriting recognition", "Apache-2.0", listOf(CreditLink("LiteRT", "https://github.com/google-ai-edge/LiteRT"))),
+    Credit("LiteRT", "On-device runtime for handwriting recognition", "Apache-2.0", listOf(CreditLink("LiteRT", "https://github.com/google-ai-edge/LiteRT")), platforms = AppPlatform.entries.toSet() - AppPlatform.ANDROID),
     Credit("opencc-kmp", "Simplified and Traditional Chinese conversion engine", "Apache-2.0", emptyList()),
 )
 
@@ -195,8 +195,8 @@ internal val LibraryCredits: List<LibraryCredit> = listOf(
     LibraryCredit("AndroidX Activity Compose", "1.12.2", "Android activity and Compose integration", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/activity"),
     LibraryCredit("AndroidX DataStore Preferences", "1.2.1", "Persistent app settings", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/datastore"),
     LibraryCredit("AndroidX Glance", "1.1.1", "Home screen widgets", "Apache-2.0", "https://developer.android.com/jetpack/androidx/releases/glance"),
-    LibraryCredit("LiteRT", "1.4.2", "On-device runtime for handwriting recognition", "Apache-2.0", "https://github.com/google-ai-edge/LiteRT"),
-    LibraryCredit("ONNX Runtime", "1.24.3", "Text recognition runtime of the Android app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.ANDROID)),
+    LibraryCredit("LiteRT", "1.4.2", "On-device runtime for handwriting recognition", "Apache-2.0", "https://github.com/google-ai-edge/LiteRT", AppPlatform.entries.toSet() - AppPlatform.ANDROID),
+    LibraryCredit("ONNX Runtime", "1.24.3", "Text and handwriting recognition runtime of the Android app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.ANDROID)),
     LibraryCredit("ONNX Runtime QNN", "2.9.0", "Text detection on Qualcomm processors (Android app from Google Play, Qualcomm phones only)", "MIT", "https://github.com/onnxruntime/onnxruntime-qnn", setOf(AppPlatform.ANDROID)),
     LibraryCredit("Qualcomm AI Runtime", "2.53.0", "NPU and GPU libraries (© Qualcomm Technologies, Inc.; Qualcomm phones only)", "Qualcomm AI Stack License", "https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/", setOf(AppPlatform.ANDROID)),
     LibraryCredit("ONNX Runtime", "1.28.2", "Text recognition runtime of the iOS app", "MIT", "https://github.com/microsoft/onnxruntime", setOf(AppPlatform.IOS)),

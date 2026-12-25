@@ -1,7 +1,9 @@
 package com.szdict.app.platform
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import com.szdict.core.api.DictMode
+import com.szdict.core.engine.PackagedDatabases
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -10,8 +12,11 @@ import java.io.File
 import java.util.zip.ZipFile
 
 /**
- * SQLite needs real files, so the datasets and SQLite packs are copied out of the APK (where they
- * are deflate-compressed) into no-backup storage.
+ * Makes a dictionary mode's databases available to the engine. They are uncompressed in the APK and
+ * read there in place ([PackagedDatabases], DATA-146); copies that earlier versions made are deleted.
+ *
+ * A database that cannot be read in place (a repackaged APK that compressed it, a missing library)
+ * is copied into no-backup storage instead:
  *
  * - Only what a dictionary mode opens is copied, when that mode is first opened: a Mandarin user
  *   never pays for the Cantonese dataset, and the first launch copies about half the data.
@@ -43,17 +48,21 @@ object DatasetInstaller {
             val root = File(context.noBackupFilesDir, "dataset")
             root.mkdirs()
             File(root, ".installed").delete()   // the whole-folder marker of earlier versions
-            ZipFile(context.applicationInfo.sourceDir).use { apk ->
+            val copied = files(mode).filterNot { inPlace(context, root, it) }
+            for (name in allFiles) {
+                val file = File(root, name)
+                if (PackagedDatabases.has(file.path)) deleteCopy(file)
+            }
+            if (copied.isNotEmpty() || allFiles.any { File(root, it).exists() }) ZipFile(context.applicationInfo.sourceDir).use { apk ->
                 // A copy whose APK entry changed is stale for every mode: drop it now, so an
                 // unopened mode's old data does not stay behind after an update.
                 for (name in allFiles) {
                     val file = File(root, name)
                     if (file.exists() && stampOf(apk, name) != readStamp(file)) {
-                        file.delete()
-                        stampFile(file).delete()
+                        deleteCopy(file)
                     }
                 }
-                for (name in files(mode)) {
+                for (name in copied) {
                     val file = File(root, name)
                     val stamp = stampOf(apk, name) ?: continue   // not shipped in this build
                     if (file.exists() && readStamp(file) == stamp) continue
@@ -75,6 +84,25 @@ object DatasetInstaller {
             File(root, "packs/packs-report.json").delete()
             root
         }
+    }
+
+    /** Registers [name] to be read inside the APK; false when it is compressed there or not shipped. */
+    private fun inPlace(context: Context, root: File, name: String): Boolean {
+        val path = File(root, name).path
+        if (PackagedDatabases.has(path)) return true
+        val asset = runCatching { context.assets.openFd("$ASSET_ROOT/$name") }.getOrNull() ?: return false
+        val offset = asset.startOffset
+        val length = asset.length
+        val descriptor = asset.parcelFileDescriptor.detachFd()   // open for the life of the process
+        if (PackagedDatabases.add(path, descriptor, offset, length)) return true
+        ParcelFileDescriptor.adoptFd(descriptor).close()
+        return false
+    }
+
+    private fun deleteCopy(file: File) {
+        file.delete()
+        stampFile(file).delete()
+        File(file.parentFile, file.name + ".partial").delete()
     }
 
     private fun stampOf(apk: ZipFile, name: String): String? =

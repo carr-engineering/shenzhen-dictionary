@@ -69,7 +69,7 @@ private fun SpeakerIcon(playing: Boolean) {
         val end = speaker.drop(1).indexOfFirst { it is PathNode.MoveTo } + 1
         PathParser().addPathNodes(speaker.subList(0, end)).toPath()
     }
-    val phase = if (playing) {
+    val phase = if (playing && !LocalReduceMotion.current) {
         rememberInfiniteTransition(label = "pronunciation-playing").animateFloat(
             initialValue = 0f,
             targetValue = 1f,

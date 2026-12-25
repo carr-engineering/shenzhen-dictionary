@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import com.szdict.recognition.OcrChar
 import com.szdict.recognition.OcrLine
 import com.szdict.recognition.Quad
@@ -146,12 +147,16 @@ internal class OcrTapCycle {
 }
 
 /** Keep the line aligned with its original top edge and clear of the selected glyph's outline. */
-internal fun paddedLineOutline(line: List<Offset>, glyph: Rect, gap: Float): List<Offset> {
+internal fun paddedLineOutline(line: List<Offset>, glyph: Rect, gap: Float): List<Offset> =
+    paddedLineOutline(line, listOf(glyph.topLeft, glyph.topRight, glyph.bottomRight, glyph.bottomLeft), gap)
+
+/** The box along [line]'s top edge that holds it and [marked], [gap] wider on every side. */
+internal fun paddedLineOutline(line: List<Offset>, marked: List<Offset>, gap: Float): List<Offset> {
     val edge = line[1] - line[0]
     val length = edge.getDistance()
     val across = if (length > 0f) edge / length else Offset(1f, 0f)
     val down = Offset(-across.y, across.x)
-    val enclosing = line + listOf(glyph.topLeft, glyph.topRight, glyph.bottomRight, glyph.bottomLeft)
+    val enclosing = line + marked
     fun Offset.project(axis: Offset) = x * axis.x + y * axis.y
     val left = enclosing.minOf { it.project(across) } - gap
     val right = enclosing.maxOf { it.project(across) } + gap
@@ -163,6 +168,37 @@ internal fun paddedLineOutline(line: List<Offset>, glyph: Rect, gap: Float): Lis
         across * right + down * bottom,
         across * left + down * bottom,
     )
+}
+
+/**
+ * The outline of the selected symbols, given by their corners: an upright box for one symbol, and for a word
+ * of several a box along the word, so a tilted word is not boxed together with the lines above and below.
+ */
+internal fun markedOutline(glyphs: List<List<Offset>>, minGap: Float): List<Offset>? {
+    if (glyphs.isEmpty()) return null
+    if (glyphs.size == 1) {
+        val p = glyphs[0]
+        val bounds = Rect(p.minOf { it.x }, p.minOf { it.y }, p.maxOf { it.x }, p.maxOf { it.y })
+        val box = bounds.inflate(maxOf(minGap, minOf(bounds.width, bounds.height) * 0.06f))
+        return listOf(box.topLeft, box.topRight, box.bottomRight, box.bottomLeft)
+    }
+    val all = glyphs.flatten()
+    return paddedLineOutline(listOf(glyphs.first()[0], glyphs.last()[1]), all, minGap)
+}
+
+/** A closed path along [corners], each rounded by [radius]. */
+internal fun roundedOutline(corners: List<Offset>, radius: Float): Path = Path().apply {
+    for (i in corners.indices) {
+        val corner = corners[i]
+        val before = corners[(i + corners.size - 1) % corners.size] - corner
+        val after = corners[(i + 1) % corners.size] - corner
+        fun towards(o: Offset) = o.getDistance().let { if (it > 0f) corner + o * (minOf(radius, it / 2) / it) else corner }
+        val start = towards(before)
+        val end = towards(after)
+        if (i == 0) moveTo(start.x, start.y) else lineTo(start.x, start.y)
+        quadraticTo(corner.x, corner.y, end.x, end.y)
+    }
+    close()
 }
 
 /** The [outline] of a line that bends (upper edge, then back along the lower one), [gap] wider on every side. */

@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -68,7 +70,7 @@ internal fun EntryHeader(
                     style = if (codePointStrings(card.headword).size > 8) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.fg,
-                    modifier = Modifier.align(Alignment.Bottom),
+                    modifier = Modifier.align(Alignment.Bottom).semantics { heading() },
                 )
                 if (card.alternateForms.isNotEmpty()) {
                     Text(

@@ -1,22 +1,41 @@
 package com.szdict.app.ui.kit
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -99,6 +118,10 @@ internal fun passageMetrics(fontSizeSp: Float, showReadings: Boolean): PassageMe
  * The band exists only while readings are shown (GLB-120); hanzi size and spacing never change
  * with it, so toggling moves lines vertically and nothing else.
  *
+ * Assistive technology gets the whole text and then a node per word ([passageTargets]). For the
+ * keyboard the passage is one Tab stop: the arrow keys, Home and End move between its words, Enter
+ * or Space opens the word (GLB-084).
+ *
  * Used verbatim by the Search passage card, Reading, OCR text lines and Voice utterances, for
  * original and script-converted text alike (TXT-032).
  */
@@ -145,75 +168,130 @@ fun PassageText(
         }
     }
 
-    Text(
-        text = annotated,
-        style = textStyle,
-        modifier = modifier
-            .drawWithContent {
-                drawContent()
-                val layout = layoutResult ?: return@drawWithContent
-                if (layout.layoutInput.text.length != text.length) return@drawWithContent
-                val inset = 1.25.dp.toPx()
-                val strokeWidth = 1.6.dp.toPx()
-                var shade = 0
-                if (showBoundaries) for (segment in passage.segments) {
-                    if (!segment.matched || segment.length <= 0 || segment.end > text.length) continue
-                    var i = segment.start
-                    while (i < segment.end) {
-                        val len = codePointLength(text, i)
-                        val box = layout.getBoundingBox(i)
-                        val first = i == segment.start
-                        val last = i + len >= segment.end
-                        val left = box.left + if (first) inset else 0f
-                        val right = box.right - if (last) inset else 0f
-                        if (right > left) {
-                            val y = (box.bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
-                            drawLine(
-                                color = (if (shade == 0) palette.segA else palette.segB).let {
-                                    it.copy(alpha = if (shade == 0) 0.82f else 0.48f)
-                                },
-                                start = Offset(left, y), end = Offset(right, y), strokeWidth = strokeWidth, cap = StrokeCap.Round,
-                            )
-                        }
-                        i += len
-                    }
-                    shade = 1 - shade
-                }
-                // TXT-090: every matched English word carries its own amber underline.
-                if (showBoundaries) for (segment in passage.english) for (word in segment.words) {
-                    if (word.end > text.length || word.length <= 0) continue
-                    var i = word.start
-                    while (i < word.end) {
-                        val line = layout.getLineForOffset(i)
-                        var left = Float.MAX_VALUE
-                        var right = -1f
-                        var bottom = 0f
-                        while (i < word.end && layout.getLineForOffset(i) == line) {
+    val targets = remember(passage, prefs.showPronunciation) { passageTargets(passage, prefs.showPronunciation) }
+    var cursor by remember(text) { mutableIntStateOf(0) }
+    var focused by remember { mutableStateOf(false) }
+    val inputMode = LocalInputModeManager.current
+    // The sheet of a word opened from the keyboard takes the focus; closing it brings the focus back.
+    val focus = remember { FocusRequester() }
+    var returnFocus by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(selectedOffset == null) {
+        if (selectedOffset == null && returnFocus) {
+            returnFocus = false
+            runCatching { focus.requestFocus() }
+        }
+    }
+    val intoView = remember { BringIntoViewRequester() }
+    val cursorBox = remember(layoutResult, targets, cursor) {
+        val layout = layoutResult?.takeIf { it.layoutInput.text.length == text.length }
+        targets.getOrNull(cursor)?.let { layout?.firstLineBox(it.start, it.end) }
+    }
+    LaunchedEffect(focused, cursor) { if (focused) cursorBox?.let { intoView.bringIntoView(it.inflate(it.height)) } }
+    val keyboard = Modifier
+        .bringIntoViewRequester(intoView)
+        .onFocusChanged { focused = it.isFocused }
+        .onKeyEvent { event ->
+            val target = targets.getOrNull(cursor) ?: return@onKeyEvent false
+            val next = when (event.key) {
+                Key.DirectionLeft -> cursor - 1
+                Key.DirectionRight -> cursor + 1
+                Key.MoveHome -> 0
+                Key.MoveEnd -> targets.lastIndex
+                Key.Enter, Key.NumPadEnter, Key.Spacebar -> null
+                else -> return@onKeyEvent false
+            }
+            if (event.type != KeyEventType.KeyDown) return@onKeyEvent true
+            if (next != null) cursor = next.coerceIn(0, targets.lastIndex)
+            else {
+                returnFocus = true
+                onCurrentTap(target.start)
+            }
+            true
+        }
+        .focusRequester(focus)
+        .focusProperties { canFocus = targets.isNotEmpty() && inputMode.inputMode == InputMode.Keyboard }
+        .focusTarget()
+        .drawWithContent {
+            drawContent()
+            if (focused) cursorBox?.let { box ->
+                val ring = box.inflate(2.dp.toPx())
+                drawRoundRect(palette.accent, ring.topLeft, ring.size, CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()))
+            }
+        }
+    Box(modifier.then(keyboard), propagateMinConstraints = true) {
+        Text(
+            text = annotated,
+            style = textStyle,
+            modifier = Modifier
+                .drawWithContent {
+                    drawContent()
+                    val layout = layoutResult ?: return@drawWithContent
+                    if (layout.layoutInput.text.length != text.length) return@drawWithContent
+                    val inset = 1.25.dp.toPx()
+                    val strokeWidth = 1.6.dp.toPx()
+                    var shade = 0
+                    if (showBoundaries) for (segment in passage.segments) {
+                        if (!segment.matched || segment.length <= 0 || segment.end > text.length) continue
+                        var i = segment.start
+                        while (i < segment.end) {
+                            val len = codePointLength(text, i)
                             val box = layout.getBoundingBox(i)
-                            left = minOf(left, box.left)
-                            right = maxOf(right, box.right)
-                            bottom = maxOf(bottom, box.bottom)
-                            i++
+                            val first = i == segment.start
+                            val last = i + len >= segment.end
+                            val left = box.left + if (first) inset else 0f
+                            val right = box.right - if (last) inset else 0f
+                            if (right > left) {
+                                val y = (box.bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
+                                drawLine(
+                                    color = (if (shade == 0) palette.segA else palette.segB).let {
+                                        it.copy(alpha = if (shade == 0) 0.82f else 0.48f)
+                                    },
+                                    start = Offset(left, y), end = Offset(right, y), strokeWidth = strokeWidth, cap = StrokeCap.Round,
+                                )
+                            }
+                            i += len
                         }
-                        if (right - left > 2 * inset) {
-                            val y = (bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
-                            drawLine(palette.amber.copy(alpha = 0.85f), Offset(left + inset, y), Offset(right - inset, y), strokeWidth, StrokeCap.Round)
+                        shade = 1 - shade
+                    }
+                    // TXT-090: every matched English word carries its own amber underline.
+                    if (showBoundaries) for (segment in passage.english) for (word in segment.words) {
+                        if (word.end > text.length || word.length <= 0) continue
+                        var i = word.start
+                        while (i < word.end) {
+                            val line = layout.getLineForOffset(i)
+                            var left = Float.MAX_VALUE
+                            var right = -1f
+                            var bottom = 0f
+                            while (i < word.end && layout.getLineForOffset(i) == line) {
+                                val box = layout.getBoundingBox(i)
+                                left = minOf(left, box.left)
+                                right = maxOf(right, box.right)
+                                bottom = maxOf(bottom, box.bottom)
+                                i++
+                            }
+                            if (right - left > 2 * inset) {
+                                val y = (bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
+                                drawLine(palette.amber.copy(alpha = 0.85f), Offset(left + inset, y), Offset(right - inset, y), strokeWidth, StrokeCap.Round)
+                            }
                         }
                     }
+                    rubyPlan?.let { drawRuby(it, toneColors, palette) }
                 }
-                rubyPlan?.let { drawRuby(it, toneColors, palette) }
-            }
-            .wordHover(passage) { position ->
-                layoutResult?.let { passageOffsetAt(it, passage, position) }?.let { WordLookup(passage, it) }
-            }
-            .pointerInput(passage) {
-                detectTapGestures { position ->
-                    val layout = layoutResult ?: return@detectTapGestures
-                    passageOffsetAt(layout, passage, position, allowNearest = true)?.let(onCurrentTap)
+                .wordHover(passage) { position ->
+                    layoutResult?.takeIf { it.layoutInput.text.length == text.length }?.let { wordHoverHit(it, passage, position) }
                 }
-            },
-        onTextLayout = { layoutResult = it },
-    )
+                .pointerInput(passage) {
+                    detectTapGestures { position ->
+                        val layout = layoutResult ?: return@detectTapGestures
+                        passageOffsetAt(layout, passage, position, allowNearest = true)?.let(onCurrentTap)
+                    }
+                },
+            onTextLayout = { layoutResult = it },
+        )
+        TextTargets(layoutResult?.takeIf { it.layoutInput.text.length == text.length }, targets, Modifier.matchParentSize(), selectedOffset ?: -1) {
+            onCurrentTap(it.start)
+        }
+    }
 }
 
 /** Convert Compose's nearest caret into the character cell under the pointer. */

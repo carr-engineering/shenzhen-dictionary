@@ -1,5 +1,6 @@
 package com.szdict.app.feature.reading
 
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -107,8 +108,9 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
     // Reselecting the destination scrolls to the top (PROD-053).
     val reselect = session.reselect.value
     val initialReselect = remember { reselect.first }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(reselect) {
-        if (reselect.second == Destination.READING && reselect.first != initialReselect) scroll.animateScrollTo(0)
+        if (reselect.second == Destination.READING && reselect.first != initialReselect) if (reduceMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0)
     }
 
     fun showInputMethod(method: InputMethod) {

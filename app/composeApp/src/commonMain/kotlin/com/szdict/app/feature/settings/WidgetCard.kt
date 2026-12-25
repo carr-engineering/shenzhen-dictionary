@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.keepTextSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -318,8 +319,8 @@ private fun AddWidgetGuide(ios: Boolean, appLabel: String, onDismiss: () -> Unit
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.text("Add {0} to your home screen", appLabel)) },
-        text = {
+        title = keepTextSize { Text(strings.text("Add {0} to your home screen", appLabel)) },
+        text = keepTextSize {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 steps.forEachIndexed { index, step ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -329,7 +330,7 @@ private fun AddWidgetGuide(ios: Boolean, appLabel: String, onDismiss: () -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(strings.text("Got it")) } },
+        confirmButton = keepTextSize { TextButton(onClick = onDismiss) { Text(strings.text("Got it")) } },
         containerColor = palette.panel,
     )
 }

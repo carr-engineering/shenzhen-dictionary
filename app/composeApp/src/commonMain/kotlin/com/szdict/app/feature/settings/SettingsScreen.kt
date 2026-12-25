@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.focusReturnsHere
 import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
@@ -167,6 +168,11 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     )
                 }
             }
+            item("text-size") {
+                SettingBlock(strings.text("Text size")) {
+                    TextSizeRow(settings.textSize) { size -> updateSoftly { it.copy(textSize = size) } }
+                }
+            }
             item("characters") {
                 // SET-025: one group for how characters look, under a live preview of all three controls.
                 SettingBlock(strings.text("Characters and tones")) {
@@ -237,19 +243,19 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                 }
             }
             item("licences") {
-                OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.focusReturnsHere(showLicences).fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Policy, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(strings.text("Open-source library licenses"))
+                }
+                if (showLicences) {
+                    val platform = session.env.appPlatform
+                    LibraryLicencesDialog(remember(platform) { LibraryCredits.filter { platform in it.platforms } }, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
                 }
             }
             item("sources") { LinkRow(strings.text("Data sources"), onClick = session::openAttribution) }
             item("privacy-about") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
         }
-    }
-    if (showLicences) {
-        val platform = session.env.appPlatform
-        LibraryLicencesDialog(remember(platform) { LibraryCredits.filter { platform in it.platforms } }, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
     }
 }
 
@@ -265,7 +271,7 @@ internal fun uiLanguageLabel(option: UiLanguageSetting, system: String): String 
 internal fun SettingBlock(label: String, content: @Composable () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = palette.fg)
+        Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = palette.fg)
         content()
     }
 }

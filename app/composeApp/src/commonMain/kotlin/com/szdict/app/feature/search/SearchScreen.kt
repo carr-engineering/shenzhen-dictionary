@@ -1,5 +1,10 @@
 package com.szdict.app.feature.search
 
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import com.szdict.app.ui.kit.moveToItem
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
@@ -44,6 +49,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -126,6 +133,8 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     val keyboard = LocalSoftwareKeyboardController.current
     val fieldFocus = remember { FocusRequester() }
     val exitAnchor = remember { FocusRequester() }
+    // Only a stop while the focus is put there: Tab never lands on this invisible place.
+    var parking by remember { mutableStateOf(false) }
     val handwriting = settings.inputMethod == InputMethod.HANDWRITING
     val cantonese = settings.dictionaryMode == DictMode.CANTONESE
 
@@ -152,6 +161,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     }
     val showCurrentMethod = { if (handwriting) showHandwriting() else { keyboard?.show(); Unit } }
     val leaveField = {
+        parking = true
         runCatching { exitAnchor.requestFocus() }
         keyboard?.hide()
         session.handwritingVisible = false
@@ -206,11 +216,12 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     // ---- reselect: scroll to top (PROD-053) ----
     val reselect = session.reselect.value
     val initialReselect = remember { reselect }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(reselect) {
         if (reselect == initialReselect || reselect.second != Destination.SEARCH) return@LaunchedEffect
         val list = activeList()
         when (searchReselectAction(!list.canScrollBackward, session.settings.value.inputMethod)) {
-            SearchReselectAction.SCROLL_TO_TOP -> list.animateScrollToItem(0)
+            SearchReselectAction.SCROLL_TO_TOP -> list.moveToItem(0, reduceMotion)
             SearchReselectAction.OPEN_HANDWRITING -> {
                 runCatching { fieldFocus.requestFocus() }
                 showHandwriting()
@@ -243,7 +254,12 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
 
     Box(modifier.fillMaxSize()) {
         // Focus parks here when a result is opened, so no input method reopens on return (GLB-059).
-        Box(Modifier.size(1.dp).focusRequester(exitAnchor).focusable())
+        Box(
+            Modifier.size(1.dp).focusRequester(exitAnchor)
+                .onFocusChanged { if (!it.isFocused) parking = false }
+                .focusProperties { canFocus = parking }
+                .focusable(),
+        )
 
         Crossfade(targetState = resultsVisible, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "search-empty-results") { results ->
             if (results) {
@@ -320,7 +336,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                 val cell = cells.getOrNull(index)
                 if (cell != null) {
                     requestedCell = index
-                    scope.launch { resultList.animateScrollToItem(cell.itemIndex) }
+                    scope.launch { resultList.moveToItem(cell.itemIndex, reduceMotion) }
                 }
             },
             modifier = Modifier
@@ -329,7 +345,9 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
-                .zIndex(2f),
+                .zIndex(2f)
+                // Drawn over the results, read before them.
+                .semantics { isTraversalGroup = true; traversalIndex = -1f },
         )
     }
 }

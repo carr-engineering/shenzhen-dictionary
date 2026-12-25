@@ -1,6 +1,7 @@
 package com.szdict.app.feature.entry
 
-import engineering.carr.hanzianimator.core.StrokeOrder
+import com.szdict.app.ui.kit.orFade
+import engineering.carr.strokes.core.StrokeOrder
 import com.szdict.app.ui.kit.bleedHorizontally
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedVisibility
@@ -161,7 +162,7 @@ private fun BlockView(block: SourceBlock, open: Boolean, onToggle: () -> Unit, a
             }
         }
         // Collapsed senses leave the composition, so they are not focusable (ENT-111).
-        AnimatedVisibility(open, enter = expandVertically(tween(180)) + fadeIn(tween(180)), exit = shrinkVertically(tween(180)) + fadeOut(tween(120))) {
+        AnimatedVisibility(open, enter = (expandVertically(tween(180)) + fadeIn(tween(180))).orFade(), exit = (shrinkVertically(tween(180)) + fadeOut(tween(120))).orFade()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (block.readingGroups.size > 1) {
                     // Several Mandarin entries: each introduced by its own Pinyin (ENT-112, ENT-113).

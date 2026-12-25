@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.szdict.app.BuildConfig
 import com.szdict.voice.VoiceEngines
 import com.szdict.voice.VoiceModel
 import com.szdict.voice.VoiceModelFiles
@@ -28,6 +29,9 @@ object AndroidVoice {
     fun services(context: Context): VoiceServices {
         val app = context.applicationContext
         val activities = ActivityTracker(app as Application)
+        if (BuildConfig.DEBUG && DemoVoice.requested(app)) {
+            return VoiceServices(DemoVoice.capture, DemoVoice.recognizer, DemoVoice.pack, AndroidMicPermission(app, activities), activities)
+        }
         // The flavour's delivery: bundled in the direct APK, an on-demand Play asset pack (VOICE-095).
         val pack = VoiceDelivery.pack(app, activities)
         return VoiceServices(

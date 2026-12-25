@@ -2,10 +2,10 @@ package com.szdict.app.feature.entry
 
 import com.szdict.core.api.CharacterInfo
 import com.szdict.core.api.PartPosition
-import engineering.carr.hanzianimator.core.GlyphPoint
-import engineering.carr.hanzianimator.core.Stroke
-import engineering.carr.hanzianimator.core.StrokeOrder
-import engineering.carr.hanzianimator.core.StrokeOutline
+import engineering.carr.strokes.core.GlyphPoint
+import engineering.carr.strokes.core.Stroke
+import engineering.carr.strokes.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOutline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

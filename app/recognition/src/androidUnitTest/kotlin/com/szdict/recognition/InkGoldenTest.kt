@@ -85,8 +85,8 @@ class InkGoldenTest {
 
     @Test
     fun scriptClassesBiasOnlyOneScriptCharacters() {
-        val labels = HostNets.labels("ink/labels.txt")
-        val scripts = com.szdict.recognition.ink.ScriptClasses(labels, File(HostNets.modelDir, "ink/script-classes.txt").readText())
+        val labels = TestData.labels("ink/labels.txt")
+        val scripts = com.szdict.recognition.ink.ScriptClasses(labels, File(TestData.modelDir, "ink/script-classes.txt").readText())
         fun penalty(model: InkModel, c: String) = scripts.penalty(model, labels.indexOf(c))
         // 说 (simplified) / 說 (traditional) / 説 (Hong Kong form); 后 and 里 are shared by both scripts.
         assertEquals(0f, penalty(InkModel.SIMPLIFIED, "说"))
@@ -130,24 +130,24 @@ class InkGoldenTest {
         assertTrue(scores[1] < scores[0])
     }
 
-    /** The whole handwriting pipeline against the real graph (optional; needs `RECOGNITION_HOST_PYTHON`, see HostNets). */
+    /** The whole handwriting pipeline with the real graph, as on the phone (skipped without the model, tools/fetch_models.sh). */
     @Test
     fun inkRecognisesReferenceDrawings() {
-        val nets = HostNets.startOrNull()
-        assumeTrue("no host Python configured", nets != null)
-        nets!!
+        val file = File(TestData.modelDir, "ink/chinese_lstm_4x192.onnx")
+        assumeTrue("the handwriting model is missing", file.isFile)
+        val bytes = file.readBytes()
+        val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
+        val net = OrtInkNet(model, 2)
         try {
-            val pipeline = InkPipeline(nets, HostNets.labels("ink/labels.txt"))
+            assertEquals(12362, net.classes)
+            val pipeline = InkPipeline(net, TestData.labels("ink/labels.txt"))
             for (case in TestData.inkGolden().cases) {
-                val start = System.nanoTime()
                 val candidates = runBlocking { pipeline.recognize(case.strokes, 30) }
-                val ms = (System.nanoTime() - start) / 1e6
-                println("${case.expected} ${"%.1f".format(ms)} ms -> " + candidates.joinToString(" ") { "${it.text}:${"%.2f".format(it.score)}" })
                 assertEquals(case.referenceTop.first(), candidates.first().text, "first candidate for ${case.expected}")
                 assertEquals(30, candidates.size)
             }
         } finally {
-            nets.close()
+            net.close()
         }
     }
 }

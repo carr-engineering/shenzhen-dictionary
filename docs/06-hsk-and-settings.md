@@ -174,7 +174,7 @@ levels (`HSK-003`) and levels received through variants (`HSK-097`); all render 
 carrying the grammatical class (part of speech) for that level: `HSK 1 • Measure word`, `HSK 4 •
 Adverb`. A word level with no part of speech (`HSK-082`) shows the level alone. The character level
 (`HSK-098`) joins the word levels: badges are in ascending level order, and a character level adds
-`Character` as one more class of that level (`HSK 1 • Measure word, Character`), or reads `HSK 1 •
+`Character` as one more class of that level (`HSK 1 • Measure word & Character`), or reads `HSK 1 •
 Character` when the word has no level 1. On cards and rows the character level is one more plain
 `HSK n` badge, merged with a word level of the same number (白: `HSK 1`, `HSK 5`).
 
@@ -415,8 +415,8 @@ both modes, like the syllabus words (user decision 2026-12-23). The level chips 
 count chip). Under it, each run of one syllabus category has a small label (Morphemes, Word classes …), and
 each point one card: the point in the active script and its description in the interface language on the
 level's tint, then its lessons, one row each. Three lessons show, the rest behind `{0} more lessons`; a
-single extra row is shown instead of the button. Every point has at least one lesson, and a lesson may
-belong to several points. The grid's columns are those of the other views. There is no A–Z rail.
+single extra row is shown instead of the button. A lesson may belong to several points. A point without a
+lesson (175 of the 593, `PIPE-083`) is only its Chinese and description. The grid's columns are those of the other views. There is no A–Z rail.
 
 `HSK-102` `[MUST]` A lesson row opens the lesson (`ENT-160`). A point tapped on a lesson shows the Grammar view
 at that point, beside the lesson when the side pane is open.
@@ -446,6 +446,7 @@ separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 | Default script | segmented | `简体` / `繁體` — default Simplified (Mandarin), Traditional (Cantonese) |
 | App language | selector | `System` / `English` / `简体中文` / `繁體中文` — default System (`SET-018`) |
 | Theme | segmented | `Light` / `Dark` / `Auto` — default Auto |
+| Text size | five steps | `Default` / `Large` / `Larger` / `Very large` / `Largest` — default Default (`SET-027`) |
 | *Characters and tones* group | heading | a live preview card first (`SET-025`), then: |
 | Tone coloring | switch | default on; its line says it applies everywhere in the app |
 | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
@@ -486,6 +487,7 @@ every platform, including Web.
 | `script` | enum | `simplified` | per mode (`SET-011`) |
 | `ui_language` | enum | `system` | `system` / `en` / `zh-Hans` / `zh-Hant` (`SET-018`) |
 | `theme_mode` | enum | `system` | |
+| `text_size` | enum | `default` | `default` / `large` / `larger` / `very_large` / `largest` (`SET-027`) |
 | `tone_colors` | bool | `true` | `GLB-066`; applies to Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `show_pronunciation` | bool | `true` | global reading visibility (`SET-017`, `GLB-120`) |
 | `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
@@ -542,6 +544,11 @@ starts the character being written again at that speed.
 character at a time, over and over: a 112 dp stroke canvas beside the idiom (the character being
 written underlined), its reading (`shān míng shuǐ xiù`, or `saan1 ming4 seoi2 sau3` in Cantonese
 mode), a short gloss and a `Replay` button. It follows the tone and speed controls as they change. The idiom has the four Mandarin tones in order, so tone colours show the whole palette.
+
+`SET-027` `[MUST]` `text_size` multiplies the device's text size by 1, 1.15, 1.3, 1.6 or 2 everywhere in the app. The
+product stops at 200%, unless the device's own size is larger, which is then kept. The control is one letter per step
+(`A`, or `字` in a Chinese interface), drawn small to large at sizes that do not change with the choice, with the chosen
+step's name and percentage under it. The change fades in like a theme (`GLB-069`). Home-screen widgets follow the device only.
 
 `SET-026` `[MUST]` On Android and iOS a widget card heads Settings; Web has none (`SET-068`).
 - No widget placed: the small Tone colours widget with today's word, exactly as a new widget would
@@ -615,7 +622,7 @@ Models, recognition and conversion engines (mobile only unless stated):
 | Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android: an on-demand Play asset pack in the Play build, packaged in the direct APK (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
 | PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
-| ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with LiteRT, not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
+| ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with ONNX Runtime (Android) or LiteRT (iOS, Web), not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
 
 `SET-041` `[MUST]` The app's own code is licensed **Apache-2.0**, so others can build on it
 easily. Datasets and models are **separate files under their own licences**, never relicensed: the

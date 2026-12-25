@@ -79,15 +79,16 @@ fun NavChip(
  */
 @Composable
 fun FollowSelectedChip(row: LazyListState, selected: Int, leading: Int = 0, chipCount: Int) {
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(selected, chipCount) {
         if (selected > 0) {
             val item = selected + leading
             val info = row.layoutInfo
             if (info.visibleItemsInfo.none { it.index == item && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }) {
-                row.animateScrollToItem(item)
+                row.moveToItem(item, reduceMotion)
             }
         } else if (selected == 0) {
-            row.animateScrollToItem(0)
+            row.moveToItem(0, reduceMotion)
         }
     }
 }

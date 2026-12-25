@@ -17,7 +17,7 @@ import com.szdict.core.api.Example
 import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.RelatedKind
 import com.szdict.core.api.RelatedPage
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOrder
 
 /** Content state of a route (ENT-010). */
 internal sealed interface EntryLoad {

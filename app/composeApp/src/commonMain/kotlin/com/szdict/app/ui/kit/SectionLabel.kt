@@ -8,6 +8,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -35,7 +37,9 @@ fun SectionLabel(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
-            color = palette.muted
+            color = palette.muted,
+            // The text wraps before it pushes the count out.
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
         )
         count?.let { CountChip(it) }
     }
@@ -54,6 +58,8 @@ fun SectionHeading(text: String, count: Int?, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.06.em,
             color = LocalDictionaryPalette.current.muted,
+            // The text wraps before it pushes the count out.
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
         )
         count?.let { CountChip(it) }
     }

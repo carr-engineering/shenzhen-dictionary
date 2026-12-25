@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,7 +44,7 @@ internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modif
     Column(modifier.fillMaxSize().background(palette.bg)) {
         Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Row(
-                Modifier.widthIn(max = ReadableWidth).fillMaxWidth().height(56.dp).padding(start = 8.dp, end = 20.dp),
+                Modifier.widthIn(max = ReadableWidth).fillMaxWidth().height(56.dp.growingWithText(28.dp)).padding(start = 8.dp, end = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) WithTooltip(strings.text("Back")) {

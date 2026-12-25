@@ -1,5 +1,6 @@
 package com.szdict.app.feature.handwriting
 
+import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.InputMethodIcon
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.scrollUnderControls
@@ -82,10 +83,10 @@ import com.szdict.recognition.InkPoint
  * The handwriting sheet (HW-010…HW-016): candidate row with the close button, the writing pad, and
  * `Undo stroke` / `Clear` / `Delete`. Non-modal, no drag handle. The signature is the contract with
  * the app shell, which shows it while `session.handwritingVisible` and pads content by the height
- * reported through [onVisibleHeight] (HW-021).
+ * reported through [onVisibleHeight] (HW-021). In a [portrait] window the pad is taller.
  */
 @Composable
-fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifier: Modifier = Modifier) {
+fun HandwritingSheet(session: AppSession, portrait: Boolean, onVisibleHeight: (Dp) -> Unit, modifier: Modifier = Modifier) {
     val state = remember(session) { HandwritingState.of(session) }
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
@@ -108,7 +109,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
         shadowElevation = 6.dp,
     ) {
         Column(Modifier.windowInsetsPadding(systemInsets)) {
-            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(56.dp.growingWithText(28.dp)), contentAlignment = Alignment.CenterStart) {
                 val candidates = state.candidates
                 val download = state.modelDownload
                 val edge = 56.dp
@@ -142,7 +143,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
                                     color = if (first) palette.accent else palette.bgSoft,
                                     contentColor = if (first) palette.onAccent else palette.fg,
                                     border = if (first) null else BorderStroke(1.dp, palette.border),
-                                    modifier = Modifier.height(42.dp).widthIn(min = 42.dp).semantics { contentDescription = label },
+                                    modifier = Modifier.height(42.dp.growingWithText(28.dp)).widthIn(min = 42.dp).semantics { contentDescription = label },
                                 ) {
                                     Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                                         Text(
@@ -177,7 +178,7 @@ fun HandwritingSheet(session: AppSession, onVisibleHeight: (Dp) -> Unit, modifie
             else Spacer(Modifier.height(4.dp))
 
             // Give the pad the remaining height after the candidate and editing controls are measured.
-            WritingPad(state, Modifier.weight(1f, fill = false).padding(horizontal = 12.dp).fillMaxWidth())
+            WritingPad(state, portrait, Modifier.weight(1f, fill = false).padding(horizontal = 12.dp).fillMaxWidth())
 
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -212,14 +213,14 @@ private fun PadAction(icon: ImageVector, text: String, description: String, enab
 
 /** The framed pad (HW-011, HW-012): finger, stylus and mouse ink in `fg`, with a faint centre guide. */
 @Composable
-private fun WritingPad(state: HandwritingState, modifier: Modifier = Modifier) {
+private fun WritingPad(state: HandwritingState, portrait: Boolean, modifier: Modifier = Modifier) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val label = strings.text("Handwriting area")
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier) {
-        // Prefer a roomy pad, bounded by the space the sheet can give it.
-        val height = (maxWidth * 0.62f).coerceIn(150.dp, 250.dp)
+        // Prefer a roomy pad, nearly square on an upright phone, bounded by the space the sheet can give it.
+        val height = if (portrait) (maxWidth * 0.9f).coerceIn(150.dp, 380.dp) else (maxWidth * 0.62f).coerceIn(150.dp, 250.dp)
         Box(
             Modifier
                 .fillMaxWidth()

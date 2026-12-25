@@ -1,5 +1,20 @@
 package com.szdict.app
 
+import androidx.compose.ui.platform.LocalDensity
+import com.szdict.app.ui.kit.growingWithText
+import com.szdict.app.ui.kit.layoutWidth
+import com.szdict.app.ui.kit.TextSizeAtMost
+import com.szdict.app.ui.kit.WithTextSize
+import com.szdict.app.ui.kit.LocalPageLayers
+import com.szdict.app.ui.kit.PageLayerHost
+import com.szdict.app.ui.kit.PageLayers
+import com.szdict.app.ui.kit.LocalTooltipHost
+import com.szdict.app.ui.kit.TooltipHostState
+import com.szdict.app.ui.kit.popupsKeepThePage
+import com.szdict.app.ui.kit.moveTo
+import com.szdict.app.ui.kit.orFade
+import com.szdict.app.ui.kit.systemReducesMotion
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.DisposableEffect
@@ -27,6 +42,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -172,10 +188,15 @@ private fun AppContent(session: AppSession) {
     // A linked route renders in its own mode (PROD-057); the palette follows what is on screen.
     val visibleMode = session.routeMode()
     val hover = remember(session) { WordHoverState() }
+    val tooltips = remember { if (popupsKeepThePage) null else TooltipHostState() }
+    val layers = remember { if (popupsKeepThePage) null else PageLayers() }
     DictionaryTheme(settings.themeMode, visibleMode) {
-        CompositionLocalProvider(
+        WithTextSize(settings.textSize) { CompositionLocalProvider(
             LocalStrings provides strings, LocalDisplayPrefs provides prefs, LocalSession provides session, LocalWordHover provides hover,
-        ) {
+            LocalReduceMotion provides systemReducesMotion(),
+            LocalTooltipHost provides tooltips,
+            LocalPageLayers provides layers,
+        ) { PageLayerHost(layers, tooltips) {
             val palette = LocalDictionaryPalette.current
             val lastPress = remember { arrayOfNulls<Offset>(1) }
             val watchPress = Modifier.pointerInput(session) {
@@ -195,7 +216,8 @@ private fun AppContent(session: AppSession) {
                     true
                 } else false
             }) {
-                val windowWidth = maxWidth
+                // Large text needs the room of a second pane: the breakpoints see a narrower window.
+                val windowWidth = layoutWidth(maxWidth, LocalDensity.current.fontScale)
                 val windowHeight = maxHeight
                 val navigation = navigationStyle(windowWidth)
                 val compact = navigation == NavigationStyle.BOTTOM_BAR
@@ -262,10 +284,13 @@ private fun AppContent(session: AppSession) {
                             NavigationStyle.EXPANDED_RAIL -> AppExpandedRail(destinations, session.destination, selectDestination)
                         }
                         // Side insets (a camera column beside a portrait screen, a side navigation bar) are
-                        // kept clear here once for every page: the rail already pads the start side.
+                        // kept clear here once for every page: the rail already pads the start side. Both sides count
+                        // as used from here on, or a page's top bar would clear the rail's side a second time.
                         val sideInsets = if (navigation == NavigationStyle.BOTTOM_BAR) WindowInsetsSides.Horizontal else WindowInsetsSides.End
                         BoxWithConstraints(
-                            Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(sideInsets)),
+                            Modifier.weight(1f).fillMaxHeight()
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(sideInsets))
+                                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         ) {
                             val destinationStates = rememberSaveableStateHolder()
                             val routeStates = rememberSaveableStateHolder()
@@ -312,11 +337,11 @@ private fun AppContent(session: AppSession) {
                             val handwritingMaxHeight = minOf(heightBelowStatusBar * 0.7f, heightBelowStatusBar - 80.dp).coerceAtLeast(0.dp)
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = session.handwritingVisible,
-                                enter = slideInVertically { it },
-                                exit = slideOutVertically { it },
+                                enter = slideInVertically { it }.orFade(),
+                                exit = slideOutVertically { it }.orFade(),
                                 modifier = Modifier.align(Alignment.BottomCenter).heightIn(max = handwritingMaxHeight),
                             ) {
-                                HandwritingSheet(session, onVisibleHeight = { handwritingHeight = it })
+                                HandwritingSheet(session, portrait = maxHeight > maxWidth, onVisibleHeight = { handwritingHeight = it })
                             }
                         }
                     }
@@ -362,7 +387,7 @@ private fun AppContent(session: AppSession) {
                         .widthIn(max = 360.dp),
                 ) { Snackbar(it) }
             }
-        }
+        } } }
     }
 }
 
@@ -491,11 +516,13 @@ private fun DetailHost(
         motion[0] = routeMotion(previous[0], routes, twoPane)
         previous[0] = routes
     }
+    val reduceMotion = LocalReduceMotion.current
     AnimatedContent(
         targetState = shown,
         contentKey = { it?.key ?: 0L },
         transitionSpec = {
-            when (motion[0]) {
+            // GLB-085: a cross-fade in place of every slide.
+            when (if (reduceMotion) RouteMotion.FADE else motion[0]) {
                 // ENT-016: forward slides in from the trailing edge; back mirrors.
                 RouteMotion.FORWARD ->
                     (slideInHorizontally(tween(220)) { it } + fadeIn(tween(220), initialAlpha = 0.72f)) togetherWith
@@ -580,7 +607,7 @@ private fun AppBottomBar(destinations: List<Destination>, selected: Destination,
     val strings = appStrings()
     Column {
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-        NavigationBar(containerColor = palette.panel, tonalElevation = 0.dp) {
+        TextSizeAtMost(1.2f) { NavigationBar(containerColor = palette.panel, tonalElevation = 0.dp) {
             destinations.forEach { destination ->
                 key(destination) {
                     NavigationBarItem(
@@ -595,7 +622,7 @@ private fun AppBottomBar(destinations: List<Destination>, selected: Destination,
                     )
                 }
             }
-        }
+        } }
     }
 }
 
@@ -605,11 +632,12 @@ private fun AnimatedDestinationIcon(destination: Destination, selected: Boolean)
     val palette = LocalDictionaryPalette.current
     val motion = remember { Animatable(1f) }
     var previousSelection by remember { mutableStateOf(selected) }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(selected) {
         if (selected != previousSelection) {
             previousSelection = selected
             motion.snapTo(0f)
-            motion.animateTo(1f, tween(if (selected) 300 else 225, easing = IconMotionEase))
+            motion.moveTo(1f, reduceMotion, tween(if (selected) 300 else 225, easing = IconMotionEase))
         }
     }
     val fill = animateFloatAsState(
@@ -656,7 +684,7 @@ private fun AppRail(destinations: List<Destination>, selected: Destination, onSe
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
                 icon = { AnimatedDestinationIcon(destination, destination == selected) },
-                label = { Text(strings.text(label(destination))) },
+                label = { TextSizeAtMost(1.3f) { Text(strings.text(label(destination))) } },
                 colors = NavigationRailItemDefaults.colors(
                     selectedTextColor = palette.accent,
                     unselectedTextColor = palette.muted,
@@ -692,7 +720,7 @@ private fun AppExpandedRail(destinations: List<Destination>, selected: Destinati
                 icon = { AnimatedDestinationIcon(destination, destination == selected) },
                 selected = destination == selected,
                 onClick = { onSelect(destination) },
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(48.dp.growingWithText()),
                 colors = NavigationDrawerItemDefaults.colors(
                     selectedContainerColor = palette.accentSoft,
                     unselectedContainerColor = Color.Transparent,

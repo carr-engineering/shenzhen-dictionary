@@ -1,7 +1,8 @@
 #!/bin/sh
 # Restores the handwriting model binaries that are not in git.
 #
-#   tools/fetch_models.sh                download the ink model (too large for git) into assets, and the
+#   tools/fetch_models.sh                download the ink model (too large for git) into assets, with its
+#                                        ONNX conversion for Android (pack_ink_onnx.py), and the
 #                                        TFLite Web runtime that runs it in the browser build into web-runtime/
 #   tools/fetch_models.sh --ink-labels   also regenerate the committed ink label table (assets ink/labels.txt)
 #                                        from the reverse-engineering workspace ($CHINESE_HANDWRITING_DIR)
@@ -27,6 +28,11 @@ curl -fsSL -o "$INK_ZIP" "$INK_URL"
 check "$INK_ZIP" 76d3c0c8307adfaaaad0715a7501d84500685bb83280e048899cc312a4c1453a
 unzip -p "$INK_ZIP" chinese_lstm_4x192.tflite > "$DST/ink/chinese_lstm_4x192.tflite"
 check "$DST/ink/chinese_lstm_4x192.tflite" b14fd839784b72c4872b0e923815baf1b42734326059145a63ef338a6d866f65
+# Android runs the graph with ONNX Runtime, as it does OCR: the same weights, converted.
+command -v uv > /dev/null || { echo "uv is needed to convert the ink model (https://docs.astral.sh/uv/)" >&2; exit 1; }
+uv run --no-project --python 3.12 --with onnx==1.23.2 --with numpy==2.5.4 --with protobuf==7.36.2 --with tflite==2.18.0 \
+  "$HERE/pack_ink_onnx.py" "$DST/ink/chinese_lstm_4x192.tflite" "$DST/ink/chinese_lstm_4x192.onnx"
+check "$DST/ink/chinese_lstm_4x192.onnx" 90ccb1700eb055675c5fd3d13daa95a550d4f510024495d5149862fd40f501d6
 echo "ink model restored"
 
 # The Web build runs the same graph with the TFLite Web runtime (SIMD build) of

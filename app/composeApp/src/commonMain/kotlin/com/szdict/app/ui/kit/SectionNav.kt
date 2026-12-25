@@ -37,6 +37,7 @@ internal fun sectionAt(labels: IntArray, firstIndex: Int): Int = labels.indexOfL
 @Composable
 fun SectionNav(chips: List<SectionChip>, labels: IntArray, list: LazyListState, navIndex: Int = 0) {
     val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
     val chipRow = rememberLazyListState()
     var navHeight by remember { mutableIntStateOf(0) }
     var requested by remember { mutableStateOf<Int?>(null) }
@@ -72,7 +73,7 @@ fun SectionNav(chips: List<SectionChip>, labels: IntArray, list: LazyListState, 
                     scope.launch {
                         try {
                             // The label lands just under the sticky row.
-                            list.animateScrollToItem(labels[i], -navHeight)
+                            list.moveToItem(labels[i], reduceMotion, -navHeight)
                         } finally {
                             if (request == token) jumping = false
                         }

@@ -1,5 +1,7 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.kit.AppDialog
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.szdict.app.AppSession
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -96,16 +97,16 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
             items(models, key = { "model-${it.credit.name}" }) { CreditCard(it, session.env.links::open) }
             item("divider") { HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp)) }
             item("licences") {
-                OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.focusReturnsHere(showLicences).fillMaxWidth().heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Policy, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(strings.text("Open-source library licenses"))
                 }
+                if (showLicences) LibraryLicencesDialog(libraries, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
             }
             item("privacy") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
         }
     }
-    if (showLicences) LibraryLicencesDialog(libraries, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
 }
 
 @Composable
@@ -154,9 +155,9 @@ private fun CreditCard(resolved: ResolvedCredit, onOpen: (String) -> Unit) {
 internal fun LibraryLicencesDialog(libraries: List<LibraryCredit>, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    Dialog(onDismissRequest = onDismiss) {
+    AppDialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp).heightIn(max = 720.dp),
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = 720.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = palette.bg,
             border = BorderStroke(1.dp, palette.border),
@@ -164,7 +165,7 @@ internal fun LibraryLicencesDialog(libraries: List<LibraryCredit>, onDismiss: ()
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(strings.text("Open-source libraries"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
+                        Text(strings.text("Open-source libraries"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
                         Text(strings.text("Direct runtime dependencies used by this build"), style = MaterialTheme.typography.bodySmall, color = palette.muted)
                     }
                     WithTooltip(strings.text("Close licenses")) {

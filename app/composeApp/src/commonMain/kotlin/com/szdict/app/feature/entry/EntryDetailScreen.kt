@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.moveToPage
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
@@ -259,6 +261,8 @@ internal fun EntryFrame(
             if (frame.showBack) {
                 TopAppBar(
                     expandedHeight = if (twoPane) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+                    // Its own default takes the sides too; see contentWindowInsets above.
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                     title = titleContent,
                     navigationIcon = {
                         WithTooltip(strings.text("Back")) {
@@ -506,6 +510,7 @@ private fun EntryReady(
                         // which must not overwrite a saved STROKES tab while stroke data is still loading.
                         snapshotFlow { pagerState.settledPage }.drop(1).collect { page -> tabs.getOrNull(page)?.let { savedTab = it.name } }
                     }
+                    val reduceMotion = LocalReduceMotion.current
                     UnderlineTabs(
                         labels = tabs.map { it.label },
                         selectedIndex = pagerState.currentPage.coerceIn(0, tabs.lastIndex),
@@ -514,7 +519,7 @@ private fun EntryReady(
                         onSelect = { index ->
                             tabs.getOrNull(index)?.let { tab ->
                                 savedTab = tab.name
-                                scope.launch { pagerState.animateScrollToPage(index) }
+                                scope.launch { pagerState.moveToPage(index, reduceMotion) }
                             }
                         },
                     )

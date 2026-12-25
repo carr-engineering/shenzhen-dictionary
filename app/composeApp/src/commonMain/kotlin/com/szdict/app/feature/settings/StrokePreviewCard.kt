@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,7 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.szdict.app.feature.entry.loadStrokeOrders
 import com.szdict.app.feature.entry.rememberStrokeProvider
@@ -54,9 +55,9 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Reading
 import com.szdict.core.api.Settings
-import engineering.carr.hanzianimator.compose.StrokeOrderCanvas
-import engineering.carr.hanzianimator.compose.rememberStrokeOrderController
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.compose.StrokeOrderCanvas
+import engineering.carr.strokes.compose.rememberStrokeOrderController
+import engineering.carr.strokes.core.StrokeOrder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -76,6 +77,7 @@ private const val WordPauseMillis = 1_600L
  * speed, and underlines the character being written. Tone colours apply to the text.
  * A new speed starts the current character again at that speed.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StrokePreviewCard(settings: Settings, modifier: Modifier = Modifier) {
     val strings = appStrings()
@@ -87,10 +89,17 @@ internal fun StrokePreviewCard(settings: Settings, modifier: Modifier = Modifier
     val characters = codePointStrings(PreviewWord)
     var index by remember { mutableIntStateOf(0) }
     var replays by remember { mutableIntStateOf(0) }
+    val reduceMotion = LocalReduceMotion.current
     val reading = if (settings.dictionaryMode == DictMode.CANTONESE) CantonesePreviewReading else MandarinPreviewReading
 
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
-        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Beside the drawing where the word and its reading fit, else under it (GLB-082).
+        FlowRow(
+            Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 Modifier.size(112.dp)
                     .background(palette.bg, RoundedCornerShape(10.dp))
@@ -99,11 +108,14 @@ internal fun StrokePreviewCard(settings: Settings, modifier: Modifier = Modifier
                 val order = orders[characters[index]]
                 if (order != null) {
                     val controller = rememberStrokeOrderController(order, strokeAnimationConfig(settings.strokeSpeed))
-                    LaunchedEffect(controller, replays) {
+                    LaunchedEffect(controller, replays, reduceMotion) {
+                        // GLB-085: nothing moves by itself; Replay writes the word once.
+                        if (reduceMotion && replays == 0) { controller.showFullCharacter(); return@LaunchedEffect }
                         controller.stop()
                         controller.play()
                         snapshotFlow { controller.isAnimating }.first { !it }
                         val last = index == characters.lastIndex
+                        if (reduceMotion && last) return@LaunchedEffect
                         delay(if (last) WordPauseMillis else CharacterPauseMillis)
                         index = if (last) 0 else index + 1
                     }
@@ -118,14 +130,14 @@ internal fun StrokePreviewCard(settings: Settings, modifier: Modifier = Modifier
                     LaunchedEffect(index) { index = if (index == characters.lastIndex) 0 else index + 1 }
                 }
             }
-            Column(Modifier.weight(1f)) {
+            Column {
                 val toned = tonedHanzi(PreviewWord, reading, settings.toneColors, palette)
                 val headword = buildAnnotatedString {
                     append(toned)
                     addStyle(SpanStyle(textDecoration = TextDecoration.Underline), index, index + 1)
                 }
                 Text(headword, style = MaterialTheme.typography.headlineSmall, color = palette.fg, maxLines = 1)
-                TonedReadingText(reading, settings.toneColors, MaterialTheme.typography.bodyLarge, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TonedReadingText(reading, settings.toneColors, MaterialTheme.typography.bodyLarge, color = palette.fg)
                 Text(strings.text("enchanting scenery"), style = MaterialTheme.typography.bodySmall, color = palette.muted)
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(

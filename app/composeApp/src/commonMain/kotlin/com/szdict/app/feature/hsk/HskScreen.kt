@@ -1,5 +1,8 @@
 package com.szdict.app.feature.hsk
 
+import com.szdict.app.ui.kit.moveToPage
+import com.szdict.app.ui.kit.moveToItem
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -153,8 +156,9 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
     // PROD-053: tapping the selected destination again scrolls the grid to the top.
     val reselect = session.reselect.value
     val reselectAtEntry = remember { reselect }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(reselect) {
-        if (reselect != reselectAtEntry && reselect.second == Destination.HSK) slot.grid.animateScrollToItem(0)
+        if (reselect != reselectAtEntry && reselect.second == Destination.HSK) slot.grid.moveToItem(0, reduceMotion)
     }
 
     Box(modifier.fillMaxSize()) {
@@ -170,7 +174,7 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
             sections = sections,
             section = section,
             sectionPosition = { pager.currentPage + pager.currentPageOffsetFraction },
-            onSection = { next -> scope.launch { pager.animateScrollToPage(next.ordinal) } },
+            onSection = { next -> scope.launch { pager.moveToPage(next.ordinal, reduceMotion) } },
             levels = model?.levels,
             selectedLevel = requestedLevel ?: topLevel,
             linkMode = state.linkMode,
@@ -186,7 +190,7 @@ fun HskScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifi
                     scope.launch {
                         try {
                             // The grid's top content padding already reserves the header.
-                            slot.grid.animateScrollToItem(target, 0)
+                            slot.grid.moveToItem(target, reduceMotion)
                         } finally {
                             if (navigationRequest == request) requestedLevel = null
                         }

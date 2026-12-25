@@ -1,5 +1,7 @@
 package com.szdict.app.feature.search
 
+import com.szdict.app.ui.kit.moveTo
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -35,11 +37,12 @@ internal fun SearchTrailingIcon(clear: Boolean, label: String) {
     val palette = LocalDictionaryPalette.current
     val shown = if (clear) 1f else 0f
     val turn = remember { Animatable(shown) }
+    val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
     val latest by rememberUpdatedState(shown)
     LaunchedEffect(turn) {
         snapshotFlow { latest }.collect { target ->
             if (turn.value != target) {
-                turn.animateTo(turn.value + 1f, tween(QuarterTurnMillis, easing = LinearEasing))
+                turn.moveTo(turn.value + 1f, reduceMotion, tween(QuarterTurnMillis, easing = LinearEasing))
                 turn.snapTo(target)
             }
         }

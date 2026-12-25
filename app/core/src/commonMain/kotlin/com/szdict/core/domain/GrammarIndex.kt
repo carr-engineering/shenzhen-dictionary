@@ -51,8 +51,9 @@ internal class GrammarIndex(private val store: DictionaryStore, private val cant
     suspend fun points(): List<GrammarPoint> = catalogue().points
 
     /**
-     * Lessons of these dictionary entries, in the pack's order, each once. The pack names words by
-     * their Mandarin key; a Cantonese entry finds them by its headword (DATA-219).
+     * Lessons of these dictionary entries, each once: by HSK level, those outside the syllabus last, and
+     * within a level in the pack's order (ENT-127). The pack names words by their Mandarin key; a Cantonese
+     * entry finds them by its headword (DATA-219).
      */
     suspend fun lessonsOf(entries: List<EntryRow>): List<GrammarLessonRef> {
         val naturalKeys = if (cantonese) entries.flatMap { store.grammarKeysOf(it.simp, it.trad) }.distinct() else entries.map { it.naturalKey }
@@ -60,6 +61,7 @@ internal class GrammarIndex(private val store: DictionaryStore, private val cant
         if (ids.isEmpty()) return emptyList()
         val lessons = catalogue().lessons
         return naturalKeys.flatMap { ids[it].orEmpty() }.distinct().mapNotNull { lessons[it] }
+            .sortedBy { it.levels.firstOrNull() ?: Int.MAX_VALUE }
     }
 
     suspend fun lesson(id: String): GrammarLesson? {

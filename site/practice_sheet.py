@@ -9,7 +9,7 @@ stroke-by-stroke strip, then rows from tracing to writing from memory; the whole
 a footer on every page with the logo, the page count and a QR code back to the word page.
 
 Every Han character is drawn from the release's own stroke outlines (strokes/<n>.hzb, the
-animator's HZB1 archives), so no CJK font is needed; the Latin text is the app's Source Sans 3,
+stroke library's HZB1 archives), so no CJK font is needed; the Latin text is the app's Source Sans 3,
 converted once from the release's OpenType (CFF) files to TrueType, which reportlab embeds.
 
 Needs python3-reportlab and python3-fonttools (both Debian packages); the word page service runs

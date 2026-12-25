@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -104,32 +105,34 @@ fun SegmentedPillRow(
                 val left = if (layoutDirection == LayoutDirection.Ltr) offset else size.width - offset - width
                 drawRoundRect(palette.accent, Offset(left, 0f), Size(width, size.height), CornerRadius(size.height / 2f))
             }
-            Row(indicator) {
-                options.forEachIndexed { index, label ->
-                    val selected = index == selectedIndex
-                    Surface(
-                        onClick = { onSelect(index) },
-                        modifier = (if (equalWidth) Modifier.weight(1f) else Modifier)
-                            .heightIn(min = minHeight)
-                            .semantics { this.selected = selected }
-                            .then(if (indicatorPosition == null) Modifier else Modifier.onSizeChanged { widths[index] = it.width }),
-                        shape = CircleShape,
-                        color = if (selected && indicatorPosition == null) palette.accent else Color.Transparent,
-                        contentColor = if (selected) palette.onAccent else palette.muted
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = label,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1
-                            )
+            val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+            val segments: @Composable (TextStyle) -> Unit = { style ->
+                Row(indicator) {
+                    options.forEachIndexed { index, label ->
+                        val selected = index == selectedIndex
+                        Surface(
+                            onClick = { onSelect(index) },
+                            modifier = (if (equalWidth) Modifier.weight(1f) else Modifier)
+                                .heightIn(min = minHeight)
+                                .semantics { this.selected = selected }
+                                .then(if (indicatorPosition == null) Modifier else Modifier.onSizeChanged { widths[index] = it.width }),
+                            shape = CircleShape,
+                            color = if (selected && indicatorPosition == null) palette.accent else Color.Transparent,
+                            contentColor = if (selected) palette.onAccent else palette.muted
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = style,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
             }
+            if (equalWidth) FittingLabels(options, labelStyle, taken = 32.dp, content = segments) else segments(labelStyle)
         }
     }
 }
@@ -157,7 +160,7 @@ fun HskBadge(
     val merged = (levels + listOfNotNull(characterLevel)).distinct().sorted()
     val characterClass = appStrings().text("Character")
     val labels = if (!characterClasses) posLabels else merged.associateWith { level ->
-        listOfNotNull(posLabels[level], characterClass.takeIf { level == characterLevel }).joinToString(", ").ifEmpty { null }
+        listOfNotNull(posLabels[level], characterClass.takeIf { level == characterLevel }).joinToString(" & ").ifEmpty { null }
     }.filterValues { it != null }.mapValues { it.value!! }
     FlowRow(
         modifier = modifier,

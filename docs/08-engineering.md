@@ -434,8 +434,9 @@ separately.
 `ARCH-093` `[MUST]` `HandwritingRecognizer`: `recognize(ink, model) → ranked candidates`, where `ink` is
 the strokes of the current character (points with timestamps) and `model` is selected by mode and
 script (simplified, traditional, Hong Kong — `HW-001`…). Android and iOS run the ML Kit Digital Ink
-Recognition Chinese model with LiteRT, from model files **bundled in the app**; neither the ML Kit
-SDK nor its model download is used. Web uses the same model repackaged for the web, fetched on first open of the
+Recognition Chinese model from model files **bundled in the app**: Android with ONNX Runtime, the runtime
+of its OCR, on a conversion that keeps the model's 8-bit weights (`recognition/tools/pack_ink_onnx.py`);
+iOS with LiteRT. Neither the ML Kit SDK nor its model download is used. Web uses the same model repackaged for the web, fetched on first open of the
 handwriting sheet (`ARCH-143`) with a loading state. Filtering candidates to dataset characters and
 re-ranking them by dataset frequency happen in shared `domain` code, not in the port. Ink is held in
 memory only and never logged or persisted (`GLB-092`).
@@ -508,8 +509,11 @@ the CPU (on the Snapdragon 8s Gen 3 the recogniser is 3 to 9 times slower on the
 - **iOS and iPadOS:** ONNX Runtime's Core ML provider on the GPU, with the bundled detector. No extra
   download; the system compiles it once per size (about 9 MB each in the caches directory).
 - **Android:** Qualcomm chips only, through ONNX Runtime's QNN plugin. The NPU runs a detector in 16-bit
-  whole numbers (`ocr-baseline/tools/pack_npu_detector.py`), compiled once per size on the phone; the
-  GPU runs the bundled one. The libraries are **add-on modules** (`app/qualcomm`) which Google Play
+  whole numbers (`ocr-baseline/tools/pack_npu_detector.py`); the GPU runs the bundled one. For Hexagon
+  V73 that detector ships compiled (`tools/compile-qualcomm-detector.sh`, 2026-12-24), so those phones get
+  no compiler and start within half a second. The other generations get Qualcomm's compiler and compile once
+  per size on the phone, until their detector is compiled too (Qualcomm's compiler does that for another
+  chip on Linux only). A chip that cannot load the compiled detector goes on to the GPU. The libraries are **add-on modules** (`app/qualcomm`) which Google Play
   installs with the app on the chips of `composeApp/device_targeting_config.xml` (Android 12 and later)
   and on no other phone; each phone gets the code of its own chip generation only. The direct APK has
   no add-ons and reads on the CPU.
@@ -1209,7 +1213,7 @@ time; split into rows, the 90th-percentile frame while opening entries went from
 | Web code (initial payload, no dataset) | 4 MB compressed | Web |
 | Dataset, per mode (entries and indexes, excluding the items below), installed | 16 MB | mobile: both modes; Web: active mode |
 | Language model + abbreviation index, per mode (`DATA-150`…`DATA-155`) | ≤ 4 MB | mobile: in the dataset; Web: lazy |
-| Recorded audio (words plus syllables) | 65 MB | mobile; Web: lazy |
+| Recorded audio (words plus syllables) | 30 MB | mobile; Web: lazy |
 | Strokes | 20 MB re-encoded | mobile; Web: lazy (those a Parts section needs are then kept offline, `ARCH-145`) |
 | Example sentences (Mandarin, and Cantonese per `MED-048`) | 6 MB | mobile; Web: lazy |
 | OCR models (PP-OCR detector, orientation classifier, recogniser and labels) | 16.12 MB uncompressed; model budget ≤ 20 MB | Android and iOS: bundled; Web: lazy on first OCR use, then kept offline and versioned (`ARCH-197`) |

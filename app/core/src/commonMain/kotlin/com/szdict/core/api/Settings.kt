@@ -5,6 +5,11 @@ enum class ThemeMode(val stored: String) { SYSTEM("system"), LIGHT("light"), DAR
 /** SET-024: how fast the stroke order animation writes (MED-063); Normal is the library's own timing. */
 enum class StrokeSpeed(val stored: String) { SLOW("slow"), NORMAL("normal"), FAST("fast") }
 
+/** SET-027: the app's text size, multiplying the device's own. */
+enum class TextSize(val stored: String, val scale: Float) {
+    DEFAULT("default", 1f), LARGE("large", 1.15f), LARGER("larger", 1.3f), VERY_LARGE("very_large", 1.6f), LARGEST("largest", 2f)
+}
+
 enum class UiLanguageSetting(val stored: String) {
     SYSTEM("system"), EN("en"), ZH_HANS("zh-Hans"), ZH_HANT("zh-Hant");
 
@@ -59,6 +64,7 @@ data class Settings(
     /** Where the person last dragged the floating word window (ENT-150); null until they do. */
     val wordWindowPlace: WordWindowPlace? = null,
     val strokeSpeed: StrokeSpeed = StrokeSpeed.NORMAL,
+    val textSize: TextSize = TextSize.DEFAULT,
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
@@ -103,6 +109,7 @@ object SettingsKeys {
     const val THEME_MODE = "theme_mode"
     const val TONE_COLORS = "tone_colors"
     const val STROKE_SPEED = "stroke_speed"
+    const val TEXT_SIZE = "text_size"
     const val SHOW_PRONUNCIATION = "show_pronunciation"
     const val SHOW_BOUNDARIES = "show_boundaries"
     const val INPUT_METHOD = "input_method"
@@ -118,7 +125,7 @@ object SettingsKeys {
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
-        WORD_WINDOW_PLACE, STROKE_SPEED,
+        WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE,
     )
 }
 
@@ -149,6 +156,7 @@ object SettingsCodec {
             voiceLanguage = VoiceLanguage.entries.firstOrNull { it.localeTag.equals(stored[SettingsKeys.VOICE_LANGUAGE]?.trim(), true) }
                 ?: VoiceLanguage.forDictionary(dictionaryMode),
             wordWindowPlace = WordWindowPlace.decode(stored[SettingsKeys.WORD_WINDOW_PLACE]),
+            textSize = TextSize.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.TEXT_SIZE]?.trim(), true) } ?: d.textSize,
         )
     }
 
@@ -160,6 +168,7 @@ object SettingsCodec {
         SettingsKeys.THEME_MODE to s.themeMode.stored,
         SettingsKeys.TONE_COLORS to s.toneColors.toString(),
         SettingsKeys.STROKE_SPEED to s.strokeSpeed.stored,
+        SettingsKeys.TEXT_SIZE to s.textSize.stored,
         SettingsKeys.SHOW_PRONUNCIATION to s.showPronunciation.toString(),
         SettingsKeys.SHOW_BOUNDARIES to s.showBoundaries.toString(),
         SettingsKeys.INPUT_METHOD to s.inputMethod.stored,

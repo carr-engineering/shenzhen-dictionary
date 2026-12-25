@@ -358,7 +358,7 @@ private fun InsideWordsFooter(word: String, count: Int, state: InsideWordsState,
     val palette = LocalDictionaryPalette.current
     ExpandableFooter(
         label = strings.text("+ {0} more words within", count),
-        spoken = strings.text("Show {0} words within {1}", count, word),
+        spoken = strings.text("{0} more words within {1}", count, word),
         expanded = state.expanded,
         onToggle = state.onToggle,
     ) {

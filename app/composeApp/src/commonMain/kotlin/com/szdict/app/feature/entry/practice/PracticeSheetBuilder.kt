@@ -7,7 +7,7 @@ import com.szdict.core.api.EntryDetail
 import com.szdict.core.api.Reading
 import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
-import engineering.carr.hanzianimator.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOrder
 import kotlin.coroutines.cancellation.CancellationException
 
 /**

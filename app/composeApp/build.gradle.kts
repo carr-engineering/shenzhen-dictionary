@@ -22,6 +22,7 @@ val appVersionCode = providers.gradleProperty("appVersionCode").orNull?.toInt()
     ?: requireNotNull(Regex("""(\d{4})\.(\d{2})\.(\d{2})-(\d{1,2})""").matchEntire(appVersionName)) {
         "appVersionName must be YYYY.MM.DD-X (REL-001), was $appVersionName"
     }.destructured.let { (y, m, d, x) -> "$y$m$d".toInt() * 100 + x.toInt() }
+val strokesVersion = providers.gradleProperty("strokesVersion").get()
 val webStaticRoots = listOf("data", "opencc", "strokes", "sqlite3", "fonts", "models", "pwa", "cjk").map { name -> webStaticDir.map { it.dir(name) } }
 
 plugins {
@@ -102,10 +103,10 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.ui)
             implementation("org.jetbrains.compose.ui:ui-backhandler:1.11.1")
-            // Stroke order, practice quiz and stroke geometry (docs/04 MED-060…); published from the
-            // sibling repo into local-maven by tools/publish-animator.sh.
-            implementation("engineering.carr:shenzhen-hanzi-animator-compose:0.1.0")
-            implementation("engineering.carr:shenzhen-hanzi-animator-bundled-data:0.1.0")
+            // Stroke order, practice quiz and stroke geometry (docs/04 MED-060…): the Shenzhen Strokes
+            // library, `strokesVersion` in gradle.properties.
+            implementation("engineering.carr:shenzhen-strokes-compose:$strokesVersion")
+            implementation("engineering.carr:shenzhen-strokes-bundled-data:$strokesVersion")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
             // Script conversion and detection (ARCH-196); dictionaries are staged by stageOpenccData.
             implementation("io.github.opencckmp:opencc-core:0.1.0-SNAPSHOT")
@@ -186,9 +187,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // Datasets and SQLite packs are opened from extracted files; models are memory-mapped.
+    // Uncompressed, so they are read in place: datasets and SQLite packs (DATA-146), models, audio.
     androidResources {
-        noCompress += listOf("tflite", "bin", "onnx", "opus", "m4a", "hzb", "otf")
+        noCompress += listOf("db", "bin", "onnx", "opus", "m4a", "hzb", "otf")
         // GLB-103: only the three UI languages ship; translations bundled by libraries are removed.
         // The locale config (res/xml/locales_config.xml) is maintained by hand, so it is not generated.
         localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
@@ -275,23 +276,35 @@ android.sourceSets.getByName("main").assets.srcDir(openccAssetsDir)
 android.sourceSets.getByName("test").resources.srcDir(openccAssetsDir)
 tasks.named("preBuild") { dependsOn(stageOpenccData) }
 
+// GLB-008: a release without the rare-character fonts is a build error. CI passes -PrequireAppFonts;
+// a developer build only warns. A task of its own, because Gradle skips a copy that finds no files,
+// together with any check inside it.
+fun registerFontCheck(name: String, platform: String, fontsDir: Provider<Directory>) = tasks.register(name) {
+    val dir = fontsDir.map { it.asFile }
+    val strict = providers.gradleProperty("requireAppFonts").isPresent
+    doLast {
+        val missing = listOf("regular", "medium", "semibold", "bold").map { "sans-$it.otf" }.filter { !dir.get().resolve(it).isFile }
+        if (missing.isNotEmpty()) {
+            val message = "$platform fonts not staged ($missing); rare characters will show as boxes " +
+                "(run: uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)"
+            if (strict) throw GradleException(message) else logger.warn("WARNING: $message")
+        }
+    }
+}
+
 // The interface font with the rare characters Android's system CJK font lacks (GLB-008,
 // AndroidAppFonts.kt), written by tools/stage-app-fonts.py and packaged as assets `fonts/`.
 // Without it the app uses the Source Sans resources and rare characters show as boxes.
 val androidFontsDir = layout.buildDirectory.dir("android/fonts")
 val androidFontAssetsDir = layout.buildDirectory.dir("generated/appfonts/assets")
+val checkAndroidFonts = registerFontCheck("checkAndroidFonts", "Android", androidFontsDir)
 val stageAndroidFonts by tasks.registering(Sync::class) {
+    dependsOn(checkAndroidFonts)
     from(androidFontsDir) {
         include("sans-*.otf")
         into("fonts")
     }
     into(androidFontAssetsDir)
-    val fontsDir = androidFontsDir.map { it.asFile }
-    doLast {
-        if (fontsDir.get().listFiles().orEmpty().none { it.name.startsWith("sans-") && it.extension == "otf" }) {
-            logger.warn("warning: Android fonts not staged; rare characters will show as boxes (run: uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)")
-        }
-    }
 }
 android.sourceSets.getByName("main").assets.srcDir(androidFontAssetsDir)
 tasks.named("preBuild") { dependsOn(stageAndroidFonts) }
@@ -299,16 +312,35 @@ tasks.named("preBuild") { dependsOn(stageAndroidFonts) }
 // ---- iOS bundle assets (ARCH-141) ----
 // Everything the iOS app reads in place from its bundle, staged into one directory that the Xcode
 // project copies as the folder `assets/` (never committed): `data/` (datasets, packs, recorded
-// audio), `opencc/`, `strokes/` + `licenses/` (the animator's iOS stroke data), `models/` (OCR and
+// audio), `opencc/`, `strokes/` + `licenses/` (the stroke library's iOS data), `models/` (OCR and
 // handwriting graphs), and `fonts/` when tools/stage-app-fonts.py was run. iOS manages speech assets.
+val strokeNoticesDir = layout.buildDirectory.dir("stroke-notices")
+val stageStrokeNotices by tasks.registering(Sync::class) {
+    // What this dictionary contributed to the drawings; the library's own packages carry the rest.
+    from(rootProject.layout.projectDirectory.dir("../pipeline/strokes")) {
+        include("MODIFICATIONS.txt")
+        rename { "Cantonese-strokes.txt" }
+        into("licenses")
+    }
+    from(rootProject.layout.projectDirectory.dir("../pipeline/strokes/expansion")) {
+        include("NOTICE.txt", "AnimCJK-COPYING.txt", "GlyphWiki-LICENSE.txt")
+        rename { "Stroke-expansion-$it" }
+        into("licenses")
+    }
+    into(strokeNoticesDir)
+}
+android.sourceSets.getByName("main").assets.srcDir(strokeNoticesDir)
+tasks.named("preBuild") { dependsOn(stageStrokeNotices) }
 val strokeIosData by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
 }
-dependencies { add(strokeIosData.name, "engineering.carr:shenzhen-hanzi-animator-bundled-data:0.1.0:ios-data@zip") }
+dependencies { add(strokeIosData.name, "engineering.carr:shenzhen-strokes-bundled-data:$strokesVersion:ios-data@zip") }
 val iosAssetsDir = layout.buildDirectory.dir("ios/assets")
 val iosFontsDir = layout.buildDirectory.dir("ios/fonts")
+val checkIosFonts = registerFontCheck("checkIosFonts", "iOS", iosFontsDir)
 val stageIosAssets by tasks.registering(Sync::class) {
+    dependsOn(checkIosFonts)
     from(rootProject.file("../pipeline/out")) {
         include("mandarin.db", "mandarin-lm.db", "cantonese.db", "cantonese-lm.db")
         include("mandarin-widget.json", "cantonese-widget.json")
@@ -319,6 +351,7 @@ val stageIosAssets by tasks.registering(Sync::class) {
     }
     from(stageOpenccData)
     from({ strokeIosData.files.map { zipTree(it) } }) { include("strokes/**", "licenses/**") }
+    from(stageStrokeNotices)
     // All platforms read with the same ONNX OCR models (ocr2/).
     from(project(":recognition").file("src/androidMain/assets/models")) {
         include("ocr2/*.onnx", "ocr2/rec-labels.txt", "ink/*.tflite", "ink/labels.txt", "ink/script-classes.txt")
@@ -330,12 +363,6 @@ val stageIosAssets by tasks.registering(Sync::class) {
         into("fonts")
     }
     into(iosAssetsDir)
-    val fontsDir = iosFontsDir.map { it.asFile }
-    doLast {
-        if (fontsDir.get().listFiles().orEmpty().none { it.name.startsWith("sans-") && it.extension == "otf" }) {
-            logger.warn("warning: iOS fonts not staged; rare characters will show as boxes (run: uv run --no-project --with fonttools --with cffsubr tools/stage-app-fonts.py)")
-        }
-    }
 }
 tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach { dependsOn(stageIosAssets) }
 
@@ -394,15 +421,22 @@ val stageWebOpencc by tasks.registering(Sync::class) {
     }
 }
 
-// Stroke graphics: the app's pack (`strokes/strokes.hzp`) and the shards of the site's word pages
-// and practice sheets (`strokes/<shard>.hzb`).
+// Stroke graphics: the app's pack (`strokes/strokes.hzp`, from the library) and the shards of the site's
+// word pages and practice sheets (`strokes/<shard>.hzb`), which tools/stage-strokes.sh draws from the same pack.
 val strokeWebData by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
 }
-dependencies { add(strokeWebData.name, "engineering.carr:shenzhen-hanzi-animator-bundled-data:0.1.0:web-data@zip") }
+dependencies { add(strokeWebData.name, "engineering.carr:shenzhen-strokes-bundled-data:$strokesVersion:web-data@zip") }
+val strokeShardsDir = rootProject.layout.projectDirectory.dir("web-strokes/$strokesVersion")
 val stageWebStrokes by tasks.registering(Sync::class) {
-    from({ strokeWebData.files.map { zipTree(it) } }) { include("strokes/*.hzp", "strokes/*.hzb", "licenses/**") }
+    from({ strokeWebData.files.map { zipTree(it) } }) { include("strokes/*.hzp", "licenses/**") }
+    from(strokeShardsDir) { include("strokes/*.hzb") }
+    from(stageStrokeNotices)
+    val shards = strokeShardsDir.dir("strokes").asFile
+    doFirst {
+        if (!shards.resolve("4095.hzb").isFile) throw GradleException("$shards holds no word page strokes: run app/tools/stage-strokes.sh")
+    }
     into(webStaticRoots[2])
 }
 

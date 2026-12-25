@@ -1,5 +1,7 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.growingWithText
+import com.szdict.app.ui.kit.AppMenu
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -31,7 +33,6 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -352,7 +353,7 @@ private fun CapturePhase(holder: OcrStateHolder, pickImage: () -> Unit, cameraAc
 
                 // CAM-132: long-press offers Paste; enabled only when the clipboard holds an image.
                 Box(Modifier.align(Alignment.Center)) {
-                    DropdownMenu(expanded = pasteMenu, onDismissRequest = { pasteMenu = false }, containerColor = palette.panel, border = BorderStroke(1.dp, palette.border)) {
+                    AppMenu(expanded = pasteMenu, onDismissRequest = { pasteMenu = false }) {
                         DropdownMenuItem(
                             text = { Text(strings.text("Paste")) },
                             enabled = pasteEnabled,
@@ -362,7 +363,7 @@ private fun CapturePhase(holder: OcrStateHolder, pickImage: () -> Unit, cameraAc
                 }
             }
             // CAM-024: error text below the frame.
-            Box(Modifier.height(48.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.height(48.dp.growingWithText(40.dp)).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 holder.inputError?.let { error ->
                     Text(
                         strings.text(error),

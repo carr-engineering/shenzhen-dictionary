@@ -31,11 +31,13 @@ import tempfile
 APP = Path(__file__).resolve().parents[2]
 OCR = [APP / "recognition/src/androidMain/assets/models/ocr2" / n for n in ("det.onnx", "cls.onnx", "rec.onnx")]
 VOICE = [APP / "voicepack/src/main/assets/voice-model" / n for n in ("encoder.int8.onnx", "decoder.int8.onnx")]
+# Converted from TensorFlow Lite by pack_ink_onnx.py.
+INK = [APP / "recognition/src/androidMain/assets/models/ink/chinese_lstm_4x192.onnx"]
 CONFIGS = {
     # iOS runs OCR only through ONNX Runtime; speech uses the system recogniser (VOICE-020).
     "ios.config": OCR,
-    # Android runs OCR and the sherpa-onnx speech model in one shared runtime.
-    "android.config": OCR + VOICE,
+    # Android runs OCR, handwriting and the sherpa-onnx speech model in one shared runtime.
+    "android.config": OCR + INK + VOICE,
 }
 
 

@@ -50,7 +50,13 @@ kotlin {
 android {
     namespace = "com.szdict.core"
     compileSdk = 36
-    defaultConfig { minSdk = 26 }
+    // The file layer that opens the dictionaries inside the APK (src/androidMain/cpp, DATA-146).
+    ndkVersion = "28.2.13676358"
+    defaultConfig {
+        minSdk = 26
+        ndk { abiFilters += "arm64-v8a" }
+    }
+    externalNativeBuild { ndkBuild { path = file("src/androidMain/cpp/Android.mk") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

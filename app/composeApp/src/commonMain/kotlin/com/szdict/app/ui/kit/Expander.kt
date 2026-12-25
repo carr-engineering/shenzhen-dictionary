@@ -36,7 +36,6 @@ fun ExpanderToggle(
                 text = "${if (expanded) "−" else "+"} $label",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1
             )
         }
     }

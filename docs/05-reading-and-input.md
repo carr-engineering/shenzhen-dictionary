@@ -225,8 +225,11 @@ window size and orientation, pulled inside the area when it would not fit, witho
 stored place; a size or orientation change while it is open re-places it by the same rule. Until it
 has been moved once, it opens beside the tapped word.
 Mouse hover previews the same ranked candidates with numbered definitions that fit the available
-space. The preview remains available while word choices are open. It follows the pointer, clears
-when it leaves the character or moves into empty space, and passes input through to the content beneath it.
+space. The preview remains available while word choices are open. It hangs from the
+hovered word, not from the pointer: under the word and level with its start, or over it when only that
+side has room, so it stays still while the pointer moves within the word. The pointer only picks the character,
+which keeps the hover until the pointer is 3 dp past its edge (a pencil trembles). The previous choices stay until the next ones are
+found. The preview clears when the pointer moves into empty space, and passes input through to the content beneath it.
 
 `TXT-041` `[MUST]` Header row: the title (`Words at 「X」` / `「X」 appears in` / `At 「X」`), then the
 previous/next character stepper group (`GLB-058`, `TXT-033`; omitted when there is no navigable text
@@ -933,6 +936,10 @@ image pixels and hit-tests the recognised symbols:
   order. Repeated taps within 8 dp of the original point cycle through the fixed list and wrap around.
   The compact sheet offers a next-overlap action when it can cover the tapped point.
 - whitespace-only symbols are skipped. A symbol's selectable offset is its first non-whitespace code point.
+- the photo marks the selected symbol, and for a letter of an English word the **whole word** (its letters,
+  with an apostrophe or hyphen between two of them). The selection itself stays that one letter: the sheet
+  shows its other readings to correct a misread letter, and stepping through the letters of the word
+  changes the sheet but neither the mark nor the picture's position.
 
 `CAM-066` `[MUST]` Selecting a character opens the word-candidate sheet for that (line, offset)
 (`TXT-040`). The selection highlight moves immediately, before the lookup resolves. The bottom
@@ -1097,7 +1104,8 @@ code (`ARCH-196`), not a port.
 ### 10. Edge cases (all `[MUST]`)
 
 `CAM-120` A capture with no recognised text still shows the photo, the `No Chinese text found` message,
-and the working `Save photo` action.
+and the working `Save photo` action. The message is not shown for a photo with English words of the
+dictionary (`TXT-090`), which can be tapped.
 
 `CAM-121` Rotated or skewed text: quads are non-axis-aligned; containment uses the quad's winding so
 hit-testing still works.
@@ -1171,7 +1179,8 @@ passage).
 `HW-011` `[MUST]` Contents, top to bottom:
 - the **candidate row**: a horizontally scrolling row of candidates, best first, the first visually
   emphasised; empty while there is no ink; plus the close button;
-- the **writing pad**: a framed area filling the sheet width, with a faint centre guide;
+- the **writing pad**: a framed area filling the sheet width, with a faint centre guide; in a portrait
+  window it is nearly square (90% of its width, at most 380 dp), otherwise lower (62%, at most 250 dp);
 - a control row: `Undo stroke`, `Clear` (removes all ink), and `Delete` — a backspace key that
   deletes the character before the cursor in the field (or the selection), so the user can correct
   text without switching to the keyboard.

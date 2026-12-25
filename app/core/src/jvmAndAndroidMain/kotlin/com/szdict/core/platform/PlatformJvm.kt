@@ -34,7 +34,7 @@ internal actual fun normalizeNfkc(text: String): String =
 internal actual fun normalizeNfc(text: String): String =
     if (Normalizer.isNormalized(text, Normalizer.Form.NFC)) text else Normalizer.normalize(text, Normalizer.Form.NFC)
 
-internal actual fun fileExists(path: String): Boolean = File(path).isFile
+internal actual fun fileExists(path: String): Boolean = PackagedDatabases.has(path) || File(path).isFile
 
 internal actual fun readTextFile(path: String): String? = try {
     File(path).takeIf { it.isFile }?.readText(Charsets.UTF_8)
@@ -42,9 +42,10 @@ internal actual fun readTextFile(path: String): String? = try {
     null
 }
 
-private val driver = BundledSQLiteDriver()
+internal val driver = BundledSQLiteDriver()
 
-internal actual suspend fun openSqlite(path: String): SQLiteConnection = driver.open(path, SQLITE_OPEN_READONLY)
+internal actual suspend fun openSqlite(path: String): SQLiteConnection =
+    PackagedDatabases.openOrNull(path) ?: driver.open(path, SQLITE_OPEN_READONLY)
 
 internal actual val lazyCompanionFiles: Boolean = false
 

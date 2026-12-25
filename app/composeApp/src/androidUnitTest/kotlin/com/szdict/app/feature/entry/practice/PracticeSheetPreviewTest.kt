@@ -1,7 +1,7 @@
 package com.szdict.app.feature.entry.practice
 
 import com.szdict.app.feature.entry.byShownParts
-import engineering.carr.hanzianimator.codec.StrokePack
+import engineering.carr.strokes.codec.StrokePack
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font

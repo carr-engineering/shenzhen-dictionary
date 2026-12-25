@@ -1,5 +1,7 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.ui.kit.moveTo
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,9 +24,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.szdict.app.ui.theme.LocalDictionaryPalette
-import engineering.carr.hanzianimator.core.OutlineCommand
-import engineering.carr.hanzianimator.core.StrokeOrder
-import engineering.carr.hanzianimator.core.StrokeOutline
+import engineering.carr.strokes.core.OutlineCommand
+import engineering.carr.strokes.core.StrokeOrder
+import engineering.carr.strokes.core.StrokeOutline
 
 private fun StrokeOutline.path() = Path().apply {
     var at = 0
@@ -83,12 +85,13 @@ internal fun FocusDrawing(
     val progress = remember(root) { Animatable(1f) }
     var start by remember(root) { mutableStateOf(end) }
     var goal by remember(root) { mutableStateOf(end) }
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(end) {
         if (goal != end) {
             start = start.toward(goal, progress.value)
             goal = end
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(540, easing = FastOutSlowInEasing))
+            progress.moveTo(1f, reduceMotion, tween(540, easing = FastOutSlowInEasing))
         }
     }
     val onSelect by rememberUpdatedState(select)

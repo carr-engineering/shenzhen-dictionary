@@ -1,5 +1,8 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.growingWithText
+import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.kit.AppMenu
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -17,7 +20,6 @@ import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -259,7 +261,7 @@ internal fun FlashControl(mode: FlashMode, supported: Set<FlashMode>, onSelect: 
                 color = Color.Black.copy(alpha = 0.42f),
                 contentColor = Color.White,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                modifier = Modifier.size(44.dp).semantics {
+                modifier = Modifier.focusReturnsHere(open).size(44.dp).semantics {
                     contentDescription = label
                     stateDescription = state
                 },
@@ -267,7 +269,7 @@ internal fun FlashControl(mode: FlashMode, supported: Set<FlashMode>, onSelect: 
                 Box(contentAlignment = Alignment.Center) { Icon(mode.icon(), contentDescription = null, modifier = Modifier.size(22.dp)) }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = palette.panel, border = BorderStroke(1.dp, palette.border)) {
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
             for (entry in entries) {
                 DropdownMenuItem(
                     text = { Text(strings.text(entry.label)) },
@@ -305,7 +307,7 @@ internal fun LensControl(handle: CameraHandle, modifier: Modifier = Modifier) {
             color = Color.Black.copy(alpha = 0.42f),
             contentColor = Color.White,
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-            modifier = Modifier.height(34.dp).widthIn(min = 52.dp, max = 200.dp).semantics {
+            modifier = Modifier.focusReturnsHere(open).height(34.dp.growingWithText()).widthIn(min = 52.dp, max = 200.dp).semantics {
                 contentDescription = label
                 stateDescription = chip
             },
@@ -322,7 +324,7 @@ internal fun LensControl(handle: CameraHandle, modifier: Modifier = Modifier) {
                 Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = palette.panel, border = BorderStroke(1.dp, palette.border)) {
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((index, lens) in lenses.withIndex()) {
                 val selected = lens.id == current?.id
                 // The front camera follows several rear lenses set apart (CAM-022); `Back` / `Front` need no divider.

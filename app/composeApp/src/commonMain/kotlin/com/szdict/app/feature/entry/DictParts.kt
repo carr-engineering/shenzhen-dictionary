@@ -1,6 +1,8 @@
 package com.szdict.app.feature.entry
 
-import engineering.carr.hanzianimator.core.StrokeOrder
+import com.szdict.app.ui.kit.moveToItem
+import com.szdict.app.ui.kit.LocalReduceMotion
+import engineering.carr.strokes.core.StrokeOrder
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
@@ -152,6 +154,7 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
     val chipRow = rememberLazyListState()
     var navHeight by remember { mutableIntStateOf(0) }
     val multi = state.characters.size > 1
+    val reduceMotion = LocalReduceMotion.current
     // The block under the chip row decides the selected chip (the first one until the row sticks);
     // a tapped chip stays selected while the list scrolls to it.
     var requested by remember { mutableStateOf<Int?>(null) }
@@ -197,7 +200,7 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
                     scope.launch {
                         try {
                             // The target lands just under the row, which sticks at the top.
-                            list.animateScrollToItem(PartsLayout.chipTarget(chip, state.extraItems(columns)), -navHeight)
+                            list.moveToItem(PartsLayout.chipTarget(chip, state.extraItems(columns)), reduceMotion, -navHeight)
                         } finally {
                             if (request == token) jumping = false
                         }
