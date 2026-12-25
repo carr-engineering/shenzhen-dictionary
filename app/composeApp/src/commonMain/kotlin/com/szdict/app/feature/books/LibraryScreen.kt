@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -158,7 +157,7 @@ private fun BookRow(session: AppSession, library: BookLibrary, book: BookRecord,
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                ProgressLine(book.progress, coverColor(book.color), palette.border)
+                ProgressLine(book.progress, palette.accent, palette.border)
                 Text(progressLine(strings, book), style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
         }
@@ -187,6 +186,7 @@ private fun BookTile(session: AppSession, library: BookLibrary, book: BookRecord
             }
             MoreButton(title, onMore)
         }
-        ProgressLine(book.progress, coverColor(book.color), palette.border, Modifier.padding(horizontal = 2.dp).clip(CircleShape))
+        // Clear of the tile's rounded corners, which would cut its ends off.
+        ProgressLine(book.progress, palette.accent, palette.border, Modifier.padding(start = 2.dp, top = 6.dp, end = 2.dp, bottom = 12.dp))
     }
 }
