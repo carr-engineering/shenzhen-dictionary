@@ -133,6 +133,7 @@ fun PassageText(
     modifier: Modifier = Modifier,
     style: TextStyle = passageTextStyle(),
     ruby: Boolean = true,
+    book: BookTextLook? = null,
 ) {
     val palette = LocalDictionaryPalette.current
     val prefs = LocalDisplayPrefs.current
@@ -140,8 +141,8 @@ fun PassageText(
     var layoutResult by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val onCurrentTap by rememberUpdatedState(onTap)
     val measurer = rememberTextMeasurer(cacheSize = 256)
-    val annotated = remember(passage, selectedOffset, prefs.toneColors, palette, ruby) {
-        passageAnnotatedString(passage, selectedOffset, prefs.toneColors, palette, ruby)
+    val annotated = remember(passage, selectedOffset, prefs, palette, ruby, book?.styles) {
+        passageAnnotatedString(passage, selectedOffset, prefs, palette, ruby, book)
     }
     val showRuby = ruby && prefs.showPronunciation
     val fontSizeSp = if (style.fontSize.isSp) style.fontSize.value else PassageFontSize.value
@@ -155,16 +156,16 @@ fun PassageText(
     val rubyStyle = remember(metrics.rubyFontSize, style.fontFamily) {
         TextStyle(fontSize = metrics.rubyFontSize.sp, fontWeight = FontWeight.Medium, fontFamily = style.fontFamily)
     }
-    val showBoundaries = prefs.showBoundaries
+    val showBoundaries = prefs.showBoundaries && book == null
     val toneColors = prefs.toneColors
     val density = LocalDensity.current
     // Readings are measured and placed once per layout, not on every draw.
-    val rubyPlan = remember(passage, layoutResult, rubyStyle, showRuby, density) {
+    val rubyPlan = remember(passage, layoutResult, rubyStyle, showRuby, prefs.pronunciationAbove, density) {
         val layout = layoutResult
         if (!showRuby || layout == null || layout.layoutInput.text.length != text.length) null
         else with(density) {
             val trailing = if (letterSpacingTrails) metrics.letterSpacingEm * metrics.fontSize.sp.toPx() else 0f
-            rubyPlan(passage, text, layout, measurer, rubyStyle, 2.dp.toPx(), trailing)
+            rubyPlan(passage, text, layout, measurer, rubyStyle, 2.dp.toPx(), trailing) { prefs.showsReading(it) }
         }
     }
 
@@ -223,7 +224,9 @@ fun PassageText(
             text = annotated,
             style = textStyle,
             modifier = Modifier
+                .then(book?.modifier ?: Modifier)
                 .drawWithContent {
+                    layoutResult?.takeIf { it.layoutInput.text.length == text.length }?.let { book?.behind?.invoke(this, it) }
                     drawContent()
                     val layout = layoutResult ?: return@drawWithContent
                     if (layout.layoutInput.text.length != text.length) return@drawWithContent
@@ -286,13 +289,24 @@ fun PassageText(
                         passageOffsetAt(layout, passage, position, allowNearest = true)?.let(onCurrentTap)
                     }
                 },
-            onTextLayout = { layoutResult = it },
+            onTextLayout = { layoutResult = it; book?.onLayout?.invoke(it) },
         )
         TextTargets(layoutResult?.takeIf { it.layoutInput.text.length == text.length }, targets, Modifier.matchParentSize(), selectedOffset ?: -1) {
             onCurrentTap(it.start)
         }
     }
 }
+
+/**
+ * What the pages of a book add to a passage (TXT-132): their own [styles], something drawn [behind] the
+ * letters (the sentence that is read aloud), and where the text lies. No word-boundary lines.
+ */
+class BookTextLook(
+    val styles: (AnnotatedString.Builder.() -> Unit)? = null,
+    val behind: (DrawScope.(TextLayoutResult) -> Unit)? = null,
+    val modifier: Modifier = Modifier,
+    val onLayout: ((TextLayoutResult) -> Unit)? = null,
+)
 
 /** Convert Compose's nearest caret into the character cell under the pointer. */
 internal fun passageOffsetAt(
@@ -329,12 +343,13 @@ internal fun rubyPlan(
     rubyStyle: TextStyle,
     gapPx: Float,
     trailingSpacingPx: Float,
+    shows: (Int?) -> Boolean = { true },
 ): RubyPlan {
     val measuredByReading = HashMap<String, TextLayoutResult>()
     fun measure(reading: String) = measuredByReading.getOrPut(reading) { measurer.measure(reading, rubyStyle, softWrap = false, maxLines = 1) }
     val items = ArrayList<RubyItem>()
     for (segment in passage.segments) {
-        if (!segment.matched || segment.reading.isEmpty || segment.end > text.length) continue
+        if (!segment.matched || segment.reading.isEmpty || segment.end > text.length || !shows(segment.hskLevel)) continue
         if (segment.toneColourable) {
             val syllables = segment.reading.display.split(' ').filter { it.isNotEmpty() }
             val tones = segment.reading.tones
@@ -417,20 +432,23 @@ internal fun placeRuby(slots: List<RubySlot>, lineLeft: Float, lineRight: Float,
 internal fun passageAnnotatedString(
     passage: AnalysedPassage,
     selectedOffset: Int?,
-    toneColors: Boolean,
+    prefs: DisplayPrefs,
     palette: DictionaryPalette,
     ruby: Boolean,
+    book: BookTextLook? = null,
 ): AnnotatedString = buildAnnotatedString {
     val text = passage.text
     append(text)
-    addStyle(SpanStyle(color = palette.muted), 0, text.length)
+    // A book is spaced and inked the same before its words are known, so nothing moves when they arrive.
+    if (book != null) addStyle(SpanStyle(color = palette.fg, letterSpacing = if (ruby) PASSAGE_LETTER_SPACING_EM.em else TextUnit.Unspecified), 0, text.length)
+    else addStyle(SpanStyle(color = palette.muted), 0, text.length)
     for (segment in passage.segments) {
         val start = segment.start.coerceIn(0, text.length)
         val end = segment.end.coerceIn(start, text.length)
         if (start == end || !segment.matched) continue
         // Constant spacing in ruby passages keeps room for readings and never reflows on toggle (GLB-120).
         addStyle(SpanStyle(color = palette.fg, letterSpacing = if (ruby) PASSAGE_LETTER_SPACING_EM.em else androidx.compose.ui.unit.TextUnit.Unspecified), start, end)
-        if (toneColors && segment.toneColourable) {
+        if (prefs.showsTone(segment.hskLevel) && segment.toneColourable) {
             var i = start
             var n = 0
             while (i < end) {
@@ -447,6 +465,7 @@ internal fun passageAnnotatedString(
         val end = segment.end.coerceIn(start, text.length)
         if (start < end) addStyle(SpanStyle(color = palette.fg), start, end)
     }
+    book?.styles?.invoke(this)
     selectedOffset?.takeIf { it in text.indices }?.let { index ->
         // A selected English word is highlighted whole (TXT-090).
         val end = passage.englishWordAt(index)?.end ?: (index + codePointLength(text, index))

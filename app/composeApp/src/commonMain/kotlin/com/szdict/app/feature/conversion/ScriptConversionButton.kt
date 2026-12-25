@@ -207,9 +207,7 @@ fun ConversionDialog(
                     for (option in ScriptVariant.targets) {
                         OptionRow(
                             label = strings.text(option.label),
-                            supporting = if (option == ScriptVariant.TRADITIONAL_TW_PHRASES) {
-                                strings.text("Converts vocabulary too, e.g. 软件 → 軟體")
-                            } else null,
+                            supporting = option.supporting?.let { strings.text(it) },
                             selected = option == target,
                             enabled = ConversionRules.isTargetEnabled(source, option),
                             onSelect = { target = option },

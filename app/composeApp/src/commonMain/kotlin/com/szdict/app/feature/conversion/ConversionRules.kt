@@ -5,23 +5,31 @@ import com.szdict.core.api.Script
 
 /**
  * The script options of the conversion dialog (TXT-083). The first four are valid sources
- * ("Text is:"); all five are targets ("Convert to:").
+ * ("Text is:"); all are targets ("Convert to:").
  */
-enum class ScriptVariant(val label: String) {
+enum class ScriptVariant(val label: String, val supporting: String? = null) {
     SIMPLIFIED("Simplified"),
     TRADITIONAL("Traditional (OpenCC standard)"),
     TRADITIONAL_HK("Traditional (Hong Kong)"),
     TRADITIONAL_TW("Traditional (Taiwan)"),
 
     /** Target only, and only from [SIMPLIFIED] (OpenCC `s2twp`): converts vocabulary too. */
-    TRADITIONAL_TW_PHRASES("Traditional (Taiwan, with phrases)");
+    TRADITIONAL_TW_PHRASES("Traditional (Taiwan, with phrases)", "Converts vocabulary too, e.g. 软件 → 軟體"),
 
-    val isSimplified: Boolean get() = this == SIMPLIFIED
-    val isTraditional: Boolean get() = this != SIMPLIFIED
+    /** Target only, and only from [SIMPLIFIED] (OpenCC `s2hkp`): converts vocabulary too. */
+    TRADITIONAL_HK_PHRASES("Traditional (Hong Kong, with phrases)", "Converts vocabulary too, e.g. 鼠标 → 滑鼠"),
+
+    /** Target only, and only from Taiwan or Hong Kong text (OpenCC `tw2sp`, `hk2sp`): mainland vocabulary. */
+    SIMPLIFIED_PHRASES("Simplified (with mainland phrases)", "Converts vocabulary too, e.g. 軟體 → 软件");
+
+    val isSimplified: Boolean get() = this == SIMPLIFIED || this == SIMPLIFIED_PHRASES
+    val isTraditional: Boolean get() = !isSimplified
 
     companion object {
         val sources: List<ScriptVariant> = listOf(SIMPLIFIED, TRADITIONAL, TRADITIONAL_HK, TRADITIONAL_TW)
-        val targets: List<ScriptVariant> = entries
+        val targets: List<ScriptVariant> = listOf(
+            SIMPLIFIED, SIMPLIFIED_PHRASES, TRADITIONAL, TRADITIONAL_HK, TRADITIONAL_HK_PHRASES, TRADITIONAL_TW, TRADITIONAL_TW_PHRASES,
+        )
     }
 }
 
@@ -58,6 +66,8 @@ object ConversionRules {
             ScriptVariant.TRADITIONAL_HK -> listOf("s2hk")
             ScriptVariant.TRADITIONAL_TW -> listOf("s2tw")
             ScriptVariant.TRADITIONAL_TW_PHRASES -> listOf("s2twp")
+            ScriptVariant.TRADITIONAL_HK_PHRASES -> listOf("s2hkp")
+            ScriptVariant.SIMPLIFIED_PHRASES -> null
         }
         ScriptVariant.TRADITIONAL -> when (target) {
             ScriptVariant.SIMPLIFIED -> listOf("t2s")
@@ -67,21 +77,23 @@ object ConversionRules {
         }
         ScriptVariant.TRADITIONAL_HK -> when (target) {
             ScriptVariant.SIMPLIFIED -> listOf("hk2s")
+            ScriptVariant.SIMPLIFIED_PHRASES -> listOf("hk2sp")
             ScriptVariant.TRADITIONAL -> listOf("hk2t")
             ScriptVariant.TRADITIONAL_TW -> listOf("hk2t", "t2tw")
             else -> null
         }
         ScriptVariant.TRADITIONAL_TW -> when (target) {
             ScriptVariant.SIMPLIFIED -> listOf("tw2s")
+            ScriptVariant.SIMPLIFIED_PHRASES -> listOf("tw2sp")
             ScriptVariant.TRADITIONAL -> listOf("tw2t")
             ScriptVariant.TRADITIONAL_HK -> listOf("tw2t", "t2hk")
             else -> null
         }
-        // Not a source option.
-        ScriptVariant.TRADITIONAL_TW_PHRASES -> null
+        // Not source options.
+        ScriptVariant.TRADITIONAL_TW_PHRASES, ScriptVariant.TRADITIONAL_HK_PHRASES, ScriptVariant.SIMPLIFIED_PHRASES -> null
     }
 
-    /** A target is selectable unless it equals the source or is Taiwan-with-phrases from a Traditional source. */
+    /** A target is selectable unless it equals the source or its vocabulary option does not start from the source. */
     fun isTargetEnabled(source: ScriptVariant, target: ScriptVariant): Boolean = configs(source, target) != null
 
     /** Every OpenCC configuration the app can load. */

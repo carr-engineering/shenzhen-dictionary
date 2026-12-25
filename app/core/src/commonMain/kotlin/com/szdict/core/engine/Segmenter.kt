@@ -17,6 +17,17 @@ internal class Analysis(val passage: AnalysedPassage, val hits: Map<String, List
     fun hitsFor(text: String): List<HeadHit> = hits[Segmenter.lookupKey(text)].orEmpty()
 }
 
+/** The difficulty of a word (SET-030): the syllabus knows its reading, or its hardest character decides. */
+internal class HskDifficulty(private val words: Map<Int, Int>, private val characters: Map<String, Int>) {
+    fun of(entry: EntryRow): Int? {
+        words[entry.id]?.let { return it }
+        var hardest = 0
+        // HSK lists simplified characters only, whatever script the text is in.
+        for (cp in entry.simp.cps()) hardest = maxOf(hardest, characters[cpToString(cp)] ?: return null)
+        return hardest.takeIf { it > 0 }
+    }
+}
+
 /**
  * Text segmentation (TXT-010…TXT-016): runs, then per run the shared lattice decoder with the
  * bigram model when the dataset carries one (TXT-012, TXT-026; k = 1), a unigram DAG
@@ -33,6 +44,9 @@ internal class Segmenter(private val store: DictionaryStore) {
         if ((a.kind == 0) != (b.kind == 0)) return@Comparator if (a.kind == 0) -1 else 1
         Ranking.primary.compare(a.proj, b.proj)
     }
+
+    /** Read once, with the first analysis: about 11,000 words and 3,000 characters. */
+    private var hskLevels: HskDifficulty? = null
 
     /** Strategy override for tests: 0 = by dataset, 1 = unigram DAG, 2 = greedy. */
     internal var forceStrategy = 0
@@ -301,10 +315,15 @@ internal class Segmenter(private val store: DictionaryStore) {
 
         if (chosen.isNotEmpty()) {
             val entries = store.entries(chosen.map { it[1] }.toSet())
+            val levels = hskLevels ?: HskDifficulty(store.hskEntryLevels(), store.hskCharacterLevels()).also { hskLevels = it }
             for ((idx, id) in chosen.map { it[0] to it[1] }) {
                 val e = entries[id] ?: continue
                 val seg = segments[idx]
-                segments[idx] = seg.copy(reading = readingOf(e), toneColourable = e.syllables.isNotEmpty() && e.syllables.size == text.substring(seg.start, seg.end).cpCount())
+                segments[idx] = seg.copy(
+                    reading = readingOf(e),
+                    toneColourable = e.syllables.isNotEmpty() && e.syllables.size == text.substring(seg.start, seg.end).cpCount(),
+                    hskLevel = levels.of(e),
+                )
             }
         }
         val coveredOffsets = ArrayList<Int>()

@@ -126,6 +126,8 @@ kotlin {
         androidMain.dependencies {
             // Voice destination: sherpa-onnx engine and the bundled speech model (ARCH-095).
             implementation(project(":voice"))
+            // The voices that read books aloud (MED-100): NeuTTS through JNI, or a stub when it is not staged.
+            implementation(project(":bookvoice"))
             implementation("androidx.activity:activity-compose:1.12.2")
             // OCR destination: camera preview/capture (CAM-020…) and EXIF orientation of picked images (CAM-041).
             implementation("androidx.camera:camera-core:1.5.3")
@@ -176,7 +178,7 @@ android {
         create("play") { dimension = "distribution" }
         create("direct") { dimension = "distribution" }
     }
-    assetPacks += ":voicepack"
+    assetPacks += listOf(":voicepack", ":bookvoicepack")
     // ARCH-201: the add-ons for Qualcomm phones (settings.gradle.kts) and the chips that get them.
     val qualcomm = rootProject.childProjects.keys.filter { it.startsWith("qualcomm_") }
     if (qualcomm.isNotEmpty()) {
@@ -189,7 +191,7 @@ android {
     }
     // Uncompressed, so they are read in place: datasets and SQLite packs (DATA-146), models, audio.
     androidResources {
-        noCompress += listOf("db", "bin", "onnx", "opus", "m4a", "hzb", "otf")
+        noCompress += listOf("db", "bin", "onnx", "opus", "m4a", "hzb", "otf", "gguf", "mtv")
         // GLB-103: only the three UI languages ship; translations bundled by libraries are removed.
         // The locale config (res/xml/locales_config.xml) is maintained by hand, so it is not generated.
         localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
@@ -223,6 +225,7 @@ android {
 // and its manifest removes the foreground-service permissions only the Play flavour needs (ARCH-107).
 // The Kotlin Multiplatform layout does not pick a flavour's manifest up by itself.
 android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("voicepack/src/main/assets"))
+android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("bookvoicepack/src/main/assets"))
 android.sourceSets.getByName("direct").manifest.srcFile("src/androidDirect/AndroidManifest.xml")
 dependencies {
     // PERF-010: the baseline profile comes from :baselineprofile.
@@ -263,11 +266,13 @@ val openccData by configurations.creating {
 }
 dependencies { add(openccData.name, "io.github.opencckmp:opencc-data:0.1.0-SNAPSHOT:resources@zip") }
 val openccAssetsDir = layout.buildDirectory.dir("generated/opencc/assets")
+val openccConfigs = listOf("t2s", "tw2s", "hk2s", "s2t", "tw2t", "hk2t", "s2hk", "t2hk", "s2tw", "t2tw", "s2twp", "tw2sp", "s2hkp", "hk2sp")
 val stageOpenccData by tasks.registering(Sync::class) {
+    // Gradle takes the whole zip as the input, so a change of this list alone would not be seen.
+    inputs.property("configs", openccConfigs)
     from({ openccData.files.map { zipTree(it) } }) {
         include("opencc/*.ocd2", "opencc/NOTICE", "opencc/LICENSE", "opencc/AUTHORS")
-        listOf("t2s", "tw2s", "hk2s", "s2t", "tw2t", "hk2t", "s2hk", "t2hk", "s2tw", "t2tw", "s2twp")
-            .forEach { include("opencc/$it.json") }
+        openccConfigs.forEach { include("opencc/$it.json") }
         exclude("opencc/JP*")
     }
     into(openccAssetsDir)
@@ -362,6 +367,8 @@ val stageIosAssets by tasks.registering(Sync::class) {
         include("sans-*.otf")
         into("fonts")
     }
+    // The voices for books (ARCH-210), when staged. NeuTTS on a Mac leaves its own caches beside the model.
+    from(rootProject.file("bookvoicepack/src/main/assets")) { exclude("**/*.neutts-*") }
     into(iosAssetsDir)
 }
 tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach { dependsOn(stageIosAssets) }

@@ -706,6 +706,22 @@ internal class DictionaryStore private constructor(
         out
     }
 
+    /** The lowest level each entry is taught at (SET-030). Empty in a dataset without HSK. */
+    suspend fun hskEntryLevels(): Map<Int, Int> = read { c ->
+        val out = HashMap<Int, Int>()
+        if ("hsk_row" in tables) c.query("$hskMemberships SELECT entry_id, MIN(level) FROM memberships GROUP BY entry_id", {}) {
+            if (!it.isNull(0)) out[it.getLong(0).toInt()] = it.getLong(1).toInt()
+        }
+        out
+    }
+
+    /** The level each recognition character is taught at (SET-030). */
+    suspend fun hskCharacterLevels(): Map<String, Int> = read { c ->
+        val out = HashMap<String, Int>()
+        if ("hsk_char" in tables) c.query("SELECT ch, MIN(level) FROM hsk_char GROUP BY ch", {}) { out[it.getText(0)] = it.getLong(1).toInt() }
+        out
+    }
+
     /** Per level: (syllabus memberships, distinct linked entries, recognition characters). */
     suspend fun hskCounts(): Map<Int, IntArray> = read { c ->
         val out = HashMap<Int, IntArray>()

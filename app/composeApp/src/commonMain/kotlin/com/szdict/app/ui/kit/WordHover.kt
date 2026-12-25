@@ -77,6 +77,8 @@ internal fun wordRangeAt(passage: AnalysedPassage, offset: Int): IntRange {
 /** The hover target of [passage], laid out as [layout], at [position]. */
 internal fun wordHoverHit(layout: TextLayoutResult, passage: AnalysedPassage, position: Offset): WordHoverHit? {
     val offset = passageOffsetAt(layout, passage, position) ?: return null
+    // Punctuation, digits and unknown Latin words have nothing to show.
+    if (!passage.isCovered(offset) && !isHanziAt(passage.text, offset)) return null
     val range = wordRangeAt(passage, offset)
     val line = layout.getLineForOffset(offset)
     var word = layout.getBoundingBox(offset)
@@ -84,6 +86,8 @@ internal fun wordHoverHit(layout: TextLayoutResult, passage: AnalysedPassage, po
     val end = passage.englishWordAt(offset)?.end ?: (offset + codePointLength(passage.text, offset))
     return WordHoverHit(WordLookup(passage, offset), layout.firstLineBox(offset, end), word)
 }
+
+private fun isHanziAt(text: String, i: Int): Boolean = text[i].isSurrogate() || isHanziCodePoint(text[i].code)
 
 internal fun Rect.union(other: Rect) =
     Rect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
@@ -281,6 +285,8 @@ internal fun WordHoverOverlay(
     val lookup = hover.lookup ?: return
     val visit = hover.visit
     if (handoff?.visit == visit && handoff.lookup == lookup) return
+    // The clicked word is on its own sheet or window already.
+    if (session.wordSheet?.let { it.fixedCards == null && it.passage === lookup.passage && it.offset == lookup.offset } == true) return
     val mode = lookup.passage.mode
     val script = session.settings.value.script(mode)
     // The last word stays until the next one is looked up: no blink on the way through a sentence.

@@ -94,6 +94,10 @@ internal val DataSourceCredits: List<Credit> = listOf(
         listOf(CreditLink("MIT OpenCourseWare", "https://ocw.mit.edu/courses/res-21g-003-learning-chinese-a-foundation-course-in-mandarin-spring-2011/"), CreditLink("Everflow Mandarin", "https://www.colorado.edu/project/everflowmandarin/")),
     ),
     Credit(
+        "Chinese Wikisource", "The texts of the three books in the library: 落花生, 一件小事 and 呼蘭河傳", "Public domain; Wikisource edition CC BY-SA 4.0",
+        listOf(CreditLink("落花生", "https://zh.wikisource.org/wiki/落花生_(許地山)"), CreditLink("一件小事", "https://zh.wikisource.org/wiki/一件小事"), CreditLink("呼蘭河傳", "https://zh.wikisource.org/wiki/呼蘭河傳")),
+    ),
+    Credit(
         "OpenCC", "Simplified and Traditional Chinese conversion data", "Apache-2.0",
         listOf(CreditLink("OpenCC", "https://github.com/BYVoid/OpenCC")),
         match = listOf("opencc"),
@@ -144,6 +148,11 @@ internal val DataSourceCredits: List<Credit> = listOf(
 )
 
 internal val ModelCredits: List<Credit> = listOf(
+    Credit(
+        "NeuTTS Mini 1", "Voices that read books aloud on Android and iOS (© Neuphonic Limited)", "NeuTTS Open License 1.1",
+        listOf(CreditLink("NeuTTS", "https://github.com/neuphonic/neutts"), CreditLink("Model", "https://huggingface.co/neuphonic/neutts-mini-1")),
+        platforms = setOf(AppPlatform.ANDROID, AppPlatform.IOS),
+    ),
     // iOS transcribes with the system's on-device speech models; only Android ships these.
     Credit(
         "sherpa-onnx", "Voice recognition runtime", "Apache-2.0", listOf(CreditLink("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx")),

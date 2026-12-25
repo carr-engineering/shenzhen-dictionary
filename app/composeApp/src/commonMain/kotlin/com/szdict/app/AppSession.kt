@@ -76,6 +76,12 @@ sealed interface DetailRoute {
     data class SettingsRoute(override val key: Long) : DetailRoute
     data class Privacy(override val key: Long) : DetailRoute
     data class Attribution(override val key: Long) : DetailRoute
+    /** Every book of the user (TXT-124). */
+    data class Library(override val key: Long) : DetailRoute
+    /** An open book (TXT-130); [file] is its name in the library. */
+    data class Book(override val key: Long, val file: String) : DetailRoute
+    /** The details of a book: of the one about to be added when [file] is null (TXT-121). */
+    data class BookDetails(override val key: Long, val file: String?) : DetailRoute
 }
 
 /**
@@ -163,6 +169,9 @@ internal suspend fun AppSession.openTerm(owner: Any, mode: DictMode, script: com
 
 /** Detail routes about the dictionary's content (Chinese entry, English headword, grammar lesson): the side pane hosts them (GLB-125). */
 val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English || this is DetailRoute.Lesson
+
+/** The library and an open book take the whole window; words opened from them lie over them, never beside the Reading page. */
+val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -386,6 +395,33 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun openPrivacy() { routes += DetailRoute.Privacy(nextRouteKey++) }
     fun openAttribution() { routes += DetailRoute.Attribution(nextRouteKey++) }
 
+    fun openLibrary() {
+        if (routes.lastOrNull() is DetailRoute.Library) return
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        routes += DetailRoute.Library(nextRouteKey++)
+    }
+
+    /** The details of [file], or of the book that was just read in and is not in the library yet. */
+    fun openBookDetails(file: String?) {
+        if (file == null) {
+            destination = Destination.READING
+            routes.removeAll { !it.isBook || it is DetailRoute.BookDetails }
+        }
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        routes += DetailRoute.BookDetails(nextRouteKey++, file)
+    }
+
+    /** Opens a book over the page it was chosen on; another open book goes. */
+    fun openBook(file: String) {
+        if ((routes.lastOrNull() as? DetailRoute.Book)?.file == file) return
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        routes.removeAll { it !is DetailRoute.Library }
+        routes += DetailRoute.Book(nextRouteKey++, file)
+    }
+
     /** Guarded pop (ENT-014): only if [key] is still the top route. */
     fun popRoute(key: Long): Boolean {
         if (routes.lastOrNull()?.key != key) return false
@@ -504,7 +540,11 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         if (notice === shown) notice = null
     }
 
+    /** Pauses the book that is read aloud; anything else that plays calls it first (MED-002). */
+    var interruptBook: (() -> Unit)? = null
+
     private fun canPlayAudibly(): Boolean {
+        interruptBook?.invoke()
         if (env.audio.isOutputMuted()) {
             showNotice(VolumeNotice)
             return false

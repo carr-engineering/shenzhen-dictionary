@@ -1,0 +1,310 @@
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
+
+package com.szdict.app.feature.books
+
+import com.szdict.app.platform.IosBundle
+import com.szdict.app.platform.readFileBytes
+import com.szdict.app.platform.runOnMain
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.resume
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.CValue
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.get
+import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import platform.AVFAudio.AVAudioEngine
+import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
+import platform.AVFAudio.AVAudioFormat
+import platform.AVFAudio.AVAudioPCMBuffer
+import platform.AVFAudio.AVAudioPlayerNode
+import platform.AVFAudio.AVAudioUnitTimePitch
+import platform.AVFAudio.AVSpeechBoundary
+import platform.AVFAudio.AVSpeechSynthesisVoice
+import platform.AVFAudio.AVSpeechSynthesizer
+import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
+import platform.AVFAudio.AVSpeechUtterance
+import platform.AVFAudio.AVSpeechUtteranceDefaultSpeechRate
+import platform.Foundation.NSLog
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSRange
+import platform.darwin.NSObject
+import platform.posix.memcpy
+
+/** NeuTTS as the Swift host calls it (iosApp/SZDict/BookVoice.swift). Every call comes from one thread; an error is returned as text. */
+interface NeuTtsEngine {
+    fun open(directory: String): String?
+    fun chooseVoice(path: String, transcript: String, language: String): String?
+    fun say(text: String, language: String, listener: NeuTtsListener): String?
+    fun close()
+}
+
+interface NeuTtsListener {
+    /** [count] floats, 24 kHz mono, valid during the call; false stops. */
+    fun onAudio(samples: COpaquePointer, count: Int): Boolean
+    fun onWord(text: String, start: Double, end: Double)
+}
+
+/** Reads books aloud with NeuTTS where the app has its files, else with the system's voice (MED-100). */
+class IosBookSpeech : BookSpeech {
+    private val reader = engine?.takeIf { IosBundle.exists("$DIR/neutts-backbone-q8_0.gguf") }?.let(::NeuTtsReader)
+    private val _voices = MutableStateFlow(if (reader == null) emptyList() else neuTtsVoices(VOICES))
+    override val voices: StateFlow<List<BookVoice>> = _voices
+    private val system by lazy { SystemReader() }
+
+    override suspend fun speak(sentence: String, following: List<String>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
+        if (voice != null && reader != null) {
+            val heard = reader.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onRange)
+            if (heard != null) return heard
+            _voices.value = emptyList()   // the model does not run here: the system's voice reads
+        }
+        return system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, pause / speed / 1000.0, onRange)
+    }
+
+    override fun stop() {
+        reader?.stop()
+        system.stop()
+    }
+
+    companion object {
+        const val DIR = "book-voice"
+        private val VOICES = mapOf("mei" to "zh", "hao" to "zh", "wei" to "zh", "amelia" to "en", "oscar" to "en")
+        /** Set by the Swift host before the session exists, when the app was built with NeuTTS. */
+        var engine: NeuTtsEngine? = null
+    }
+}
+
+private const val RATE = 24_000
+
+private class NeuTtsReader(private val engine: NeuTtsEngine) {
+    private class Clip(val text: String, val voice: BookVoice) {
+        /** Written by the voice's thread only; [size] says how many may be read. */
+        val chunks = ArrayList<FloatArray>()
+        @Volatile var size = 0
+        val words = SpokenWords()
+        @Volatile var done = false
+        @Volatile var wanted = true
+    }
+
+    private val worker = newSingleThreadContext("book-voice")
+    private val scope = CoroutineScope(SupervisorJob() + worker)
+    private val clips = LinkedHashMap<String, Clip>()   // main thread only
+    private var closing: Job? = null
+
+    // The voice's thread only.
+    private var loaded = false
+    private var openVoice: String? = null
+    private var transcripts: Map<String, String> = emptyMap()
+    @Volatile private var broken = false
+
+    // The main thread only.
+    private var audio: Output? = null
+
+    private fun clip(text: String, voice: BookVoice): Clip =
+        clips.getOrPut(voice.id + "\n" + text) { Clip(text, voice).also { clip -> scope.launch { make(clip) } } }
+
+    private fun make(clip: Clip) {
+        if (!clip.wanted) { clip.done = true; return }
+        val pauses = PhrasePauses(RATE, { clip.chunks.add(it); clip.size = clip.chunks.size }, clip.words::add)
+        val error = prepare(clip.voice) ?: engine.say(clip.text, if (clip.voice.chinese) "zh" else "en", object : NeuTtsListener {
+            override fun onAudio(samples: COpaquePointer, count: Int): Boolean {
+                val chunk = FloatArray(count)
+                if (count > 0) chunk.usePinned { memcpy(it.addressOf(0), samples, (count * 4).convert()) }
+                pauses.audio(chunk)
+                return clip.wanted
+            }
+            override fun onWord(text: String, start: Double, end: Double) = pauses.word(text, start, end)
+        })
+        pauses.finish()
+        if (error != null) NSLog("BookVoice: %s", error)
+        if (!loaded) broken = true
+        clip.words.complete = true
+        clip.done = true
+    }
+
+    private fun prepare(voice: BookVoice): String? {
+        val dir = IosBundle.path(IosBookSpeech.DIR)
+        if (!loaded) {
+            engine.open(dir)?.let { return it }
+            transcripts = readFileBytes("$dir/voices/voices.json")?.let { bytes ->
+                Json.parseToJsonElement(bytes.decodeToString()).jsonObject.mapValues { it.value.jsonObject.getValue("transcript").jsonPrimitive.content }
+            }.orEmpty()
+            loaded = true
+            openVoice = null
+        }
+        if (openVoice != voice.id) {
+            openVoice = null
+            engine.chooseVoice("$dir/voices/${voice.id}.mtv", transcripts[voice.id].orEmpty(), if (voice.chinese) "zh" else "en")?.let { return it }
+            openVoice = voice.id
+        }
+        return null
+    }
+
+    /** True when heard, false when this text cannot be said, null when the model does not run. */
+    suspend fun speak(text: String, following: List<String>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
+        closing?.cancel()
+        val clip = clip(text, voice)
+        val coming = following.map { clip(it, voice) }
+        // What nobody will hear any more is dropped.
+        clips.values.removeAll { old -> (old !== clip && old !in coming).also { if (it) old.wanted = false } }
+        val units = SpokenUnits(text)
+        // Other headphones or a phone call take the output away; then the sentence starts again on a new one.
+        repeat(3) {
+            val out = audio?.takeIf { it.usable } ?: Output.open().also { audio = it } ?: return@withContext false
+            out.setSpeed(speed)
+            val base = out.scheduled
+            var next = 0
+            var last = -1
+            while (out.usable) {
+                currentCoroutineContext().ensureActive()
+                while (next < clip.size) out.schedule(clip.chunks[next++])
+                val heard = out.heard() - base
+                val word = clip.words.indexAt(heard.toDouble() / RATE)
+                if (heard > 0 && word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
+                if (clip.done && next == clip.size) {
+                    if (next == 0) return@withContext if (broken) null else false
+                    if (out.closedBy !== clip) { out.schedule(FloatArray(maxOf(1, RATE * pause / 1000))); out.closedBy = clip }
+                    // The next sentence is put behind this one before the pause is over.
+                    if (out.heard() >= out.scheduled - RATE / 10) return@withContext true
+                }
+                delay(15)
+            }
+        }
+        false
+    }
+
+    fun stop() {
+        runOnMain {
+            audio?.close()
+            audio = null
+            closing?.cancel()
+            closing = scope.launch {
+                delay(60_000)
+                withContext(Dispatchers.Main) { clips.values.forEach { it.wanted = false }; clips.clear() }
+                if (loaded) engine.close()
+                loaded = false
+                openVoice = null
+            }
+        }
+    }
+
+    /** One player with its speed control; counts in the voice's own time. */
+    private class Output(private val engine: AVAudioEngine, private val player: AVAudioPlayerNode, private val pitch: AVAudioUnitTimePitch, private val format: AVAudioFormat) {
+        var scheduled = 0L
+            private set
+        var usable = true
+            private set
+        /** The clip whose pause was already put behind it. */
+        var closedBy: Any? = null
+        private val observer = NSNotificationCenter.defaultCenter.addObserverForName(AVAudioEngineConfigurationChangeNotification, engine, NSOperationQueue.mainQueue) { close() }
+
+        fun setSpeed(speed: Float) { if (pitch.rate != speed) pitch.rate = speed }
+
+        fun schedule(samples: FloatArray) {
+            if (samples.isEmpty() || !usable) return
+            val buffer = AVAudioPCMBuffer(pCMFormat = format, frameCapacity = samples.size.convert())
+            buffer.frameLength = samples.size.convert()
+            val target = buffer.floatChannelData?.get(0) ?: return
+            samples.usePinned { memcpy(target, it.addressOf(0), (samples.size * 4).convert()) }
+            player.scheduleBuffer(buffer, completionHandler = null)
+            scheduled += samples.size
+        }
+
+        fun heard(): Long {
+            val now = player.lastRenderTime ?: return 0
+            val time = player.playerTimeForNodeTime(now) ?: return 0
+            return time.sampleTime.coerceIn(0, scheduled)
+        }
+
+        fun close() {
+            if (!usable) return
+            usable = false
+            NSNotificationCenter.defaultCenter.removeObserver(observer)
+            player.stop()
+            engine.stop()
+        }
+
+        companion object {
+            fun open(): Output? {
+                val engine = AVAudioEngine()
+                val player = AVAudioPlayerNode()
+                val pitch = AVAudioUnitTimePitch()
+                val format = AVAudioFormat(standardFormatWithSampleRate = RATE.toDouble(), channels = 1u)
+                engine.attachNode(player)
+                engine.attachNode(pitch)
+                engine.connect(player, pitch, format)
+                engine.connect(pitch, engine.mainMixerNode, format)
+                engine.prepare()
+                if (!engine.startAndReturnError(null)) return null
+                player.play()
+                return Output(engine, player, pitch, format)
+            }
+        }
+    }
+}
+
+private class SpeechDelegate(private val onEnd: (AVSpeechUtterance, Boolean) -> Unit, private val onWord: (AVSpeechUtterance, Int, Int) -> Unit) : NSObject(), AVSpeechSynthesizerDelegateProtocol {
+    @kotlinx.cinterop.ObjCSignatureOverride
+    override fun speechSynthesizer(synthesizer: AVSpeechSynthesizer, didFinishSpeechUtterance: AVSpeechUtterance) = onEnd(didFinishSpeechUtterance, true)
+
+    @kotlinx.cinterop.ObjCSignatureOverride
+    override fun speechSynthesizer(synthesizer: AVSpeechSynthesizer, didCancelSpeechUtterance: AVSpeechUtterance) = onEnd(didCancelSpeechUtterance, false)
+
+    override fun speechSynthesizer(synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString: CValue<NSRange>, utterance: AVSpeechUtterance) =
+        willSpeakRangeOfSpeechString.useContents { onWord(utterance, location.toInt(), length.toInt()) }
+}
+
+/** The system's voices, which say themselves what they are reading. */
+private class SystemReader {
+    private class Call(val done: (Boolean) -> Unit, val range: (Int, Int) -> Unit)
+    private val calls = HashMap<AVSpeechUtterance, Call>()   // main thread only
+    private val delegate = SpeechDelegate({ u, ok -> calls.remove(u)?.done?.invoke(ok) }, { u, at, n -> calls[u]?.range?.invoke(at, n) })
+    private val synthesizer by lazy { AVSpeechSynthesizer().also { it.delegate = delegate } }
+
+    suspend fun speak(text: String, languageTag: String, speed: Float, pause: Double, onRange: (SpokenRange) -> Unit): Boolean = withContext(Dispatchers.Main.immediate) {
+        val voice = AVSpeechSynthesisVoice.voiceWithLanguage(languageTag)
+            ?: (if (languageTag.startsWith("zh")) AVSpeechSynthesisVoice.voiceWithLanguage("zh-CN") else null)
+            ?: return@withContext false
+        val utterance = AVSpeechUtterance.speechUtteranceWithString(text)
+        utterance.voice = voice
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * speed
+        utterance.postUtteranceDelay = pause
+        suspendCancellableCoroutine { cont ->
+            calls[utterance] = Call(
+                { ok -> if (cont.isActive) cont.resume(ok) },
+                { at, n -> if (cont.isActive) onRange(SpokenRange(at.coerceIn(0, text.length), (at + n).coerceIn(0, text.length))) },
+            )
+            if (synthesizer.isSpeaking()) synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
+            synthesizer.speakUtterance(utterance)
+            cont.invokeOnCancellation {
+                runOnMain {
+                    if (calls.remove(utterance) != null) synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
+                }
+            }
+        }
+    }
+
+    fun stop() { runOnMain { if (synthesizer.isSpeaking()) synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate) } }
+}

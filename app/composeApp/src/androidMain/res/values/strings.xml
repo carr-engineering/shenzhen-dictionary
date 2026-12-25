@@ -12,4 +12,9 @@
     <string name="hsk_widget_preview_meanings" translatable="false"><b>1.</b> primary school student\n<b>2.</b> schoolchild\n<b>3.</b> beginner</string>
     <string name="hsk_widget_loading">Loading today’s word…</string>
     <string name="random_word_shortcut">Random word</string>
+    <string name="book_playback_channel">Reading aloud</string>
+    <string name="previous_sentence">Previous sentence</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
 </resources>

@@ -91,7 +91,7 @@ internal fun sentenceAnnotatedString(
     onTap: (Int) -> Unit,
 ): AnnotatedString = buildAnnotatedString {
     val read = passage?.takeIf { it.text == text }
-    if (read != null) append(passageAnnotatedString(read, null, toneColors, palette, ruby = false)) else append(text)
+    if (read != null) append(passageAnnotatedString(read, null, DisplayPrefs(toneColors, showPronunciation = false), palette, ruby = false)) else append(text)
     for (range in highlights) {
         val start = range.start.coerceIn(0, text.length)
         val end = range.end.coerceIn(start, text.length)

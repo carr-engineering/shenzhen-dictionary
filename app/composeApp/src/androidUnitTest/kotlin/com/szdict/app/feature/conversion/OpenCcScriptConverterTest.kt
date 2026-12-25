@@ -1,5 +1,9 @@
 package com.szdict.app.feature.conversion
 
+import com.szdict.app.feature.books.convertText
+import com.szdict.app.feature.books.format.BookText
+import com.szdict.app.feature.books.format.StyleSpan
+import com.szdict.app.feature.books.format.TextStyleKind
 import com.szdict.core.api.EnglishCard
 import com.szdict.core.api.EnglishLine
 import com.szdict.core.api.EnglishPart
@@ -66,6 +70,21 @@ class OpenCcScriptConverterTest {
             }
             assertEquals(text.length, sourcePos, "$source → $target")
             assertEquals(result.text.length, targetPos, "$source → $target")
+        }
+    }
+
+    /** Styles and note numbers of a book stay on their characters, also where a word changes its length (TXT-120). */
+    @Test
+    fun stylesOfABookMoveWithTheirCharacters() = runTest {
+        val source = "軟體開發者用滑鼠寫程式1。"
+        fun span(word: String, kind: TextStyleKind) = source.indexOf(word).let { StyleSpan(it, it + word.length, kind) }
+        val text = BookText(source, listOf(span("滑鼠", TextStyleKind.BOLD), span("程式", TextStyleKind.ITALIC), span("1", TextStyleKind.NOTE)))
+        for (target in listOf(s, ScriptVariant.SIMPLIFIED_PHRASES)) {
+            val out = convertText(text, converter.convert(source, tw, target))
+            fun of(kind: TextStyleKind) = out.spans.single { it.kind == kind }.let { out.text.substring(it.start, it.end) }
+            assertEquals(if (target == s) "滑鼠" else "鼠标", of(TextStyleKind.BOLD))
+            assertEquals(if (target == s) "程式" else "程序", of(TextStyleKind.ITALIC))
+            assertEquals("1", of(TextStyleKind.NOTE))
         }
     }
 

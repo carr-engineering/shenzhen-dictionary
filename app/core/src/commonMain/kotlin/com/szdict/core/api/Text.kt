@@ -16,6 +16,11 @@ data class PassageSegment(
     val reading: Reading,
     /** True when the reading aligns one syllable per code point (GLB-066). */
     val toneColourable: Boolean,
+    /**
+     * How hard the word is (SET-030): its HSK level by reading, else the level of its hardest
+     * character; 1–7, 7 being the 7–9 band. Null for a word with a character outside HSK.
+     */
+    val hskLevel: Int? = null,
 ) {
     val end: Int get() = start + length
 }

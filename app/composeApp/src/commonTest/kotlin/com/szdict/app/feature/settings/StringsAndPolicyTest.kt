@@ -71,7 +71,7 @@ class StringsAndPolicyTest {
         for (policy in policies) {
             assertTrue(policy.title.isNotBlank())
             // One dated source per language, all at the same revision (ARCH-199).
-            assertTrue("2026" in policy.lastUpdated && "11" in policy.lastUpdated, policy.lastUpdated)
+            assertTrue("2026" in policy.lastUpdated && "25" in policy.lastUpdated && "12" in policy.lastUpdated.replace("December", "12"), policy.lastUpdated)
             assertEquals(english.summary.size, policy.summary.size, "summary of ${policy.lang}")
             assertEquals(english.sections.size, policy.sections.size, "sections of ${policy.lang}")
             policy.sections.forEachIndexed { index, section ->
@@ -81,7 +81,7 @@ class StringsAndPolicyTest {
             }
             assertTrue(policy.sections.any { s -> s.paragraphs.any { "szdict.com/privacy" in it } })
         }
-        assertEquals("2026-11-11", PRIVACY_LAST_UPDATED)
+        assertEquals("2026-12-25", PRIVACY_LAST_UPDATED)
         // The texts are genuinely different languages, not copies.
         assertEquals(3, policies.map { it.title }.toSet().size)
         assertTrue(privacyPolicy(UiLang.ZH_HANT).sections.first().paragraphs.first().contains("應用程式"))
@@ -89,7 +89,7 @@ class StringsAndPolicyTest {
         // SET-090: the points the policy must state.
         val text = (english.summary + english.sections.flatMap { it.paragraphs }).joinToString(" ").lowercase()
         for (needle in listOf("no accounts", "telemetry", "no network requests", "szdict.com", "font host", "preferences",
-            "most recent search query", "camera", "microphone", "save photos to gallery", "share menu", "bookmarks")) {
+            "most recent search query", "camera", "microphone", "save photos to gallery", "share menu", "bookmarks", "books you add")) {
             assertTrue(needle in text, "policy does not mention: $needle")
         }
     }

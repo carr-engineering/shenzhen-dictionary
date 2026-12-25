@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 /** The Play build's voice model: the on-demand asset pack `voicepack` (VOICE-095, ARCH-142). */
 internal object VoiceDelivery {
     fun pack(app: Application, activities: ActivityTracker): AndroidVoiceModelPack = PlayVoiceModelPack(app, activities)
+
+    /** The voices for books: the asset pack `bookvoicepack` (ARCH-210). */
+    fun bookVoices(app: Application, activities: ActivityTracker, complete: (File) -> Boolean): BookVoiceFiles =
+        PlayBookVoices(app, activities, complete)
 }
 
 /**
@@ -29,7 +33,26 @@ internal object VoiceDelivery {
  * confirmation dialog, which the app never bypasses. If the Play Store later removes the pack
  * (app data cleared), [refresh] finds it missing and Voice offers the download again.
  */
-class PlayVoiceModelPack(context: Context, private val activities: ActivityTracker) : AndroidVoiceModelPack {
+class PlayVoiceModelPack(context: Context, activities: ActivityTracker) :
+    PlayPack(context, activities, PACK, VoiceModel.ASSET_DIR, VoiceModel::isComplete), AndroidVoiceModelPack {
+    override fun files(): VoiceModelFiles? = installedDir()?.let { VoiceModelFiles.Directory(it) }
+
+    companion object {
+        /** voicepack/build.gradle.kts `packName`. */
+        const val PACK = "voicepack"
+    }
+}
+
+private class PlayBookVoices(context: Context, activities: ActivityTracker, complete: (File) -> Boolean) :
+    PlayPack(context, activities, "bookvoicepack", "book-voice", complete), BookVoiceFiles {
+    override fun directory(): File? = installedDir()
+}
+
+/** One on-demand asset pack: [pack] holds the files in the folder [folder], all there when [complete] says so. */
+abstract class PlayPack(
+    context: Context, private val activities: ActivityTracker,
+    private val pack: String, private val folder: String, private val complete: (File) -> Boolean,
+) : VoiceModelPack {
     private val manager = AssetPackManagerFactory.getInstance(context.applicationContext)
     private val _state = MutableStateFlow<VoicePackState>(VoicePackState.Checking)
     override val state: StateFlow<VoicePackState> = _state
@@ -39,10 +62,8 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
     private var confirmations = 0
 
     // Play calls listeners on the main thread. Registered when Voice first asks, not at app start.
-    private val listener = AssetPackStateUpdateListener { update -> if (update.name() == PACK) apply(update) }
+    private val listener = AssetPackStateUpdateListener { update -> if (update.name() == pack) apply(update) }
     private var listening = false
-
-    override fun files(): VoiceModelFiles? = installedDir()?.let { VoiceModelFiles.Directory(it) }
 
     override fun refresh() {
         listen()
@@ -53,8 +74,8 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
         }
         // A download in progress keeps showing its progress while Play answers.
         if (_state.value !is VoicePackState.Downloading) _state.value = VoicePackState.Checking
-        manager.getPackStates(listOf(PACK))
-            .addOnSuccessListener { states -> states.packStates()[PACK]?.let(::apply) ?: unavailable() }
+        manager.getPackStates(listOf(pack))
+            .addOnSuccessListener { states -> states.packStates()[pack]?.let(::apply) ?: unavailable() }
             // No Play Store, or the app was not installed from Google Play.
             .addOnFailureListener { unavailable() }
     }
@@ -66,27 +87,27 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
             AssetPackStatus.PENDING, AssetPackStatus.DOWNLOADING, AssetPackStatus.TRANSFERRING -> Unit
             else -> {
                 _state.value = VoicePackState.Downloading(progress = null)
-                manager.fetch(listOf(PACK))
-                    .addOnSuccessListener { states -> states.packStates()[PACK]?.let(::apply) }
+                manager.fetch(listOf(pack))
+                    .addOnSuccessListener { states -> states.packStates()[pack]?.let(::apply) }
                     .addOnFailureListener { failed() }
             }
         }
     }
 
-    private fun apply(pack: AssetPackState) {
-        status = pack.status()
+    private fun apply(update: AssetPackState) {
+        status = update.status()
         _state.value = when (status) {
             AssetPackStatus.COMPLETED -> if (installedDir() != null) VoicePackState.Present else VoicePackState.Failed(retryable = true)
             AssetPackStatus.PENDING -> VoicePackState.Downloading(progress = null)
-            AssetPackStatus.DOWNLOADING -> VoicePackState.Downloading(progress(pack))
+            AssetPackStatus.DOWNLOADING -> VoicePackState.Downloading(progress(update))
             // Play moves the downloaded files into place; nearly done.
-            AssetPackStatus.TRANSFERRING -> VoicePackState.Downloading(progress = pack.transferProgressPercentage() / 100f)
-            AssetPackStatus.WAITING_FOR_WIFI -> VoicePackState.Downloading(progress(pack), waitingForWifi = true)
+            AssetPackStatus.TRANSFERRING -> VoicePackState.Downloading(progress = update.transferProgressPercentage() / 100f)
+            AssetPackStatus.WAITING_FOR_WIFI -> VoicePackState.Downloading(progress(update), waitingForWifi = true)
             // Play needs the user's consent first (for example an app not installed from Play):
             // `Download model` then shows Play's dialog.
-            AssetPackStatus.REQUIRES_USER_CONFIRMATION -> VoicePackState.Missing(pack.totalBytesToDownload().takeIf { it > 0 })
+            AssetPackStatus.REQUIRES_USER_CONFIRMATION -> VoicePackState.Missing(update.totalBytesToDownload().takeIf { it > 0 })
             AssetPackStatus.FAILED, AssetPackStatus.CANCELED -> VoicePackState.Failed(retryable = true)
-            else -> VoicePackState.Missing(pack.totalBytesToDownload().takeIf { it > 0 })
+            else -> VoicePackState.Missing(update.totalBytesToDownload().takeIf { it > 0 })
         }
     }
 
@@ -95,7 +116,7 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
         val activity = activities.current ?: return
         var launcher: ActivityResultLauncher<IntentSenderRequest>? = null
         launcher = activity.activityResultRegistry.register(
-            "voice-pack-confirmation-${confirmations++}",
+            "$pack-confirmation-${confirmations++}",
             ActivityResultContracts.StartIntentSenderForResult(),
         ) {
             launcher?.unregister()
@@ -115,10 +136,10 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
         listening = true
     }
 
-    private fun installedDir(): File? =
-        manager.getPackLocation(PACK)?.assetsPath()
-            ?.let { File(it, VoiceModel.ASSET_DIR) }
-            ?.takeIf { VoiceModel.isComplete(it) }
+    protected fun installedDir(): File? =
+        manager.getPackLocation(pack)?.assetsPath()
+            ?.let { File(it, folder) }
+            ?.takeIf(complete)
 
     private fun progress(pack: AssetPackState): Float? =
         pack.totalBytesToDownload().takeIf { it > 0 }?.let { pack.bytesDownloaded().toFloat() / it }
@@ -132,10 +153,5 @@ class PlayVoiceModelPack(context: Context, private val activities: ActivityTrack
     private fun unavailable() {
         status = AssetPackStatus.UNKNOWN
         _state.value = VoicePackState.Failed(retryable = false)
-    }
-
-    companion object {
-        /** voicepack/build.gradle.kts `packName`. */
-        const val PACK = "voicepack"
     }
 }

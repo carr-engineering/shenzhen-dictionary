@@ -6,6 +6,7 @@ import kotlinx.coroutines.await
 import kotlinx.coroutines.yield
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
+import org.khronos.webgl.set
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.Promise
 
@@ -66,6 +67,15 @@ private suspend fun copy(view: Int8Array): ByteArray {
 }
 
 private const val SLICE = 1 shl 20
+
+/** [bytes] as a JavaScript array, for a browser interface that takes bytes. */
+internal fun ByteArray.toJsBytes(): Int8Array {
+    val out = Int8Array(size)
+    for (i in indices) out[i] = this[i]
+    return out
+}
+
+internal suspend fun Int8Array.toBytes(): ByteArray = copy(this)
 
 private fun jsServiceWorkerControls(timeoutMs: Int): Promise<JsAny?> = js(
     """new Promise(function (resolve) {

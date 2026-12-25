@@ -123,7 +123,7 @@ fun SegmentedPillRow(
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = label,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = if (equalWidth) 4.dp else 16.dp, vertical = 8.dp),
                                     style = style,
                                     maxLines = 1
                                 )

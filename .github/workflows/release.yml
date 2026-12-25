@@ -203,6 +203,8 @@ jobs:
           key: app-fonts-${{ hashFiles('app/tools/stage-web-fonts.py') }}
       - run: uv run --no-project --with fonttools --with cffsubr app/tools/stage-app-fonts.py --platform android
       - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
+      # ARCH-210: the voices that read books aloud; nothing to fetch while ci/book-voice.lock names no archive.
+      - run: app/tools/fetch-book-voice.sh
       - run: sh app/recognition/tools/fetch_ort_android.sh
       # ARCH-201: the add-ons Google Play installs on Qualcomm phones only.
       - uses: actions/cache@v4
@@ -244,6 +246,12 @@ jobs:
           unzip -l "$apk" | grep -q "assets/voice-model/encoder.int8.onnx" || { echo "::error::the direct APK lacks the voice model"; exit 1; }
           unzip -l "$aab" | grep -q "voicepack/assets/voice-model/encoder.int8.onnx" || { echo "::error::the bundle lacks the voicepack asset pack"; exit 1; }
           ! unzip -l "$aab" | grep -q "base/assets/voice-model/" || { echo "::error::the bundle's base module carries the voice model"; exit 1; }
+          # ARCH-210: once pinned, the voices for books are in the APK and in the bundle's own pack.
+          if . ci/book-voice.lock && [ -n "$BOOK_VOICE_ASSET" ]; then
+            unzip -l "$apk" | grep -q "assets/book-voice/neutts-backbone" || { echo "::error::the direct APK lacks the voices for books"; exit 1; }
+            unzip -l "$aab" | grep -q "bookvoicepack/assets/book-voice/neutts-backbone" || { echo "::error::the bundle lacks the bookvoicepack asset pack"; exit 1; }
+            ! unzip -l "$aab" | grep -q " base/assets/book-voice/" || { echo "::error::the bundle's base module carries the voices for books"; exit 1; }
+          fi
           # GLB-008: both carry the rare-character fonts.
           for weight in regular medium semibold bold; do
             unzip -l "$apk" | grep -q " assets/fonts/sans-$weight.otf" || { echo "::error::the direct APK lacks the $weight rare-character font"; exit 1; }
@@ -352,6 +360,8 @@ jobs:
           path: app/composeApp/build/web/font-cache
           key: app-fonts-${{ hashFiles('app/tools/stage-web-fonts.py') }}
       - run: uv run --no-project --with fonttools --with cffsubr app/tools/stage-app-fonts.py --platform ios
+      # ARCH-210: the voices that read books aloud; nothing to fetch while ci/book-voice.lock names no archive.
+      - run: app/tools/fetch-book-voice.sh
       - uses: actions/download-artifact@v5
         with:
           name: notes

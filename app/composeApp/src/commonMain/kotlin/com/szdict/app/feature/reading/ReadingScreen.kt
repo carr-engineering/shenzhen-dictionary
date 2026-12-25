@@ -65,12 +65,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
+import com.szdict.app.feature.books.LibraryShelf
 import com.szdict.app.feature.conversion.ScriptConversionButton
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.InputMethodGate
@@ -146,8 +150,14 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                 .widthIn(max = 900.dp)   // GLB-067
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = topInset + 16.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
+                .padding(top = topInset + 8.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
         ) {
+            LibraryShelf(session)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
+            Text(
+                strings.text("Text"), Modifier.padding(bottom = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg,
+            )
             ReadingField(
                 holder = holder,
                 focused = focused,
@@ -271,6 +281,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
                     onTranslate = holder::translate,
                     onCopy = holder::copy,
                 )
+            }
             }
         }
     }

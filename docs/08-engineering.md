@@ -575,20 +575,34 @@ translated per `GLB-100`. CI checks the plist keys the same way. The iOS deploym
 
 | Flavour | Permissions | Additional library components |
 |---------|-------------|-------------------------------|
-| Play (AAB) | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Play Asset Delivery's extraction foreground service (type `dataSync`, disabled until used) and its receiver |
-| Direct APK | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`) | — |
+| Play (AAB) | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_DATA_SYNC` | Play Asset Delivery's extraction foreground service (type `dataSync`, disabled until used) and its receiver |
+| Direct APK | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | — |
 
 Both flavours also keep the app's own components and reviewed AndroidX components (for example App
 Startup's `InitializationProvider` and the profile-installer receiver); the complete list is a file in
 the repository read by the CI check.
 
-The two foreground-service permissions and components are merged by the Play Asset Delivery library
-(asset-delivery 2.3), which is a Play-flavour-only dependency; they serve the on-demand voice pack
-(`ARCH-142`) and nothing else. Because the Play flavour declares a foreground-service type, the Play
+`FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` belong to the app's own service that reads a book
+aloud with the screen off (`MED-104`); the Play Console declaration for media playback is needed with the first
+release that has it.
+
+The data-sync permission and components are merged by the Play Asset Delivery library
+(asset-delivery 2.3), which is a Play-flavour-only dependency; they serve the on-demand voice packs
+(`ARCH-142`, `ARCH-210`) and nothing else. Because the Play flavour declares a foreground-service type, the Play
 Console foreground-service declaration (data sync, for downloading the voice pack) is filed when Play
 asks for it.
 
 ---
+
+### 9a. Voices for books
+
+`ARCH-210` `[MUST]` The NeuTTS model and voices (89 MB) reach the device without the app using the network: an on-demand
+Play Asset Delivery pack (`bookvoicepack`, fetched from the voice settings), inside the direct APK (unpacked before
+first use, since NeuTTS reads files), and inside the iOS app. The native library is linked through the module
+`bookvoice` on Android and an embedded framework on iOS. `app/tools/stage-book-voice.sh` makes the files and
+`--pack` an archive of them; `ci/book-voice.lock` pins the archive and `app/tools/fetch-book-voice.sh` restores it. A
+build without them works and reads with the system's voice. The caches NeuTTS writes beside its model are
+never packed.
 
 ### 10. Settings and persistence
 

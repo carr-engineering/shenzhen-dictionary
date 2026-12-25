@@ -1,0 +1,52 @@
+package com.szdict.app.feature.books
+
+import com.szdict.app.feature.books.format.BookException
+import com.szdict.app.feature.books.format.BookFormats
+import com.szdict.app.feature.books.format.decodeText
+import com.szdict.app.feature.books.format.looksChinese
+import com.szdict.app.feature.books.format.texts
+import java.io.File
+import java.nio.charset.Charset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+class BookCorpusTest {
+    @Test
+    fun oldEncodings() {
+        val simplified = "他把书放在桌上，然后走了出去。这时天已经黑了，街上没有人。".repeat(20)
+        val traditional = "他把書放在桌上，然後走了出去。這時天已經黑了，街上沒有人。".repeat(20)
+        assertEquals(simplified, decodeText(simplified.toByteArray(Charset.forName("GB18030"))))
+        assertEquals(traditional, decodeText(traditional.toByteArray(Charset.forName("Big5"))))
+        assertEquals(simplified, decodeText("\uFEFF$simplified".toByteArray(Charsets.UTF_16LE)))
+        assertEquals("café crème", decodeText("café crème".toByteArray(Charsets.ISO_8859_1)))
+    }
+
+    /** The books every library starts with: whole, in Traditional, and with their chapters (TXT-126). */
+    @Test
+    fun booksToStartWith() = runBlocking {
+        val chapters = mapOf("luohuasheng" to 1, "yijianxiaoshi" to 1, "hulanhezhuan" to 7..60)
+        for ((name, expected) in chapters) {
+            val book = BookFormats.read(File("src/commonMain/composeResources/files/books/$name.md").readBytes(), "$name.md")
+            val count = book.chapters.size
+            println("$name: $count chapters, ${book.length} characters")
+            if (expected is IntRange) assertTrue(count in expected, "$name: $count") else assertEquals(expected, count, name)
+            assertTrue(looksChinese(book.chapters.first().blocks.flatMap { it.texts }.joinToString { it.text }))
+        }
+    }
+
+    /** Prints what the readers make of a folder of real books: `BOOK_CORPUS=folder`. */
+    @Test
+    fun corpus() = runBlocking {
+        val dir = System.getenv("BOOK_CORPUS")?.let(::File) ?: return@runBlocking
+        for (f in dir.listFiles()!!.sorted()) {
+            val t = System.nanoTime()
+            try {
+                val b = BookFormats.read(f.readBytes(), f.name)
+                println("#### ${f.name} ${(System.nanoTime() - t) / 1_000_000} ms | ${b.title} | ${b.author} | zh=${looksChinese(b.chapters[0].blocks.flatMap { it.texts }.joinToString { it.text })} | ${b.length} chars, ${b.chapters.size} chapters, ${b.notes.size} notes, cover ${b.cover?.size}")
+                b.chapters.forEach { c -> println("  ${c.length}\t${c.title.take(70)}\t| ${c.blocks.take(3).joinToString(" / ") { x -> x::class.simpleName!!.take(3) + ":" + x.texts.joinToString(";") { it.text }.take(40).replace("\n", "⏎") }}") }
+            } catch (e: BookException) { println("#### ${f.name} PROBLEM ${e.problem} ${e.cause}") }
+        }
+    }
+}

@@ -11,4 +11,9 @@
     <string name="hsk_widget_big_character_description">每日 HSK 詞語，按聲調為每個音節上色</string>
     <string name="hsk_widget_loading">正在載入今日詞語…</string>
     <string name="random_word_shortcut">隨機詞語</string>
+    <string name="book_playback_channel">朗讀</string>
+    <string name="previous_sentence">上一句</string>
+    <string name="next_sentence">下一句</string>
+    <string name="play">播放</string>
+    <string name="pause">暫停</string>
 </resources>

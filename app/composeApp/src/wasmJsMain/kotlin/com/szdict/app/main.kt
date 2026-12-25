@@ -100,7 +100,7 @@ fun main() {
     WebHistory(session).start()
     keepTitleInStep(session, scope)
     // Leaving or hiding the page is the Web's "stop": settle the settings and silence playback (ARCH-112).
-    window.addEventListener("pagehide", { session.flushNow(); session.stopPlayback() })
+    window.addEventListener("pagehide", { session.interruptBook?.invoke(); session.flushNow(); session.stopPlayback() })
     document.addEventListener("visibilitychange", { if (jsPageHidden()) session.flushNow() })
 
     val appHost = document.getElementById("app") as? HTMLElement ?: document.body!!

@@ -59,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
+import com.szdict.app.feature.books.BookVoiceSettings
+import com.szdict.app.feature.books.PronunciationLevel
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.theme.LocalAppearanceFade
@@ -197,13 +199,12 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
             }
             item("pronunciation") {
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.
-                SettingToggle(
-                    strings.text("Show pronunciation above sentences"), settings.showPronunciation,
-                    description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading and Voice. Word cards and entries always show theirs."),
-                ) { on ->
-                    session.updateSettings { it.copy(showPronunciation = on) }
-                }
+                PronunciationLevel(
+                    session,
+                    description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
+                )
             }
+            item("book-voices") { BookVoiceSettings(session) }
             item("boundaries") {
                 SettingToggle(strings.text("Reading boundaries"), settings.showBoundaries) { on ->
                     session.updateSettings { it.copy(showBoundaries = on) }
@@ -280,7 +281,7 @@ internal fun SettingBlock(label: String, content: @Composable () -> Unit) {
 private val RowInset = 12.dp
 
 @Composable
-private fun SettingToggle(label: String, checked: Boolean, description: String? = null, onCheckedChange: (Boolean) -> Unit) {
+internal fun SettingToggle(label: String, checked: Boolean, description: String? = null, onCheckedChange: (Boolean) -> Unit) {
     val palette = LocalDictionaryPalette.current
     Row(
         Modifier.bleedHorizontally(RowInset).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
@@ -318,7 +319,7 @@ internal fun LinkRow(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalDictionaryPalette.current
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         Surface(

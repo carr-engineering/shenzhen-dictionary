@@ -10,6 +10,10 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- A book goes on being read with the screen off (MED-104, ARCH-107). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />
@@ -20,9 +24,9 @@
     <!-- ARCH-105: nothing a library merges may add a permission. There is no network access in any
          build (PROD-070, GLB-090); these removals are harmless when no library contributes them.
          Contributors: onnxruntime (INTERNET, ACCESS_NETWORK_STATE), WorkManager via Glance and Play
-         Asset Delivery (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED). The foreground-service
-         permissions are removed in the direct flavour only (src/androidDirect/AndroidManifest.xml):
-         the Play flavour keeps the ones Play Asset Delivery needs (ARCH-107). Recheck on every
+         Asset Delivery (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED). The data-sync
+         foreground-service permission is removed in the direct flavour only
+         (src/androidDirect/AndroidManifest.xml): Play Asset Delivery needs it (ARCH-107). Recheck on every
          dependency update (ARCH-106). -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -64,6 +68,25 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
+            <!-- Books (TXT-122): shared with the app, or a downloaded file opened with it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
             <!-- Text-selection menu action (SET-056); read-only: no replacement text is returned. -->
             <intent-filter android:label="@string/process_text_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
@@ -99,6 +122,18 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- MED-104: the voice goes on with the screen off; the media notification belongs to it. -->
+        <service
+            android:name=".feature.books.BookPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- The one book the user is sharing (TXT-124), read by the app they chose. -->
+        <provider
+            android:name=".feature.books.SharedBookProvider"
+            android:authorities="${applicationId}.books"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- HSK word-of-the-day widget (SET-060…068). -->
         <activity

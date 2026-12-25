@@ -19,7 +19,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -64,6 +69,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -81,7 +87,7 @@ internal class PageLayers {
     val open = mutableStateListOf<PageLayer>()
 }
 
-internal class PageLayer(val menu: Boolean) {
+internal class PageLayer(val menu: Boolean, val sheet: Boolean = false) {
     var content by mutableStateOf<@Composable BoxScope.() -> Unit>({})
     var onDismiss: () -> Unit = {}
     /** The control a menu hangs from, in the root. */
@@ -123,8 +129,8 @@ private fun BoxScope.LayerFrame(layer: PageLayer) {
     Box(
         Modifier.matchParentSize()
             .graphicsLayer { alpha = shown.value }
-            .then(if (layer.menu) Modifier.menuPlace(layer) else Modifier.padding(24.dp)),
-        contentAlignment = if (layer.menu) Alignment.TopStart else Alignment.Center,
+            .then(if (layer.menu) Modifier.menuPlace(layer) else if (layer.sheet) Modifier.padding(top = 48.dp) else Modifier.padding(24.dp)),
+        contentAlignment = if (layer.menu) Alignment.TopStart else if (layer.sheet) Alignment.BottomCenter else Alignment.Center,
     ) {
         Box(
             Modifier
@@ -183,8 +189,8 @@ private fun Modifier.menuPlace(layer: PageLayer): Modifier = layout { measurable
  * opens it takes [focusReturnsHere].
  */
 @Composable
-private fun OpenLayer(layers: PageLayers, menu: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
-    val layer = remember { PageLayer(menu) }
+private fun OpenLayer(layers: PageLayers, menu: Boolean, onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    val layer = remember { PageLayer(menu, sheet) }
     SideEffect {
         layer.content = content
         layer.onDismiss = onDismiss
@@ -226,6 +232,43 @@ internal fun AppDialog(onDismissRequest: () -> Unit, content: @Composable () -> 
     val layers = LocalPageLayers.current
     if (layers == null) keepTextSize(content).let { sized -> Dialog(onDismissRequest = onDismissRequest) { sized() } }
     else OpenLayer(layers, menu = false, onDismissRequest) { content() }
+}
+
+/**
+ * A list of things to do or set: a bottom sheet on phones, a dialog in a [wide] window. Each choice is a tap
+ * away from the bottom of a phone, and a wide window has no use for a sheet across all of it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalDictionaryPalette.current
+    val layers = LocalPageLayers.current
+    if (wide) {
+        AppDialog(onDismissRequest) {
+            Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = label }, MaterialTheme.shapes.extraLarge, palette.panel, palette.fg) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 12.dp), content = content)
+            }
+        }
+        return
+    }
+    val body: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp).semantics { paneTitle = label }, content = content) }
+    if (layers == null) {
+        val sized = keepTextSize(body)
+        ModalBottomSheet(
+            onDismissRequest, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = palette.panel, contentColor = palette.fg,
+            dragHandle = { SheetHandle() },
+        ) { sized() }
+    } else OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
+        Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), palette.panel, palette.fg) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }
+        }
+    }
+}
+
+@Composable
+private fun SheetHandle() {
+    Box(Modifier.padding(vertical = 12.dp).size(32.dp, 4.dp).background(LocalDictionaryPalette.current.border, RoundedCornerShape(2.dp)))
 }
 
 /** The Material 3 alert dialog. */

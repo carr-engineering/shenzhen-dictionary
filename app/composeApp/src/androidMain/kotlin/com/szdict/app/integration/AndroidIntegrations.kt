@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
 import com.szdict.app.AppSession
+import com.szdict.app.feature.books.BookInbox
+import com.szdict.app.feature.books.readPickedFile
 import com.szdict.app.integration.widget.HskWidgetUpdater
 import com.szdict.app.ui.theme.AfterAppearanceFadeMillis
 import kotlinx.coroutines.NonCancellable
@@ -52,12 +54,29 @@ object AndroidIntegrations {
         if (intent == null) return
         // Re-launched from Recents: the system re-delivers the original intent; never re-apply it.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val books = bookUris(intent)
+        if (books.isNotEmpty()) {
+            consume(intent)
+            session.scope.launch { BookInbox.offer(books.mapNotNull { readPickedFile(activity, it) }) }
+            return
+        }
         val action = IncomingRouter.classify(snapshot(intent), session.env.voiceAvailable)
         if (action == IncomingAction.None) return
         consume(intent)
         clipboardPending = IncomingRouter.dispatch(session, action)
         if (clipboardPending && activity.hasWindowFocus()) onWindowFocus(session)
     }
+
+    /** Files shared with the app or opened with it (TXT-122); images belong to OCR and plain text to Reading. */
+    private fun bookUris(intent: Intent): List<Uri> = runCatching {
+        if (intent.type?.startsWith("image/") == true) return emptyList()
+        when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data?.takeIf { it.scheme == "content" })
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }.filter { it.scheme == "content" }
+    }.getOrDefault(emptyList())
 
     /** The routing-relevant fields of [intent]. Nothing here is logged (SET-055, GLB-092). */
     fun snapshot(intent: Intent): IncomingIntentData {

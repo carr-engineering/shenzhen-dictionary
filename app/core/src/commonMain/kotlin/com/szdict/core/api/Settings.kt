@@ -65,6 +65,17 @@ data class Settings(
     val wordWindowPlace: WordWindowPlace? = null,
     val strokeSpeed: StrokeSpeed = StrokeSpeed.NORMAL,
     val textSize: TextSize = TextSize.DEFAULT,
+    /** SET-030: readings show only on words harder than this HSK level; 0 shows them on every word. */
+    val pronunciationAbove: Int = 0,
+    /** SET-031: text size of books, an index into [BOOK_TEXT_SIZES]. */
+    val bookTextSize: Int = BOOK_TEXT_SIZE_DEFAULT,
+    /** SET-032: the voice that reads Chinese and English books aloud; blank is the first one there is. */
+    val bookVoiceChinese: String = "",
+    val bookVoiceEnglish: String = "",
+    /** SET-033: reading speed in percent of the app's normal speed. */
+    val bookSpeed: Int = 100,
+    /** SET-034: whether the place where books are kept was chosen. */
+    val bookFolderAsked: Boolean = false,
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
@@ -102,6 +113,11 @@ data class WordWindowPlace(val fromRight: Boolean, val x: Float, val fromBottom:
     }
 }
 
+/** Character sizes of the book page, in sp. */
+val BOOK_TEXT_SIZES: List<Int> = listOf(18, 20, 22, 24, 27, 30, 34, 38)
+const val BOOK_TEXT_SIZE_DEFAULT = 3
+val BOOK_SPEEDS: List<Int> = listOf(75, 100, 125, 150, 175)
+
 /** Storage keys (one string value per key). */
 object SettingsKeys {
     const val DICTIONARY_MODE = "dictionary_mode"
@@ -118,6 +134,12 @@ object SettingsKeys {
     const val VOICE_AUTO_START = "voice_auto_start"
     const val VOICE_LANGUAGE = "voice_language"
     const val WORD_WINDOW_PLACE = "word_window_place"
+    const val PRONUNCIATION_ABOVE = "pronunciation_above"
+    const val BOOK_TEXT_SIZE = "book_text_size"
+    const val BOOK_VOICE_CHINESE = "book_voice_chinese"
+    const val BOOK_VOICE_ENGLISH = "book_voice_english"
+    const val BOOK_SPEED = "book_speed"
+    const val BOOK_FOLDER_ASKED = "book_folder_asked"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
 
@@ -125,7 +147,8 @@ object SettingsKeys {
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
-        WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE,
+        WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, PRONUNCIATION_ABOVE, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
+        BOOK_SPEED, BOOK_FOLDER_ASKED,
     )
 }
 
@@ -157,6 +180,12 @@ object SettingsCodec {
                 ?: VoiceLanguage.forDictionary(dictionaryMode),
             wordWindowPlace = WordWindowPlace.decode(stored[SettingsKeys.WORD_WINDOW_PLACE]),
             textSize = TextSize.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.TEXT_SIZE]?.trim(), true) } ?: d.textSize,
+            pronunciationAbove = stored[SettingsKeys.PRONUNCIATION_ABOVE]?.trim()?.toIntOrNull()?.takeIf { it in 0..7 } ?: d.pronunciationAbove,
+            bookTextSize = stored[SettingsKeys.BOOK_TEXT_SIZE]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_TEXT_SIZES.indices } ?: d.bookTextSize,
+            bookVoiceChinese = stored[SettingsKeys.BOOK_VOICE_CHINESE]?.trim().orEmpty(),
+            bookVoiceEnglish = stored[SettingsKeys.BOOK_VOICE_ENGLISH]?.trim().orEmpty(),
+            bookSpeed = stored[SettingsKeys.BOOK_SPEED]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_SPEEDS } ?: d.bookSpeed,
+            bookFolderAsked = bool(stored[SettingsKeys.BOOK_FOLDER_ASKED]) ?: d.bookFolderAsked,
         )
     }
 
@@ -179,6 +208,12 @@ object SettingsCodec {
         SettingsKeys.VOICE_AUTO_START to s.voiceAutoStart.toString(),
         SettingsKeys.VOICE_LANGUAGE to s.voiceLanguage.localeTag,
         SettingsKeys.WORD_WINDOW_PLACE to (s.wordWindowPlace?.encode() ?: ""),
+        SettingsKeys.PRONUNCIATION_ABOVE to s.pronunciationAbove.toString(),
+        SettingsKeys.BOOK_TEXT_SIZE to s.bookTextSize.toString(),
+        SettingsKeys.BOOK_VOICE_CHINESE to s.bookVoiceChinese,
+        SettingsKeys.BOOK_VOICE_ENGLISH to s.bookVoiceEnglish,
+        SettingsKeys.BOOK_SPEED to s.bookSpeed.toString(),
+        SettingsKeys.BOOK_FOLDER_ASKED to s.bookFolderAsked.toString(),
     )
 
     /** Only the entries whose value differs between [old] and [new] — what a store needs to write. */

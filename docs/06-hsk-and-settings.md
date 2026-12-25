@@ -451,6 +451,8 @@ separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 | Tone coloring | switch | default on; its line says it applies everywhere in the app |
 | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
 | Show pronunciation | switch | default on (`SET-017`) |
+| Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
+| Voices that read books aloud | speed and voices | `SET-032`, `SET-033`; `Voice speed for books` where there are no voices to choose |
 | Reading boundaries | switch | default on |
 | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
 | Privacy policy | link row | opens the privacy policy (`SET-090`) |
@@ -490,6 +492,11 @@ every platform, including Web.
 | `text_size` | enum | `default` | `default` / `large` / `larger` / `very_large` / `largest` (`SET-027`) |
 | `tone_colors` | bool | `true` | `GLB-066`; applies to Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `show_pronunciation` | bool | `true` | global reading visibility (`SET-017`, `GLB-120`) |
+| `pronunciation_above` | int | `0` | 0–7 (`SET-030`) |
+| `book_text_size` | int | `3` | step of the reader's text size, 18–38 sp (`SET-031`) |
+| `book_voice_chinese`, `book_voice_english` | string | first voice | `SET-032` |
+| `book_speed` | int | `100` | 75 / 100 / 125 / 150 / 175 (`SET-033`) |
+| `book_folder_asked` | bool | `false` | `SET-034` |
 | `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `input_method` | enum | `keyboard` | `keyboard` / `handwriting` (`SET-019`) |
 | `search_side` | enum | `english` | only written per `SRCH-026` |
@@ -521,6 +528,23 @@ arrive, they apply — **except** that a query the user has already typed is nev
 pronunciation` switch in Settings and the inline toggle buttons (Search, Reading, Voice, entry
 header, HSK — `HSK-015`) all read and write this one key; a change from any of them is reflected
 immediately in all the others.
+
+`SET-030` `[MUST]` `pronunciation_above` hides the reading of words up to an HSK level in every passage:
+Search sentences, OCR text, Reading, books and Voice. Word cards and entries always show theirs. A word of
+the syllabus has its own level; any other word has the level of its hardest character; a word with a
+character outside the syllabus always shows its reading. Tone colours stay on the words that show a
+reading, so that an easy word looks like plain text.
+
+`SET-031` `[MUST]` The reader has its own text size, set from its three dots, on top of `text_size`.
+
+`SET-032` `[MUST]` One voice for Chinese and one for English books. They are listed by name, never by gender,
+and a tap chooses one and plays a sample.
+
+`SET-033` `[MUST]` `book_speed` is in percent of the app's normal speed, shown as `0.75×`…`1.75×`. Normal is
+0.7 of NeuTTS's own pace (0.85 of a system voice's), about four characters a second, because the
+voices' own pace is too fast for somebody following the characters.
+
+`SET-034` `[MUST]` The app asks once where books are kept (`TXT-125`).
 
 `SET-018` `[MUST]` `ui_language` selects the UI language (`GLB-100`, `GLB-102`). `System` follows the
 device locale through the mapping and fallback of `GLB-101`; an explicit choice overrides it. Option
@@ -600,6 +624,7 @@ Data sources:
 | Tatoeba / Tatoeba Challenge | Mandarin–English example sentence pairs | CC BY 2.0 FR |
 | Tatoeba Cantonese (`yue`) sentences, with English translations via Tatoeba links | Cantonese example sentences (`MED-048`, `DATA-188`); Cantonese frequency corpus (`DATA-189`) | CC BY 2.0 FR |
 | OpenCC data (dictionaries, pinned release) | simplified/traditional conversion: examples at build time; script conversion of Reading passages, OCR text and the Voice transcript at runtime (`TXT-081`…, `CAM-130`…, `VOICE-096`, `DATA-195`) | Apache-2.0 |
+| Chinese Wikisource (落花生, 一件小事, 呼蘭河傳) | the books every library starts with (`TXT-126`) | public domain; Wikisource edition CC BY-SA 4.0 |
 | audio-cmn (Shtooka-derived) | recorded syllable and word pronunciations | CC BY-SA |
 | hanzi-writer-data (Make Me a Hanzi derived) | stroke outlines, order, medians | MIT / Arphic Public License |
 | Make Me a Hanzi `dictionary.txt` (`decomposition` field) | alternative sequences where BabelStone's has an unencoded part (`DATA-191`) | LGPL-3.0 |
@@ -622,6 +647,7 @@ Models, recognition and conversion engines (mobile only unless stated):
 | Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android: an on-demand Play asset pack in the Play build, packaged in the direct APK (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
 | PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
+| NeuTTS Mini 1 and its engine | voices that read books aloud, Android and iOS (`ARCH-210`) | NeuTTS Open License 1.1 (© Neuphonic Limited); licence text ships with the voices |
 | ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with ONNX Runtime (Android) or LiteRT (iOS, Web), not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
 
 `SET-041` `[MUST]` The app's own code is licensed **Apache-2.0**, so others can build on it

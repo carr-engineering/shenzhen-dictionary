@@ -7,3 +7,9 @@ private fun jsLocalEpochDay(): Double = js(
 )
 
 internal actual fun localEpochDay(): Long = jsLocalEpochDay().toLong()
+
+private fun jsLocalEpochDayOf(millis: Double): Double = js(
+    "(function () { var d = new Date(millis); return Math.floor((millis - d.getTimezoneOffset() * 60000) / 86400000); })()"
+)
+
+internal actual fun localEpochDay(millis: Long): Long = jsLocalEpochDayOf(millis.toDouble()).toLong()

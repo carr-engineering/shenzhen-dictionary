@@ -228,6 +228,14 @@ class SettingsTest {
     }
 
     @Test
+    fun readingSettingsRoundTripAndRejectCorruptValues() {
+        val s = Settings(pronunciationAbove = 3, bookTextSize = 5, bookVoiceChinese = "mei", bookVoiceEnglish = "oscar", bookSpeed = 125, bookFolderAsked = true)
+        assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
+        val bad = SettingsCodec.decode(mapOf(SettingsKeys.PRONUNCIATION_ABOVE to "9", SettingsKeys.BOOK_TEXT_SIZE to "-1", SettingsKeys.BOOK_SPEED to "3"))
+        assertEquals(Settings(), bad)
+    }
+
+    @Test
     fun wordWindowPlaceRoundTripsAndRejectsCorruptValues() {
         val place = WordWindowPlace(fromRight = true, x = 12.5f, fromBottom = false, y = 80f)
         val s = Settings(wordWindowPlace = place)

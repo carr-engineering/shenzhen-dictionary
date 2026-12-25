@@ -6,7 +6,12 @@ CURRENT_PROJECT_VERSION = 3
 IPHONEOS_DEPLOYMENT_TARGET = 26.0
 
 // The Kotlin framework (static) built by `:composeApp:embedAndSignAppleFrameworkForXcode`.
-FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME) $(SZDICT_BOOK_VOICE)
+
+// NeuTTS, the voice for books (MED-100): a dynamic framework, used when app/tools/stage-book-voice.sh has staged it.
+SZDICT_BOOK_VOICE_SLICE[sdk=iphoneos*] = ios-arm64
+SZDICT_BOOK_VOICE_SLICE[sdk=iphonesimulator*] = ios-arm64-simulator
+SZDICT_BOOK_VOICE = $(SRCROOT)/../bookvoice/ios-frameworks/NeuTTS.xcframework/$(SZDICT_BOOK_VOICE_SLICE)
 
 // Native libraries the Kotlin code calls through cinterop are static xcframeworks; the app links
 // them. Nothing is listed here: the "Build Kotlin framework" phase (build-kotlin.sh) writes one

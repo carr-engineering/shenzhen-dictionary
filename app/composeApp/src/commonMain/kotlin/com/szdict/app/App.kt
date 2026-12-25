@@ -142,6 +142,12 @@ import com.szdict.app.feature.entry.EntryDetailScreen
 import com.szdict.app.feature.handwriting.HandwritingSheet
 import com.szdict.app.feature.hsk.HskScreen
 import com.szdict.app.feature.ocr.OcrScreen
+import com.szdict.app.feature.books.BookDetailsScreen
+import com.szdict.app.feature.books.BookInbox
+import com.szdict.app.feature.books.BookLibrary
+import com.szdict.app.feature.books.BookReader
+import com.szdict.app.feature.books.LibraryScreen
+import com.szdict.app.feature.books.ReaderScreen
 import com.szdict.app.feature.reading.ReadingScreen
 import com.szdict.app.feature.search.SearchScreen
 import com.szdict.app.feature.settings.AttributionScreen
@@ -182,8 +188,8 @@ private fun AppContent(session: AppSession) {
     val settings by session.settings.collectAsState()
     val lang = settings.uiLanguage.resolve(session.env.systemLocaleTag())
     val strings = remember(lang) { AppStrings(lang) }
-    val prefs = remember(settings.toneColors, settings.showPronunciation, settings.showBoundaries) {
-        DisplayPrefs(settings.toneColors, settings.showPronunciation, settings.showBoundaries)
+    val prefs = remember(settings.toneColors, settings.showPronunciation, settings.showBoundaries, settings.pronunciationAbove) {
+        DisplayPrefs(settings.toneColors, settings.showPronunciation, settings.showBoundaries, settings.pronunciationAbove)
     }
     // A linked route renders in its own mode (PROD-057); the palette follows what is on screen.
     val visibleMode = session.routeMode()
@@ -226,7 +232,7 @@ private fun AppContent(session: AppSession) {
                 val bottomSheet = session.wordSheet?.takeUnless { floatingWordChoices }
                 val wordSheetOpen = bottomSheet != null
                 val topRoute = session.routes.lastOrNull()
-                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, topRoute?.isWord == true)
+                val twoPane = usesTwoPanes(windowWidth, windowHeight, session.destination, topRoute?.isWord == true) && session.routes.none { it.isBook }
                 val sidePaneDestinations = remember(windowWidth, windowHeight) {
                     Destination.entries.filterTo(mutableSetOf()) {
                         usesTwoPanes(windowWidth, windowHeight, it, entryOpen = true)
@@ -255,6 +261,10 @@ private fun AppContent(session: AppSession) {
                 }
 
                 LaunchedEffect(session.destination, topRoute?.key) { hover.clear() }
+                // A book is open as long as its page is in the stack; words opened from it lie over it.
+                val bookOpen = session.routes.any { it is DetailRoute.Book }
+                LaunchedEffect(bookOpen) { if (!bookOpen) BookReader.closeOpen() }
+                LaunchedEffect(session) { for (files in BookInbox.files) BookLibrary.of(session).add(files) }
                 // The word sheet takes the bottom of the screen: an open keyboard or handwriting sheet
                 // would cover it, so the field gives them up when a word is tapped.
                 LaunchedEffect(wordSheetOpen) {
@@ -420,7 +430,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
     val isOcr = destination == Destination.OCR
     val wordSheetOpen = layout.wordSheet != null
     val topRoute = layout.routes.lastOrNull()
-    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, topRoute?.isWord == true)
+    val twoPane = usesTwoPanes(windowWidth, windowHeight, destination, topRoute?.isWord == true) && layout.routes.none { it.isBook }
     val fullScreenRoute = topRoute != null && (!twoPane || topRoute.isWord != true)
     var wordSheetHeight by remember { mutableStateOf(0.dp) }
     if (!wordSheetOpen) wordSheetHeight = 0.dp
@@ -550,7 +560,7 @@ private fun DetailHost(
                 // The route is opaque to touches too: nothing reaches the screen it covers. Over the
                 // whole of a wide window it keeps the readable width, centred (GLB-067).
                 Box(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
+                    Box(if (route.isBook) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
                         val onBack = { session.popRoute(route.key); Unit }
                         when (route) {
                             is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)
@@ -559,6 +569,9 @@ private fun DetailHost(
                             is DetailRoute.SettingsRoute -> SettingsScreen(session, onBack)
                             is DetailRoute.Privacy -> PrivacyScreen(session, onBack)
                             is DetailRoute.Attribution -> AttributionScreen(session, onBack)
+                            is DetailRoute.Library -> LibraryScreen(session, onBack)
+                            is DetailRoute.Book -> ReaderScreen(session, route.file, onBack)
+                            is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
                         }
                     }
                 }

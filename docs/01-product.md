@@ -178,7 +178,8 @@ dictionary entries (`ENT-126`, `SRCH-079`, `DATA-190`).
 | Text analysis / Reading | [05 — Reading and input](05-reading-and-input.md) | Paste, type or receive shared text, tap through it |
 | OCR | [05 — Reading and input](05-reading-and-input.md) | Primary destination; all platforms; camera feed as the main element plus an image-pick button; drag and drop and paste anywhere on the screen, without dedicated UI |
 | Voice transcription | [05 — Reading and input](05-reading-and-input.md) | Primary destination; Android + iOS; model downloaded on first use in Play and iOS builds |
-| Script conversion | [05 — Reading and input](05-reading-and-input.md) | Simplified ↔ Traditional (OpenCC standard, Hong Kong, Taiwan; Taiwan with phrases from Simplified only) on Reading, OCR text and Voice transcript; all platforms |
+| Books | [05 — Reading and input](05-reading-and-input.md) | EPUB, Markdown and text files; library on the Reading page, reader, read aloud; all platforms |
+| Script conversion | [05 — Reading and input](05-reading-and-input.md) | Simplified ↔ Traditional (OpenCC standard, Hong Kong, Taiwan; with or without regional phrases) on Reading, OCR text and Voice transcript; all platforms |
 | Handwriting input | [05 — Reading and input](05-reading-and-input.md) | Search and Reading fields; all platforms |
 | HSK browser | [06 — HSK and settings](06-hsk-and-settings.md) | Both dictionary modes; Words and Characters sections; cards show level badges only (no grammatical class); variants of HSK words carry the same badge; data from the pinned HSK syllabus parser (`PROD-095`) |
 | Settings & attribution | [06 — HSK and settings](06-hsk-and-settings.md) | Script, mode, theme, tone colour, pronunciation visibility, app language, boundaries, auto-save, credits, privacy policy |

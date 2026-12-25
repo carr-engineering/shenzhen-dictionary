@@ -5,7 +5,7 @@ import com.szdict.core.api.UiLang
 internal val PrivacyPolicyEn = PrivacyPolicy(
     lang = UiLang.EN,
     title = "Privacy policy",
-    lastUpdated = "Last updated: 11 November 2026",
+    lastUpdated = "Last updated: 25 December 2026",
     summary = listOf(
         "Shenzhen Dictionary (SZ Dict, 深圳词典) is an offline Chinese–English dictionary for Mandarin and Cantonese. This policy covers the Android and iOS apps and the web app at szdict.com.",
         "In short: there are no accounts, no advertising, and no telemetry or analytics. What you look up, read, photograph or say stays on your device.",
@@ -20,7 +20,7 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
         PolicySection(
             "Network use",
             listOf(
-                "Android and iOS: the app makes no network requests of its own. The Android app does not even request the internet permission. The only downloads are those your app store or operating system manages for you — installing and updating the app, and, where offered, the voice-recognition model.",
+                "Android and iOS: the app makes no network requests of its own. The Android app does not even request the internet permission. The only downloads are those your app store or operating system manages for you — installing and updating the app, and, where offered, the voice-recognition model and the voices that read books aloud.",
                 "Web: the web app loads from szdict.com — the app itself, the dictionary dataset, the text-recognition model and other assets — and loads Chinese fonts from a third-party font host when the text on screen needs them. As with any website, these servers see your IP address and browser type when a file is requested. Search queries are not sent to any server, and passage text, recognised text and clipboard content are never placed in a web address.",
             ),
         ),
@@ -28,7 +28,8 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
             "What is stored on your device",
             listOf(
                 "Your preferences (dictionary mode, script, app language, theme, tone colours, pronunciation and word-boundary display, input method, photo saving), your most recent search query, the level choice of each home-screen widget, and the installed or cached dictionary datasets and recognition models.",
-                "The app does not keep a search history, bookmarks, word lists, notes or any other content you create. Reading passages, recognised text and voice transcripts live in memory only and are gone when the app closes.",
+                "The app does not keep a search history, bookmarks, word lists or notes. Reading passages, recognised text and voice transcripts live in memory only and are gone when the app closes.",
+                "Books you add are kept on your device, with their details and the place where you stopped reading: in the folder you choose, inside the app, or on the web in the browser's storage for szdict.com. The app never uploads them. In a folder of your own they are ordinary files, which other apps, or a cloud service that syncs that folder, may be able to read.",
                 "The Android app is excluded from cloud backup and device-to-device transfer.",
             ),
         ),
@@ -49,13 +50,13 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
         PolicySection(
             "Other apps and websites you open",
             listOf(
-                "A few actions hand content to software outside this app, and only when you ask: Translate passes the selected sentence to your translation app (or to the Google Translate website in your browser), spoken sentences use the text-to-speech engine set on your device, and source and licence links open in your browser. Those apps and sites follow their own privacy policies.",
+                "A few actions hand content to software outside this app, and only when you ask: Translate passes the selected sentence to your translation app (or to the Google Translate website in your browser), spoken sentences, and books where the app's own voices are not available, use the text-to-speech engine of your device or browser, Share the file hands a book to the app you pick, Project Gutenberg opens in your browser, and source and licence links open in your browser. Those apps and sites follow their own privacy policies.",
             ),
         ),
         PolicySection(
             "Your choices",
             listOf(
-                "You can refuse or withdraw the camera and microphone permissions at any time in system settings; the rest of the app keeps working. Clearing the app's storage, or uninstalling it, removes everything it has stored. On the web, clearing site data for szdict.com does the same.",
+                "You can refuse or withdraw the camera and microphone permissions at any time in system settings; the rest of the app keeps working. Clearing the app's storage, or uninstalling it, removes everything it has stored, except books in a folder you chose yourself, which stay until you delete them. On the web, clearing site data for szdict.com does the same.",
             ),
         ),
         PolicySection(

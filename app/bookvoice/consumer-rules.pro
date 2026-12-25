@@ -1,0 +1,3 @@
+-keep class com.szdict.bookvoice.NeuTts { *; }
+-keep class com.szdict.bookvoice.NeuTts$Sink { *; }
+-keep class * extends com.szdict.bookvoice.NeuTts$Sink { *; }

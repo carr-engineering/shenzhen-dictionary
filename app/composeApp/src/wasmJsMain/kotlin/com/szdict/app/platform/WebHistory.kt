@@ -54,6 +54,9 @@ class WebHistory(private val session: AppSession) {
         data object Settings : Spec
         data object Privacy : Spec
         data object Attribution : Spec
+        data object Library : Spec
+        data class Book(val file: String) : Spec
+        data class BookDetails(val file: String?) : Spec
     }
 
     private val shapes = HashMap<Int, Shape>()
@@ -94,6 +97,8 @@ class WebHistory(private val session: AppSession) {
         is DetailRoute.Lesson -> Routes.build(Route.Lesson(top.lessonId, top.slug, top.mode))
         is DetailRoute.Privacy -> Routes.build(Route.Privacy)
         is DetailRoute.SettingsRoute, is DetailRoute.Attribution -> Routes.build(Route.Settings)
+        // The books are on this device only: their address is the page they belong to.
+        is DetailRoute.Library, is DetailRoute.Book, is DetailRoute.BookDetails -> Routes.build(Route.Reading)
         null -> when (session.destination) {
             Destination.SEARCH -> {
                 val holder = SearchStateHolder.of(session)
@@ -183,6 +188,9 @@ class WebHistory(private val session: AppSession) {
             is DetailRoute.SettingsRoute -> Spec.Settings
             is DetailRoute.Privacy -> Spec.Privacy
             is DetailRoute.Attribution -> Spec.Attribution
+            is DetailRoute.Library -> Spec.Library
+            is DetailRoute.Book -> Spec.Book(route.file)
+            is DetailRoute.BookDetails -> Spec.BookDetails(route.file)
         }
     }
 
@@ -207,6 +215,9 @@ class WebHistory(private val session: AppSession) {
                 Spec.Settings -> session.openSettings()
                 Spec.Privacy -> session.openPrivacy()
                 Spec.Attribution -> session.openAttribution()
+                Spec.Library -> session.openLibrary()
+                is Spec.Book -> session.openBook(spec.file)
+                is Spec.BookDetails -> spec.file?.let(session::openBookDetails)
             }
         }
         return true

@@ -1077,6 +1077,29 @@ While a fetch is pending or after it fails, the affected control or section beha
 (`GLB-035`), except audio: TTS stands in while a clip loads or when it cannot be fetched (`MED-010`,
 `MED-011`).
 
+### Books read aloud
+
+`MED-100` `[MUST]` **Voices.** On Android and iOS books are read by NeuTTS Mini 1 on the device, in Mandarin and English;
+the system's voice reads Cantonese books, books on Web, and any book where the model is missing.
+
+`MED-101` `[MUST]` **Where it starts.** Play goes on from the place where it paused if that is still on screen, else it
+starts at the first sentence on screen. Tapping a word pauses and moves the place to that word; closing the
+sheet or pressing play goes on from it. The page follows the voice until the user scrolls away.
+
+`MED-102` `[MUST]` **Sentences and pauses.** The text is spoken a sentence at a time, the next one prepared while one is
+heard. So the sentence being heard is always known: it is tinted. The place inside it is approximate, so it is
+shown as a soft glow without a hard edge. A sentence is spoken in one go, which keeps its melody; pauses for learners
+are then added in its quietest points: 130 ms after a comma that ends a phrase of a second or more, 220 ms
+at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed.
+
+`MED-103` `[MUST]` Speed and voices follow `SET-032` and `SET-033`; the speed changes at the same pitch.
+
+`MED-104` `[MUST]` **Screen off.** Reading goes on with the screen locked and the app in the background, with the system's
+media controls: title, author, cover, play and pause, and one sentence back or forward. On Android a
+`mediaPlayback` foreground service holds it, only while a book is read and for ten minutes after a pause.
+
+`MED-105` `[MUST]` Other sound, a call or unplugged headphones pause it; starting a clip or the microphone in the app does too.
+
 ---
 
 ### Deferred (post-v1)

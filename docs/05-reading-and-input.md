@@ -368,24 +368,23 @@ two single-choice groups and the buttons `Cancel` / `Convert`:
 - `Text is:` — `Simplified`, `Traditional (OpenCC standard)`, `Traditional (Hong Kong)`,
   `Traditional (Taiwan)`; the detected value (`TXT-082`) is preselected (the user's script for
   Neutral, Mixed or low-confidence text);
-- `Convert to:` — `Simplified`, `Traditional (OpenCC standard)`, `Traditional (Hong Kong)`,
-  `Traditional (Taiwan)`, `Traditional (Taiwan, with phrases)` (converts vocabulary too, e.g.
-  软件 → 軟體); the option equal to the selected source is greyed out (disabled), and
-  `Traditional (Taiwan, with phrases)` is enabled **only when the source is `Simplified`** (OpenCC
-  `s2twp`) — with any Traditional source it is greyed out (disabled); conversion never chains through
-  Simplified to reach it. If a source change disables the selected target, the selection moves to the
-  main action's default target.
+- `Convert to:` — `Simplified`, `Simplified (with mainland phrases)`, `Traditional (OpenCC standard)`,
+  `Traditional (Hong Kong)`, `Traditional (Hong Kong, with phrases)`, `Traditional (Taiwan)`,
+  `Traditional (Taiwan, with phrases)`. The options with phrases convert vocabulary too, e.g. 软件 → 軟體;
+  each has a line that says so. A target the selected source has no configuration for is greyed out
+  (disabled); conversion never chains through Simplified to reach it. If a source change disables the
+  selected target, the selection moves to the main action's default target.
 
 `Convert` applies the conversion to the original text (never to an already converted text) and the
-main action becomes `Show original`. OpenCC configurations used (upstream configurations marked
-"in development", such as `s2hkp` / `hk2sp`, are not used; "disabled" marks a greyed-out target):
+main action becomes `Show original`. Every configuration OpenCC offers between these scripts is used
+(decided 2026-12-25; "—" marks a greyed-out target):
 
-| Text is ↓ / Convert to → | Simplified | Traditional (OpenCC) | Traditional (HK) | Traditional (Taiwan) | Taiwan, with phrases |
-|---|---|---|---|---|---|
-| Simplified | — | `s2t` | `s2hk` | `s2tw` | `s2twp` |
-| Traditional (OpenCC) | `t2s` | — | `t2hk` | `t2tw` | disabled |
-| Traditional (HK) | `hk2s` | `hk2t` | — | `hk2t` → `t2tw` | disabled |
-| Traditional (Taiwan) | `tw2s` | `tw2t` | `tw2t` → `t2hk` | — | disabled |
+| Text is ↓ / Convert to → | Simplified | Simplified, mainland phrases | Traditional (OpenCC) | Hong Kong | Hong Kong, phrases | Taiwan | Taiwan, phrases |
+|---|---|---|---|---|---|---|---|
+| Simplified | — | — | `s2t` | `s2hk` | `s2hkp` | `s2tw` | `s2twp` |
+| Traditional (OpenCC) | `t2s` | — | — | `t2hk` | — | `t2tw` | — |
+| Traditional (HK) | `hk2s` | `hk2sp` | `hk2t` | — | — | `hk2t` → `t2tw` | — |
+| Traditional (Taiwan) | `tw2s` | `tw2sp` | `tw2t` | `tw2t` → `t2hk` | — | — | — |
 
 `TXT-084` `[MUST]` **Conversion on the Reading passage** (`GLB-009`):
 - the passage card shows the converted text; the text field always holds the **original** draft,
@@ -425,6 +424,90 @@ sentence order (`SRCH-028`); an unmatched Latin word is a compact row.
 in `seat belt` lists seat belt, then seat; `belt` lists seat belt, then belt), as English cards
 (`ENT-151`). The arrows step through the passage's covered positions (characters and English words).
 Mouse hover previews them (headword, IPA, first line).
+
+#### 6.3 Books
+
+The Reading page has a library of books above its text field. A book is read in the app like a passage: every
+word can be tapped, readings and tone colours follow the settings, and a voice can read it aloud
+([04 — Entry and media](04-entry-and-media.md), `MED-100`…`MED-105`). Design approved 2026-12-25.
+
+`TXT-110` `[MUST]` **Formats.** EPUB 2 and 3, Markdown and plain text, on every platform. What a file is
+is decided by its contents; its name only separates Markdown from plain text. A file may be 200 MB.
+PDF, Kindle files and picture-only (fixed-layout) EPUBs are refused with a message that names the reason.
+
+`TXT-111` `[MUST]` **Plain text.** The encoding is found from the byte-order mark, then UTF-8, then GB18030
+and Big5. The header and footer of Project Gutenberg are removed, and title, author and language are read from
+them. Hard-wrapped lines are joined into paragraphs. Chapters come from numbered headings (第…回／章／節,
+`CHAPTER`…), else from short lines standing alone; a list of contents at the start is not taken for chapters.
+
+`TXT-112` `[MUST]` **What is kept of a book:**
+
+| Part | Kept | How |
+|---|---|---|
+| Chapters, headings | yes | contents list; `Next chapter` at the end of each |
+| Paragraphs, bold, italic, underline, emphasis dots, superscript | yes | |
+| Quotes, lists, checklists, verse, rules | yes | |
+| Pictures with captions | yes | scaled to the page |
+| Notes | yes | a number in the text; opens over the page (`TXT-133`) |
+| Tables | yes | columns wrap to fit the page; only a table with too many columns scrolls sideways |
+| Formulas (LaTeX, MathML) | yes | set as formulas; an unknown command falls back to its source |
+| Code | yes | monospace, scrolls sideways |
+| Links | text only | a link would lead out of the book and take the place of the word lookup |
+| The publisher's fonts, colours and layout; vertical text | no | the app's own page is used |
+| Scripts, audio, video, forms | no | |
+
+`TXT-113` `[MUST]` **Copy protection.** A book whose text is encrypted is recognised before anything is saved and
+is not added. The message names the lock where it is known (Adobe, Apple, Readium LCP, Kindle). Encrypted fonts
+alone do not keep a book out. The app never tries to get round a lock.
+
+`TXT-120` `[MUST]` **Shelf.** The Reading page opens with `Library`: a Material carousel of the books, last read
+first, each with its cover, author and progress; `+` adds a book and `See all` opens the library. One tap opens a
+book where it was left. Conversion to the shown script (`TXT-123`) keeps bold, notes and other styles on their characters.
+
+`TXT-121` `[MUST]` **Adding and details.** An added book opens `Add this book?` with everything filled in: cover,
+up to five colours taken from the cover, title, author, language (from its letters; it only chooses the voice,
+never the dictionary), script and HSK chart. The same page edits a book later, from the library and from the reader.
+
+`TXT-122` `[MUST]` **Ways in.** The system's file picker (several files at once); on Android and iOS `Open with`
+and Share for the formats of `TXT-110` (shared plain text without a file still goes to the draft, `TXT-080`);
+drag and drop onto the shelf and the library page. `Project Gutenberg` in the `+` menu opens its Chinese books in
+the browser, since the app itself has no internet access (`PROD-070`); the download comes back through `Open with`.
+The HSK chart shows the share of words at each level, 1–6, 7–9 and other; only for Chinese books.
+
+`TXT-123` `[MUST]` **Script.** The script of the file is detected (`TXT-082`). A book is shown in the app's script
+unless the user chose otherwise for that book; `All options` opens the dialog of `TXT-083` with every conversion
+OpenCC offers. The file is never changed, and place and progress stay when the script changes.
+
+`TXT-124` `[MUST]` **Library page.** All books, sorted by last read, added or title, with search; a list on phones,
+covers on wide windows. The three dots of a book open a sheet (a dialog on wide windows) with its HSK chart and
+`Edit details`, `Share the file` and `Delete book`; deleting asks first and says what is lost.
+
+`TXT-125` `[MUST]` **Where books are kept.** On Android and iOS the user picks a folder with the first book, or
+keeps the books inside the app. In a folder of their own the user can see, copy and delete the files, and after
+reinstalling the app choosing the same folder brings back books, details and places (`library.json` beside them).
+It needs no permission. Web keeps books in the browser's storage for the site.
+
+`TXT-126` `[MUST]` **Books to start with.** Three classics written for ordinary readers, easiest first: 落花生
+(許地山, 1922), 一件小事 (魯迅, 1919) and 呼蘭河傳 (蕭紅, 1940), from the proofread texts of Chinese Wikisource.
+They are stored in Traditional, because Traditional → Simplified is nearly free of ambiguity, and shown in the
+user's script like any other book. They can be removed and do not come back.
+
+`TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round
+back button, title and author, and one pill with play, contents and three dots. The bar hides when scrolling
+down and returns when scrolling up; a fade behind it keeps the title legible and leaves with it. While the voice
+reads and the bar is hidden a round pause button stays; after pausing it stays for a few seconds.
+
+`TXT-131` `[MUST]` **Place.** The place is a block and a character of a chapter, saved while reading, so it survives
+a new text size, script, window size or restart.
+
+`TXT-132` `[MUST]` **Words.** Readings, tone colours and boundaries follow the settings, with the HSK level of
+`SET-030`. A tap opens the word sheet of `TXT-040`…; it never skips the choice between several words. Text is
+analysed a few paragraphs ahead of the page, never the whole book.
+
+`TXT-133` `[MUST]` **Notes** open over the page, and their words can be tapped too.
+
+`TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme, text size, script, `Show pronunciation` with its HSK level,
+voice speed (`SET-033`) and voice (`SET-032`).
 
 ---
 

@@ -21,7 +21,7 @@ data class PrivacyPolicy(
 )
 
 /** ISO date of the current policy text; changes whenever any language's text changes. */
-const val PRIVACY_LAST_UPDATED: String = "2026-11-11"
+const val PRIVACY_LAST_UPDATED: String = "2026-12-25"
 
 /** The policy in [lang]; every UI language has its own text (GLB-100), so there is no fallback. */
 fun privacyPolicy(lang: UiLang): PrivacyPolicy = when (lang) {

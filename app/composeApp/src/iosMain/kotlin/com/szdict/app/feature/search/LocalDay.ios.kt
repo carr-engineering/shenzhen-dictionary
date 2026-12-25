@@ -16,3 +16,8 @@ internal actual fun localEpochDay(): Long {
     val local = now.timeIntervalSince1970 + NSTimeZone.localTimeZone.secondsFromGMTForDate(now).toDouble()
     return floor(local / 86_400.0).toLong()
 }
+
+internal actual fun localEpochDay(millis: Long): Long {
+    val date = NSDate(timeIntervalSinceReferenceDate = millis / 1000.0 - 978_307_200.0)
+    return floor((millis / 1000.0 + NSTimeZone.localTimeZone.secondsFromGMTForDate(date).toDouble()) / 86_400.0).toLong()
+}

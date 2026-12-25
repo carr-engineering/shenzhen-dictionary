@@ -16,6 +16,7 @@ struct SZDictApp: App {
             RootView()
                 // Universal Links (https://szdict.com/…) and the szdict: scheme (GLB-111). The shortcut
                 // widgets and controls (SET-070) open `szdict://shortcut/<action>`, run as the quick action.
+                // Books opened with the app (TXT-122) come as file URLs.
                 .onOpenURL { url in
                     if url.scheme == "szdict", url.host == "shortcut" {
                         _ = MainViewControllerKt.handleShortcut(type: "com.szdict.app" + "." + url.lastPathComponent)
@@ -95,6 +96,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         }
         #else
         MainViewControllerKt.setAppleSpeechBackend(backend: SystemSpeech())
+        #endif
+        #if canImport(NeuTTS)
+        MainViewControllerKt.setBookVoice(engine: BookVoice())
         #endif
         TranslationPresenter.shared.install()
         MainViewControllerKt.setEdgeBars(bars: EdgeBarRegions.shared)

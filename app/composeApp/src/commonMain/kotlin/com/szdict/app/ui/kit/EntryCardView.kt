@@ -68,7 +68,18 @@ data class DisplayPrefs(
     val toneColors: Boolean = true,
     val showPronunciation: Boolean = true,
     val showBoundaries: Boolean = true,
-)
+    /** SET-030: words up to this HSK level go without a reading in passages; 0 shows every reading. */
+    val pronunciationAbove: Int = 0,
+) {
+    /** Whether a passage shows the reading of a word of HSK [level] (null: outside HSK). */
+    fun showsReading(level: Int?): Boolean = showPronunciation && showsReading(level, pronunciationAbove)
+
+    /** A word the reader is taken to know is plain ink: a tone colour would only draw the eye to it. */
+    fun showsTone(level: Int?): Boolean = toneColors && (!showPronunciation || showsReading(level, pronunciationAbove))
+}
+
+/** Words outside HSK always show their reading. */
+fun showsReading(level: Int?, above: Int): Boolean = above == 0 || level == null || level > above
 
 val LocalDisplayPrefs = androidx.compose.runtime.compositionLocalOf { DisplayPrefs() }
 

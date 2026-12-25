@@ -21,6 +21,7 @@
 		5A00000000000000000009F1 /* ShortcutWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A00000000000000000008F1 /* ShortcutWidgets.swift */; };
 		5A0000000000000000000903 /* PlayWordIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000806 /* PlayWordIntent.swift */; };
 		5A0000000000000000000904 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000805 /* Localizable.strings */; };
+		5A000000000000000000010B /* BookVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A000000000000000000000D /* BookVoice.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +51,7 @@
 /* Begin PBXFileReference section */
 		5A0000000000000000000001 /* SZDictApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SZDictApp.swift; sourceTree = "<group>"; };
 		5A000000000000000000000B /* SystemSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSpeech.swift; sourceTree = "<group>"; };
+		5A000000000000000000000D /* BookVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookVoice.swift; sourceTree = "<group>"; };
 		5A000000000000000000000C /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		5A0000000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5A0000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 			children = (
 				5A0000000000000000000001 /* SZDictApp.swift */,
 				5A000000000000000000000B /* SystemSpeech.swift */,
+				5A000000000000000000000D /* BookVoice.swift */,
 				5A0000000000000000000002 /* Assets.xcassets */,
 				5A000000000000000000000C /* AppIcon.icon */,
 				5A0000000000000000000006 /* Info.plist */,
@@ -164,6 +167,7 @@
 				5A0000000000000000000203 /* Frameworks */,
 				5A0000000000000000000204 /* Resources */,
 				5A0000000000000000000205 /* Embed Foundation Extensions */,
+				5A0000000000000000000206 /* Embed book voice */,
 			);
 			buildRules = (
 			);
@@ -275,6 +279,21 @@
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/build-kotlin.sh\"\n";
 		};
+		5A0000000000000000000206 /* Embed book voice */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Embed book voice";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/embed-book-voice.sh\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -284,6 +303,7 @@
 			files = (
 				5A0000000000000000000101 /* SZDictApp.swift in Sources */,
 				5A0000000000000000000106 /* SystemSpeech.swift in Sources */,
+				5A000000000000000000010B /* BookVoice.swift in Sources */,
 				5A0000000000000000000107 /* PlayWordIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

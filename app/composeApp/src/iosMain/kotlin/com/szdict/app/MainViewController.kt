@@ -8,6 +8,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
+import com.szdict.app.feature.books.BookPlatform
+import com.szdict.app.feature.books.BookSpeech
+import com.szdict.app.feature.books.IosBookPlatform
+import com.szdict.app.feature.books.IosBookSpeech
+import com.szdict.app.feature.books.IosNowPlaying
+import com.szdict.app.feature.books.NeuTtsEngine
+import com.szdict.app.feature.books.NowPlaying
+import com.szdict.app.feature.books.openBookFile
 import com.szdict.app.feature.handwriting.HandwritingPlatform
 import com.szdict.app.feature.ocr.IosOcrPlatform
 import com.szdict.app.feature.search.demoEpochDay
@@ -72,6 +80,9 @@ internal object IosAppGraph {
                 put(OcrPlatform.KEY, IosOcrPlatform())
                 put(HandwritingPlatform.KEY, HandwritingPlatform { Recognizers.handwriting(IosBundle.path("models")) })
                 if (voice != null) put(VoiceServices.KEY, voice)
+                put(BookPlatform.KEY, IosBookPlatform())
+                put(BookSpeech.KEY, IosBookSpeech())
+                put(NowPlaying.KEY, IosNowPlaying())
                 put(com.szdict.app.feature.entry.ENTRY_SERVICE_PRACTICE_SHEET, com.szdict.app.integration.IosPracticeSheet())
                 put(com.szdict.app.feature.settings.SETTINGS_SERVICE_WIDGETS, com.szdict.app.integration.IosWidgetShelf())
             },
@@ -116,7 +127,7 @@ fun MainViewController(): UIViewController {
 }
 
 /** A Universal Link or `szdict:` URL delivered to the app (GLB-111). Returns false when it is not one of the app's routes. */
-fun handleIncomingUrl(url: String): Boolean = IosIntegrations.openUrl(IosAppGraph.session, url)
+fun handleIncomingUrl(url: String): Boolean = openBookFile(url) || IosIntegrations.openUrl(IosAppGraph.session, url)
 
 /** A Home Screen quick action, by its `UIApplicationShortcutItemType` (SET-050). */
 fun handleShortcut(type: String): Boolean = IosIntegrations.performShortcut(IosAppGraph.session, type)
@@ -129,6 +140,11 @@ fun setTranslationPresenter(presenter: (String, String) -> Unit) {
 /** Installs the Swift SpeechAnalyzer adapter before creating the shared session. */
 fun setAppleSpeechBackend(backend: AppleSpeechBackend) {
     IosVoice.backend = backend
+}
+
+/** Installs NeuTTS before the shared session is made; not called when the app was built without it. */
+fun setBookVoice(engine: NeuTtsEngine) {
+    IosBookSpeech.engine = engine
 }
 
 /**

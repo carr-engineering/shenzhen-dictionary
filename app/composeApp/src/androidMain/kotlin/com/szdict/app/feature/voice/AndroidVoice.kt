@@ -18,6 +18,7 @@ import com.szdict.app.BuildConfig
 import com.szdict.voice.VoiceEngines
 import com.szdict.voice.VoiceModel
 import com.szdict.voice.VoiceModelFiles
+import java.io.File
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +27,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The Android voice services (registered by `PlatformServices` under [VoiceServices.KEY]). */
 object AndroidVoice {
-    fun services(context: Context): VoiceServices {
-        val app = context.applicationContext
-        val activities = ActivityTracker(app as Application)
+    fun services(context: Context, activities: ActivityTracker): VoiceServices {
+        val app = context.applicationContext as Application
         if (BuildConfig.DEBUG && DemoVoice.requested(app)) {
             return VoiceServices(DemoVoice.capture, DemoVoice.recognizer, DemoVoice.pack, AndroidMicPermission(app, activities), activities)
         }
@@ -71,6 +71,47 @@ class BundledVoiceModelPack(private val context: Context) : AndroidVoiceModelPac
     private fun read(): VoicePackState =
         if (VoiceEngines.AVAILABLE && VoiceModel.isBundled(context.assets)) VoicePackState.Present
         else VoicePackState.Failed(retryable = false)
+}
+
+/** The NeuTTS files on this device (ARCH-210). */
+interface BookVoiceFiles : VoiceModelPack {
+    /** The folder with the model and the voices, or null while it is not here. May unpack files: not for the main thread. */
+    fun directory(): File?
+}
+
+/** The direct APK's voices for books: assets, unpacked once per version of the files. */
+class BundledBookVoices(private val context: Context) : BookVoiceFiles {
+    private val bundled = runCatching { "neutts-backbone-q8_0.gguf" in context.assets.list(ASSETS).orEmpty() }.getOrDefault(false)
+    override val state: StateFlow<VoicePackState> = MutableStateFlow(if (bundled) VoicePackState.Present else VoicePackState.Failed(retryable = false))
+    override fun refresh() = Unit
+    override fun request() = Unit
+
+    @Synchronized
+    override fun directory(): File? {
+        if (!bundled) return null
+        val version = context.assets.openFd("$ASSETS/neutts-backbone-q8_0.gguf").use { it.length }.toString() + "-" + BuildConfig.VERSION_CODE
+        val out = File(context.noBackupFilesDir, "book-voice")
+        val stamp = File(out, "version")
+        if (stamp.isFile && stamp.readText() == version) return out
+        return runCatching {
+            out.deleteRecursively()
+            unpack(ASSETS, out)
+            stamp.writeText(version)
+            out
+        }.onFailure { out.deleteRecursively() }.getOrNull()
+    }
+
+    private fun unpack(path: String, to: File) {
+        val children = context.assets.list(path).orEmpty()
+        if (children.isEmpty()) {
+            context.assets.open(path).use { input -> to.outputStream().use { input.copyTo(it, 1 shl 18) } }
+            return
+        }
+        to.mkdirs()
+        for (child in children) unpack("$path/$child", File(to, child))
+    }
+
+    private companion object { const val ASSETS = "book-voice" }
 }
 
 /**

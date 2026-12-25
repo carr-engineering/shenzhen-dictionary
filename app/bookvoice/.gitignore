@@ -1,0 +1,4 @@
+# The NeuTTS library and model are staged by tools/fetch-book-voice.sh or tools/stage-book-voice.sh.
+/build/
+/libs/
+/ios-frameworks/

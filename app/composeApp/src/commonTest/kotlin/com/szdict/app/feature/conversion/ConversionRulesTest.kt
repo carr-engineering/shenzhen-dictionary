@@ -46,7 +46,7 @@ class ConversionRulesTest {
     @Test
     fun onlyReleasedConfigsAreUsed() {
         assertEquals(
-            setOf("s2t", "s2hk", "s2tw", "s2twp", "t2s", "t2hk", "t2tw", "hk2s", "hk2t", "tw2s", "tw2t"),
+            setOf("s2t", "s2hk", "s2tw", "s2twp", "t2s", "t2hk", "t2tw", "hk2s", "hk2t", "tw2s", "tw2t", "s2hkp", "hk2sp", "tw2sp"),
             ConversionRules.allConfigs,
         )
     }
@@ -56,7 +56,18 @@ class ConversionRulesTest {
         assertTrue(ConversionRules.isTargetEnabled(s, twp))
         for (source in listOf(t, hk, tw)) assertFalse(ConversionRules.isTargetEnabled(source, twp), "$source")
         assertFalse(twp in ScriptVariant.sources)
-        assertEquals(5, ScriptVariant.targets.size)
+        assertEquals(ScriptVariant.entries.toSet(), ScriptVariant.targets.toSet())
+    }
+
+    @Test
+    fun otherVocabularyOptions() {
+        val hkp = ScriptVariant.TRADITIONAL_HK_PHRASES
+        val sp = ScriptVariant.SIMPLIFIED_PHRASES
+        assertEquals(listOf("s2hkp"), ConversionRules.configs(s, hkp))
+        assertEquals(listOf("hk2sp"), ConversionRules.configs(hk, sp))
+        assertEquals(listOf("tw2sp"), ConversionRules.configs(tw, sp))
+        for (source in listOf(t, hk, tw)) assertNull(ConversionRules.configs(source, hkp))
+        for (source in listOf(s, t)) assertNull(ConversionRules.configs(source, sp))
     }
 
     @Test
