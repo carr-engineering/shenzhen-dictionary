@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +57,8 @@ internal fun BookCover(title: String, color: Int, picture: ImageBitmap?, modifie
         val width = maxWidth
         val height = maxHeight
         val short = minOf(width, height)
-        Box(Modifier.fillMaxSize().padding(short * 0.12f), contentAlignment = if (high) Alignment.TopCenter else Alignment.Center) {
+        // The title drawn on a cover is part of the picture: what holds the cover says it once.
+        Box(Modifier.fillMaxSize().padding(short * 0.12f).clearAndSetSemantics {}, contentAlignment = if (high) Alignment.TopCenter else Alignment.Center) {
             CoverTitle(title, width * 0.76f, if (high) height * 0.62f else height * 0.8f)
         }
     }
@@ -99,8 +101,10 @@ private fun CoverTitle(title: String, width: Dp, height: Dp) {
 @Composable
 internal fun ShelfCover(title: String, author: String, progress: Float, color: Int, picture: ImageBitmap?, fullWidth: Dp, visible: () -> Rect, modifier: Modifier = Modifier, titled: Boolean = false) {
     // The carousel narrows a cover from both sides: the title stays where it is, the line below keeps to the part in view.
-    Box(modifier.fillMaxSize().clipToBounds().background(coverColor(color)), contentAlignment = Alignment.Center) {
-        Box(Modifier.requiredWidth(fullWidth).fillMaxSize()) {
+    // It may also make a cover a little wider than asked for, to fill the row: the picture then grows with it.
+    // What holds the cover names the book, so nothing in here is read out again.
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds().background(coverColor(color)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Box(Modifier.requiredWidth(maxOf(fullWidth, maxWidth)).fillMaxSize()) {
             BookCover(title, color, picture, Modifier.fillMaxSize(), top = true, titled = titled)
         }
         Column(

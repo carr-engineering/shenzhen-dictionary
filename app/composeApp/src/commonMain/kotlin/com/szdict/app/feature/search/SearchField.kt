@@ -66,7 +66,8 @@ internal fun SearchField(
 ) {
     val density = LocalDensity.current
     val scroll = rememberScrollState()
-    var leadingWidth by remember { mutableIntStateOf(0) }
+    // Until the button is measured (a slow first frame), the text starts about where it will stand, not under it.
+    var leadingWidth by remember { mutableIntStateOf(with(density) { 40.dp.roundToPx() }) }
     var trailingWidth by remember { mutableIntStateOf(0) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val startPx = leadingWidth.toFloat()

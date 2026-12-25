@@ -126,7 +126,7 @@ fun LibraryScreen(session: AppSession, onBack: () -> Unit) {
             ExtendedFloatingActionButton(
                 onClick = { adding = true }, containerColor = palette.accent, contentColor = palette.onAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = side, bottom = bottom + 20.dp).focusReturnsHere(adding),
-                icon = { Icon(Icons.Rounded.Add, null) }, text = { Text(strings.text("Add a book")) },
+                icon = { Icon(Icons.Rounded.Add, strings.text("Add a book")) }, text = { Text(strings.text("Add a book")) },
             )
         }
     }
