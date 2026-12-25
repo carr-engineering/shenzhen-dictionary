@@ -6,3 +6,7 @@ QNN_PLUGIN_VERSION=2.9.0
 QNN_PLUGIN_SHA256=a232f448629c0207532193d72d16640c6f46eb5712cc5cdcfb63681278b2133a
 QNN_RUNTIME_VERSION=2.53.0
 QNN_RUNTIME_SHA256=19145be81c2a0d9d067a8b9570dbda29686946757f482337cff25fd8126bccb7
+# The text detector compiled for Hexagon V73 with this runtime (app/tools/compile-qualcomm-detector.sh; compile
+# it again after an update of the runtime), on the release `onnxruntime-reduced` of ci/onnxruntime.lock.
+QNN_V73_DETECTOR_ASSET=qualcomm-detector-v73-2.53.0-7f1e6584.tar.gz
+QNN_V73_DETECTOR_SHA256=e907a998033fc4bb53fbae61651320cb11fb505976f72d480fae927663ead149

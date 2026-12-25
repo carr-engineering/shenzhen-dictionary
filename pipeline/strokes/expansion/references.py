@@ -37,7 +37,7 @@ def verify(path, expected):
 
 
 def load_base(animator):
-    sys.path.insert(0, str(animator.resolve() / 'tools'))
+    sys.path.insert(0, str(animator.resolve() / 'strokes/tools'))
     import generate_stroke_data as codec
 
     raw = gzip.decompress(codec.SOURCE.read_bytes())

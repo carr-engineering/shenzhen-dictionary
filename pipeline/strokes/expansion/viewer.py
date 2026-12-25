@@ -27,7 +27,7 @@ def pages(folder, sources, animator):
     directory.mkdir(exist_ok=True)
     groups = {}
     index = []
-    src = animator / 'bundled-data/src/commonMain/resources/licenses'
+    src = animator / 'kotlin/bundled-data/src/commonMain/resources/licenses'
     for license_file in src.glob('*.txt'):
         shutil.copy(license_file, folder)
     for filename in ('NOTICE.txt', 'GlyphWiki-LICENSE.txt', 'AnimCJK-COPYING.txt'):

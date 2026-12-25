@@ -39,10 +39,10 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--animator',type=Path,default=Path('../shenzhen_hanzi_animator_kmp'))
     root=ap.parse_args().animator
-    layer=json.loads((root/'tools/fixtures/component-units.json').read_bytes())['characters']
+    layer=json.loads((root/'strokes/fixtures/component-units.json').read_bytes())['characters']
     import gzip
     snapshot = Path(__file__).resolve().parent/'components/base.json.gz'
-    if gzip.decompress(snapshot.read_bytes()) != (root/'tools/fixtures/component-units.json').read_bytes():
+    if gzip.decompress(snapshot.read_bytes()) != (root/'strokes/fixtures/component-units.json').read_bytes():
         raise ValueError('The app and animator have different base layers')
     explorer=root/'build/partgen/explorer'
     index=json.loads((explorer/'index.json').read_bytes())['chars']

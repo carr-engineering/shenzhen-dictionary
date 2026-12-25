@@ -228,6 +228,16 @@ def test_audio_catalogue():
         assert all(k == k.lower() and ":" not in k and "ü" not in k for k in on_disk)
 
 
+def test_cantonese_clips_are_the_syllables_entries_read():
+    from build_packs import cantonese_syllables
+    if not (PACKS / "audio" / "catalog.json").exists() or not (PACKS.parent / "cantonese.db").exists():
+        pytest.skip("audio or dataset not built")
+    clips = set(json.loads((PACKS / "audio" / "catalog.json").read_text("utf-8"))["cantonese"]["syllable_keys"])
+    needed = cantonese_syllables()
+    assert clips <= needed
+    assert len(clips & needed) / len(needed) > 0.95, sorted(needed - clips)
+
+
 def test_unicode_radical_lookup():
     db = _db("decomposition.db")
     groups = dict(db.execute("SELECT number,chars FROM radical_index"))
@@ -457,7 +467,6 @@ def test_grammar_pack_is_complete():
     db, zdict = _grammar()
     levels = dict(db.execute("SELECT level, count(*) FROM point GROUP BY level"))
     assert levels == {1: 70, 2: 78, 3: 96, 4: 95, 5: 70, 6: 50, 7: 134}
-    assert not db.execute("SELECT id FROM point WHERE id NOT IN (SELECT point FROM point_lesson)").fetchall()
     lessons = {r[0] for r in db.execute("SELECT id FROM lesson")}
     assert not db.execute("SELECT key FROM word_lesson EXCEPT SELECT key FROM word").fetchall()
     for table in ("point_lesson", "word_lesson"):
@@ -480,6 +489,15 @@ def test_grammar_pack_is_complete():
         text = json.dumps(b, ensure_ascii=False)
         assert not re.search(r"\*\*|\{\{|\]\(|</?[a-z]+>", text), lesson      # no markup left
     assert total > 60_000 and found / total > 0.99      # a tap on a word of a sentence opens its entry (ENT-161)
+
+
+def test_grammar_has_no_lesson_written_by_ai():
+    lesson = {"lesson_id": "aaaaa1", "author": "Original editorial draft • Some model",
+              "source": {"licence": "CC-BY-4.0", "licence_note": "", "url": "https://a.example"}}
+    with pytest.raises(grammar.GrammarError):
+        grammar.source_runs(lesson, WORDS)
+    lessons, _, _ = grammar.load(Path(grammar.__file__).resolve().parents[1] / "sources-pinned" / "grammar")
+    assert not [s["lesson_id"] for s in lessons if s["author"].startswith("Original editorial draft")]
 
 
 def test_grammar_words_are_flagged_in_the_dataset():

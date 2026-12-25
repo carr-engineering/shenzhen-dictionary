@@ -1098,11 +1098,11 @@ def build_decomposition(*, provenance: dict | None = None, destination: Path | N
 
 AUDIO_SETS = {
     # dir -> (source folder per format, tone digits)
-    # Opus: the compact sets (24 kbps speech encoding, silence trimmed; the audio repository's
-    # scripts/encode_compact.py). Cantonese is already 24 kbps from upstream.
-    "cmn-syl": ({"opus": "mandarin_syllables_voice1_opus_24k", "aac": "mandarin_syllables_voice1_aac_48k"}, "1-5"),
-    "cmn-word": ({"opus": "mandarin_words_opus_24k", "aac": "mandarin_words_aac_48k"}, "1-5"),
-    "yue-syl": ({"opus": "cantonese_syllables_voice1_opus_24k", "aac": "cantonese_syllables_voice1_aac_48k"}, "1-6"),
+    # Opus: the compact sets, 16 kbps speech encoding with silence trimmed (the audio repository's
+    # scripts/encode_compact.py). 16 kbps was chosen by ear in a blind test (user decision 2026-12-24).
+    "cmn-syl": ({"opus": "mandarin_syllables_voice1_opus_16k", "aac": "mandarin_syllables_voice1_aac_48k"}, "1-5"),
+    "cmn-word": ({"opus": "mandarin_words_opus_16k", "aac": "mandarin_words_aac_48k"}, "1-5"),
+    "yue-syl": ({"opus": "cantonese_syllables_voice1_opus_16k", "aac": "cantonese_syllables_voice1_aac_48k"}, "1-6"),
 }
 SOURCE_EXT = {"opus": ".opus", "aac": ".m4a"}
 # key -> existing key whose clip also serves it. CC-CEDICT writes erhua as its own syllable
@@ -1132,7 +1132,7 @@ AUDIO_DROPPED = {"cmn-syl": {"lu1", "lu2", "lu3", "lu4", "lu5", "nu1", "nu2", "n
                      "bo2_ruo4", "gei3_yi3", "gong1_di4", "rang4_bu4", "ti3_hui4", "wo4_shou3",
                      "zhuo2_shou3",
                  }}
-AUDIO_REPLACEMENTS = {"cmn-syl": {f"e{t}": {"opus": "mandarin_syllables_voice2_opus_24k",
+AUDIO_REPLACEMENTS = {"cmn-syl": {f"e{t}": {"opus": "mandarin_syllables_voice2_opus_16k",
                                              "aac": "mandarin_syllables_voice2_aac_48k"} for t in range(1, 5)}}
 
 
@@ -1186,13 +1186,39 @@ def audio_dir(folder: str) -> Path:
     return dest / folder
 
 
+def cantonese_syllables() -> set[str] | None:
+    """The syllables an entry of the Cantonese dataset is read with, alternative readings included
+    (DATA-170). The source records every initial, final and tone; more than half of its clips belong to
+    no word and could never be played. None before the first dataset build, which itself needs the packs:
+    every clip is kept then, and the audio is built once more afterwards (README)."""
+    path = OUT.parent / "cantonese.db"
+    if not path.exists():
+        log(f"audio: no {path.name} yet, all Cantonese syllables stay; after build.py run --only audio and build.py again")
+        return None
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    need: set[str] = set()
+    for (reading,) in db.execute("SELECT reading_canonical FROM entry"):
+        need.update(s for s in reading.lower().split() if re.fullmatch(r"[a-z]+[1-6]", s))
+    # `reading` has the syllables without tones and one byte per syllable for the tones.
+    for key, tones in db.execute("SELECT key, tones FROM reading WHERE alt > 0"):
+        syls = key.lower().split()
+        if tones and len(tones) == len(syls):
+            need.update(f"{s}{t}" for s, t in zip(syls, tones) if 1 <= t <= 6)
+    db.close()
+    if len(need) < 1500:
+        sys.exit(f"{path} reads only {len(need)} syllables; is it the full dataset?")
+    return need
+
+
 def build_audio(fmt: str, ext: str) -> dict:
+    needed = {"yue-syl": cantonese_syllables()}
     for folders, _tones in AUDIO_SETS.values():  # every source first: a missing one leaves the pack as it was
         audio_dir(folders[fmt])
     for repl in AUDIO_REPLACEMENTS.values():
         for sources in repl.values():
             audio_dir(sources[fmt])
-    out = OUT / "audio"
+    final = OUT / "audio"
+    out = OUT / "audio.new"  # the pack in use is replaced only by a complete one
     if out.exists():
         shutil.rmtree(out)
     stats: dict = {"format": fmt, "ext": ext,
@@ -1202,7 +1228,7 @@ def build_audio(fmt: str, ext: str) -> dict:
         src_dir = audio_dir(folders[fmt])
         dst_dir = out / name
         dst_dir.mkdir(parents=True)
-        seen, skipped, size = {}, [], 0
+        seen, skipped, size, unread = {}, [], 0, 0
         for f in sorted(src_dir.iterdir()):
             if f.suffix != SOURCE_EXT[fmt]:
                 continue
@@ -1210,36 +1236,40 @@ def build_audio(fmt: str, ext: str) -> dict:
             if key is None or key in seen or key in AUDIO_DROPPED.get(name, ()):
                 skipped.append(f.name)
                 continue
+            if needed.get(name) is not None and key not in needed[name]:
+                unread += 1
+                continue
             if name == "cmn-word" and "_" not in key:
                 skipped.append(f.name)
                 continue
             seen[key] = f
-            shutil.copyfile(f, dst_dir / f"{key}.{ext}")  # sources are never modified (PIPE-062)
-            size += f.stat().st_size
         replaced = []
         for key, sources in sorted(AUDIO_REPLACEMENTS.get(name, {}).items()):
             src = audio_dir(sources[fmt]) / f"{key}{SOURCE_EXT[fmt]}"
             if key in seen and src.is_file():
-                size += src.stat().st_size - seen[key].stat().st_size
                 seen[key] = src
-                shutil.copyfile(src, dst_dir / f"{key}.{ext}")
                 replaced.append(f"{key}<{sources[fmt]}")
         aliased = []
         for alias, target in sorted(AUDIO_ALIASES.get(name, {}).items()):
             if alias not in seen and target in seen:
                 seen[alias] = seen[target]
-                shutil.copyfile(seen[target], dst_dir / f"{alias}.{ext}")
-                size += seen[target].stat().st_size
                 aliased.append(f"{alias}={target}")
+        # Sources are never modified (PIPE-062).
+        for key, f in seen.items():
+            shutil.copyfile(f, dst_dir / f"{key}.{ext}")
+            size += f.stat().st_size
         keys[name] = sorted(seen)
         stats[name] = {"files": len(seen), "bytes": size, "skipped": skipped, "aliases": aliased,
-                       "replaced": replaced}
+                       "replaced": replaced, "left_out_unread": unread}
     catalog = {
         "mandarin": {"syllables": "cmn-syl", "words": "cmn-word", "ext": ext,
                      "syllable_keys": keys["cmn-syl"], "word_keys": keys["cmn-word"]},
         "cantonese": {"syllables": "yue-syl", "ext": ext, "syllable_keys": keys["yue-syl"]},
     }
     (out / "catalog.json").write_text(jdump(catalog), encoding="utf-8")
+    if final.exists():
+        shutil.rmtree(final)
+    out.rename(final)
     stats["total_bytes"] = sum(stats[n]["bytes"] for n in AUDIO_SETS)
 
     # ---- coverage against the dictionaries' readings -----------------------------------

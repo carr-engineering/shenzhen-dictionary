@@ -71,9 +71,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            app/local-maven
+            app/web-strokes
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/gradle.properties', 'app/tools/stage-strokes.sh', 'pipeline/strokes/web_shards.py', 'pipeline/strokes/parts.tsv') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v5
         with:
@@ -83,7 +83,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
-      # The animator generates its stroke packs from a pinned corpus (Python 3.14, Node's Brotli).
+      # uv draws the word pages' strokes from the stroke library's release (app/tools/stage-strokes.sh).
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v6
         with:
@@ -106,9 +106,9 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: |
-            app/local-maven
+            app/web-strokes
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/gradle.properties', 'app/tools/stage-strokes.sh', 'pipeline/strokes/web_shards.py', 'pipeline/strokes/parts.tsv') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:
@@ -118,8 +118,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: ci/fetch-build-inputs.sh
       - uses: astral-sh/setup-uv@v6
+      - run: ci/fetch-build-inputs.sh
       - uses: actions/cache@v4
         with:
           path: |
@@ -174,9 +174,9 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: |
-            app/local-maven
+            app/web-strokes
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/gradle.properties', 'app/tools/stage-strokes.sh', 'pipeline/strokes/web_shards.py', 'pipeline/strokes/parts.tsv') }}
           fail-on-cache-miss: true
       - uses: actions/cache@v4
         with:
@@ -187,6 +187,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+      - uses: astral-sh/setup-uv@v6
       - run: ci/fetch-build-inputs.sh
       # The OCR models of the Android app (PP-OCR, ONNX): downloaded from ModelScope, the recogniser
       # repacked with uv; byte-identical to the evaluated files (SHA-256 checked by the script).
@@ -194,8 +195,13 @@ jobs:
         with:
           path: app/recognition/build/ocr2-models
           key: ocr2-${{ hashFiles('app/recognition/tools/fetch_ocr2_models.sh', 'app/recognition/tools/pack_ocr2_recogniser.py') }}
-      - uses: astral-sh/setup-uv@v6
       - run: sh app/recognition/tools/fetch_ocr2_models.sh
+      # GLB-008: the interface font with the rare characters the system fonts lack; needs the datasets.
+      - uses: actions/cache@v4
+        with:
+          path: app/composeApp/build/web/font-cache
+          key: app-fonts-${{ hashFiles('app/tools/stage-web-fonts.py') }}
+      - run: uv run --no-project --with fonttools --with cffsubr app/tools/stage-app-fonts.py --platform android
       - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
       - run: sh app/recognition/tools/fetch_ort_android.sh
       # ARCH-201: the add-ons Google Play installs on Qualcomm phones only.
@@ -217,7 +223,7 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
           # VOICE-095: the Play bundle carries the voice model as an on-demand asset pack, the direct
           # APK packages it.
-          ./gradlew :composeApp:assembleDirectRelease :composeApp:bundlePlayRelease -PrequireVoiceModel \
+          ./gradlew :composeApp:assembleDirectRelease :composeApp:bundlePlayRelease -PrequireVoiceModel -PrequireAppFonts \
             -PappVersionName=${{ needs.prepare.outputs.version }} \
             -PappVersionCode=${{ needs.prepare.outputs.code }} \
             -Popencc.repository="$OPENCC_REPOSITORY"
@@ -238,8 +244,14 @@ jobs:
           unzip -l "$apk" | grep -q "assets/voice-model/encoder.int8.onnx" || { echo "::error::the direct APK lacks the voice model"; exit 1; }
           unzip -l "$aab" | grep -q "voicepack/assets/voice-model/encoder.int8.onnx" || { echo "::error::the bundle lacks the voicepack asset pack"; exit 1; }
           ! unzip -l "$aab" | grep -q "base/assets/voice-model/" || { echo "::error::the bundle's base module carries the voice model"; exit 1; }
+          # GLB-008: both carry the rare-character fonts.
+          for weight in regular medium semibold bold; do
+            unzip -l "$apk" | grep -q " assets/fonts/sans-$weight.otf" || { echo "::error::the direct APK lacks the $weight rare-character font"; exit 1; }
+            unzip -l "$aab" | grep -q " base/assets/fonts/sans-$weight.otf" || { echo "::error::the bundle lacks the $weight rare-character font"; exit 1; }
+          done
           # ARCH-201: Qualcomm's libraries are in the bundle's add-ons, never in what every phone gets.
-          for lib in qualcomm_runtime/lib/arm64-v8a/libonnxruntime_providers_qnn.so qualcomm_npu/lib/arm64-v8a/libQnnHtp.so qualcomm_v73/lib/arm64-v8a/libQnnHtpV73Skel.so; do
+          for lib in qualcomm_runtime/lib/arm64-v8a/libonnxruntime_providers_qnn.so qualcomm_npu/lib/arm64-v8a/libQnnHtp.so qualcomm_compiler/lib/arm64-v8a/libQnnHtpPrepare.so \
+            qualcomm_v73/lib/arm64-v8a/libQnnHtpV73Skel.so qualcomm_v73/assets/models/ocr2-npu/det-{1280x960,960x1280,2560x1920,1920x2560}.onnx; do
             unzip -l "$aab" | grep -q " $lib" || { echo "::error::the bundle lacks $lib"; exit 1; }
           done
           ! unzip -l "$aab" | grep -q " base/lib/.*Qnn" || { echo "::error::the bundle's base module carries Qualcomm's libraries"; exit 1; }
@@ -315,9 +327,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            app/local-maven
+            app/web-strokes
             .ci/opencc-maven
-          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-ios-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/gradle.properties', 'app/tools/stage-strokes.sh', 'pipeline/strokes/web_shards.py', 'pipeline/strokes/parts.tsv') }}
       - if: steps.deps.outputs.cache-hit != 'true'
         uses: actions/setup-python@v6
         with:
@@ -334,6 +346,12 @@ jobs:
           path: app/recognition/build/ocr2-models
           key: ocr2-${{ hashFiles('app/recognition/tools/fetch_ocr2_models.sh', 'app/recognition/tools/pack_ocr2_recogniser.py') }}
       - run: sh app/recognition/tools/fetch_ocr2_models.sh
+      # GLB-008: the interface font with the rare characters the system fonts lack; needs the datasets.
+      - uses: actions/cache@v4
+        with:
+          path: app/composeApp/build/web/font-cache
+          key: app-fonts-${{ hashFiles('app/tools/stage-web-fonts.py') }}
+      - run: uv run --no-project --with fonttools --with cffsubr app/tools/stage-app-fonts.py --platform ios
       - uses: actions/download-artifact@v5
         with:
           name: notes
@@ -348,6 +366,8 @@ jobs:
           [ -n "$ASC_PRIVATE_KEY" ] || { echo "::error::the ASC_* secrets are not set"; exit 1; }
           # The Kotlin build run by Xcode finds the opencc-kmp publication through this property.
           mkdir -p ~/.gradle && echo "opencc.repository=$OPENCC_REPOSITORY" >> ~/.gradle/gradle.properties
+          # GLB-008: fail rather than ship without the rare-character fonts.
+          echo "requireAppFonts=true" >> ~/.gradle/gradle.properties
           key="$RUNNER_TEMP/AuthKey.p8"
           case "$ASC_PRIVATE_KEY" in
             *"BEGIN PRIVATE KEY"*) printf '%s\n' "$ASC_PRIVATE_KEY" > "$key" ;;
@@ -394,15 +414,18 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: |
-            app/local-maven
+            app/web-strokes
             .ci/opencc-maven
-          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/tools/publish-animator.sh', 'pipeline/strokes/*', 'pipeline/strokes/components/*', 'pipeline/strokes/expansion/*') }}
+          key: deps-${{ hashFiles('ci/deps.lock', 'ci/publish-deps.sh', 'app/gradle.properties', 'app/tools/stage-strokes.sh', 'pipeline/strokes/web_shards.py', 'pipeline/strokes/parts.tsv') }}
           fail-on-cache-miss: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+      - uses: astral-sh/setup-uv@v6
+      # Both stores refuse a wrong image late in the release; find out before anything is uploaded.
+      - run: python3 -m unittest discover -s ci
       - run: ci/fetch-build-inputs.sh
       - working-directory: app
         run: >-

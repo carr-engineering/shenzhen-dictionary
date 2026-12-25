@@ -194,7 +194,7 @@ def study(engine, codes, reference, gif, build, codec, out):
     template = (build.HERE / 'preview.html').read_text(encoding='utf-8')
     payload = json.dumps(records, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     (out / 'preview.html').write_text(template.replace('/*RECORDS*/', payload), encoding='utf-8')
-    for license_file in (codec.ROOT / 'bundled-data/src/commonMain/resources/licenses').glob('*.txt'):
+    for license_file in (codec.ROOT.parent / 'kotlin/bundled-data/src/commonMain/resources/licenses').glob('*.txt'):
         shutil.copyfile(license_file, out / license_file.name)
     shutil.copyfile(codec.ROOT / 'NOTICE', out / 'NOTICE')
     (out / 'MODIFICATIONS.txt').write_text(

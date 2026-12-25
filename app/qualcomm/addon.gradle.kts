@@ -1,8 +1,10 @@
 // The build script of every add-on for Qualcomm phones (ARCH-201, settings.gradle.kts):
 //
 //   :qualcomm_runtime          ONNX Runtime's QNN plugin and the Adreno GPU library
-//   :qualcomm_npu              the Hexagon NPU library, its compiler and the detector for it
-//   :qualcomm_v73 ... _v81     the NPU's code for one chip generation; a phone gets one of them
+//   :qualcomm_npu              the Hexagon NPU library
+//   :qualcomm_v73 ... _v81     the NPU's code for one chip generation; a phone gets one of them.
+//                              V73 has the detector compiled for it (tools/compile-qualcomm-detector.sh)
+//   :qualcomm_compiler         for the other generations: Qualcomm's compiler (92 MB) and the detector for it
 //
 // Google Play installs them with the app on the chips each manifest names, and on no other phone. The
 // libraries are Qualcomm's binaries, restored by tools/fetch-qualcomm.sh into src/main/jniLibs (not in

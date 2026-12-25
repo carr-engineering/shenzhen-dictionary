@@ -1,7 +1,6 @@
 # Sibling libraries the app consumes from Maven repositories they publish (app/README "Release and
 # deploy"). The release workflow checks each out at the pinned commit and publishes it with
 # ci/publish-deps.sh; bump a SHA (after pushing that commit) to ship a newer version of the library.
-ANIMATOR_REPO=https://github.com/carr-engineering/shenzhen-hanzi-animator-kmp.git
-ANIMATOR_SHA=a3d05267482b4be4b305b398096e6789cd97b648
+# The stroke library is not here: it comes from Maven Central (strokesVersion in app/gradle.properties).
 OPENCC_REPO=https://github.com/carr-engineering/opencc-kmp.git
 OPENCC_SHA=94ede821d6e4f899910098086b0ffe5ed5b1a2e0

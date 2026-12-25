@@ -8,7 +8,6 @@ import json
 from pathlib import Path
 import shutil
 import sys
-import zlib
 
 if __package__:
     from . import component_data, joins, refit
@@ -205,108 +204,6 @@ def load_corpus(codec):
     return corpus
 
 
-PACK = 'strokes.hzp'
-# Small files, so a word page loads about 7 KB per character. site.js and practice_sheet.py use the same number.
-WEB_SHARDS = 4096
-
-
-def read_pack(codec, expected):
-    """The app's stroke file, built by the animator's tools/strokepack/pack.py (see FORMAT.md there)."""
-    path = codec.ROOT / 'tools/fixtures' / PACK
-    if not path.is_file():
-        raise SystemExit(f'{path} is missing: this animator checkout has no stroke pack')
-    data = path.read_bytes()
-    if data[:4] != b'HZP1' or zlib.crc32(data[:-4]) != int.from_bytes(data[-4:], 'big'):
-        raise SystemExit(f'{path} is damaged')
-    if pack_count(data) != expected:
-        raise SystemExit(f'{path} has {pack_count(data)} characters, the dictionary draws {expected}: repack it')
-    return data
-
-
-def pack_count(data):
-    count = shift = 0
-    for byte in data[4:]:
-        count |= (byte & 127) << shift
-        shift += 7
-        if byte < 128:
-            return count
-
-
-def shown_parts(glyph):
-    """(labels, part of each stroke), grouped as the app's Parts section does (byShownParts in StrokeData.kt)."""
-    split = {}
-    for leaf, child in zip(glyph['leafOf'], glyph['childOf']):
-        split.setdefault(leaf, set()).add(child)
-    mixed = {child for owners in split.values() if len(owners) > 1 for child in owners}
-    whole = {i for i, label in enumerate(glyph['children'])
-             if i not in mixed and len(label) == 1 and label not in '？?'}
-    slots, labels, owner = {}, [], []
-    for leaf, child in zip(glyph['leafOf'], glyph['childOf']):
-        key = (True, child) if child in whole else (False, leaf)
-        if key not in slots:
-            slots[key] = len(labels)
-            labels.append(glyph['children'][child] if child in whole else glyph['leaves'][leaf])
-        owner.append(slots[key])
-    return labels, owner
-
-
-def web_records(codec):
-    """The pack's drawings as HZB1 records, for the site's word pages and practice sheets. Needs numpy."""
-    folder = str(codec.ROOT / 'tools/strokepack')
-    if folder not in sys.path:
-        sys.path.insert(0, folder)
-    import unpack
-    records = {}
-    # Fewer points than the app draws: an edge moves by under 2 of 1,024 units.
-    for ch, glyph in unpack.glyphs(codec.ROOT / 'tools/fixtures' / PACK, slack=1.5).items():
-        labels, owner = shown_parts(glyph)
-        records[ch] = dict(strokes=glyph['strokes'], medians=glyph['medians'], radStrokes=glyph['radStrokes'],
-                           components=labels, strokeComponents=owner)
-    table = {line.split('\t')[0]: int(line.split('\t')[1]) for line in (HERE / 'parts.tsv').read_text('utf-8').splitlines()
-             if not line.startswith('#')}
-    wrong = sorted(set(table) ^ set(records)) + [ch for ch in table if ch in records and len(records[ch]['strokes']) != table[ch]]
-    if wrong:
-        raise SystemExit(f'{PACK} does not match parts.tsv: {"".join(wrong[:20])}: repack it and export the table')
-    return records
-
-
-def with_new(records, drawn):
-    """The source records, and the pack's own drawing of every character that has no source record."""
-    return records | {ch: row for ch, row in drawn.items() if ch not in records}
-
-
-def pack_manifest(data):
-    return dict(format='HZP1', characterCount=pack_count(data), bytes=len(data),
-                sha256=hashlib.sha256(data).hexdigest())
-
-
-def stage_module(codec, records, destination):
-    """Only the temporary data module is published. Leave the animator checkout intact."""
-    module = codec.ROOT / 'bundled-data'
-    shutil.copytree(module / 'src', destination / 'src', ignore=shutil.ignore_patterns('strokes'))
-    shutil.copyfile(module / 'build.gradle.kts', destination / 'build.gradle.kts')
-    licenses = destination / 'src/commonMain/resources/licenses'
-    shutil.copyfile(HERE / 'MODIFICATIONS.txt', licenses / 'Cantonese-strokes.txt')
-    release.notices(licenses)
-    drawn = web_records(codec)
-    records = with_new(records, drawn)
-    # The JVM archive only serves this repository's own checks: it holds the source drawings. The site's
-    # pages read the web shards, made from the pack so that they show the same drawings as the app.
-    for profile, rows, count, compression in [('jvmMain', records, 1, 'gzip'),
-                                              ('webMain', drawn, WEB_SHARDS, 'http')]:
-        digest = hashlib.sha256(codec.canonical(rows)).hexdigest()
-        codec.write_profile(destination / 'src', rows, profile, count, compression, digest)
-        print(f'{profile}: verified {len(rows)} records', flush=True)
-    pack = read_pack(codec, len(records))
-    for profile in ('androidMain', 'iosMain', 'jvmMain', 'webMain'):
-        folder = destination / 'src' / profile / 'resources/strokes'
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / PACK).write_bytes(pack)
-        if not (folder / 'manifest.json').exists():
-            (folder / 'manifest.json').write_text(json.dumps(pack_manifest(pack), indent=2) + '\n')
-    print(f'{PACK}: {len(pack):,} bytes, {len(records)} characters', flush=True)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--animator', type=Path, default=ANIMATOR)
@@ -314,9 +211,8 @@ def main():
     parser.add_argument('--suggest', metavar='HANZI', help='find candidate donors using local decomposition data')
     parser.add_argument('--missing', action='store_true', help='rank the next ten uncovered characters')
     parser.add_argument('--rime', type=Path, help='verify source line numbers and stroke codes')
-    parser.add_argument('--stage-module', type=Path, help='fresh temporary module for publish-animator.sh')
     args = parser.parse_args()
-    sys.path.insert(0, str(args.animator.resolve() / 'tools'))
+    sys.path.insert(0, str(args.animator.resolve() / 'strokes/tools'))
     import generate_stroke_data as codec
 
     corpus = load_corpus(codec)
@@ -352,15 +248,12 @@ def main():
     (args.output / 'expansion.hzb').write_bytes(codec.archive(approved))
     release.notices(args.output)
     shutil.copyfile(HERE / 'MODIFICATIONS.txt', args.output / 'MODIFICATIONS.txt')
-    license_file = codec.ROOT / 'bundled-data/src/commonMain/resources/licenses/Arphic-Public-License.txt'
+    license_file = codec.ROOT.parent / 'kotlin/bundled-data/src/commonMain/resources/licenses/Arphic-Public-License.txt'
     shutil.copyfile(license_file, args.output / license_file.name)
     print(f'{len(extra)} Cantonese additions, {len(approved)} reviewed expansion records, '
           f'{len(records)-len(extra)} already bundled', flush=True)
-    if args.stage_module:
-        stage_module(codec, corpus | extra | approved, args.stage_module)
-    else:
-        from review import write_preview
-        write_preview(args.output, rows, records)
+    from review import write_preview
+    write_preview(args.output, rows, records)
 
 
 if __name__ == '__main__':

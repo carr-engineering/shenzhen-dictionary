@@ -29,6 +29,8 @@ jobs:
       - run: sh app/recognition/tools/fetch_ocr2_models.sh
       - run: VOICE_TARGETS=android app/tools/fetch-voice-model.sh
       - uses: astral-sh/setup-uv@v6
+      # The handwriting model, converted to ONNX with uv.
+      - run: sh app/recognition/tools/fetch_models.sh
       - run: cd app && uv run recognition/tools/ort_ops_config.py --check
 
   ios:

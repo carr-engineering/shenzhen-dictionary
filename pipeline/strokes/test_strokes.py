@@ -1,15 +1,12 @@
 import csv
 import os
 from pathlib import Path
-import shutil
 import sys
-import tempfile
-from types import SimpleNamespace
 import unittest
-import zlib
 
 import build
 import review
+import web_shards
 
 
 class InventoryTest(unittest.TestCase):
@@ -27,38 +24,11 @@ class InventoryTest(unittest.TestCase):
                 build.indices(bad, 7)
 
 
-class PackTest(unittest.TestCase):
-    def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root)
-        self.codec = SimpleNamespace(ROOT=self.root)
-        self.file = self.root / 'tools/fixtures' / build.PACK
-        self.file.parent.mkdir(parents=True)
-
-    def write(self, count):
-        body = b'HZP1' + bytes([count & 127 | 128, count >> 7]) + b'data'
-        self.file.write_bytes(body + zlib.crc32(body).to_bytes(4, 'big'))
-
-    def test_accepts_a_complete_pack(self):
-        self.write(300)
-        self.assertEqual(build.pack_manifest(build.read_pack(self.codec, 300))['characterCount'], 300)
-
-    def test_refuses_missing_damaged_or_outdated(self):
-        with self.assertRaisesRegex(SystemExit, 'missing'):
-            build.read_pack(self.codec, 300)
-        self.write(300)
-        with self.assertRaisesRegex(SystemExit, 'repack'):
-            build.read_pack(self.codec, 301)
-        self.file.write_bytes(self.file.read_bytes()[:-1] + b'\0\0')
-        with self.assertRaisesRegex(SystemExit, 'damaged'):
-            build.read_pack(self.codec, 300)
-
-
 class WebRecordsTest(unittest.TestCase):
     """The word pages show the same parts as the app (PackedStrokesTest.kt holds the same cases)."""
 
     def parts(self, children, child_of, leaves, leaf_of):
-        return build.shown_parts(dict(children=children, childOf=child_of, leaves=leaves, leafOf=leaf_of))
+        return web_shards.shown_parts(dict(children=children, childOf=child_of, leaves=leaves, leafOf=leaf_of))
 
     def test_groups_by_direct_child(self):
         self.assertEqual(self.parts('九耎', [0, 1, 1], '九而大', [0, 1, 2]), (['九', '耎'], [0, 1, 1]))
@@ -72,14 +42,14 @@ class WebRecordsTest(unittest.TestCase):
 
     def test_site_reads_as_many_files_as_are_written(self):
         site = build.ROOT / 'site'
-        self.assertIn(f'SHARDS = {build.WEB_SHARDS},', (site / 'assets/site.js').read_text(encoding='utf-8'))
-        self.assertIn(f'STROKE_SHARDS = {build.WEB_SHARDS} ', (site / 'practice_sheet.py').read_text(encoding='utf-8'))
+        self.assertIn(f'SHARDS = {web_shards.WEB_SHARDS},', (site / 'assets/site.js').read_text(encoding='utf-8'))
+        self.assertIn(f'STROKE_SHARDS = {web_shards.WEB_SHARDS} ', (site / 'practice_sheet.py').read_text(encoding='utf-8'))
 
 
 class CorpusTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        tools = Path(os.environ.get('ANIMATOR_DIR', build.ANIMATOR)) / 'tools'
+        tools = Path(os.environ.get('ANIMATOR_DIR', build.ANIMATOR)) / 'strokes/tools'
         sys.path.insert(0, str(tools))
         import generate_stroke_data
         cls.codec = generate_stroke_data

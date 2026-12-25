@@ -16,8 +16,6 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // Locally published sibling libraries (opencc-kmp, shenzhen-hanzi-animator); see app/README.
-        maven { url = uri(rootDir.resolve("local-maven")) }
         // opencc-kmp (ARCH-196) is consumed from its own local publication until it is on Maven Central;
         // -Popencc.repository=<dir> points elsewhere (CI checks opencc-kmp out inside the workspace).
         maven {
@@ -61,7 +59,7 @@ include(":voicepack")
 // out where tools/fetch-qualcomm.sh was not run: the app then reads on the CPU everywhere.
 val qualcomm = file("qualcomm")
 if (qualcomm.resolve("runtime/src/main/jniLibs/arm64-v8a/libonnxruntime_providers_qnn.so").isFile) {
-    for (addon in listOf("runtime", "npu", "v73", "v75", "v79", "v81")) {
+    for (addon in listOf("runtime", "npu", "compiler", "v73", "v75", "v79", "v81")) {
         include(":qualcomm_$addon")
         project(":qualcomm_$addon").projectDir = qualcomm.resolve(addon)
         project(":qualcomm_$addon").buildFileName = "../addon.gradle.kts"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The NPU's own code for chips with a Hexagon V73.
+<!-- The NPU's own code for chips with a Hexagon V73, and the detector compiled for it.
      Installed with the app, on the chips of composeApp/device_targeting_config.xml only (ARCH-201). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:dist="http://schemas.android.com/apk/distribution">

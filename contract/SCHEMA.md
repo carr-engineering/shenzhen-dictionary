@@ -275,6 +275,7 @@ CREATE TABLE radical_form(form TEXT NOT NULL,  -- a row glyph written for a Kang
 -- { "mandarin": {"syllables": "cmn-syl", "words": "cmn-word", "ext": "opus",
 --                "syllable_keys": ["a1",…], "word_keys": ["peng2_you5",…]},
 --   "cantonese": {"syllables": "yue-syl", "ext": "opus", "syllable_keys": ["gaa3",…]} }
+-- yue-syl holds only the syllables an entry of the Cantonese dataset is read with.
 -- file = packs/audio/<dir>/<key>.<ext>; a key is the entry's reading_canonical syllables, lowercase,
 -- 'u:' written as 'v', joined with '_' (words) — e.g. peng2_you5, lv4.
 ```

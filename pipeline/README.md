@@ -18,11 +18,13 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   inputs (HSK parser outputs, the Mandarin frequency list, `freq/en_common.tsv`: the 10,000 most
   frequent English word forms used for search side selection); `refs/` (repository root) —
   CC-CEDICT, CC-Canto, the Cantonese readings file, Tatoeba `yue`.
-- Audio: the 24 kbps Opus release zips of
+- Audio: the 16 kbps Opus release zips of
   [carr-engineering/shenzhen-mandarin-audio](https://github.com/carr-engineering/shenzhen-mandarin-audio),
   pinned in `sources.lock.json` (`audio_*`); `packs/build_packs.py --only audio` builds the audio pack
-  from them, dropping the broken recordings it lists. To try a fix before it is released, build from a
-  checkout with `--audio-repo ../shenzhen-mandarin-audio`, then pin the new release's zips.
+  from them, dropping the broken recordings it lists and the Cantonese syllables no entry is read with.
+  That needs the Cantonese dataset, so after a first build on a new machine run it and `build.py` once
+  more. To try a fix before it is released, build from a checkout with
+  `--audio-repo ../shenzhen-mandarin-audio`, then pin the new release's zips.
 - English → Chinese pack (`DATA-174`…`DATA-179`, `PIPE-067`): ECDICT
   ([skywind3000/ECDICT](https://github.com/skywind3000/ECDICT), MIT © 2017 Linwei) at a pinned commit —
   `ecdict.csv` and `stardict.7z` in `sources.lock.json` (`ecdict_*`); `fetch.py` unpacks `stardict.csv`
@@ -35,7 +37,8 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
 - Grammar pack (`DATA-217`…`DATA-219`, `PIPE-083`): the HSK grammar points and lessons of
   [hsk-syllabus-vocabulary-parser](https://github.com/Punpuf/hsk-syllabus-vocabulary-parser), pinned in
   `sources-pinned/grammar/`. After changing lessons there, copy them with
-  `<parser>/.venv/bin/python pipeline/packs/pin_grammar.py <parser>` (`<parser>` is that checkout), then run
+  `<parser>/.venv/bin/python pipeline/packs/pin_grammar.py <parser>` (`<parser>` is that checkout; it leaves out
+  the lessons written by AI), then run
   `uv run pipeline/packs/build_packs.py --only grammar` and rebuild both datasets, which flag the words
   that have lessons. `sources-pinned/grammar/point_glosses.tsv` (the point descriptions) is edited here.
 - `data/` — syllable inventories, aliases, fixture selection and [GF 0012 reference for offline comparisons](data/gf0012/README.md).
@@ -50,7 +53,7 @@ standard library. Reading the libime model needs Python 3.14 (`compression.zstd`
   `sources/cache/` (about 25 s to rebuild). Its quality gate runs in the app's JVM tests
   (`CombinationQualityTest`, thresholds in `contract/lm-quality.json`).
 
-For [Cantonese stroke order, references and adding new animations](strokes/README.md), use the separate stroke generator. The local animator publication includes the additions automatically.
+For [Cantonese stroke order, references and adding new animations](strokes/README.md), use the separate stroke generator. The stroke library already includes these additions.
 
 The decomposition pack indexes all Unicode radical numbers for lookup, including alternate
 headings. Build it with `uv run pipeline/packs/build_packs.py --only decomposition` before

@@ -7,7 +7,7 @@ from collections import Counter
 import sys
 
 import build
-sys.path.insert(0, str(build.ANIMATOR / 'tools'))
+sys.path.insert(0, str(build.ANIMATOR / 'strokes/tools'))
 sys.path.insert(0, str(build.HERE / 'expansion'))
 import generate_stroke_data as codec
 from quality import MIN_JOIN_PIXELS, contacts, ink

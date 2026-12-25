@@ -282,8 +282,7 @@ def source_runs(lesson: dict, words: Words) -> list[dict]:
     src, note = lesson["source"], lesson["source"]["licence_note"]
     name, url = LICENCES[src["licence"]]
     if lesson["author"].startswith("Original editorial draft"):
-        return [{"t": "Written with AI for this app; the official HSK syllabus only names the topic. "},
-                {"t": name, "u": url}]
+        raise GrammarError(f"{lesson['lesson_id']}: written by AI, not for the app (pin_grammar.py leaves these out)")
     if "AllSet" in lesson["author"]:
         title = re.search(r"Grammar Wiki, “(.+?)”,? (?:licensed|under|CC)|Grammar Wiki, (.+?)\.? https?:", note)
         out = [{"t": "Adapted from "}]
@@ -454,8 +453,8 @@ def build(db: sqlite3.Connection, folder: Path, words: Words, sentences: Sentenc
     for p in points:
         g = p["grammar_id"]
         num, level = int(g.split("-")[1]), level_number(p["hsk_levels"][0])
-        if g not in glosses or not taught[g]:
-            raise GrammarError(f"{g}: needs an English description and at least one lesson")
+        if g not in glosses:
+            raise GrammarError(f"{g}: needs a description")
         # The lesson made for this level and this point first, wide overviews last.
         order = sorted(set(taught[g]), key=lambda i: (level not in levels[i], len(by_id[i]["hsk_grammar_point_ids"]), flat(titles[i])))
         sub = p["subcategory"] if p["subcategory"]["zh-Hans"] else p["category"]
@@ -481,6 +480,7 @@ def build(db: sqlite3.Connection, folder: Path, words: Words, sentences: Sentenc
         order = sorted(per_word[key], key=per_word[key].get)
         db.executemany("INSERT INTO word_lesson VALUES(?,?,?)", [(bytes.fromhex(key), n, i) for n, i in enumerate(order)])
     return {"points": len(points), "points_by_level": {str(k): v for k, v in sorted(ords.items())},
+            "points_without_lesson": sum(not taught[p["grammar_id"]] for p in points),
             "lessons": len(lessons), "point_lessons": links, "words": len(per_word),
             "word_lessons": sum(map(len, per_word.values())), "inline_words": len(words.used), "sentence_words": len(sentence_keys),
             "licences": dict(sorted(Counter(s["source"]["licence"] for s in lessons).items()))}

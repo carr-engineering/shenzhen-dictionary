@@ -19,7 +19,7 @@ from reflow import resize
 
 refit = build.refit
 
-sys.path.insert(0, str(build.ANIMATOR / "tools"))
+sys.path.insert(0, str(build.ANIMATOR / "strokes/tools"))
 import generate_stroke_data as codec
 
 # Reviewed grouping templates, in target playback order. A dot reuses the

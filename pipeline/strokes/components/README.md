@@ -45,7 +45,7 @@ python3 -B pipeline/strokes/build.py
 python3 -B -m unittest discover -s pipeline/strokes
 python3 -B -m unittest discover -s pipeline/strokes/expansion
 python3 -B -m unittest discover -s pipeline/strokes/experiment
-sh app/tools/publish-animator.sh
+# The JVM archive in app/local-maven is of the old library, 0.1.0 (its script publish-animator.sh is gone since 2026-12-24).
 python3 -B pipeline/strokes/verify_packages.py
 python3 -B pipeline/strokes/check_joins.py
 mkdir -p pipeline/out/component-audit

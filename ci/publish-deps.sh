@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Publishes the sibling libraries pinned in ci/deps.lock for a build without the sibling checkouts:
 #
-#   shenzhen-hanzi-animator-kmp -> app/local-maven            (app/tools/publish-animator.sh)
-#   opencc-kmp                  -> .ci/opencc-maven           (pass -Popencc.repository=<that dir>)
+#   opencc-kmp -> .ci/opencc-maven   (pass -Popencc.repository=<that dir>)
+#
+# and draws the word pages' strokes into app/web-strokes (app/tools/stage-strokes.sh; not for iOS, which has no
+# word pages). The stroke library itself comes from Maven Central.
 #
 # Sources are cloned into .ci/src (gitignored). Only the targets the CI builds are published:
 # Android, JVM and Wasm, plus iOS with DEPS_IOS=1 (needs Xcode; the iOS release job on macOS).
@@ -20,13 +22,11 @@ checkout() { # url sha dir
   echo "$(basename "$3") at $(git -C "$3" rev-parse HEAD)"
 }
 
-checkout "$ANIMATOR_REPO" "$ANIMATOR_SHA" "$SRC/animator"
 IOS="${DEPS_IOS:-0}"
 if [ "$IOS" = 1 ]; then
-  "$ROOT/app/tools/publish-animator.sh" "$SRC/animator"
   OPENCC_TARGETS=jvm,android,wasmJs,iosArm64,iosSimulatorArm64
 else
-  ANIMATOR_SKIP_IOS=1 "$ROOT/app/tools/publish-animator.sh" "$SRC/animator"
+  "$ROOT/app/tools/stage-strokes.sh"
   OPENCC_TARGETS=jvm,android,wasmJs
 fi
 

@@ -63,7 +63,7 @@ def compare(args):
     with sqlite3.connect(args.pack.resolve().as_uri() + "?mode=ro", uri=True) as db:
         lookup = {c: r for c, r in db.execute("SELECT ch,radical FROM decomp WHERE length(ch)=1")}
     names, rs, _, _, _ = unihan(gf)
-    fixtures = args.animator / "tools/fixtures/animcjk"
+    fixtures = args.animator / "strokes/fixtures/animcjk"
     files = [PACKS / "mmah/dictionary.txt", fixtures / "dictionaryZhHans.txt", fixtures / "dictionaryZhHant.txt"]
     mmah, hans, hant = map(dictionary, files)
     sources = ["unicode", "mmah", "anim_hans", "anim_hant", "anim_either"]

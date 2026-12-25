@@ -12,6 +12,7 @@ pipeline/sources/
 pipeline/out/
 app/composeApp/src/androidMain/assets/
 app/local-maven/
+app/web-strokes/
 *.apk
 # iOS: TensorFlow Lite C and ONNX Runtime, restored by app/recognition/tools/fetch_ios_frameworks.sh
 app/recognition/ios-frameworks/

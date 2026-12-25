@@ -95,9 +95,8 @@ joined corner. The app and its decomposition pack use seven. No strokes are fetc
 
 ## Reproduce the data
 
-Use the animator checkout pinned in [ci/deps.lock](../../ci/deps.lock). The default location is
-`../shenzhen_hanzi_animator_kmp`. The app's existing publication command prepares its source
-archive if needed. Use Python 3.14 and Node 22 as in CI. Run from the dictionary root.
+Use a checkout of [the stroke library](https://github.com/carr-engineering/shenzhen-strokes). The default
+location is `../shenzhen_hanzi_animator_kmp`. Use Python 3.14. Run from the dictionary root.
 
 ```sh
 python3 pipeline/strokes/review.py                     # rank the candidate characters
@@ -105,12 +104,11 @@ python3 pipeline/packs/build_packs.py --only decomposition  # refresh counts, in
 python3 pipeline/strokes/build.py                      # build the small local review set
 python3 pipeline/strokes/build.py --missing            # next ten uncovered candidates
 python3 -m unittest discover -s pipeline/strokes -v
-app/tools/publish-animator.sh                         # build extended app packs locally
+app/tools/stage-strokes.sh                             # draw the word page strokes
 ```
 
-Pass `--animator PATH` to build.py, set `ANIMATOR_DIR` for the tests and pass PATH as the publisher's
-first argument if using another checkout. On a fresh machine run the publisher first or run
-`tools/prepare_bundled_data.sh` inside the animator checkout. The generated files in
+Pass `--animator PATH` to build.py, set `ANIMATOR_DIR` for the tests and pass PATH to stage-strokes.sh
+if using another checkout. The generated files in
 `pipeline/out/strokes/` include the following.
 
 - Open **preview.html** offline. The **Stroke order** grid shows completed strokes in
@@ -122,17 +120,15 @@ first argument if using another checkout. On a fresh machine run the publisher f
 - **additional.hzb** is an independent archive of just the new records.
 - **MODIFICATIONS.txt** and **Arphic-Public-License.txt** accompany the glyphs.
 
-The publisher stages a temporary copy of the animator's bundled-data module with two sets of strokes:
+The app does not use these files. It draws from the published library, `engineering.carr:shenzhen-strokes-*`
+on Maven Central, at `strokesVersion` in [app/gradle.properties](../../app/gradle.properties). The library's
+`strokes/strokes.hzp` holds all 25,048 characters. After changing a drawing, pack and release it there first.
 
-- **strokes.hzp**, what the app draws from on Android, iOS and the web. It is the animator's
-  `tools/fixtures/strokes.hzp` (1.14 MB for all 25,048 characters; format and packer in its
-  `tools/strokepack/`), copied as it is. The publisher stops if the file is missing, damaged or holds
-  a different number of characters. After changing a drawing, pack it again there first.
-- The 4,096 web shards (`<n>.hzb`, drawn from the pack by `web_records`, which needs numpy), which the site's word pages and practice sheets read. They hold the drawings and part groups of
-  strokes.hzp, so the site matches the app.
-- A JVM archive for the checks in this folder, encoded from the records above (the source drawings).
+The site's word pages and practice sheets read 4,096 smaller files, `<n>.hzb`. `app/tools/stage-strokes.sh`
+draws them with `web_shards.py` from the same release, so the site matches the app. It stops if the release
+and `parts.tsv` disagree on the characters or their stroke counts.
 
-CI includes the recipes and generator in its dependency cache keys.
+CI redraws them when the version, `web_shards.py` or `parts.tsv` changes.
 The source recipes are tracked here so future builds can reproduce all 33 additions.
 
 ## Add another character

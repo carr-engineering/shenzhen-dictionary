@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The NPU library, its compiler and the detector in 16-bit whole numbers, for recent chips.
+<!-- The NPU library, for chips whose NPU can run the detector.
      Installed with the app, on the chips of composeApp/device_targeting_config.xml only (ARCH-201). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:dist="http://schemas.android.com/apk/distribution">

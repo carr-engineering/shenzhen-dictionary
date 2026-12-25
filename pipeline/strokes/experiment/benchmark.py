@@ -226,7 +226,7 @@ def main():
     for source in ('ids/IDS.TXT', 'unihan/Unihan.zip'):
         if not (packs.SRC / source).is_file():
             parser.error(f'missing cached pack source {source}')
-    sys.path.insert(0, str(args.animator.resolve() / 'tools'))
+    sys.path.insert(0, str(args.animator.resolve() / 'strokes/tools'))
     import generate_stroke_data as codec
 
     raw = gzip.decompress(codec.SOURCE.read_bytes())

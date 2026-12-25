@@ -121,7 +121,7 @@ def dictionaries(root, cache, chars):
     for lang in ('Hans', 'Hant'):
         name = f'dictionaryZh{lang}.txt'
         graphics = f'graphicsZh{lang}.txt'
-        raw = (root / 'tools/fixtures/animcjk' / name).read_bytes()
+        raw = (root / 'strokes/fixtures/animcjk' / name).read_bytes()
         art = (cache / graphics).read_bytes()
         if digest(raw) != ANIMCJK_FILES[name] or digest(art) != FILES[graphics]:
             raise ValueError(f'Unexpected reference for {lang}')
@@ -397,7 +397,7 @@ if __name__ == '__main__':
     parser.add_argument('--pack', type=Path, default=ROOT / 'pipeline/out/packs/decomposition.db')
     parser.add_argument('--out', type=Path, default=ROOT / 'pipeline/out/radical-comparison')
     args = parser.parse_args()
-    sys.path.insert(0, str(args.animator.resolve() / 'tools'))
+    sys.path.insert(0, str(args.animator.resolve() / 'strokes/tools'))
     result = source_rows(args)
     add_references(result, args.pack)
     write_report(result, args.out)

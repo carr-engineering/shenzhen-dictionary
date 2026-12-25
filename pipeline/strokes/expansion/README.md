@@ -109,7 +109,7 @@ Run the following from the root after approval. The local publisher builds a tem
 
 ```sh
 python3 pipeline/packs/build_packs.py --only decomposition
-sh app/tools/publish-animator.sh "$animator"
+# The JVM archive in app/local-maven is of the old library, 0.1.0 (its script publish-animator.sh is gone since 2026-12-24).
 jar=app/local-maven/engineering/carr/shenzhen-hanzi-animator-bundled-data-jvm/0.1.0/shenzhen-hanzi-animator-bundled-data-jvm-0.1.0.jar
 unzip -p "$jar" strokes/all.hzb > "$out/bundled.hzb"
 sh "$dir/check-playback.sh" "$out/bundled.hzb" "$out/released-counts.tsv"

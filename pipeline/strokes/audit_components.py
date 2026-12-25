@@ -56,7 +56,7 @@ def disagreements(groups, other):
 
 
 def load(animator):
-    sys.path.insert(0, str(animator.resolve() / 'tools'))
+    sys.path.insert(0, str(animator.resolve() / 'strokes/tools'))
     import generate_stroke_data as codec
     records = build.load_corpus(codec)
     with (build.HERE / 'characters.tsv').open(encoding='utf-8') as f:

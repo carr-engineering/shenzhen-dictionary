@@ -24,7 +24,7 @@ from component_data import validate
 import audit_components as audit
 import review_fonts
 
-sys.path.insert(0, str(build.ANIMATOR / "tools"))
+sys.path.insert(0, str(build.ANIMATOR / "strokes/tools"))
 from generate_stroke_data import decode_record, parse_path
 from build_components import load_animcjk
 from acjk import parse, strokes, radical_strokes
