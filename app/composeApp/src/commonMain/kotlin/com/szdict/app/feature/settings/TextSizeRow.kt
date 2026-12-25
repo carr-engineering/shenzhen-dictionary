@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -41,37 +42,43 @@ internal fun textSizeName(size: TextSize): String = when (size) {
 /** Drawn at the same size whatever is chosen: the letters are the scale. */
 private val GlyphSizes = listOf(14.dp, 17.dp, 20.dp, 24.dp, 29.dp)
 
-/** SET-027: one letter per step, small to large, and the name of the chosen one under them. */
+/** One letter per step, small to large, with the chosen one filled in. [names] are for screen readers. */
 @Composable
-internal fun TextSizeRow(selected: TextSize, onSelect: (TextSize) -> Unit) {
-    val strings = appStrings()
+internal fun LetterScale(sizes: List<Dp>, names: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalDictionaryPalette.current
     val density = LocalDensity.current
-    val glyph = if (strings.lang == UiLang.EN) "A" else "字"
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(Modifier.fillMaxWidth(), shape = CircleShape, color = palette.bgSoft, border = BorderStroke(1.dp, palette.border)) {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                Row(Modifier.selectableGroup()) {
-                    TextSize.entries.forEachIndexed { index, size ->
-                        val chosen = size == selected
-                        val name = strings.text(textSizeName(size))
-                        Surface(
-                            selected = chosen,
-                            onClick = { onSelect(size) },
-                            modifier = Modifier.weight(1f).height(52.dp).semantics { contentDescription = name },
-                            shape = CircleShape,
-                            color = if (chosen) palette.accent else Color.Transparent,
-                            contentColor = if (chosen) palette.onAccent else palette.muted,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                val fontSize = with(density) { GlyphSizes[index].toSp() }
-                                Text(glyph, Modifier.clearAndSetSemantics { }, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            }
+    val glyph = if (appStrings().lang == UiLang.EN) "A" else "字"
+    Surface(modifier.fillMaxWidth(), shape = CircleShape, color = palette.bgSoft, border = BorderStroke(1.dp, palette.border)) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Row(Modifier.selectableGroup()) {
+                sizes.forEachIndexed { index, size ->
+                    val chosen = index == selected
+                    Surface(
+                        selected = chosen,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier.weight(1f).height(52.dp).semantics { contentDescription = names[index] },
+                        shape = CircleShape,
+                        color = if (chosen) palette.accent else Color.Transparent,
+                        contentColor = if (chosen) palette.onAccent else palette.muted,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val fontSize = with(density) { size.toSp() }
+                            Text(glyph, Modifier.clearAndSetSemantics { }, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** SET-027: one letter per step, small to large, and the name of the chosen one under them. */
+@Composable
+internal fun TextSizeRow(selected: TextSize, onSelect: (TextSize) -> Unit) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LetterScale(GlyphSizes, TextSize.entries.map { strings.text(textSizeName(it)) }, selected.ordinal, { onSelect(TextSize.entries[it]) })
         val note = if (selected == TextSize.DEFAULT) strings.text("Follows your device") else "${(selected.scale * 100).roundToInt()}%"
         Text("${strings.text(textSizeName(selected))} · $note", style = MaterialTheme.typography.bodySmall, color = palette.muted)
     }

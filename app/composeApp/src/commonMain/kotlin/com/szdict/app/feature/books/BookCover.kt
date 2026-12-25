@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,10 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.szdict.app.feature.books.format.isHan
+import kotlin.math.roundToInt
 
 internal fun coverColor(rgb: Int): Color = Color(0xFF000000.toInt() or rgb)
 
@@ -71,7 +75,12 @@ private fun CoverTitle(title: String, width: Dp, height: Dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(letter * 0.18f)) {
             // Read from the right, like the back of a Chinese book.
             for (column in columns.reversed()) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                for (c in column) Text(c.toString(), color = Color.White, fontSize = size(letter), lineHeight = size(letter * 1.16f), fontWeight = FontWeight.Bold)
+                for (c in column) {
+                    // Android gives a Chinese letter a taller line than asked for: the row's height is set here instead.
+                    Box(Modifier.height(letter * 1.16f), contentAlignment = Alignment.Center) {
+                        Text(c.toString(), Modifier.wrapContentHeight(unbounded = true), color = Color.White, fontSize = size(letter), lineHeight = size(letter * 1.16f), fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     } else {
@@ -86,8 +95,8 @@ private fun CoverTitle(title: String, width: Dp, height: Dp) {
 
 /** A cover of the carousel: the title at the top, author and progress at the bottom, wide enough to be read. */
 @Composable
-internal fun ShelfCover(title: String, author: String, progress: Float, color: Int, picture: ImageBitmap?, fullWidth: Dp, modifier: Modifier = Modifier) {
-    // The carousel narrows a cover from both sides: what is in it stays where it is.
+internal fun ShelfCover(title: String, author: String, progress: Float, color: Int, picture: ImageBitmap?, fullWidth: Dp, visible: () -> Rect, modifier: Modifier = Modifier) {
+    // The carousel narrows a cover from both sides: the title stays where it is, the line below keeps to the part in view.
     Box(modifier.fillMaxSize().clipToBounds().background(coverColor(color)), contentAlignment = Alignment.Center) {
         Box(Modifier.requiredWidth(fullWidth).fillMaxSize()) {
             BookCover(title, color, picture, Modifier.fillMaxSize(), top = true)
@@ -95,6 +104,7 @@ internal fun ShelfCover(title: String, author: String, progress: Float, color: I
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .then(if (picture != null) Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))) else Modifier)
+                .within(visible)
                 .padding(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -107,6 +117,17 @@ internal fun ShelfCover(title: String, author: String, progress: Float, color: I
             }
         }
     }
+}
+
+/** Lays its content out in the part of a carousel item that is in view, and fades it when that is only a sliver. */
+private fun Modifier.within(visible: () -> Rect): Modifier = layout { measurable, constraints ->
+    val rect = visible()
+    val full = constraints.maxWidth
+    val left = rect.left.roundToInt().coerceIn(0, full)
+    val width = (rect.right.roundToInt().coerceIn(left, full) - left).takeIf { it > 0 } ?: full
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    val alpha = ((width - 56.dp.toPx()) / 32.dp.toPx()).coerceIn(0f, 1f)
+    layout(full, placeable.height) { placeable.placeWithLayer(if (width == full) 0 else left, 0) { this.alpha = alpha } }
 }
 
 internal fun percent(progress: Float): String = when {

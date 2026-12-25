@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -158,7 +160,7 @@ internal fun LibraryShelf(session: AppSession, modifier: Modifier = Modifier) {
                                 .combinedClickable(
                                     role = Role.Button, onLongClickLabel = strings.text("About this book"), onLongClick = { sheetFor = book.file },
                                 ) { session.openBook(book.file) },
-                        ) { ShelfCover(title, author, book.progress, book.color, rememberCover(library, book), item) }
+                        ) { ShelfCover(title, author, book.progress, book.color, rememberCover(library, book), item, { carouselItemDrawInfo.maskRect }) }
                     }
                 } else if (library.loaded) {
                     Box(
@@ -197,7 +199,7 @@ internal fun LibraryNotes(library: BookLibrary, modifier: Modifier = Modifier) {
             Text(strings.text("The folder with your books cannot be opened any more."), Modifier.weight(1f), style = style, color = palette.fg)
             TextButton(onClick = { library.chooseFolder() }) { Text(strings.text("Choose a folder"), color = palette.accent) }
         }
-        library.loaded && library.books.isNotEmpty() && library.books.all { it.isSample && it.opened == 0L } ->
+        library.loaded && library.books.isNotEmpty() && library.removedSamples.isEmpty() && library.books.all { it.isSample && it.opened == 0L } ->
             Text(strings.text("Three classics to start with. Tap + to add your own books."), modifier, style = style, color = palette.muted)
     }
     library.problem?.let { ProblemDialog(it) { library.problem = null } }
@@ -258,6 +260,10 @@ internal fun AddBookSheet(session: AppSession, library: BookLibrary, onDismiss: 
             onDismiss()
             session.env.links.open(GUTENBERG_URL)
         }
+        if (library.removedSamples.isNotEmpty()) {
+            val names = library.removedSamples.map { rememberBookNames(session, it).first }
+            AddRow(Icons.Outlined.AutoStories, strings.text("Bring back the sample books"), names.joinToString(" · ")) { onDismiss(); library.restoreSamples() }
+        }
         if (library.canChooseFolder) {
             val label = library.folderLabel
             if (label == null) AddRow(Icons.Outlined.FolderOpen, strings.text("Bring back books from a folder"), strings.text("After reinstalling the app")) { onDismiss(); library.chooseFolder() }
@@ -295,12 +301,12 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
     if (confirming) {
         AppAlertDialog(
             onDismissRequest = { confirming = false; onDismiss() },
-            title = { Text(strings.text("Delete {0}?", title)) },
+            title = { Text(strings.text(if (book.isSample) "Remove {0} from the library?" else "Delete {0}?", title)) },
             text = {
                 Text(
                     strings.text(
                         when {
-                            book.isSample -> "Your reading place in it is lost."
+                            book.isSample -> "It comes with the app. Tap + to bring it back, with your reading place."
                             library.folderLabel != null -> "The file is deleted from your books folder too, and your reading place is lost."
                             else -> "The file is deleted from the app, and your reading place is lost."
                         },
@@ -309,7 +315,7 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
             },
             dismissButton = { TextButton(onClick = { confirming = false; onDismiss() }) { Text(strings.text("Cancel"), color = palette.accent) } },
             confirmButton = {
-                TextButton(onClick = { library.delete(file); onDismiss() }) { Text(strings.text("Delete"), color = palette.accent, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = { library.delete(file); onDismiss() }) { Text(strings.text(if (book.isSample) "Remove" else "Delete"), color = palette.accent, fontWeight = FontWeight.SemiBold) }
             },
         )
         return
@@ -331,7 +337,8 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
         Spacer(Modifier.height(12.dp))
         ActionRow(Icons.Outlined.Edit, strings.text("Edit details"), palette.fg) { onDismiss(); session.openBookDetails(file) }
         ActionRow(Icons.Outlined.IosShare, strings.text("Share the file"), palette.fg) { onDismiss(); library.share(file) }
-        ActionRow(Icons.Outlined.DeleteOutline, strings.text("Delete book"), palette.accent) { confirming = true }
+        if (book.isSample) ActionRow(Icons.Outlined.RemoveCircleOutline, strings.text("Remove from library"), palette.accent) { confirming = true }
+        else ActionRow(Icons.Outlined.DeleteOutline, strings.text("Delete book"), palette.accent) { confirming = true }
     }
 }
 

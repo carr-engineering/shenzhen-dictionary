@@ -169,7 +169,7 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
         val scope = rememberCoroutineScope()
         val toggle: () -> Unit = {
             if (player.playing) player.pause()
-            else scope.launch { reader.startReading() }
+            else scope.launch { player.askForControls(); reader.startReading() }
         }
         var lingers by remember { mutableStateOf(false) }
         LaunchedEffect(player.playing) {

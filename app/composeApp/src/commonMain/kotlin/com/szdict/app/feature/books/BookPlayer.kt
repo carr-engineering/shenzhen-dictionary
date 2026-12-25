@@ -65,6 +65,9 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         job = session.scope.launch { run() }
     }
 
+    /** The first time somebody listens is when the question about notifications makes sense (MED-106). */
+    suspend fun askForControls() { controls?.ask() }
+
     override fun play() { if (!playing) start(null) }
 
     override fun pause() {
@@ -235,10 +238,14 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         val chapter = reader.shown
         val list = reader.sentences()
         val i = list.indexOf(current).coerceAtLeast(0)
+        val name = reader.displayTitle
+        // A short story is a book of one chapter with the same name: said once.
+        val part = chapter?.title?.trim()?.takeIf { it.isNotEmpty() && it != name.trim() }
         controls.show(
             NowPlaying.Info(
-                title = chapter?.title?.ifBlank { null } ?: reader.displayTitle,
-                subtitle = listOf(reader.displayTitle, reader.displayAuthor).filter { it.isNotBlank() }.joinToString(" · "),
+                book = name,
+                title = part ?: name,
+                subtitle = listOf(if (part == null) "" else name, reader.displayAuthor).filter { it.isNotBlank() }.joinToString(" · "),
                 cover = BookCovers.cached(BookCovers.key(book)),
                 color = book.color,
                 playing = playing,

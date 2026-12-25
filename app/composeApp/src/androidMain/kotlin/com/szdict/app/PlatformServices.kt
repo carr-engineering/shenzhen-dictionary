@@ -18,7 +18,7 @@ object PlatformServices {
         put(com.szdict.app.feature.voice.VoiceServices.KEY, com.szdict.app.feature.voice.AndroidVoice.services(context, activities))
         put(com.szdict.app.feature.books.BookPlatform.KEY, com.szdict.app.feature.books.AndroidBookPlatform(context, activities))
         put(com.szdict.app.feature.books.BookSpeech.KEY, com.szdict.app.feature.books.AndroidBookSpeech(context, activities))
-        put(com.szdict.app.feature.books.NowPlaying.KEY, com.szdict.app.feature.books.AndroidNowPlaying(context))
+        put(com.szdict.app.feature.books.NowPlaying.KEY, com.szdict.app.feature.books.AndroidNowPlaying(context, activities))
         put(com.szdict.app.feature.entry.ENTRY_SERVICE_PRACTICE_SHEET, com.szdict.app.integration.AndroidPracticeSheet(context))
         put(com.szdict.app.feature.settings.SETTINGS_SERVICE_WIDGETS, com.szdict.app.integration.widget.AndroidWidgetShelf(context))
     }

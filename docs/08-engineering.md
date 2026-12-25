@@ -575,8 +575,8 @@ translated per `GLB-100`. CI checks the plist keys the same way. The iOS deploym
 
 | Flavour | Permissions | Additional library components |
 |---------|-------------|-------------------------------|
-| Play (AAB) | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_DATA_SYNC` | Play Asset Delivery's extraction foreground service (type `dataSync`, disabled until used) and its receiver |
-| Direct APK | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | — |
+| Play (AAB) | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE_DATA_SYNC` | Play Asset Delivery's extraction foreground service (type `dataSync`, disabled until used) and its receiver |
+| Direct APK | `CAMERA`, `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion 28`), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS` | — |
 
 Both flavours also keep the app's own components and reviewed AndroidX components (for example App
 Startup's `InitializationProvider` and the profile-installer receiver); the complete list is a file in
@@ -584,7 +584,7 @@ the repository read by the CI check.
 
 `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` belong to the app's own service that reads a book
 aloud with the screen off (`MED-104`); the Play Console declaration for media playback is needed with the first
-release that has it.
+release that has it. `POST_NOTIFICATIONS` lets its controls be seen and serves nothing else (`MED-106`).
 
 The data-sync permission and components are merged by the Play Asset Delivery library
 (asset-delivery 2.3), which is a Play-flavour-only dependency; they serve the on-demand voice packs

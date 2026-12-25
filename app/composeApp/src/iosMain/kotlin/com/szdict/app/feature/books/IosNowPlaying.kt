@@ -132,7 +132,7 @@ class IosNowPlaying : NowPlaying {
 
     /** The cover, or the title on the book's colour as in the library. */
     private fun artwork(info: NowPlaying.Info): MPMediaItemArtwork {
-        art?.let { (of, made) -> if (of.cover === info.cover && of.color == info.color && of.subtitle == info.subtitle) return made }
+        art?.let { (of, made) -> if (of.cover === info.cover && of.color == info.color && of.book == info.book) return made }
         val image = info.cover?.let { cover ->
             Image.makeFromBitmap(cover.asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, 90)?.bytes?.toNSData()?.let { UIImage(data = it) }
         } ?: UIGraphicsImageRenderer(size = CGSizeMake(300.0, 300.0)).imageWithActions { _ ->
@@ -140,7 +140,7 @@ class IosNowPlaying : NowPlaying {
             UIColor(red = part(16), green = part(8), blue = part(0), alpha = 1.0).setFill()
             UIRectFill(CGRectMake(0.0, 0.0, 300.0, 300.0))
             @Suppress("CAST_NEVER_SUCCEEDS")
-            (info.subtitle.substringBefore(" · ").take(12) as NSString).drawInRect(
+            (info.book.take(12) as NSString).drawInRect(
                 CGRectMake(28.0, 40.0, 244.0, 240.0),
                 withAttributes = mapOf(NSFontAttributeName to UIFont.boldSystemFontOfSize(52.0), NSForegroundColorAttributeName to UIColor.whiteColor),
             )

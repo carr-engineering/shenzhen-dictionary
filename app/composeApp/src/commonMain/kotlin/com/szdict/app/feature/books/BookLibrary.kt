@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.szdict.app.AppEnv
 import com.szdict.app.AppSession
 import com.szdict.app.feature.books.format.BookContent
@@ -59,7 +60,8 @@ class BookLibrary(private val session: AppSession) {
 
     class AddProblem(val fileName: String, val problem: BookProblem)
 
-    private var hiddenSamples: Set<String> = emptySet()
+    /** Sample books taken out of the library, with their places: they can be brought back (TXT-126). */
+    val removedSamples: SnapshotStateList<BookRecord> = mutableStateListOf()
     private var saveJob: Job? = null
 
     /** Books read lately first, then the newest ones. */
@@ -75,10 +77,11 @@ class BookLibrary(private val session: AppSession) {
         folderLabel = folder?.label
         folderMissing = folder != null && !folder.reachable()
         val library = LibraryJson.read(if (folderMissing) null else folder?.read(LIBRARY_FILE)?.decodeToString())
-        hiddenSamples = library.hiddenSamples
         val names = if (folderMissing) emptyList() else folder?.list().orEmpty()
-        val known = library.books.filter { it.isSample || it.file in names }
-        val samples = BookSamples.all.filter { s -> s.file !in hiddenSamples && known.none { it.file == s.file } }
+        val known = library.books.filter { if (it.isSample) it.file !in library.hiddenSamples else it.file in names }
+        val samples = BookSamples.all.filter { s -> s.file !in library.hiddenSamples && known.none { it.file == s.file } }
+        removedSamples.clear()
+        removedSamples += BookSamples.all.filter { it.file in library.hiddenSamples }.map { s -> library.books.firstOrNull { it.file == s.file } ?: s }
         books.clear()
         books += known + samples
         loaded = true
@@ -243,15 +246,29 @@ class BookLibrary(private val session: AppSession) {
     var coverVersion by mutableStateOf(0)
         private set
 
+    /** Takes a sample out of the library. It is part of the app, so nothing is deleted and its place is kept. */
+    fun removeSample(file: String) {
+        val book = find(file)?.takeIf { it.isSample } ?: return
+        books.remove(book)
+        removedSamples += book
+        save()
+    }
+
+    fun restoreSamples() {
+        books += removedSamples
+        removedSamples.clear()
+        save()
+    }
+
     fun delete(file: String) {
         val book = find(file) ?: return
+        if (book.isSample) return removeSample(file)
         books.remove(book)
-        if (book.isSample) hiddenSamples = hiddenSamples + file
         BookCovers.forget(file)
         session.scope.launch {
             mutex.withLock {
                 val folder = platform?.folder()
-                if (!book.isSample) folder?.delete(file)
+                folder?.delete(file)
                 if (book.cover == CoverKind.PICTURE) folder?.delete(pictureName(file.replace(':', '_')))
                 saveNow()
             }
@@ -320,7 +337,7 @@ class BookLibrary(private val session: AppSession) {
                         moved += book.copy(file = name)
                     }
                     if (!complete) { session.showNotice("The folder has no room for the books"); return@withLock then(false) }
-                    target.write(LIBRARY_FILE, LibraryJson.write(there.books + moved, hiddenSamples + there.hiddenSamples).encodeToByteArray())
+                    target.write(LIBRARY_FILE, LibraryJson.write(there.books + moved + removedSamples.filter { r -> there.books.none { it.file == r.file } }, removedSamples.map { it.file }.toSet() + there.hiddenSamples).encodeToByteArray())
                     p.useFolder(target)
                     // Only the copies inside the app go; a folder of the user stays as it is.
                     if (old.label == null) for (name in old.list()) old.delete(name)
@@ -349,7 +366,7 @@ class BookLibrary(private val session: AppSession) {
     private suspend fun saveNow() = withContext(NonCancellable) {
         val folder = platform?.folder() ?: return@withContext
         if (!loaded || !folder.reachable()) return@withContext
-        folder.write(LIBRARY_FILE, LibraryJson.write(books, hiddenSamples).encodeToByteArray())
+        folder.write(LIBRARY_FILE, LibraryJson.write(books + removedSamples, removedSamples.map { it.file }.toSet()).encodeToByteArray())
     }
 
     @OptIn(ExperimentalTime::class)

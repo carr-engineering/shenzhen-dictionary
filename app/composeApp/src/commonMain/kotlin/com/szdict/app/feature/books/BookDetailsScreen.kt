@@ -183,7 +183,7 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
                         Hint(strings.text("Sets the voice that reads the book aloud."))
                     }
                     if (record.source != null || record.chinese) ScriptChoice(session, record) { source, target -> record = record.copy(source = source, target = target) }
-                    if (record.chinese) HskChart(record.levels)
+                    HskChart(if (record.chinese) record.levels else emptyList())
                     Spacer(Modifier.height(4.dp))
                 }
                 Box(Modifier.fillMaxWidth().background(palette.bg).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp + bottom)) {

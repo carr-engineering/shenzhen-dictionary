@@ -1100,6 +1100,11 @@ media controls: title, author, cover, play and pause, and one sentence back or f
 
 `MED-105` `[MUST]` Other sound, a call or unplugged headphones pause it; starting a clip or the microphone in the app does too.
 
+`MED-106` `[MUST]` **Notifications (Android 13+).** The system's question comes with the first tap on `Read aloud`, before the
+voice starts; the voice reads whatever the answer. It has no room for a reason, so after a refusal it is not
+repeated by itself: the reader's three dots say what notifications are for, with `Allow`, which asks again or opens
+the system's settings.
+
 ---
 
 ### Deferred (post-v1)

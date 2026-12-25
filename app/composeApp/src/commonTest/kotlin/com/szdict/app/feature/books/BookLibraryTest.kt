@@ -24,6 +24,14 @@ class BookLibraryTest {
     }
 
     @Test
+    fun aRemovedSampleKeepsItsPlaceInTheFile() {
+        val sample = BookSamples.all.first().copy(place = BookPlace(0, 4, 2), progress = 0.4f, opened = 9)
+        val read = LibraryJson.read(LibraryJson.write(listOf(sample), setOf(sample.file)))
+        assertEquals(sample, read.books.single())
+        assertEquals(setOf(sample.file), read.hiddenSamples)
+    }
+
+    @Test
     fun scriptFollowsTheAppUntilTheUserChooses() {
         val book = BookRecord("a", "a", source = ScriptVariant.TRADITIONAL_HK)
         assertEquals(ScriptVariant.SIMPLIFIED, book.conversion(Script.SIMPLIFIED, DictMode.MANDARIN)?.target)

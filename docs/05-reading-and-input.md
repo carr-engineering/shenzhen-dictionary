@@ -481,6 +481,9 @@ OpenCC offers. The file is never changed, and place and progress stay when the s
 `TXT-124` `[MUST]` **Library page.** All books, sorted by last read, added or title, with search; a list on phones,
 covers on wide windows. The three dots of a book open a sheet (a dialog on wide windows) with its HSK chart and
 `Edit details`, `Share the file` and `Delete book`; deleting asks first and says what is lost.
+The magnifier travels from the right to the left and turns into the back arrow when the search opens, and back
+when it closes (a fade with reduced motion). A book's words by HSK level unfold once they are counted. Sheets run
+behind the navigation bar, and what scrolls out at their top fades.
 
 `TXT-125` `[MUST]` **Where books are kept.** On Android and iOS the user picks a folder with the first book, or
 keeps the books inside the app. In a folder of their own the user can see, copy and delete the files, and after
@@ -490,7 +493,8 @@ It needs no permission. Web keeps books in the browser's storage for the site.
 `TXT-126` `[MUST]` **Books to start with.** Three classics written for ordinary readers, easiest first: 落花生
 (許地山, 1922), 一件小事 (魯迅, 1919) and 呼蘭河傳 (蕭紅, 1940), from the proofread texts of Chinese Wikisource.
 They are stored in Traditional, because Traditional → Simplified is nearly free of ambiguity, and shown in the
-user's script like any other book. They can be removed and do not come back.
+user's script like any other book. They are part of the app: `Remove from library` takes one out and
+keeps its place, and the + sheet then offers `Bring back the sample books`.
 
 `TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round
 back button, title and author, and one pill with play, contents and three dots. The bar hides when scrolling

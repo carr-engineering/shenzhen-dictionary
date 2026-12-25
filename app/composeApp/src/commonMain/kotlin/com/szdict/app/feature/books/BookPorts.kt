@@ -2,6 +2,7 @@ package com.szdict.app.feature.books
 
 import com.szdict.app.feature.voice.VoiceModelPack
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** A file the user picked, dropped or sent to the app. */
@@ -81,11 +82,23 @@ interface BookSpeech {
 
 /** The system's media controls while a book is read aloud (MED-104); service key [KEY]. */
 interface NowPlaying {
-    data class Info(val title: String, val subtitle: String, val cover: androidx.compose.ui.graphics.ImageBitmap?, val color: Int, val playing: Boolean, val progress: Float)
+    data class Info(val book: String, val title: String, val subtitle: String, val cover: androidx.compose.ui.graphics.ImageBitmap?, val color: Int, val playing: Boolean, val progress: Float)
     interface Commands { fun play(); fun pause(); fun next(); fun previous(); fun stop() }
 
     fun show(info: Info, commands: Commands)
     fun clear()
 
-    companion object { const val KEY = "nowPlaying" }
+    /** Whether the system lets the controls be seen (MED-106). */
+    val allowed: StateFlow<Boolean> get() = AlwaysAllowed
+
+    /** Puts the system's question the first time a book is read aloud; returns at once when there is nothing to ask. */
+    suspend fun ask() {}
+
+    /** The user wants them after all: the system's question, or its settings when it does not ask any more. */
+    suspend fun allow() {}
+
+    companion object {
+        const val KEY = "nowPlaying"
+        private val AlwaysAllowed = MutableStateFlow(true)
+    }
 }

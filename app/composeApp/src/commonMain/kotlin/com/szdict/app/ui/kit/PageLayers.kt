@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,12 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -236,33 +244,58 @@ internal fun AppDialog(onDismissRequest: () -> Unit, content: @Composable () -> 
 
 /**
  * A list of things to do or set: a bottom sheet on phones, a dialog in a [wide] window. Each choice is a tap
- * away from the bottom of a phone, and a wide window has no use for a sheet across all of it.
+ * away from the bottom of a phone, and a wide window has no use for a sheet across all of it. What does not fit
+ * scrolls: behind the navigation bar at the bottom, and out of sight under a fade at the top. A [content] with a
+ * list of its own sets [scrolls] to false and does the same with [fadeAtTop] and [sheetBottom].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalDictionaryPalette.current
+    val scroll = rememberScrollState()
+    val scroller = if (scrolls) Modifier.fadeAtTop(palette.panel) { scroll.value.toFloat() }.verticalScroll(scroll) else Modifier
     val layers = LocalPageLayers.current
     if (wide) {
         AppDialog(onDismissRequest) {
             Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = label }, MaterialTheme.shapes.extraLarge, palette.panel, palette.fg) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 12.dp), content = content)
+                Column(scroller.padding(top = 20.dp, bottom = if (scrolls) 12.dp else 0.dp), content = content)
             }
         }
         return
     }
-    val body: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp).semantics { paneTitle = label }, content = content) }
+    val body: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().then(scroller).padding(bottom = if (scrolls) sheetBottom(false) else 0.dp).semantics { paneTitle = label }, content = content)
+    }
     if (layers == null) {
         val sized = keepTextSize(body)
         ModalBottomSheet(
             onDismissRequest, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = palette.panel, contentColor = palette.fg,
             dragHandle = { SheetHandle() },
+            // The bottom inset is part of what scrolls.
+            contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         ) { sized() }
     } else OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), palette.panel, palette.fg) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }
         }
+    }
+}
+
+/** The room under the last row of a sheet: clear of the navigation bar, which a dialog ([wide]) does not touch. */
+@Composable
+internal fun sheetBottom(wide: Boolean): Dp = 12.dp + if (wide) 0.dp else WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+
+/** Lets what scrolls out at the top fade into [color]; nothing is covered before it has [scrolled] (in pixels). */
+internal fun Modifier.fadeAtTop(color: Color, scrolled: () -> Float): Modifier = drawWithContent {
+    drawContent()
+    val strength = (scrolled() / 24.dp.toPx()).coerceIn(0f, 1f)
+    if (strength > 0f) {
+        val height = 40.dp.toPx()
+        drawRect(
+            Brush.verticalGradient(0f to color, 0.35f to color.copy(alpha = 0.82f), 1f to color.copy(alpha = 0f), endY = height),
+            size = Size(size.width, height), alpha = strength,
+        )
     }
 }
 

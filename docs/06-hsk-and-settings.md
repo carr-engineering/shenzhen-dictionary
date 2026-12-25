@@ -535,7 +535,7 @@ the syllabus has its own level; any other word has the level of its hardest char
 character outside the syllabus always shows its reading. Tone colours stay on the words that show a
 reading, so that an easy word looks like plain text.
 
-`SET-031` `[MUST]` The reader has its own text size, set from its three dots, on top of `text_size`.
+`SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 
 `SET-032` `[MUST]` One voice for Chinese and one for English books. They are listed by name, never by gender,
 and a tap chooses one and plays a sample.

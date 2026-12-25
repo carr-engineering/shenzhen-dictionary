@@ -34,9 +34,10 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
             ),
         ),
         PolicySection(
-            "Camera and microphone",
+            "Camera, microphone and notifications",
             listOf(
                 "The camera is used only to recognise Chinese text in the OCR screen, and the microphone only to transcribe speech in the Voice screen. Both permissions are optional and requested when you first use the feature. Recognition runs entirely on your device; images and audio are not uploaded.",
+                "On Android, notifications are used only for the controls of a book that is being read aloud. Allowing them is optional too.",
                 "Nothing captured is stored, with one exception: if you turn on “Save photos to gallery”, the photos you take in the app are saved to your device's photo library. Audio is never saved.",
             ),
         ),

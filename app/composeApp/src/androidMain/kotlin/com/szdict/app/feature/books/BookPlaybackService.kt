@@ -1,5 +1,6 @@
 package com.szdict.app.feature.books
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -24,17 +26,32 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.szdict.app.MainActivity
 import com.szdict.app.R
+import com.szdict.app.feature.voice.ActivityTracker
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * The media controls while a book is read (MED-104): a media session with its notification on the lock screen, kept
  * alive by [BookPlaybackService] so that the voice goes on with the screen off. Other sound pauses it (MED-105).
  */
-class AndroidNowPlaying(context: Context) : NowPlaying {
+class AndroidNowPlaying(context: Context, private val activities: ActivityTracker) : NowPlaying {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -58,6 +75,60 @@ class AndroidNowPlaying(context: Context) : NowPlaying {
             }
         }, main)
         .build()
+
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+    override val allowed = MutableStateFlow(notifications.areNotificationsEnabled())
+    private var asked = false
+    private var requests = 0
+
+    init {
+        // Changed in the system's settings meanwhile.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { activities.foreground.collect { if (it) refresh() } }
+    }
+
+    private fun refresh() {
+        val now = notifications.areNotificationsEnabled()
+        if (now == allowed.value) return
+        allowed.value = now
+        // One that was posted while they were off is not shown by itself.
+        if (now) BookPlaybackService.running?.update(this)
+    }
+
+    override suspend fun ask() {
+        val activity = activities.current ?: return
+        if (asked || Build.VERSION.SDK_INT < 33 || allowed.value) return
+        asked = true
+        // Refused once: not asked again unless the user wants it (allow).
+        if (ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)) return
+        request(activity)
+    }
+
+    override suspend fun allow() {
+        val activity = activities.current ?: return
+        val from = SystemClock.elapsedRealtime()
+        if (Build.VERSION.SDK_INT >= 33 && !granted()) {
+            request(activity)
+            // An answer without a question: the system does not ask any more.
+            if (granted() || SystemClock.elapsedRealtime() - from > 400) return
+        }
+        runCatching { activity.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)) }
+    }
+
+    private fun granted() = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    @RequiresApi(33)
+    private suspend fun request(activity: ComponentActivity) {
+        suspendCancellableCoroutine { continuation ->
+            lateinit var launcher: ActivityResultLauncher<String>
+            launcher = activity.activityResultRegistry.register("book-notifications-${requests++}", ActivityResultContracts.RequestPermission()) {
+                launcher.unregister()
+                if (continuation.isActive) continuation.resume(Unit)
+            }
+            continuation.invokeOnCancellation { launcher.unregister() }
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        refresh()
+    }
 
     override fun show(info: NowPlaying.Info, commands: NowPlaying.Commands) {
         this.commands = commands
@@ -121,11 +192,11 @@ class AndroidNowPlaying(context: Context) : NowPlaying {
 
     /** The cover, or the title on the book's colour as in the library. */
     private fun artwork(info: NowPlaying.Info): Bitmap {
-        art?.let { (of, bitmap) -> if (of.cover === info.cover && of.color == info.color && of.subtitle == info.subtitle) return bitmap }
+        art?.let { (of, bitmap) -> if (of.cover === info.cover && of.color == info.color && of.book == info.book) return bitmap }
         val bitmap = info.cover?.asAndroidBitmap() ?: Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888).also { b ->
             val canvas = Canvas(b)
             canvas.drawColor(0xFF000000.toInt() or info.color)
-            val title = info.subtitle.substringBefore(" · ").take(8)
+            val title = info.book.take(8)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER; textSize = 84f; isFakeBoldText = true }
             val lines = title.chunked(if (title.length > 3) (title.length + 1) / 2 else title.length.coerceAtLeast(1))
             lines.forEachIndexed { i, line ->

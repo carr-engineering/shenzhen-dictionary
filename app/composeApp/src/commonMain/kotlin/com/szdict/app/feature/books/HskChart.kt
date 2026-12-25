@@ -1,5 +1,13 @@
 package com.szdict.app.feature.books
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -20,14 +30,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.TextSizeAtMost
+import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import kotlin.math.roundToInt
 
 /** How hard a book is (TXT-122): the share of its words on each HSK level. */
 @Composable
 internal fun HskChart(levels: List<Int>, modifier: Modifier = Modifier) {
+    Unfolding(levels.takeIf { it.size == 8 && it.sum() > 0 }) { Chart(it, modifier) }
+}
+
+/** Shows [content] as soon as there is a [value]: at once when it is there from the start, else it unfolds. */
+@Composable
+internal fun <T : Any> Unfolding(value: T?, content: @Composable (T) -> Unit) {
+    val state = remember { MutableTransitionState(value != null) }
+    state.targetState = value != null
+    val last = remember { mutableStateOf(value) }
+    if (value != null) last.value = value
+    AnimatedVisibility(
+        state,
+        enter = (expandVertically(tween(320, easing = FastOutSlowInEasing), Alignment.Top) + fadeIn(tween(240, delayMillis = 80))).orFade(),
+        exit = (shrinkVertically(tween(240, easing = FastOutSlowInEasing), Alignment.Top) + fadeOut(tween(140))).orFade(),
+    ) { last.value?.let { content(it) } }
+}
+
+@Composable
+private fun Chart(levels: List<Int>, modifier: Modifier) {
     val total = levels.sum()
-    if (levels.size != 8 || total == 0) return
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val shares = levels.map { it * 100f / total }

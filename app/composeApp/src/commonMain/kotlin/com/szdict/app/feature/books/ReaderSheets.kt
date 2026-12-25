@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,11 +38,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,35 +56,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.szdict.app.AppSession
-import com.szdict.app.feature.voice.VoicePackState
-import com.szdict.app.feature.voice.formatSize
-import com.szdict.core.api.DictMode
-import com.szdict.core.api.Settings
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.books.format.BookText
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.conversion.analyseChunked
+import com.szdict.app.feature.settings.LetterScale
 import com.szdict.app.feature.settings.SettingToggle
+import com.szdict.app.feature.voice.VoicePackState
+import com.szdict.app.feature.voice.formatSize
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.AppSheet
 import com.szdict.app.ui.kit.BookTextLook
 import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.WithTooltip
+import com.szdict.app.ui.kit.fadeAtTop
+import com.szdict.app.ui.kit.sheetBottom
 import com.szdict.app.ui.theme.LocalAppearanceFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.BOOK_SPEEDS
 import com.szdict.core.api.BOOK_TEXT_SIZES
+import com.szdict.core.api.DictMode
 import com.szdict.core.api.SegmentationMode
+import com.szdict.core.api.Settings
 import com.szdict.core.api.ThemeMode
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** A text of a note, with its words. */
 @Composable
@@ -106,10 +110,13 @@ internal fun ContentsSheet(reader: BookReader, wide: Boolean, onDismiss: () -> U
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val here = reader.shown?.index ?: 0
-    AppSheet(onDismiss, wide, strings.text("Contents")) {
+    AppSheet(onDismiss, wide, strings.text("Contents"), scrolls = false) {
         SheetTitle(strings.text("Contents"), onDismiss)
         val list = rememberLazyListState((here - 2).coerceAtLeast(0))
-        LazyColumn(Modifier.heightIn(max = 480.dp).padding(horizontal = 12.dp).selectableGroup(), state = list) {
+        LazyColumn(
+            Modifier.weight(1f, fill = false).heightIn(max = 520.dp).fadeAtTop(palette.panel) { if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat() }.selectableGroup(),
+            state = list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = sheetBottom(wide)),
+        ) {
             items(reader.titles.size) { i ->
                 val selected = i == here
                 Row(
@@ -168,17 +175,12 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                     Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel(strings.text("Text size"), Modifier.weight(1f))
-                for (step in listOf(-1, 1)) {
-                    val target = settings.bookTextSize + step
-                    val label = strings.text(if (step < 0) "Smaller text" else "Larger text")
-                    OutlinedButton(
-                        onClick = { session.updateSettings { it.copy(bookTextSize = target) } }, enabled = target in BOOK_TEXT_SIZES.indices,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg),
-                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = "${settings.bookTextSize + 1} / ${BOOK_TEXT_SIZES.size}" },
-                    ) { Text("A", fontSize = if (step < 0) 15.sp else 22.sp, fontWeight = FontWeight.SemiBold) }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldLabel(strings.text("Text size"))
+                LetterScale(
+                    ReaderGlyphs, BOOK_TEXT_SIZES.indices.map { "${it + 1} / ${BOOK_TEXT_SIZES.size}" }, settings.bookTextSize.coerceIn(BOOK_TEXT_SIZES.indices),
+                    { step -> session.updateSettings { it.copy(bookTextSize = step) } },
+                )
             }
             if (book.source != null || book.chinese) ScriptChoice(session, book) { source, target ->
                 library.update(book.file) { it.copy(source = source, target = target) }
@@ -188,7 +190,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 PronunciationLevel(session)
                 LaunchedEffect(chapter, settings.pronunciationAbove, settings.showPronunciation) { reader.countWords() }
                 val counted = reader.wordCount
-                if (settings.showPronunciation && counted != null) Hint(strings.text("Shown for {0} of {1} words in this chapter", counted.first, counted.second))
+                Unfolding(counted.takeIf { settings.showPronunciation }) { Hint(strings.text("Shown for {0} of {1} words in this chapter", it.first, it.second)) }
             }
             if (reader.player.available) {
                 HorizontalDivider(color = palette.border)
@@ -199,9 +201,26 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 VoiceDownload(session)
                 val voice = reader.player.voice(book.chinese)
                 if (voice != null) VoiceRow(strings.text("Voice"), voice, onVoices)
+                AllowControls(session)
             }
             Spacer(Modifier.height(4.dp))
         }
+    }
+}
+
+/** The letters of the reader's text sizes: a scale, not the sizes themselves. */
+private val ReaderGlyphs = listOf(12.dp, 14.dp, 16.dp, 18.dp, 20.dp, 23.dp, 26.dp, 29.dp)
+
+/** MED-106: what notifications are for, while they are off. The system's own question has no room for it. */
+@Composable
+private fun AllowControls(session: AppSession) {
+    val controls = remember(session) { session.env.service<NowPlaying>(NowPlaying.KEY) } ?: return
+    val allowed by controls.allowed.collectAsState()
+    if (allowed) return
+    val strings = appStrings()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Hint(strings.text("Allow notifications to pause the voice from the lock screen and the notification shade."), Modifier.weight(1f))
+        OutlinedButton(onClick = { session.scope.launch { controls.allow() } }, colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalDictionaryPalette.current.fg)) { Text(strings.text("Allow")) }
     }
 }
 
