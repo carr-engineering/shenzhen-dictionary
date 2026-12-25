@@ -37,3 +37,6 @@ actual fun startBarPadding(width: Dp): PaddingValues {
     if (!movedAlong) return fallback
     return PaddingValues(start = 0.dp, top = max(top.value, safeTop.value).dp, bottom = max(bottom.value, safeBottom.value).dp)
 }
+
+@Composable
+internal actual fun ClearNavigationBar() = Unit

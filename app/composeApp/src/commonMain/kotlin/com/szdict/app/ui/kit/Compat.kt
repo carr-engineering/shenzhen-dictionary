@@ -64,6 +64,10 @@ fun InputMethodGate(content: @Composable () -> Unit) {
 @Composable
 expect fun imeVisible(): Boolean
 
+/** Inside a sheet or dialog with a window of its own: no bar of the system's over what scrolls behind its navigation buttons. */
+@Composable
+internal expect fun ClearNavigationBar()
+
 /**
  * Room for a bar of the given width down the window's start edge (the navigation rail): its start, top and
  * bottom padding, the bar's background still reaching the edge.

@@ -274,7 +274,7 @@ internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String
             dragHandle = { SheetHandle() },
             // The bottom inset is part of what scrolls.
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
-        ) { sized() }
+        ) { ClearNavigationBar(); sized() }
     } else OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), palette.panel, palette.fg) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }

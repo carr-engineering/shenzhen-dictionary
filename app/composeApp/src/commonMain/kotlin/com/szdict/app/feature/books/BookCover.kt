@@ -50,7 +50,7 @@ internal fun BookCover(title: String, color: Int, picture: ImageBitmap?, modifie
     BoxWithConstraints(modifier.background(coverColor(color)).clipToBounds()) {
         if (picture != null) {
             Image(picture, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (!titled || maxWidth < 64.dp) return@BoxWithConstraints
+            if (!titled || maxWidth < 96.dp) return@BoxWithConstraints
         }
         val high = top || picture != null
         val width = maxWidth

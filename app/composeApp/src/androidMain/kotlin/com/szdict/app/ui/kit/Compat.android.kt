@@ -9,17 +9,25 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.max
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 actual fun imeVisible(): Boolean = WindowInsets.isImeVisible
+
+@Composable
+internal actual fun ClearNavigationBar() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect { if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false }
+}
 
 /**
  * Android reports where each cutout is (`DisplayCutout.boundingRects`), so the rule is worked out here: a

@@ -12,3 +12,6 @@ actual fun imeVisible(): Boolean = WindowInsets.ime.getBottom(LocalDensity.curre
 
 @Composable
 actual fun startBarPadding(width: Dp): PaddingValues = safeStartBarPadding()
+
+@Composable
+internal actual fun ClearNavigationBar() = Unit
