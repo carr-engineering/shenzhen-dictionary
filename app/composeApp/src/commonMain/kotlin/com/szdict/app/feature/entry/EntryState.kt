@@ -82,6 +82,9 @@ internal class EntryRouteCache private constructor() {
         private const val MAX_ROUTES = 12
         private val routes = LinkedHashMap<Long, EntryRouteCache>()
 
+        /** Whether the page of [routeKey] has its entry (diagnostics; leaves the cache order alone). */
+        fun isLoaded(routeKey: Long): Boolean = routes[routeKey]?.derived != null
+
         fun of(routeKey: Long): EntryRouteCache {
             routes.remove(routeKey)?.let {
                 routes[routeKey] = it

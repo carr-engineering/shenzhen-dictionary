@@ -62,21 +62,28 @@ class SectionState internal constructor(val side: SearchSide, val section: Searc
     val total: Int = maxOf(section.refs.size, section.cards.size)
     val cards = mutableStateListOf<EntryCard?>().apply { addAll(carried ?: section.cards) }
 
-    /** Stable, unique item keys: section prefix + row identity (SRCH-169). */
-    val keys: List<String> = run {
-        val seen = HashMap<String, Int>()
-        List(total) { index ->
-            val ref: RowRef? = section.refs.getOrNull(index)
+    private val keys = ArrayList<String>()
+    private val seen = HashMap<String, Int>()
+
+    /**
+     * Stable, unique item key: section prefix + row identity (SRCH-169). Made for the rows up to [index]
+     * when the list first asks: a common word has over a thousand rows, and few are ever on screen.
+     */
+    fun key(index: Int): String {
+        while (keys.size <= index) {
+            val ref: RowRef? = section.refs.getOrNull(keys.size)
             val base = if (ref != null) {
                 "${side.ordinal}:${section.key}:${ref.entryId}:${ref.altOrdinal}:${ref.altKey.orEmpty()}:${if (ref.mandarinRow) 1 else 0}"
             } else {
-                "${side.ordinal}:${section.key}:${section.cards[index].id}"
+                "${side.ordinal}:${section.key}:${section.cards[keys.size].id}"
             }
             val n = seen.getOrElse(base) { 0 }
             seen[base] = n + 1
-            if (n == 0) base else "$base#$n"
+            keys.add(if (n == 0) base else "$base#$n")
         }
+        return keys[index]
     }
+
     internal var loading = false
 }
 

@@ -390,6 +390,8 @@ internal class CardContext(
         CardAudio(playing = playing.value == card.id) { session.play(card.id, card.audio, holder.linkMode ?: session.mode) }
     }
 
+    fun insideExpanded(card: EntryCard): Boolean = holder.insideExpanded[InsideKey(card.headword, card.insideCount)] == true
+
     /** Inside-words expander for [card] (SRCH-105); rows come from [entryId]'s `within` list. */
     fun inside(card: EntryCard, entryId: Int = card.id, word: String = card.headword): InsideWordsState? {
         if (card.insideCount <= 0) return null
@@ -681,7 +683,7 @@ private fun ResultPage(
 
 /** Ranked rows of one section, hydrated in windows as the list scrolls (SRCH-073, SRCH-152). */
 private fun LazyListScope.sectionRows(state: SectionState, context: CardContext) {
-    items(count = state.total, key = { state.keys[it] }, contentType = { "card" }) { index ->
+    items(count = state.total, key = { state.key(it) }, contentType = { "card" }) { index ->
         val loaded = state.cards.size
         if (loaded < state.total && index + PREFETCH >= loaded) {
             LaunchedEffect(state, loaded) { context.holder.loadMore(state) }
@@ -691,12 +693,15 @@ private fun LazyListScope.sectionRows(state: SectionState, context: CardContext)
         } else {
             val card = state.cards[index]
             if (card != null) {
+                // Remembered, so that a card that is the same in the next result is not drawn again.
+                val audio = remember(context, card, context.playingKey == card.id) { context.audio(card) }
+                val inside = remember(context, card, context.insideExpanded(card)) { context.inside(card) }
                 EntryCardView(
                     card = card,
                     onClick = { context.open(card) },
                     selected = card.id == context.selectedId,   // SRCH-096
-                    audio = context.audio(card),
-                    inside = context.inside(card),
+                    audio = audio,
+                    inside = inside,
                 )
             }
         }

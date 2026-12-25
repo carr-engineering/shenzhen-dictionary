@@ -14,7 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.text.platform.Typeface
 import androidx.compose.ui.unit.Density
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
@@ -28,6 +28,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.jetbrains.skia.FontMgr
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.Promise
 
@@ -73,12 +74,12 @@ fun WithCjkFont(session: AppSession, initialMode: DictMode?, content: @Composabl
         var hashes: Map<String, String> = emptyMap()
         suspend fun register(name: String, urls: List<String>): Boolean {
             for (url in urls) {
-                val sha256 = hashes[url]
                 val start = jsNow()
-                val bytes = (if (sha256 != null) fetchVerifiedBytes(url, sha256) else fetchBytes(url)) ?: continue
+                val data = fetchFont(url, hashes[url]) ?: continue
                 val fetched = jsNow()
-                if (!isFontFile(bytes)) continue   // a host answering a missing file with the app shell
-                if (runCatching { resolver.preload(FontFamily(Font(name, bytes))) }.isSuccess) {
+                val typeface = FontMgr.default.makeFromData(data) ?: continue
+                // Resolving a loaded typeface registers it, and with that makes it a fallback.
+                if (runCatching { resolver.resolve(FontFamily(Typeface(typeface, name))) }.isSuccess) {
                     generation++
                     fontLog("$url: fetched ${(fetched - start).toInt()} ms, registered ${(jsNow() - fetched).toInt()} ms later")
                     return true
@@ -208,13 +209,6 @@ private suspend fun stagedIndex(): StagedIndex? {
     } catch (e: Throwable) {
         null
     }
-}
-
-/** OpenType with CFF (`OTTO`) or TrueType outlines, or a collection. */
-private fun isFontFile(bytes: ByteArray): Boolean {
-    if (bytes.size < 12) return false
-    val tag = (0 until 4).joinToString("") { (bytes[it].toInt() and 0xFF).toChar().toString() }
-    return tag == "OTTO" || tag == "ttcf" || tag == "true" || (bytes[0].toInt() == 0 && bytes[1].toInt() == 1 && bytes[2].toInt() == 0 && bytes[3].toInt() == 0)
 }
 
 private fun jsServiceWorkerControls(): Boolean = js("!!(navigator.serviceWorker && navigator.serviceWorker.controller)")

@@ -19,7 +19,9 @@ import com.szdict.core.engine.fileExists
 import com.szdict.core.engine.isHanzi
 import com.szdict.core.engine.lazyCompanionFiles
 import com.szdict.core.engine.openSqlite
+import com.szdict.core.engine.Ranking
 import com.szdict.core.engine.sqliteConnectionsPerFile
+import com.szdict.core.engine.sqliteReadsBodies
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +59,13 @@ internal class Conn(private val raw: SQLiteConnection) {
 
 /** A small pool of read-only connections to one database file. */
 internal class Db private constructor(val path: String, private val all: List<Conn>) {
-    private val pool = Channel<Conn>(all.size)
+    // A waiter can be cancelled between being handed a connection and running: without the give-back that
+    // connection is gone, and where a file has only one (the Web) so is every later answer.
+    private val pool: Channel<Conn> = Channel(all.size, onUndeliveredElement = ::giveBack)
+
+    private fun giveBack(c: Conn) {
+        pool.trySend(c)
+    }
 
     init {
         all.forEach { pool.trySend(it) }
@@ -68,7 +76,7 @@ internal class Db private constructor(val path: String, private val all: List<Co
         try {
             return block(c)
         } finally {
-            pool.trySend(c)
+            giveBack(c)
         }
     }
 
@@ -219,7 +227,7 @@ internal class DictionaryStore private constructor(
 
     // ---- entries ----
 
-    private fun entryOf(st: SQLiteStatement, bodies: Map<Int, ByteArray>): EntryRow {
+    private fun entryOf(st: SQLiteStatement, bodies: Map<Int, String>): EntryRow {
         val id = st.getLong(0).toInt()
         val trad = st.getText(1)
         val simp = st.getText(2)
@@ -241,9 +249,9 @@ internal class DictionaryStore private constructor(
             tones = IntArray(toneBlob.size) { toneBlob[it].toInt() and 0xFF }
         }
         val storedKey: (() -> String)? = if (st.isNull(11)) null else (if (v2) Codec.hex(st.getBlob(11)) else st.getText(11)).let { key -> { key } }
-        val bodyText: () -> ByteArray = if (v3) (bodies[id] ?: ByteArray(0)).let { text -> { text } } else {
+        val bodyText: () -> String = if (v3) bodies[id].orEmpty().let { text -> { text } } else {
             val blob = st.getBlob(17)
-            ({ if (blob.isEmpty()) blob else com.szdict.core.engine.inflateRaw(blob, bodyDict) })
+            ({ if (blob.isEmpty()) "" else com.szdict.core.engine.inflateRaw(blob, bodyDict).decodeToString() })
         }
         return EntryRow(
             id = id, trad = trad, simp = simp, readingDisplay = display ?: com.szdict.core.api.Romanisation.display(mode, canonical),
@@ -298,15 +306,23 @@ internal class DictionaryStore private constructor(
     }
 
     /** The body text of each of [ids]; a block shared by several is inflated once (schema version 3). */
-    private suspend fun bodyTexts(c: Conn, ids: Collection<Int>): Map<Int, ByteArray> {
+    private suspend fun bodyTexts(c: Conn, ids: Collection<Int>): Map<Int, String> {
+        val out = HashMap<Int, String>(ids.size * 2)
+        if (sqliteReadsBodies) {
+            c.query(bodyLines('\n'), { it.bindText(1, Codec.jsonIntArray(ids)) }) { out[it.getLong(0).toInt()] = it.getText(1) }
+            return out
+        }
         val byBlock = ids.groupBy { it / BODY_BLOCK }
-        val out = HashMap<Int, ByteArray>(ids.size * 2)
         c.query("SELECT block, data FROM body WHERE block IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(byBlock.keys)) }) {
             val text = com.szdict.core.engine.inflateRaw(it.getBlob(1), bodyDict)
-            for (id in byBlock[it.getLong(0).toInt()].orEmpty()) out[id] = Codec.line(text, id % BODY_BLOCK)
+            for (id in byBlock[it.getLong(0).toInt()].orEmpty()) out[id] = Codec.line(text, id % BODY_BLOCK).decodeToString()
         }
         return out
     }
+
+    /** The texts of a JSON array of ids where SQLite itself opens the blocks ([sqliteReadsBodies]). */
+    private fun bodyLines(separator: Char): String =
+        "SELECT j.value, body_line(b.block, b.data, j.value % $BODY_BLOCK, ${separator.code}) FROM json_each(?) j JOIN body b ON b.block = j.value / $BODY_BLOCK"
 
     suspend fun entry(id: Int): EntryRow? = entries(listOf(id))[id]
 
@@ -337,7 +353,11 @@ internal class DictionaryStore private constructor(
 
     private var naturalOrder: ByteArray? = null
 
-    /** Binary search over `natural_order`: the entry ids (3 bytes each) in the order of their natural keys. */
+    /**
+     * Search over `natural_order`: the entry ids (3 bytes each) in the order of their natural keys. Each
+     * read looks at [KEY_PROBES] places of the remaining range at once, so a key is found in about three
+     * reads; a binary search needs seventeen, each a request to the store worker on the Web.
+     */
     private suspend fun searchNaturalKey(c: Conn, key: String): Int? {
         val order = naturalOrder ?: run {
             var blob = ByteArray(0)
@@ -347,17 +367,26 @@ internal class DictionaryStore private constructor(
         fun byte(i: Int) = order[i].toInt() and 0xFF
         var lo = 0
         var hi = order.size / 3 - 1
+        fun idAt(i: Int) = (byte(3 * i) shl 16) or (byte(3 * i + 1) shl 8) or byte(3 * i + 2)
         while (lo <= hi) {
-            val mid = (lo + hi) ushr 1
-            val id = (byte(3 * mid) shl 16) or (byte(3 * mid + 1) shl 8) or byte(3 * mid + 2)
-            var found = ""
-            c.query("SELECT trad, simp, reading_canonical, reading_display, natural_key FROM entry WHERE id = ?", { it.bindLong(1, id.toLong()) }) {
-                found = if (it.isNull(4)) Codec.naturalKey(it.getText(0), it.getText(1), it.getText(2), if (it.isNull(3)) null else it.getText(3))
-                else Codec.hex(it.getBlob(4))
+            val places = if (hi - lo < KEY_PROBES) (lo..hi).toList()
+            else (1..KEY_PROBES).map { lo + ((hi - lo).toLong() * it / (KEY_PROBES + 1)).toInt() }
+            val found = HashMap<Int, String>()
+            c.query(
+                "SELECT id, trad, simp, reading_canonical, reading_display, natural_key FROM entry WHERE id IN (SELECT value FROM json_each(?))",
+                { it.bindText(1, Codec.jsonIntArray(places.map(::idAt))) },
+            ) {
+                found[it.getLong(0).toInt()] = if (it.isNull(5)) Codec.naturalKey(it.getText(1), it.getText(2), it.getText(3), if (it.isNull(4)) null else it.getText(4))
+                else Codec.hex(it.getBlob(5))
             }
-            val sign = found.compareTo(key)
-            if (sign == 0) return id
-            if (sign < 0) lo = mid + 1 else hi = mid - 1
+            for (place in places) {
+                val sign = found[idAt(place)].orEmpty().compareTo(key)
+                if (sign == 0) return idAt(place)
+                if (sign < 0) lo = place + 1 else {
+                    hi = place - 1
+                    break
+                }
+            }
         }
         return null
     }
@@ -379,6 +408,26 @@ internal class DictionaryStore private constructor(
             }
         }
         return out
+    }
+
+    /**
+     * The first [limit] of [ids] in the order of [Ranking.comparator] for candidates that differ only in
+     * their match class ([classes], 0…7): SQLite ranks them, so that of the 37,000 entries whose
+     * definition holds "to" only those that can be shown are read.
+     */
+    suspend fun topProjections(ids: IntArray, classes: IntArray, limit: Int): List<Proj> {
+        val out = ArrayList<Proj>(limit)
+        val keys = Codec.jsonIntArray(IntArray(ids.size) { (ids[it] shl 3) or classes[it] })
+        read { c -> c.query(TOP_SQL, { it.bindText(1, keys); it.bindLong(2, limit.toLong()) }) { out.add(projOf(it, 0)) } }
+        return out
+    }
+
+    private val TOP_SQL: String = run {
+        val caps = Ranking.HSK_RANK_CAPS
+        val cap = "CASE min($HSK_LEVEL_SQL, ${caps.size - 1}) " + (1 until caps.size).joinToString(" ") { "WHEN $it THEN ${caps[it]}" } + " ELSE ${Int.MAX_VALUE} END"
+        "SELECT $PROJ_COLS FROM json_each(?) j JOIN entry e ON e.id = j.value >> 3 " +
+            "ORDER BY (e.flags & $FLAG_UNIHAN) <> 0, j.value & 7, min(e.freq_rank, $cap), e.freq_rank, e.char_count, " +
+            "(e.flags & $FLAG_PROPER) <> 0, (e.flags >> 4) & 15, e.id LIMIT ?"
     }
 
     /** Projection plus the columns pattern search and verification need. */
@@ -1053,14 +1102,21 @@ internal class DictionaryStore private constructor(
     suspend fun englishLines(ids: Collection<Int>): Map<Int, List<String>> {
         val db = english() ?: return emptyMap()
         if (ids.isEmpty()) return emptyMap()
-        val byBlock = ids.toSet().groupBy { it / BODY_BLOCK }
         val out = HashMap<Int, List<String>>()
+        fun linesOf(text: String) = text.split('\n').map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
+        if (sqliteReadsBodies) {
+            withContext(io) {
+                db.use { c -> c.query(bodyLines('\u0000'), { it.bindText(1, Codec.jsonIntArray(ids.toSet())) }) { out[it.getLong(0).toInt()] = linesOf(it.getText(1)) } }
+            }
+            return out
+        }
+        val byBlock = ids.toSet().groupBy { it / BODY_BLOCK }
         withContext(io) {
             db.use { c ->
                 c.query("SELECT block, data FROM body WHERE block IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(byBlock.keys)) }) {
                     val texts = com.szdict.core.engine.inflateRaw(it.getBlob(1), englishDict).decodeToString().split('\u0000')
                     for (id in byBlock[it.getLong(0).toInt()].orEmpty()) {
-                        out[id] = texts.getOrElse(id % BODY_BLOCK) { "" }.split('\n').map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
+                        out[id] = linesOf(texts.getOrElse(id % BODY_BLOCK) { "" })
                     }
                 }
             }
@@ -1298,6 +1354,7 @@ internal class DictionaryStore private constructor(
         private const val ENTRY_CACHE_SIZE = 2000
         /** Entries per row of `body` (SCHEMA, dataset and English pack). */
         private const val BODY_BLOCK = 64
+        private const val KEY_PROBES = 48
         private const val CODEBOOK_KINDS = 8
         /** Bits of an LM word id in a trigram page key (DATA-156). */
         const val WORD_BITS = 17
@@ -1343,7 +1400,7 @@ internal class DictionaryStore private constructor(
                     c.query("SELECT name FROM sqlite_master WHERE type = 'table'", {}) { tables.add(it.getText(0)) }
                 }
                 var bodyDict: ByteArray? = null
-                if ("body_dict" in tables) main.use { c -> c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { bodyDict = it.getBlob(0) } }
+                if ("body_dict" in tables && !(sqliteReadsBodies && "natural_order" in tables)) main.use { c -> c.query("SELECT dict FROM body_dict ORDER BY id LIMIT 1", {}) { bodyDict = it.getBlob(0) } }
                 val version = meta["schema_version"]?.toIntOrNull() ?: userVersion
                 if (version !in MIN_SCHEMA_VERSION..DictionaryFactory.SUPPORTED_SCHEMA_VERSION) {
                     throw DictException(DictError.SchemaMismatch(version, DictionaryFactory.SUPPORTED_SCHEMA_VERSION))

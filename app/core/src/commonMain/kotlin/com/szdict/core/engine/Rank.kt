@@ -84,6 +84,31 @@ internal object Ranking {
         pa.id.compareTo(pb.id)
     }
 
+    /** A candidate with the leading fields of [comparator] packed into numbers, so that sorting rarely reads the rest. */
+    private class Keyed(val candidate: Candidate, val match: Long, val rank: Long)
+
+    /** [rows] in the order of [comparator]. A one-letter query or a word like "to" ranks over a thousand. */
+    fun sorted(rows: Collection<Candidate>, cantoFirst: Boolean): List<Candidate> {
+        if (rows.size < 2) return rows.toList()
+        val full = comparator(cantoFirst)
+        val keyed = rows.map { c ->
+            val p = c.proj
+            var match = if (p.isUnihan) 1L else 0L
+            match = (match shl 16) or c.cls.toLong()
+            match = (match shl 1) or (if (cantoFirst && !p.hasCanto) 1L else 0L)
+            match = (match shl 16) or c.missingGs.toLong()
+            match = (match shl 1) or (if (c.alt) 1L else 0L)
+            Keyed(c, match, (effectiveRank(p).toLong() shl 32) or p.freqRank.toLong())
+        }
+        return keyed.sortedWith { a, b ->
+            if (a.match != b.match) return@sortedWith a.match.compareTo(b.match)
+            val cost = a.candidate.cost.compareTo(b.candidate.cost)
+            if (cost != 0) return@sortedWith cost
+            if (a.rank != b.rank) return@sortedWith a.rank.compareTo(b.rank)
+            full.compare(a.candidate, b.candidate)
+        }.map { it.candidate }
+    }
+
     /** Projection-only order for lists without match classes (groups, related sections; GLB-013). */
     fun projComparator(cantoFirst: Boolean): Comparator<Proj> = Comparator { pa, pb ->
         if (pa.isUnihan != pb.isUnihan) return@Comparator if (pa.isUnihan) 1 else -1

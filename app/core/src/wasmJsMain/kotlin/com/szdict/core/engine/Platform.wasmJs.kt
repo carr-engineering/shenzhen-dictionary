@@ -30,3 +30,5 @@ internal actual val lazyCompanionFiles: Boolean = true
 
 /** One worker serves every connection, so more than one per file gains nothing. */
 internal actual val sqliteConnectionsPerFile: Int = 1
+
+internal actual val sqliteReadsBodies: Boolean = true

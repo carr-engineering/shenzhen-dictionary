@@ -1,5 +1,5 @@
-// The store worker (ARCH-026, ARCH-145): owns the dataset files and answers the message protocol of
-// the androidx.sqlite web driver (open / prepare / step / close) with sqlite-wasm.
+// The store worker (ARCH-026, ARCH-145): owns the dataset files and answers the app's requests
+// (StoreWorkerDriver.kt: open / query / close) with sqlite-wasm.
 //
 // Files are named by their dataset-relative URL ("data/mandarin.db", "data/packs/sentences.db").
 // A file is fetched the first time it is opened, verified against the SHA-256 of data/manifest.json
@@ -38,6 +38,8 @@
 // own open would do, without opening it. Where OPFS cannot be used nothing is downloaded (a copy in
 // memory would end with the page), and the answer says `persistent: false`: the app downloads then.
 // and tells the other tabs about an installed update on the BroadcastChannel "szdict-datasets".
+import { inflateRaw } from './sqlite-inflate.js';
+
 const POOL_DIRECTORY = '.szdict-sqlite';
 const MANIFEST_URL = 'data/manifest.json';
 const POINTER_FILE = 'szdict-datasets.json';
@@ -60,7 +62,6 @@ let canShareFromHolder = false;
 let pointers = {};
 let nextId = 1;
 const databases = new Map();
-const statements = new Map();
 
 const notify = (data) => self.postMessage({ id: -1, data });
 
@@ -805,59 +806,171 @@ async function open(name) {
     );
     db.checkRc(rc);
   }
+  addBodyLine(db);
   const databaseId = nextId++;
   databases.set(databaseId, db);
+  statementsOf.set(databaseId, new Map());
   return { databaseId };
 }
 
-function prepare({ databaseId, sql }) {
+/** The statements of each database by the number the page gave them. */
+const statementsOf = new Map();
+
+function query({ databaseId, statement, sql, bindings }) {
   const db = databases.get(databaseId);
   if (!db) throw new Error('unknown database ' + databaseId);
-  const stmt = db.prepare(sql);
-  const statementId = nextId++;
-  statements.set(statementId, stmt);
-  return {
-    statementId,
-    parameterCount: stmt.parameterCount,
-    columnNames: stmt.columnCount ? stmt.getColumnNames([]) : [],
-  };
-}
-
-function step({ statementId, bindings }) {
-  const stmt = statements.get(statementId);
-  if (!stmt) throw new Error('unknown statement ' + statementId);
+  const known = statementsOf.get(databaseId);
+  let stmt = known.get(statement);
+  if (!stmt) {
+    stmt = db.prepare(sql);
+    known.set(statement, stmt);
+  }
   stmt.reset();
   stmt.clearBindings();
   for (let i = 0; i < bindings.length; i++) {
     const value = bindings[i];
     if (value !== null && value !== undefined) stmt.bind(i + 1, value);
   }
-  const rows = [];
-  let columnTypes = [];
   try {
-    while (stmt.step()) {
-      if (!rows.length) {
-        for (let i = 0; i < stmt.columnCount; i++) columnTypes.push(sqlite3.capi.sqlite3_column_type(stmt.pointer, i));
-      }
-      rows.push(stmt.get([]));
-    }
+    return encodeRows(stmt);
   } finally {
     stmt.reset();
   }
-  return { rows, columnTypes };
 }
 
-function close({ statementId, databaseId }) {
-  if (statementId !== null && statementId !== undefined) {
-    const stmt = statements.get(statementId);
-    statements.delete(statementId);
-    if (stmt) stmt.finalize();
+function close({ databaseId }) {
+  const db = databases.get(databaseId);
+  if (!db) return;
+  for (const stmt of statementsOf.get(databaseId).values()) stmt.finalize();
+  statementsOf.delete(databaseId);
+  databases.delete(databaseId);
+  db.close();
+}
+
+// ---- rows as one string (read by StoreWorkerDriver.kt, `Rows`) ----
+//
+// Every cell is a kind and its value in 16-bit units, high half first:
+//   0 null | 1 integer of 16 bits, 1 unit | 2 integer of 32 bits, 2 | 3 integer of 64 bits, 4 |
+//   4 double, 4 | 5 text: length (2), its UTF-16 units | 6 blob: length (2), two bytes a unit, the first one low
+
+let units = new Uint16Array(1 << 16);
+const wide = new DataView(new ArrayBuffer(8));
+
+function encodeRows(stmt) {
+  const { capi, wasm } = sqlite3;
+  const p = stmt.pointer;
+  const columns = stmt.columnCount;
+  let n = 0;
+  let rows = 0;
+  const room = (need) => {
+    if (n + need <= units.length) return;
+    const larger = new Uint16Array(Math.max(units.length * 2, n + need));
+    larger.set(units.subarray(0, n));
+    units = larger;
+  };
+  const length = (value) => { units[n++] = value >>> 16; units[n++] = value; };
+  while (stmt.step()) {
+    rows++;
+    for (let i = 0; i < columns; i++) {
+      room(8);
+      switch (capi.sqlite3_column_type(p, i)) {
+        case capi.SQLITE_INTEGER: {
+          const value = capi.sqlite3_column_double(p, i);
+          if (value >= 0 && value < 65536) {
+            units[n++] = 1;
+            units[n++] = value;
+          } else if (value >= -2147483648 && value <= 2147483647) {
+            units[n++] = 2;
+            length(value);
+          } else {
+            units[n++] = 3;
+            wide.setBigInt64(0, BigInt(capi.sqlite3_column_int64(p, i)));
+            for (let k = 0; k < 8; k += 2) units[n++] = wide.getUint16(k);
+          }
+          break;
+        }
+        case capi.SQLITE_FLOAT:
+          units[n++] = 4;
+          wide.setFloat64(0, capi.sqlite3_column_double(p, i));
+          for (let k = 0; k < 8; k += 2) units[n++] = wide.getUint16(k);
+          break;
+        case capi.SQLITE_TEXT: {
+          const from = wasm.exports.sqlite3_column_text(p, i);
+          const bytes = capi.sqlite3_column_bytes(p, i);
+          room(bytes + 8);
+          units[n++] = 5;
+          const at = n;
+          n += 2;
+          n = utf16(wasm.heap8u(), Number(from), bytes, n);
+          units[at] = (n - at - 2) >>> 16;
+          units[at + 1] = n - at - 2;
+          break;
+        }
+        case capi.SQLITE_BLOB: {
+          const from = Number(capi.sqlite3_column_blob(p, i));
+          const bytes = capi.sqlite3_column_bytes(p, i);
+          room((bytes >> 1) + 8);
+          units[n++] = 6;
+          length(bytes);
+          const heap = wasm.heap8u();
+          const end = from + bytes;
+          let q = from;
+          for (; q + 1 < end; q += 2) units[n++] = heap[q] | (heap[q + 1] << 8);
+          if (q < end) units[n++] = heap[q];
+          break;
+        }
+        default:
+          units[n++] = 0;
+      }
+    }
   }
-  if (databaseId !== null && databaseId !== undefined) {
-    const db = databases.get(databaseId);
-    databases.delete(databaseId);
-    if (db) db.close();
+  let text = '';
+  for (let i = 0; i < n; i += 8192) text += String.fromCharCode.apply(null, units.subarray(i, Math.min(n, i + 8192)));
+  if (units.length > 1 << 22) units = new Uint16Array(1 << 16);
+  return { rows, columns, text };
+}
+
+/** Writes `bytes` of UTF-8 (valid, as SQLite holds it) at `from` to `units[n…]`; the place after them. */
+function utf16(heap, from, bytes, n) {
+  const end = from + bytes;
+  for (let q = from; q < end;) {
+    const b = heap[q++];
+    if (b < 0x80) units[n++] = b;
+    else if (b < 0xe0) units[n++] = ((b & 0x1f) << 6) | (heap[q++] & 0x3f);
+    else if (b < 0xf0) units[n++] = ((b & 0x0f) << 12) | ((heap[q++] & 0x3f) << 6) | (heap[q++] & 0x3f);
+    else {
+      const cp = (((b & 0x07) << 18) | ((heap[q++] & 0x3f) << 12) | ((heap[q++] & 0x3f) << 6) | (heap[q++] & 0x3f)) - 0x10000;
+      units[n++] = 0xd800 | (cp >> 10);
+      units[n++] = 0xdc00 | (cp & 0x3ff);
+    }
   }
+  return n;
+}
+
+// ---- body_line: a text of a compressed `body` block (SCHEMA.md, schema version 3) ----
+
+/** How many opened blocks each database keeps: a search and the next keystroke ask for the same ones. */
+const BLOCKS_KEPT = 256;
+
+/**
+ * `body_line(block, data, index, separator)`: text `index` of the block number `block`, whose raw DEFLATE
+ * bytes `data` open with the dictionary of the file's `body_dict`; '' where there is none.
+ */
+function addBodyLine(db) {
+  let dictionary = null;
+  const blocks = new Map();
+  const decoder = new TextDecoder();
+  db.createFunction('body_line', (_context, block, data, index, separator) => {
+    let lines = blocks.get(block);
+    if (lines) blocks.delete(block);
+    else {
+      dictionary ??= db.selectValue('SELECT dict FROM body_dict ORDER BY id LIMIT 1') ?? new Uint8Array(0);
+      lines = decoder.decode(inflateRaw(data, dictionary)).split(String.fromCharCode(separator));
+      if (blocks.size >= BLOCKS_KEPT) blocks.delete(blocks.keys().next().value);
+    }
+    blocks.set(block, lines);
+    return lines[index] ?? '';
+  }, { arity: 4, deterministic: true });
 }
 
 /** Installs `name` for a static page without opening it, and says when it is there. */
@@ -893,8 +1006,7 @@ self.onmessage = (event) => {
   chain = chain.then(() => {
     try {
       switch (data.cmd) {
-        case 'prepare': self.postMessage({ id, data: prepare(data) }); break;
-        case 'step': self.postMessage({ id, data: step(data) }); break;
+        case 'query': self.postMessage({ id, data: query(data) }); break;
         case 'close': close(data); break;
         default: throw new Error('unknown command ' + data.cmd);
       }
