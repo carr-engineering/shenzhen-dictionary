@@ -117,10 +117,12 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
             emptyList.requestScrollToItem(0)
             requestedCell = null
         }
+        holder.isAtTop = { !resultList.canScrollBackward }
         holder.start()
         onDispose {
             // The holder outlives the screen; only what points at this composition is released.
             holder.onScrollToTop = null
+            holder.isAtTop = null
             holder.cancelCombinationLookup()
             session.closeWordSheetOf(holder)
             if (session.handwritingSink === holder.handwritingSink) session.handwritingSink = null

@@ -419,6 +419,23 @@ class SearchStateHolderTest {
         assertEquals("nihao", f.holder.displayed?.result?.query)
     }
 
+    /** What arrives later goes above the first results: a list still at its top shows it, a scrolled one stays. */
+    @Test
+    fun laterResultsKeepAnUnscrolledListAtItsTop() = runTest {
+        val f = Fixture(this)
+        advanceTimeBy(100)
+        f.type("nihao"); advanceTimeBy(100)
+        var scrolls = 0
+        var top = true
+        f.holder.onScrollToTop = { scrolls++ }
+        f.holder.isAtTop = { top }
+        f.session.companionArrivals.value++; advanceTimeBy(100)
+        assertEquals(1, scrolls)
+        top = false
+        f.session.companionArrivals.value++; advanceTimeBy(100)
+        assertEquals(1, scrolls)
+    }
+
     @Test
     fun refusedClipboardIsSaidInline() = runTest {
         val f = Fixture(this)

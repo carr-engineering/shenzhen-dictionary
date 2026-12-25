@@ -142,6 +142,9 @@ class SearchStateHolder(
     /** Set by the screen: brings every list back to the top without key-following (SRCH-093). */
     var onScrollToTop: (() -> Unit)? = null
 
+    /** Whether the result list stands at its top. */
+    var isAtTop: (() -> Boolean)? = null
+
     /** Searches that ran to completion and were applied — diagnostics and tests (GLB-041). */
     var completedSearches = 0
         private set
@@ -358,6 +361,9 @@ class SearchStateHolder(
             it.result.query == result.query && it.result.script == result.script &&
                 it.mode == request.mode && it.dataGeneration == request.dataGeneration
         }
+        // A later part of the same answer may go above what is shown (the English entries): a list that
+        // was not scrolled yet stays at its top instead of holding on to its first row.
+        val toTop = awaitingTop || previous != null && isAtTop?.invoke() == true
         show(
             DisplayedSearch(
                 result, request.mode, request.dataGeneration,
@@ -365,10 +371,8 @@ class SearchStateHolder(
                 sideState(result.english, previous?.english),
             ),
         )
-        if (awaitingTop) {
-            awaitingTop = false
-            onScrollToTop?.invoke()
-        }
+        awaitingTop = false
+        if (toTop) onScrollToTop?.invoke()
     }
 
     /** Hydrated windows survive a refresh of the same response (combinations arriving, SRCH-066). */
