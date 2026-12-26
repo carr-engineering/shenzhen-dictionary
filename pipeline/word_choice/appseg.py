@@ -1,9 +1,11 @@
 """Port of today's app segmentation (lattice, bigram, k=1) and entry choice, read-only."""
-import sqlite3, math, sys
+import sqlite3, math, os, sys
 from pathlib import Path
 R=str(Path(__file__).resolve().parents[2])+'/'
 def ro(p): return sqlite3.connect(f'file:{p}?mode=ro',uri=True)
-D=ro(R+'pipeline/out/mandarin.db'); L=ro(R+'pipeline/out/mandarin-lm.db')
+# SZ_DATA: a folder with the released data set (ci/build-inputs.lock), where pipeline/out was not built
+DATA=os.environ.get('SZ_DATA',R+'pipeline/out').rstrip('/')+'/'
+D=ro(DATA+'mandarin.db'); L=ro(DATA+'mandarin-lm.db')
 MAXW=12; UNK=-20.0; PEN=1.0; BEAM=40.0
 class E: __slots__=('id','trad','simp','canon','flags','fr','ulp','disp')
 ents={}
