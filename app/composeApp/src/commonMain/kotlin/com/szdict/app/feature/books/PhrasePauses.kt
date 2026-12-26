@@ -111,9 +111,9 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         }
     }
 
-    /** The middle of the quietest hundredth of a second between [from] and [to]; null when the voice does not rest there. */
+    /** The middle of the quietest [REST] between [from] and [to]; null when the voice does not rest there. */
     private fun quietest(from: Long, to: Long): Long? {
-        val window = rate / 100
+        val window = rate * REST / 1000
         if (to - from <= window) return null
         val part = FloatArray((to - from).toInt())
         var at = passed
@@ -130,7 +130,7 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
             sum += part[i] * part[i] - part[i - window] * part[i - window]
             if (sum < best) { best = sum; where = i - window + 1 }
         }
-        return if (best > loudest * QUIET) null else from + where + window / 2
+        return if (best > loudest * QUIET * REST / 10) null else from + where + window / 2
     }
 
     companion object {
@@ -140,6 +140,8 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         const val SENTENCE = 320
         const val PARAGRAPH = 550
         const val SHORTEST = 1_000
+        /** A shorter silence belongs to a consonant. */
+        private const val REST = 40
         /** How far beside the times of the words the rest may lie. */
         private const val MARGIN = 60
         /** 26 dB below the loudest sound: a breath, not a syllable. */

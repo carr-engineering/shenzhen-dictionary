@@ -1090,8 +1090,9 @@ sheet or pressing play goes on from it. The page follows the voice until the use
 heard. So the sentence being heard is always known: it is tinted. The place inside it is approximate, so it is
 shown as a soft glow without a hard edge. A sentence is spoken in one go, which keeps its melody; pauses for learners
 are then added in its quietest points: 130 ms after a comma that ends a phrase of a second or more, 220 ms
-at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed. Where the
-voice runs on without a rest there is no pause: the times of the words are not exact, and a cut syllable sounds broken.
+at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed. The
+engine often names a word before its sound is there: a pause waits for the sound on both sides and needs a rest of 40 ms to go
+into, else it is left out. A cut inside a word sounds like a dropout.
 
 `MED-103` `[MUST]` Speed and voices follow `SET-032` and `SET-033`; the speed changes at the same pitch.
 
