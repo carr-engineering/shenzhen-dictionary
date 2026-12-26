@@ -36,21 +36,24 @@ internal suspend fun AppSession.simplifiedForVoice(text: String, script: ScriptV
     return simplified?.takeIf { it.length == plain.length } ?: plain
 }
 
-/** Speaks [text], a sentence or a passage, and returns when it was heard (MED-020). */
+/**
+ * Speaks [text], a sentence or a passage, and returns when it was heard (MED-020). Every sentence gets the voice of its
+ * language (MED-112), unless [languageTag] says that all of it is English.
+ */
 internal suspend fun AppSession.readSentences(text: String, mode: DictMode, languageTag: String): Boolean {
-    val chinese = !languageTag.startsWith("en")
-    val tag = if (chinese) languageTag else "en-US"
-    val speech = env.service<BookSpeech>(BookSpeech.KEY) ?: return env.speaker.speak(text, tag)
+    val english = languageTag.startsWith("en")
+    val speech = env.service<BookSpeech>(BookSpeech.KEY) ?: return env.speaker.speak(text, if (english) "en-US" else languageTag)
     val traditional = languageTag == "zh-TW" || mode == DictMode.CANTONESE && settings.value.script(mode) == Script.TRADITIONAL
-    val pieces = sentencesOf(text, chinese).map { r ->
+    val parts = if (english) sentencesOf(text, false).map { SpokenPart(it, false) } else spokenParts(text)
+    val pieces = parts.map { (r, chinese) ->
         val part = text.substring(r.first, r.last + 1)
         val last = r.last >= text.trimEnd().lastIndex
-        SpokenPiece(if (chinese && traditional) simplifiedForVoice(part, ScriptVariant.TRADITIONAL) else part.forVoice(), if (last) Silence.NONE else silence(paragraph = text.getOrNull(r.last + 1) == '\n'))
+        SpokenPiece(if (chinese && traditional) simplifiedForVoice(part, ScriptVariant.TRADITIONAL) else part.forVoice(), if (last) Silence.NONE else silence(paragraph = text.getOrNull(r.last + 1) == '\n'), voice(chinese, mode))
     }
     var heard = false
     pieces.forEachIndexed { i, piece ->
         val following = pieces.subList(i + 1, minOf(pieces.size, i + 4))
-        if (speech.speak(piece.text, following, voice(chinese, mode), tag, settings.value.voiceSpeed / 100f, piece.pause, {}) {}) heard = true
+        if (speech.speak(piece.text, following, piece.voice, if (parts[i].chinese) languageTag else "en-US", settings.value.voiceSpeed / 100f, piece.pause, {}) {}) heard = true
         else if (!heard) return false
     }
     return heard

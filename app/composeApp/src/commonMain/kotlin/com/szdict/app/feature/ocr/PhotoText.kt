@@ -2,7 +2,8 @@ package com.szdict.app.feature.ocr
 
 import com.szdict.app.feature.books.SentenceRef
 import com.szdict.app.feature.books.TextKey
-import com.szdict.app.feature.books.sentencesOf
+import com.szdict.app.feature.books.isChinese
+import com.szdict.app.feature.books.spokenParts
 import com.szdict.recognition.OcrLine
 import kotlin.math.abs
 
@@ -35,7 +36,11 @@ class PhotoText(val review: ReviewText, lines: List<OcrLine>) {
         places = at.toIntArray()
     }
 
-    val sentences: List<SentenceRef> = sentencesOf(text, true).map { SentenceRef(KEY, it.first, it.last + 1) }
+    private val languages: Map<SentenceRef, Boolean> = spokenParts(text).associate { SentenceRef(KEY, it.range.first, it.range.last + 1) to it.chinese }
+    val sentences: List<SentenceRef> = languages.keys.toList()
+
+    /** Whether the Chinese voice reads [sentence], else the English one (MED-112). */
+    fun chinese(sentence: SentenceRef): Boolean = languages[sentence] ?: true
 
     /** The place in [text] of [offset] of the review's text, or of the next character that is read. */
     fun indexOf(offset: Int): Int {
@@ -72,6 +77,9 @@ class PhotoText(val review: ReviewText, lines: List<OcrLine>) {
         internal fun runsOn(a: OcrLine, b: OcrLine): Boolean {
             if (a.vertical != b.vertical || a.text.isBlank() || b.text.isBlank()) return false
             if (a.text.length < SHORT && b.text.length < SHORT && (a.text + b.text).none { it in PUNCTUATION }) return false
+            // A translation under its original is a sentence of its own.
+            val languages = setOf(isChinese(a.text), isChinese(b.text))
+            if (true in languages && false in languages && (a.text.none(::isWide) || b.text.none(::isWide))) return false
             val first = Extent(a)
             val second = Extent(b)
             val size = minOf(first.size, second.size)

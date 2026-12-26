@@ -110,24 +110,26 @@ private fun PillButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     WithTooltip(label) { IconButton(onClick) { Icon(icon, label) } }
 }
 
-/** Speed, pauses and voice, without leaving the photo (SET-033, SET-035). */
+/** Speed, pauses and the voice of each language, without leaving the photo (SET-033, SET-035). */
 @Composable
-internal fun ReadAloudSheet(session: AppSession, player: BookPlayer, chinese: Boolean, onDismiss: () -> Unit) {
+internal fun ReadAloudSheet(session: AppSession, player: BookPlayer, onDismiss: () -> Unit) {
     val strings = appStrings()
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
-    var voices by remember { mutableStateOf(false) }
-    if (voices) { VoiceSheet(session, player, chinese, wide) { voices = false; onDismiss() }; return }
+    var voices by remember { mutableStateOf<Boolean?>(null) }
+    voices?.let { chinese -> VoiceSheet(session, player, chinese, wide) { voices = null; onDismiss() }; return }
     val title = strings.text("Reading aloud")
     // The voices come once this one has slid out.
-    var toVoices by remember { mutableStateOf(false) }
-    AppSheet({ if (toVoices) voices = true else onDismiss() }, wide, title) { close ->
+    var toVoices by remember { mutableStateOf<Boolean?>(null) }
+    AppSheet({ if (toVoices != null) voices = toVoices else onDismiss() }, wide, title) { close ->
         SheetTitle(title) { close() }
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             VoiceSpeedAndPause(session) { player.settingsChanged() }
             VoiceDownload(session)
-            player.voice(chinese)?.let { voice ->
-                HorizontalDivider(color = LocalDictionaryPalette.current.border)
-                VoiceRow(strings.text(if (chinese) "Chinese voice" else "English voice"), voice) { toVoices = true; close() }
+            // A photo may have both languages; Cantonese has no voice to choose.
+            val rows = listOf(true, false).mapNotNull(player::voice)
+            if (rows.isNotEmpty()) Column {
+                HorizontalDivider(Modifier.padding(bottom = 10.dp), color = LocalDictionaryPalette.current.border)
+                for (voice in rows) VoiceRow(strings.text(if (voice.chinese) "Chinese voice" else "English voice"), voice) { toVoices = voice.chinese; close() }
             }
         }
     }

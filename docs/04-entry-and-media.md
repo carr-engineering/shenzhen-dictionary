@@ -1129,6 +1129,12 @@ their line. The reading keeps its place when lines are corrected or converted.
 are read by the voices of `MED-100`, with the speed and pauses of the settings, a sentence at a time. Words keep their recorded clips.
 Cantonese and Web use the system's voice. Only one of a book, a photo and a sentence is read at a time.
 
+`MED-112` `[MUST]` **The voice of the language.** In a photo and in a passage every sentence is read by the voice of its own language
+(`SET-032`), also when it is prepared ahead: English when it has at least as many Latin words of two letters or more as Chinese
+characters, else Chinese; pinyin is Chinese, and numbers alone follow the rest of the text. A translation on the next line starts a new
+sentence. A line that has a label in one language and then in the other (`安全出口 EMERGENCY EXIT`) is two sentences;
+English words inside a Chinese sentence stay with the Chinese voice. A book keeps the one language of its details (`TXT-121`).
+
 ---
 
 ### Deferred (post-v1)

@@ -62,6 +62,13 @@ class PhotoTextTest {
     }
 
     @Test
+    fun aTranslationUnderItsOriginalIsReadInItsOwnLanguage() {
+        val p = photo(line("请保持安全出口畅通无阻，谢谢合作", 0f, 0f), line("PLEASE KEEP THE", 0f, 28f), line("EXIT CLEAR", 0f, 56f))
+        assertEquals(listOf(true, false), p.sentences.map(p::chinese).distinct())
+        assertEquals("请保持安全出口畅通无阻，谢谢合作", p.read().first())
+    }
+
+    @Test
     fun anEmptyPhotoReadsNothing() {
         val p = photo()
         assertEquals(emptyList(), p.sentences)

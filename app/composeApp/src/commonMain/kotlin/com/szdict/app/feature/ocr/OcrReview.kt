@@ -114,7 +114,6 @@ import com.szdict.app.ui.kit.wordHover
 import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.SentenceActionButtons
-import com.szdict.app.feature.books.format.looksChinese
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -190,7 +189,7 @@ internal fun ReviewPhase(
                     bottom = 24.dp + if (holder.viewMode == OcrViewMode.IMAGE) imageSheetInset else LocalSheetInset.current,
                 ),
             )
-            if (settings) ReadAloudSheet(session, holder.player, holder.spoken?.text?.let(::looksChinese) != false) { settings = false }
+            if (settings) ReadAloudSheet(session, holder.player) { settings = false }
 
             // The sheet of a tapped word was closed: the voice goes on. Nothing is read once the photo is out of sight.
             val sheetOpen = session.wordSheet?.owner === holder

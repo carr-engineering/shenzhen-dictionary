@@ -152,6 +152,7 @@ class OcrStateHolder(
 
     private val source = object : SpokenText {
         override val chinese get() = spoken?.text?.let(::looksChinese) != false
+        override fun chinese(sentence: SentenceRef) = spoken?.chinese(sentence) != false
         override val shownScript get() = if (originalSimplified()) ScriptVariant.SIMPLIFIED else ScriptVariant.TRADITIONAL
         override val page get() = spoken
         override fun sentences() = spoken?.sentences.orEmpty()
@@ -233,7 +234,7 @@ class OcrStateHolder(
         val text = (if (converted) convertedSpoken else spoken)?.takeIf { it.review === target } ?: return null
         val sentence = text.sentenceAt(text.indexOf(offset))?.takeIf { text.indexOf(offset) in it.start until it.end } ?: return null
         val said = text.textOf(sentence)
-        return SheetSentence(said, if (looksChinese(said)) translateSourceTag(converted) else "en")
+        return SheetSentence(said, if (text.chinese(sentence)) translateSourceTag(converted) else "en")
     }
 
     /** An analysis / conversion pass is running (in-place progress, GLB-033). */

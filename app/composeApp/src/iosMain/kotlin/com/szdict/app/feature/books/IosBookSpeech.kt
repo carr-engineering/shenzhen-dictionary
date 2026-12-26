@@ -184,7 +184,7 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
     suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
         closing?.cancel()
         val clip = clip(text, voice)
-        val coming = following.map { clip(it.text, voice) }
+        val coming = following.mapNotNull { piece -> piece.voice?.let { clip(piece.text, it) } }
         // What nobody will hear any more is dropped.
         clips.values.removeAll { old -> (old !== clip && old !in coming).also { if (it) old.wanted = false } }
         val units = SpokenUnits(text)

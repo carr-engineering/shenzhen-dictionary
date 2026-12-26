@@ -15,6 +15,8 @@ import kotlinx.coroutines.launch
 /** A text that is read aloud: an open book, or what a photo says. */
 interface SpokenText {
     val chinese: Boolean
+    /** Whether the Chinese voice reads [sentence]: a photo may have both languages (MED-112). */
+    fun chinese(sentence: SentenceRef): Boolean = chinese
     /** The script of the text; null when it is not known. */
     val shownScript: ScriptVariant?
     /** Which text it is now: another one has other sentences. */
@@ -205,10 +207,10 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
 
     private suspend fun speak(sentence: SentenceRef, list: List<SentenceRef>, index: Int): Boolean {
         val engine = speech ?: return false
-        val chinese = reader.chinese
+        val chinese = reader.chinese(sentence)
         val offset = from.coerceIn(sentence.start, sentence.end - 1)
-        val spoken = spokenText(sentence.key, offset, sentence.end) ?: return true
-        val coming = coming(list, index, if (chinese) 160 else 500)
+        val spoken = spokenText(sentence, offset) ?: return true
+        val coming = coming(list, index)
         from = sentence.start
         var ranges = 0
         val speed = session.settings.value.voiceSpeed / 100f
@@ -217,7 +219,7 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
         val guess = session.scope.launch {
             delay(700)
             val mark = TimeSource.Monotonic.markNow()
-            val pace = (if (chinese) 3.6f else 12f) * speed
+            val pace = pace(chinese) * speed
             while (ranges == 0) {
                 position = (offset + mark.elapsedNow().inWholeMilliseconds / 1000f * pace).coerceAtMost(sentence.end - 1f)
                 delay(120)
@@ -243,27 +245,31 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
     private var preparedFor: Any? = null
     private val prepared = HashMap<SentenceRef, String?>()
 
-    /** The sentences behind [index], about half a minute of them ([characters]): however short they are, the voice stays ahead. */
-    private suspend fun coming(list: List<SentenceRef>, index: Int, characters: Int): List<SpokenPiece> {
+    /** The sentences behind [index], about [AHEAD] seconds of them: however short they are, the voice stays ahead. */
+    private suspend fun coming(list: List<SentenceRef>, index: Int): List<SpokenPiece> {
         if (preparedFor !== reader.page || prepared.size > 200) { prepared.clear(); preparedFor = reader.page }
         val out = ArrayList<SpokenPiece>()
-        var length = 0
+        var seconds = 0f
         for (i in index + 1..list.lastIndex) {
-            if (out.size >= 2 && length >= characters || out.size >= 12) break
+            if (out.size >= 2 && seconds >= AHEAD || out.size >= 12) break
             val s = list[i]
-            val text = prepared.getOrPut(s) { spokenText(s.key, s.start, s.end) } ?: continue
-            out += SpokenPiece(text, pauseAfter(list, i))
-            length += text.length
+            val text = prepared.getOrPut(s) { spokenText(s, s.start) } ?: continue
+            val chinese = reader.chinese(s)
+            out += SpokenPiece(text, pauseAfter(list, i), voice(chinese))
+            seconds += text.length / pace(chinese)
         }
         return out
     }
 
-    /** What the voice gets: the same characters, without the numbers of notes, in Simplified where that changes no length. */
-    private suspend fun spokenText(key: TextKey, start: Int, end: Int): String? {
-        val part = reader.voiceText(key)?.substring(start, end) ?: return null
+    /** Characters a second at normal speed, about. */
+    private fun pace(chinese: Boolean) = if (chinese) 3.6f else 12f
+
+    /** What the voice gets from [start] on: the same characters, without the numbers of notes, in Simplified where that changes no length. */
+    private suspend fun spokenText(sentence: SentenceRef, start: Int): String? {
+        val part = reader.voiceText(sentence.key)?.substring(start, sentence.end) ?: return null
         if (part.isBlank()) return null
         val script = reader.shownScript
-        return if (!reader.chinese || script == null || script.isSimplified) part.forVoice() else session.simplifiedForVoice(part, script)
+        return if (!reader.chinese(sentence) || script == null || script.isSimplified) part.forVoice() else session.simplifiedForVoice(part, script)
     }
 
     private fun languageTag(chinese: Boolean): String = when {
@@ -290,5 +296,9 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
     private fun show() {
         val controls = controls ?: return
         controls.show(reader.card(current, playing) ?: return, this)
+    }
+
+    private companion object {
+        const val AHEAD = 42f
     }
 }

@@ -164,7 +164,8 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
     suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Default) {
         closing?.cancel()
         val clip = clip(text, voice)
-        val next = listOf(clip to pause) + following.map { clip(it.text, voice) to it.pause }
+        // What the system's voice says does not go through here: nothing behind it may be written yet.
+        val next = listOf(clip to pause) + following.takeWhile { it.voice != null }.map { clip(it.text, it.voice!!) to it.pause }
         // What nobody will hear any more is dropped.
         synchronized(clips) {
             clips.values.removeAll { old -> next.none { it.first === old }.also { if (it) old.wanted = false } }

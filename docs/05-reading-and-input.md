@@ -1092,7 +1092,8 @@ The `All text` card's action row ends with the script-conversion split button (`
 
 `CAM-140` `[MUST]` **Read aloud.** A pill at the bottom right of a reviewed photo, over the image and the text view, starts at the
 selected word (`Read from 树根`) or at the beginning, and holds the speed. While it reads it has the sentence before,
-pause and the next one; the sentence is tinted and the word glows, on the image too. Tapping the speed opens the settings of `SET-032`…`SET-035`.
+pause and the next one; the sentence is tinted and the word glows, on the image too. Tapping the speed opens the settings of `SET-032`…`SET-035`,
+with the Chinese and the English voice whatever the photo shows; each sentence is read by the voice of its language (`MED-112`).
 Leaving OCR or the app pauses it; a new photo ends it.
 
 `CAM-070` `[MUST]` Selecting a character in the text view opens the same sheet. Stepping moves to the

@@ -69,8 +69,8 @@ data class Silence(val own: Int, val fixed: Int = 0, val match: Boolean = false)
     companion object { val NONE = Silence(0) }
 }
 
-/** A sentence that comes next, with the silence behind it. */
-data class SpokenPiece(val text: String, val pause: Silence)
+/** A sentence that comes next, with the silence behind it and the voice of its language; null for the system's. */
+data class SpokenPiece(val text: String, val pause: Silence, val voice: BookVoice?)
 
 /** Reads books aloud (MED-100); service key [KEY]. */
 interface BookSpeech {
