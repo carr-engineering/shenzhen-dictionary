@@ -13,6 +13,10 @@ import com.szdict.app.platform.LinkOpener
 import com.szdict.app.platform.SettingsStorage
 import com.szdict.app.platform.Speaker
 import com.szdict.app.platform.Translator
+import com.szdict.app.feature.books.BookSpeech
+import com.szdict.app.feature.books.BookStudy
+import com.szdict.app.feature.books.Turns
+import com.szdict.app.feature.books.readSentences
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.AudioClipKind
 import com.szdict.core.api.AudioPlan
@@ -82,6 +86,8 @@ sealed interface DetailRoute {
     data class Book(override val key: Long, val file: String) : DetailRoute
     /** The details of a book: of the one about to be added when [file] is null (TXT-121). */
     data class BookDetails(override val key: Long, val file: String?) : DetailRoute
+    /** The words of a book to study (TXT-140): the overview, or in a narrow window the [list] on a page of its own. */
+    data class BookWords(override val key: Long, val file: String, val list: Boolean) : DetailRoute
 }
 
 /**
@@ -108,7 +114,19 @@ data class WordSheetRequest(
     val previous: WordSheetRequest? = null,
     /** Opening a row closes the sheet; Back from that page opens it again (ENT-155, ENT-059). */
     val restoreOnBack: Boolean = false,
+    /** The sentence around an offset of [passage], for the row at the foot of the sheet (TXT-136). */
+    val sentence: ((Int) -> SheetSentence?)? = null,
 )
+
+/** A sentence to hear, translate or copy: its [text] in the script on screen, and which language that is (`zh-CN`, `zh-TW`, `yue`, `en`). */
+data class SheetSentence(val text: String, val languageTag: String)
+
+/** The language of a Chinese text on screen, as a translator names it (MED-030). */
+internal fun AppSession.chineseTag(simplified: Boolean): String = when {
+    mode == DictMode.CANTONESE -> "yue"
+    simplified -> "zh-CN"
+    else -> "zh-TW"
+}
 
 /**
  * One Chinese text the term sheet shows (ENT-155): [lookup] is what is looked up, [text] what the title
@@ -171,7 +189,7 @@ internal suspend fun AppSession.openTerm(owner: Any, mode: DictMode, script: com
 val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English || this is DetailRoute.Lesson
 
 /** The library and an open book take the whole window; words opened from them lie over them, never beside the Reading page. */
-val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails
+val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails || this is DetailRoute.BookWords
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -413,6 +431,18 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         routes += DetailRoute.BookDetails(nextRouteKey++, file)
     }
 
+    /** The words of [file] to study: of [chapter], where the user is reading, or of the whole book. */
+    fun openBookWords(file: String, chapter: Int?) {
+        BookStudy.of(this, file).open(chapter, here = chapter)
+        pushBookWords(file, list = false)
+    }
+
+    internal fun pushBookWords(file: String, list: Boolean) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        routes += DetailRoute.BookWords(nextRouteKey++, file, list)
+    }
+
     /** Opens a book over the page it was chosen on; another open book goes. */
     fun openBook(file: String) {
         if ((routes.lastOrNull() as? DetailRoute.Book)?.file == file) return
@@ -553,9 +583,15 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         return true
     }
 
+    /** Everything that is said by a voice waits here until the one before has fallen silent. */
+    internal val voiceTurns = Turns(scope)
+    private var sentence = false
+
     fun stopPlayback() {
         playJob?.cancel()
         playJob = null
+        if (sentence) env.service<BookSpeech>(BookSpeech.KEY)?.stop()
+        sentence = false
         env.audio.stop()
         env.speaker.stop()
         _playing.value = null
@@ -578,14 +614,18 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         }
     }
 
-    /** Speaks a sentence with TTS (MED-020). Tapping again stops. */
-    fun speak(key: Any, text: String, mode: DictMode = routeMode()) {
+    /**
+     * Reads a sentence or a passage aloud with the voice, speed and pauses of the settings (MED-020, MED-111). Tapping again stops.
+     * [languageTag]: what is known about the text; else it is Chinese in the script of the settings.
+     */
+    fun speak(key: Any, text: String, mode: DictMode = routeMode(), languageTag: String? = null) {
         if (_playing.value == key) { stopPlayback(); return }
         stopPlayback()
         if (text.isBlank() || !canPlayAudibly()) return
         _playing.value = key
-        playJob = scope.launch {
-            try { env.speaker.speak(text, ttsTag(mode)) } finally { if (_playing.value == key) _playing.value = null }
+        sentence = true
+        playJob = voiceTurns.start {
+            try { readSentences(text, mode, languageTag?.takeIf { mode != DictMode.CANTONESE || it == "en" } ?: ttsTag(mode)) } finally { if (_playing.value == key) _playing.value = null }
         }
     }
 

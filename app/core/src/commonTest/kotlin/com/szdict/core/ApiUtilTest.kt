@@ -229,10 +229,12 @@ class SettingsTest {
 
     @Test
     fun readingSettingsRoundTripAndRejectCorruptValues() {
-        val s = Settings(pronunciationAbove = 3, bookTextSize = 5, bookVoiceChinese = "mei", bookVoiceEnglish = "oscar", bookSpeed = 125, bookFolderAsked = true)
+        val s = Settings(pronunciationAbove = 3, bookTextSize = 5, bookVoiceChinese = "mei", bookVoiceEnglish = "oscar", voiceSpeed = 130, sentencePause = 7, matchSentenceLength = true, bookFolderAsked = true)
         assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
-        val bad = SettingsCodec.decode(mapOf(SettingsKeys.PRONUNCIATION_ABOVE to "9", SettingsKeys.BOOK_TEXT_SIZE to "-1", SettingsKeys.BOOK_SPEED to "3"))
+        val bad = SettingsCodec.decode(mapOf(SettingsKeys.PRONUNCIATION_ABOVE to "9", SettingsKeys.BOOK_TEXT_SIZE to "-1", SettingsKeys.VOICE_SPEED to "3", SettingsKeys.SENTENCE_PAUSE to "21"))
         assertEquals(Settings(), bad)
+        // The quarter steps of earlier versions.
+        assertEquals(listOf(80, 100, 130, 150, 180), listOf("75", "100", "125", "150", "175").map { SettingsCodec.decode(mapOf(SettingsKeys.VOICE_SPEED to it)).voiceSpeed })
     }
 
     @Test

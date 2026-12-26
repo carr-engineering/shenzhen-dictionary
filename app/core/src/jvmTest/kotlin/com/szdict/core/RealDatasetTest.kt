@@ -689,6 +689,25 @@ class RealDatasetTest {
         time("analyse 100 characters (uncached)", 30) { dict.analyse(passage + " ".repeat(++n), SegmentationMode.HANZI) }
     }
 
+    /** TXT-142: what a word of a book may stand for, by its spelling alone. */
+    @Test
+    fun wordForms() = real { dict ->
+        val forms = dict.wordForms(listOf("朋友", "行", "后", "後", "朋友朋友", "长"), Script.SIMPLIFIED)
+        assertEquals(1, forms.getValue("朋友").entryIds.size)
+        assertEquals(1, forms.getValue("朋友").hskLevel)
+        assertTrue(forms.getValue("行").entryIds.size > 1)
+        assertTrue(dict.entryCards(forms.getValue("长").entryIds, s).map { it.reading.display }.containsAll(listOf("cháng", "zhǎng")))
+        assertTrue("朋友朋友" !in forms)
+        val simplified = dict.entryCards(forms.getValue("后").entryIds, s).map { it.traditional }.toSet()
+        assertTrue(simplified.containsAll(setOf("后", "後")), "$simplified")
+        val traditional = dict.wordForms(listOf("后"), Script.TRADITIONAL).getValue("后").entryIds
+        assertEquals(setOf("后"), dict.entryCards(traditional, s).map { it.traditional }.toSet())
+        val levels = dict.characterLevels(listOf("我", "們", "们", "鬱", "囧", "龘"))
+        assertEquals(1, levels["我"])
+        assertEquals(levels.getValue("们"), levels["們"])
+        assertTrue("龘" !in levels)
+    }
+
     @Test
     fun timings() = real { dict ->
         fun ms(n: Long) = "%.2f ms".format(n / 1e6)

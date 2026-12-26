@@ -149,14 +149,16 @@ internal fun BlockText(
         onDispose { if (look.placed[key] === placed) look.placed.remove(key) }
     }
     val player = reader.player
-    val sentence = player.current?.takeIf { it.key == key && (player.playing || player.marked) }
+    // The sentence that is read; else, without the light of the voice, the one of the word that is looked up.
+    val spoken = player.current?.takeIf { it.key == key && (player.playing || player.marked) }
+    val sentence = spoken ?: if (player.playing) null else reader.lookedUp(key)
     val shownSentence by rememberUpdatedState(sentence)
     val styles = remember(text, palette) { spanStyles(text.spans, palette) }
     val bookLook = remember(text, styles, palette, sentence != null) {
         BookTextLook(
             styles = styles,
             behind = if (sentence == null && text.spans.none { it.kind == TextStyleKind.DOTS }) null else { layout ->
-                shownSentence?.let { drawSentence(layout, it, player.position, palette) }
+                shownSentence?.let { drawSentence(layout, it, player.position, palette, glows = player.playing && player.waiting == null || player.marked && look.session.wordSheet == null) }
                 for (s in text.spans) if (s.kind == TextStyleKind.DOTS) drawDots(layout, s, palette.fg)
             },
             modifier = Modifier.onPlaced { placed.coordinates = it },
@@ -211,11 +213,12 @@ private fun DrawScope.drawDots(layout: TextLayoutResult, span: StyleSpan, color:
  * The sentence that is heard, tinted, and in it a soft light around the place of the voice (MED-102): the edge of
  * the tint is exact, the light has no edge, because the voice only knows about where it is.
  */
-private fun DrawScope.drawSentence(layout: TextLayoutResult, sentence: SentenceRef, position: Float, palette: DictionaryPalette) {
+internal fun DrawScope.drawSentence(layout: TextLayoutResult, sentence: SentenceRef, position: Float, palette: DictionaryPalette, glows: Boolean) {
     val end = minOf(sentence.end, layout.layoutInput.text.length)
     if (sentence.start >= end) return
     val tint = palette.amber.copy(alpha = 0.13f)
-    val glow = palette.amber.copy(alpha = 0.42f)
+    // Between two sentences nothing is said.
+    val glow = palette.amber.copy(alpha = if (glows) 0.42f else 0f)
     val chinese = looksChinese(layout.layoutInput.text.text)
     val radius = CornerRadius(5.dp.toPx())
     val centre = position.toInt().coerceIn(sentence.start, end - 1)

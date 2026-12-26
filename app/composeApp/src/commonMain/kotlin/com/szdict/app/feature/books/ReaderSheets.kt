@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -67,6 +69,7 @@ import com.szdict.app.feature.voice.VoicePackState
 import com.szdict.app.feature.voice.formatSize
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.AppSheet
+import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.BookTextLook
 import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.SegmentedPillRow
@@ -76,7 +79,6 @@ import com.szdict.app.ui.kit.sheetBottom
 import com.szdict.app.ui.theme.LocalAppearanceFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
-import com.szdict.core.api.BOOK_SPEEDS
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.SegmentationMode
@@ -97,7 +99,10 @@ internal fun NoteText(session: AppSession, reader: BookReader, text: BookText) {
     PassageText(
         passage, session.selectionFor(reader, passage),
         onTap = { offset ->
-            if (passage.isCovered(offset)) session.toggleWordSheet(WordSheetRequest(reader, passage, passage.normaliseOffset(offset), passage.mode, nested = true, restoreOnBack = true))
+            if (passage.isCovered(offset)) session.toggleWordSheet(WordSheetRequest(reader, passage, passage.normaliseOffset(offset), passage.mode, nested = true, restoreOnBack = true, sentence = { at ->
+                val parts = sentencesOf(text.text, chinese)
+                reader.sheetSentence(text.text, parts.firstOrNull { at <= it.last } ?: parts.lastOrNull())
+            }))
         },
         style = MaterialTheme.typography.bodyLarge.merge(TextStyle(fontSize = 20.sp, lineHeight = if (chinese) 29.sp else 30.sp, letterSpacing = 0.sp)),
         ruby = chinese, book = look,
@@ -166,6 +171,9 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 Spacer(Modifier.height(6.dp))
                 ProgressLine(book.progress, palette.accent, palette.border)
             }
+            if (book.chinese) Box(Modifier.bleedHorizontally(24.dp)) {
+                ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { onDismiss(); reader.player.pause(); session.openBookWords(book.file, chapter.index) }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldLabel(strings.text("Theme"))
                 val themes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
@@ -194,10 +202,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
             }
             if (reader.player.available) {
                 HorizontalDivider(color = palette.border)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FieldLabel(strings.text("Voice speed"))
-                    VoiceSpeed(session) { reader.player.settingsChanged() }
-                }
+                VoiceSpeedAndPause(session) { reader.player.settingsChanged() }
                 VoiceDownload(session)
                 val voice = reader.player.voice(book.chinese)
                 if (voice != null) VoiceRow(strings.text("Voice"), voice, onVoices)
@@ -224,13 +229,6 @@ private fun AllowControls(session: AppSession) {
     }
 }
 
-/** 100 is the speed the app calls normal, which is slower than the voices' own (MED-103). */
-internal fun speedLabel(percent: Int): String = when {
-    percent % 100 == 0 -> "${percent / 100}×"
-    percent % 10 == 0 -> "${percent / 100}.${percent % 100 / 10}×"
-    else -> "${percent / 100}.${(percent % 100).toString().padStart(2, '0')}×"
-}
-
 /** The two pronunciation settings (SET-017, SET-030): the same in Settings and in the reader. */
 @Composable
 internal fun PronunciationLevel(session: AppSession, description: String? = null) {
@@ -251,19 +249,18 @@ internal fun PronunciationLevel(session: AppSession, description: String? = null
     }
 }
 
-/** The voices for the book's language (MED-103): a tap chooses one and lets it be heard. */
+/** The voices for one language (MED-103): a tap chooses one and lets it be heard. */
 @Composable
-internal fun VoiceSheet(session: AppSession, reader: BookReader, wide: Boolean, onDismiss: () -> Unit) {
+internal fun VoiceSheet(session: AppSession, player: BookPlayer, chinese: Boolean, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
-    val chinese = reader.book.chinese
-    val title = strings.text(if (chinese) "Voice for Chinese books" else "Voice for English books")
+    val title = strings.text(if (chinese) "Chinese voice" else "English voice")
     session.settings.collectAsState().value   // the chosen voice
-    DisposableEffect(Unit) { onDispose { reader.player.sampleEnds() } }
+    DisposableEffect(Unit) { onDispose { player.sampleEnds() } }
     AppSheet(onDismiss, wide, title) {
         SheetTitle(title, onDismiss)
-        VoiceList(reader.player.voices(chinese), reader.player.voice(chinese)) { voice ->
+        VoiceList(player.voices(chinese), player.voice(chinese)) { voice ->
             session.updateSettings { it.withVoice(voice) }
-            reader.player.sample(voice)
+            player.sample(voice)
         }
     }
 }
@@ -290,17 +287,7 @@ private fun VoiceList(voices: List<BookVoice>, chosen: BookVoice?, onPick: (Book
 private fun Settings.withVoice(voice: BookVoice): Settings = if (voice.chinese) copy(bookVoiceChinese = voice.id) else copy(bookVoiceEnglish = voice.id)
 
 @Composable
-private fun VoiceSpeed(session: AppSession, onChanged: () -> Unit) {
-    val settings by session.settings.collectAsState()
-    SegmentedPillRow(
-        BOOK_SPEEDS.map(::speedLabel), BOOK_SPEEDS.indexOf(settings.bookSpeed).coerceAtLeast(0),
-        { i -> session.updateSettings { it.copy(bookSpeed = BOOK_SPEEDS[i]) }; onChanged() },
-        Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
-    )
-}
-
-@Composable
-private fun VoiceRow(label: String, voice: BookVoice, onClick: () -> Unit) {
+internal fun VoiceRow(label: String, voice: BookVoice, onClick: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
@@ -314,7 +301,7 @@ private fun VoiceRow(label: String, voice: BookVoice, onClick: () -> Unit) {
 
 /** Where the voices are fetched separately (Google Play, ARCH-210): the download. Until then the system's voice reads. */
 @Composable
-private fun VoiceDownload(session: AppSession) {
+internal fun VoiceDownload(session: AppSession) {
     val pack = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY)?.pack } ?: return
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
@@ -347,41 +334,37 @@ private fun VoiceDownload(session: AppSession) {
     }
 }
 
-/** Speed and voices for books in Settings (SET-031…033), where no book is open. */
+/** Speed, pauses and voices of everything the app reads aloud (SET-031…035), in Settings. */
 @Composable
-internal fun BookVoiceSettings(session: AppSession) {
+internal fun ReadAloudSettings(session: AppSession) {
     val speech = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY) } ?: return
     val strings = appStrings()
-    val settings by session.settings.collectAsState()
+    session.settings.collectAsState().value   // the chosen voices
     val voices by speech.voices.collectAsState()
     var open by remember { mutableStateOf<Boolean?>(null) }
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     var sample by remember { mutableStateOf<Job?>(null) }
-    fun chosen(chinese: Boolean): BookVoice? {
-        val list = voices.filter { it.chinese == chinese }
-        return list.firstOrNull { it.id == if (chinese) settings.bookVoiceChinese else settings.bookVoiceEnglish } ?: list.firstOrNull()
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(strings.text(if (voices.isEmpty() && speech.pack == null) "Voice speed for books" else "Voices that read books aloud"))
-        VoiceSpeed(session) {}
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(strings.text("Reading aloud"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = LocalDictionaryPalette.current.fg)
+        VoiceSpeedAndPause(session) {}
         VoiceDownload(session)
-        // Cantonese books are read by the system's voice, which has no choice here.
-        for (chinese in listOf(true, false)) {
-            if (chinese && session.mode == DictMode.CANTONESE) continue
-            chosen(chinese)?.let { VoiceRow(strings.text(if (chinese) "Voice for Chinese books" else "Voice for English books"), it) { open = chinese } }
+        // Cantonese is read by the system's voice, which has no choice here.
+        if (voices.isNotEmpty()) for (chinese in listOf(true, false)) {
+            session.voice(chinese)?.let { VoiceRow(strings.text(if (chinese) "Chinese voice" else "English voice"), it) { open = chinese } }
         }
     }
     open?.let { chinese ->
-        val title = strings.text(if (chinese) "Voice for Chinese books" else "Voice for English books")
+        val title = strings.text(if (chinese) "Chinese voice" else "English voice")
         val close = { open = null; sample?.cancel(); sample = null; speech.stop() }
         AppSheet(close, wide, title) {
             SheetTitle(title, close)
-            VoiceList(voices.filter { it.chinese == chinese }, chosen(chinese)) { voice ->
+            VoiceList(session.voices(chinese), session.voice(chinese)) { voice ->
                 session.updateSettings { it.withVoice(voice) }
                 sample?.cancel()
-                speech.stop()
+                session.interruptBook?.invoke()
                 session.stopPlayback()
-                sample = session.scope.launch { speech.speak(sampleText(voice), emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", session.settings.value.bookSpeed / 100f, 0) {} }
+                speech.stop()
+                sample = session.voiceTurns.start { session.sample(voice) }
             }
         }
     }

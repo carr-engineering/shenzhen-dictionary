@@ -72,8 +72,12 @@ data class Settings(
     /** SET-032: the voice that reads Chinese and English books aloud; blank is the first one there is. */
     val bookVoiceChinese: String = "",
     val bookVoiceEnglish: String = "",
-    /** SET-033: reading speed in percent of the app's normal speed. */
-    val bookSpeed: Int = 100,
+    /** SET-033: speed of every voice that reads sentences, in percent of the app's normal speed; one of [VOICE_SPEEDS]. */
+    val voiceSpeed: Int = 100,
+    /** SET-035: silence between two sentences read aloud, in half seconds up to [SENTENCE_PAUSE_MAX]; 0 is the short pause of the voice. */
+    val sentencePause: Int = 0,
+    /** SET-035: instead of a fixed time, the voice waits as long as the sentence took. */
+    val matchSentenceLength: Boolean = false,
     /** SET-034: whether the place where books are kept was chosen. */
     val bookFolderAsked: Boolean = false,
 ) {
@@ -116,7 +120,9 @@ data class WordWindowPlace(val fromRight: Boolean, val x: Float, val fromBottom:
 /** Character sizes of the book page, in sp. */
 val BOOK_TEXT_SIZES: List<Int> = listOf(18, 20, 22, 24, 27, 30, 34, 38)
 const val BOOK_TEXT_SIZE_DEFAULT = 3
-val BOOK_SPEEDS: List<Int> = listOf(75, 100, 125, 150, 175)
+val VOICE_SPEEDS: List<Int> = (70..200 step 10).toList()
+/** Ten seconds, in half seconds. */
+const val SENTENCE_PAUSE_MAX = 20
 
 /** Storage keys (one string value per key). */
 object SettingsKeys {
@@ -138,7 +144,10 @@ object SettingsKeys {
     const val BOOK_TEXT_SIZE = "book_text_size"
     const val BOOK_VOICE_CHINESE = "book_voice_chinese"
     const val BOOK_VOICE_ENGLISH = "book_voice_english"
-    const val BOOK_SPEED = "book_speed"
+    /** Named when only books had it. */
+    const val VOICE_SPEED = "book_speed"
+    const val SENTENCE_PAUSE = "sentence_pause"
+    const val MATCH_SENTENCE_LENGTH = "match_sentence_length"
     const val BOOK_FOLDER_ASKED = "book_folder_asked"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
@@ -148,7 +157,7 @@ object SettingsKeys {
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
         WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, PRONUNCIATION_ABOVE, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
-        BOOK_SPEED, BOOK_FOLDER_ASKED,
+        VOICE_SPEED, SENTENCE_PAUSE, MATCH_SENTENCE_LENGTH, BOOK_FOLDER_ASKED,
     )
 }
 
@@ -184,7 +193,10 @@ object SettingsCodec {
             bookTextSize = stored[SettingsKeys.BOOK_TEXT_SIZE]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_TEXT_SIZES.indices } ?: d.bookTextSize,
             bookVoiceChinese = stored[SettingsKeys.BOOK_VOICE_CHINESE]?.trim().orEmpty(),
             bookVoiceEnglish = stored[SettingsKeys.BOOK_VOICE_ENGLISH]?.trim().orEmpty(),
-            bookSpeed = stored[SettingsKeys.BOOK_SPEED]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_SPEEDS } ?: d.bookSpeed,
+            // Quarter steps of earlier versions move to the nearest tenth.
+            voiceSpeed = stored[SettingsKeys.VOICE_SPEED]?.trim()?.toIntOrNull()?.takeIf { it in VOICE_SPEEDS.first()..VOICE_SPEEDS.last() }?.let { (it + 5) / 10 * 10 } ?: d.voiceSpeed,
+            sentencePause = stored[SettingsKeys.SENTENCE_PAUSE]?.trim()?.toIntOrNull()?.takeIf { it in 0..SENTENCE_PAUSE_MAX } ?: d.sentencePause,
+            matchSentenceLength = bool(stored[SettingsKeys.MATCH_SENTENCE_LENGTH]) ?: d.matchSentenceLength,
             bookFolderAsked = bool(stored[SettingsKeys.BOOK_FOLDER_ASKED]) ?: d.bookFolderAsked,
         )
     }
@@ -212,7 +224,9 @@ object SettingsCodec {
         SettingsKeys.BOOK_TEXT_SIZE to s.bookTextSize.toString(),
         SettingsKeys.BOOK_VOICE_CHINESE to s.bookVoiceChinese,
         SettingsKeys.BOOK_VOICE_ENGLISH to s.bookVoiceEnglish,
-        SettingsKeys.BOOK_SPEED to s.bookSpeed.toString(),
+        SettingsKeys.VOICE_SPEED to s.voiceSpeed.toString(),
+        SettingsKeys.SENTENCE_PAUSE to s.sentencePause.toString(),
+        SettingsKeys.MATCH_SENTENCE_LENGTH to s.matchSentenceLength.toString(),
         SettingsKeys.BOOK_FOLDER_ASKED to s.bookFolderAsked.toString(),
     )
 

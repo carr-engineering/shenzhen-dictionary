@@ -52,8 +52,25 @@ internal fun sampleText(voice: BookVoice): String = if (voice.chinese) "你好�
 /** What of the spoken sentence is heard now, in characters. Exact to about a word. */
 data class SpokenRange(val start: Int, val end: Int)
 
-/** A sentence that comes next, with the silence behind it in milliseconds of the voice's own time. */
-data class SpokenPiece(val text: String, val pause: Int)
+/**
+ * The silence behind a sentence (MED-109): [own] milliseconds of the voice's own time, or [fixed] milliseconds as the
+ * listener's clock counts them, or as long as the sentence took ([match]). Never less than [own].
+ */
+data class Silence(val own: Int, val fixed: Int = 0, val match: Boolean = false) {
+    /** In the voice's own time, after a sentence of [spoken] milliseconds of it, played [speed] times as fast. */
+    fun own(speed: Float, spoken: Int): Int = when {
+        match -> spoken + own
+        else -> maxOf(own, (fixed * speed).toInt())
+    }
+
+    /** As the listener's clock counts, after a sentence that took [spoken] milliseconds. */
+    fun real(speed: Float, spoken: Int): Int = (own(speed, (spoken * speed).toInt()) / speed).toInt()
+
+    companion object { val NONE = Silence(0) }
+}
+
+/** A sentence that comes next, with the silence behind it. */
+data class SpokenPiece(val text: String, val pause: Silence)
 
 /** Reads books aloud (MED-100); service key [KEY]. */
 interface BookSpeech {
@@ -66,10 +83,10 @@ interface BookSpeech {
     /**
      * Speaks [sentence] and returns when it was heard, false when nothing could be played. [following] is
      * prepared meanwhile and may already be on its way to the sound card, so the next call goes on without a gap. [speed] 1 is the app's normal speed: every engine
-     * slows its own to it ([NEUTTS_NORMAL], [SYSTEM_NORMAL]). [pause] is the silence after the sentence, in milliseconds at the
-     * voice's own speed.
+     * slows its own to it ([NEUTTS_NORMAL], [SYSTEM_NORMAL]). [pause] is the silence after the sentence; [onSilence] tells
+     * when it begins and how many milliseconds it lasts.
      */
-    suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean
+    suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean
 
     /** Silences at once and forgets what was prepared. */
     fun stop()

@@ -104,6 +104,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -204,7 +209,10 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
             }
             if (chapter != null) FloatingSurface(CircleShape) {
                 Row {
-                    if (player.available) BarButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, strings.text(if (player.playing) "Pause reading aloud" else "Read aloud"), onClick = toggle)
+                    if (player.available) Box(contentAlignment = Alignment.Center) {
+                        BarButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, strings.text(if (player.playing) "Pause reading aloud" else "Read aloud"), onClick = toggle)
+                        PauseRing(player.waiting, palette.accent, Modifier.size(38.dp))
+                    }
                     if (reader.titles.size > 1) BarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, strings.text("Contents"), Modifier.focusReturnsHere(menu == ReaderSheet.CONTENTS)) { menu = ReaderSheet.CONTENTS }
                     BarButton(Icons.Rounded.MoreVert, strings.text("Reading options"), Modifier.focusReturnsHere(menu == ReaderSheet.OPTIONS)) { menu = ReaderSheet.OPTIONS }
                 }
@@ -218,7 +226,10 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
             val label = strings.text(if (player.playing) "Pause reading aloud" else "Read aloud")
             WithTooltip(label) {
                 Surface(onClick = { if (player.playing) player.pause() else player.start(null) }, shape = CircleShape, color = palette.accent, contentColor = palette.onAccent, shadowElevation = 4.dp, modifier = Modifier.size(52.dp)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, label) }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, label)
+                        PauseRing(player.waiting, palette.onAccent, Modifier.fillMaxSize().padding(4.dp))
+                    }
                 }
             }
         }
@@ -227,7 +238,7 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
         when (menu) {
             ReaderSheet.CONTENTS -> ContentsSheet(reader, wide) { menu = null }
             ReaderSheet.OPTIONS -> ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }) { menu = null }
-            ReaderSheet.VOICES -> VoiceSheet(session, reader, wide) { menu = null }
+            ReaderSheet.VOICES -> VoiceSheet(session, player, reader.chinese, wide) { menu = null }
             null -> Unit
         }
     }
@@ -466,6 +477,21 @@ private fun ScrollMark(reader: BookReader, chapter: ShownChapter, list: LazyList
                 Text(percent(read), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
             }
             Box(Modifier.width(4.dp).fillMaxHeight().background(palette.accent.copy(alpha = 0.7f), CircleShape))
+        }
+    }
+}
+
+/** Fills while the voice waits between two sentences, so that a long pause does not look like the end (MED-109). */
+@Composable
+internal fun PauseRing(waiting: Waiting?, color: Color, modifier: Modifier) {
+    if (waiting == null || waiting.ms < 1_000) return
+    key(waiting) {
+        val part = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { part.animateTo(1f, tween(waiting.ms, easing = LinearEasing)) }
+        Canvas(modifier.clearAndSetSemantics { }) {
+            val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(color.copy(alpha = 0.25f), style = stroke)
+            drawArc(color, -90f, 360f * part.value, useCenter = false, style = stroke)
         }
     }
 }

@@ -452,7 +452,7 @@ separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
 | Show pronunciation | switch | default on (`SET-017`) |
 | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
-| Voices that read books aloud | speed and voices | `SET-032`, `SET-033`; `Voice speed for books` where there are no voices to choose |
+| Reading aloud | speed, pauses, voices | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
 | Reading boundaries | switch | default on |
 | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
 | Privacy policy | link row | opens the privacy policy (`SET-090`) |
@@ -495,7 +495,9 @@ every platform, including Web.
 | `pronunciation_above` | int | `0` | 0–7 (`SET-030`) |
 | `book_text_size` | int | `3` | step of the reader's text size, 18–38 sp (`SET-031`) |
 | `book_voice_chinese`, `book_voice_english` | string | first voice | `SET-032` |
-| `book_speed` | int | `100` | 75 / 100 / 125 / 150 / 175 (`SET-033`) |
+| `book_speed` | int | `100` | 70 … 200 in steps of 10 (`SET-033`) |
+| `sentence_pause` | int | `0` | half seconds, 0–20 (`SET-035`) |
+| `match_sentence_length` | bool | `false` | `SET-035` |
 | `book_folder_asked` | bool | `false` | `SET-034` |
 | `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `input_method` | enum | `keyboard` | `keyboard` / `handwriting` (`SET-019`) |
@@ -537,14 +539,18 @@ reading, so that an easy word looks like plain text.
 
 `SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 
-`SET-032` `[MUST]` One voice for Chinese and one for English books. They are listed by name, never by gender,
+`SET-032` `[MUST]` One voice for Chinese and one for English. They are listed by name, never by gender,
 and a tap chooses one and plays a sample.
 
-`SET-033` `[MUST]` `book_speed` is in percent of the app's normal speed, shown as `0.75×`…`1.75×`. Normal is
+`SET-033` `[MUST]` `book_speed` is one setting for everything read aloud but the recorded words, in percent of the app's normal speed: `0.7×`…`2.0×` in
+steps of 0.1. It can also be changed in a book and beside play in OCR. Normal is
 0.7 of NeuTTS's own pace (0.85 of a system voice's), about four characters a second, because the
 voices' own pace is too fast for somebody following the characters.
 
 `SET-034` `[MUST]` The app asks once where books are kept (`TXT-125`).
+
+`SET-035` `[MUST]` `Pause between sentences` is a slider from `Short`, the voice's own pauses, to 10 seconds in half seconds.
+`Match sentence length` makes the pause as long as each sentence; the slider then has no effect and is dimmed (`MED-109`).
 
 `SET-018` `[MUST]` `ui_language` selects the UI language (`GLB-100`, `GLB-102`). `System` follows the
 device locale through the mapping and fallback of `GLB-101`; an explicit choice overrides it. Option

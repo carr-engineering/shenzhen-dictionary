@@ -5,7 +5,7 @@ package com.szdict.app.feature.books
  * enough to go on, and when the voice falls behind it waits once until there is enough again: a single pause instead of
  * a stutter. Not safe for several threads: the owner locks.
  */
-class SpeechFeed(private val rate: Int, private val out: Out) {
+class SpeechFeed(private val rate: Int, private val out: Out, private val speed: Float = 1f) {
     /** Where the sound goes. Counts samples in the voice's own time. */
     interface Out {
         /** Takes up to [count] samples without waiting and returns how many; negative when it is broken. */
@@ -24,8 +24,8 @@ class SpeechFeed(private val rate: Int, private val out: Out) {
         val done: Boolean
     }
 
-    /** [source] and the silence behind it, in milliseconds of the voice's own time. */
-    class Item(val source: Source, val pause: Int) {
+    /** [source] and the silence behind it. */
+    class Item(val source: Source, val pause: Silence) {
         /** Its first sample in the count of [Out]; -1 while none was written. */
         var start = -1L
             internal set
@@ -34,6 +34,9 @@ class SpeechFeed(private val rate: Int, private val out: Out) {
             internal set
         /** Samples of speech, without the pause. */
         var speech = 0L
+            internal set
+        /** Samples of silence behind it; -1 until all of the speech was written. */
+        var quiet = -1
             internal set
         /** Set by the owner when it was heard to its end: the next [follow] leaves it out. */
         var heard = false
@@ -58,7 +61,7 @@ class SpeechFeed(private val rate: Int, private val out: Out) {
      * Says what is heard from now on: the first item, then the others. Returns the items in use, or null when something
      * else was written already and the sound has to begin anew.
      */
-    fun follow(next: List<Pair<Source, Int>>): List<Item>? {
+    fun follow(next: List<Pair<Source, Silence>>): List<Item>? {
         while (items.firstOrNull()?.heard == true) items.removeAt(0)
         var same = 0
         while (same < items.size && same < next.size && items[same].source === next[same].first && items[same].pause == next[same].second) same++
@@ -92,7 +95,8 @@ class SpeechFeed(private val rate: Int, private val out: Out) {
             val chunk = item.source.chunk(item.chunk)
             if (chunk == null) {
                 if (!done) return false
-                item.silence = rate * item.pause / 1000
+                item.quiet = (rate.toLong() * item.pause.own(speed, (item.speech * 1000 / rate).toInt()) / 1000).toInt()
+                item.silence = item.quiet
                 break
             }
             if (item.start < 0) item.start = written

@@ -63,7 +63,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -117,6 +116,10 @@ import com.szdict.app.ui.kit.wordHover
 import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.SentenceActionButtons
+import com.szdict.app.feature.books.format.looksChinese
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.recognition.Quad
 
@@ -175,7 +178,7 @@ internal fun ReviewPhase(
                     )
                 }
                 OcrViewMode.TEXT -> Box(Modifier.fillMaxSize().padding(bottom = LocalSheetInset.current)) {
-                    OcrTextList(session, holder, topPadding = headerHeight + 8.dp)
+                    OcrTextList(session, holder, topPadding = headerHeight + 8.dp, bottomPadding = if (holder.canRead) 88.dp else 24.dp)
                     RecognitionProgress(
                         holder,
                         trackColor = palette.border,
@@ -186,6 +189,27 @@ internal fun ReviewPhase(
                 }
             }
 
+            var settings by remember { mutableStateOf(false) }
+            if (holder.canRead) ReadAloudPill(
+                session, holder, onSettings = { settings = true },
+                Modifier.align(Alignment.BottomEnd).padding(
+                    end = 28.dp,
+                    bottom = 24.dp + if (holder.viewMode == OcrViewMode.IMAGE) imageSheetInset else LocalSheetInset.current,
+                ),
+            )
+            if (settings) ReadAloudSheet(session, holder.player, holder.spoken?.text?.let(::looksChinese) != false) { settings = false }
+
+            // The sheet of a tapped word was closed: the voice goes on. Nothing is read once the photo is out of sight.
+            val sheetOpen = session.wordSheet?.owner === holder
+            var sheetWasOpen by remember { mutableStateOf(false) }
+            LaunchedEffect(sheetOpen, session.routes.isEmpty()) {
+                val covered = session.routes.isNotEmpty() && !detailBesideImage
+                if (sheetWasOpen && !sheetOpen && !covered) holder.player.sheetClosed()
+                if (sheetOpen) sheetWasOpen = true else if (!covered) sheetWasOpen = false
+            }
+            DisposableEffect(holder) { onDispose { holder.player.pause() } }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { holder.player.pause() }
+
             val error = holder.recognitionError
             val message = when {
                 error != null -> strings.text(error.first) + (error.second?.let { ": $it" } ?: "")
@@ -195,7 +219,7 @@ internal fun ReviewPhase(
             }
             if (message != null) {
                 Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 24.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = if (holder.canRead) 92.dp else 24.dp),
                     shape = MaterialTheme.shapes.medium,
                     color = palette.panel,
                     border = BorderStroke(1.dp, palette.border),
@@ -587,6 +611,7 @@ private fun OcrImageViewer(
                     drawPath(path, Color.Black, style = Stroke((if (active) 4f else 3f) * outlineUnit))
                     drawPath(path, Color.White, style = Stroke((if (active) 2f else 1.25f) * outlineUnit))
                 }
+                holder.shownSentence?.let { drawSentence(holder, it, palette.amber, ::map) }
                 if (lines.indices.any { it != selected?.line && it != hovered?.line }) {
                     // Fade the finished boundaries together so overlapping strokes stay at 50% opacity.
                     drawContext.canvas.withSaveLayer(Rect(Offset.Zero, size), idleOutlinePaint) {
@@ -631,7 +656,7 @@ private fun OcrImageViewer(
 /** CAM-069: the `All text` card, then one card per line. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding: Dp) {
+private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding: Dp, bottomPadding: Dp) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val playing by session.playing.collectAsState()
@@ -641,7 +666,7 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
     LazyColumn(
         state = holder.listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (hasText) {
@@ -697,6 +722,7 @@ private fun OcrTextList(session: AppSession, holder: OcrStateHolder, topPadding:
                             onTap = { holder.tapText(index, it) },
                             style = passageTextStyle(),
                             modifier = Modifier.fillMaxWidth(),
+                            book = sentenceLook(holder, index, text.length),
                         )
                     } else {
                         // CAM-055: a line that could not be analysed is plain muted text.

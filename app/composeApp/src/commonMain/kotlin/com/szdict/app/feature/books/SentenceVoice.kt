@@ -1,0 +1,62 @@
+package com.szdict.app.feature.books
+
+import com.szdict.app.AppSession
+import com.szdict.app.feature.conversion.ScriptConverters
+import com.szdict.app.feature.conversion.ScriptVariant
+import com.szdict.core.api.DictMode
+import com.szdict.core.api.Script
+
+// What every voice that reads sentences has in common (MED-111): the voice, the speed and the pauses of the settings.
+
+/** Voices of the app for this language, or none where the platform's own voice reads. NeuTTS knows no Cantonese. */
+internal fun AppSession.voices(chinese: Boolean, mode: DictMode = this.mode): List<BookVoice> =
+    if (chinese && mode == DictMode.CANTONESE) emptyList() else env.service<BookSpeech>(BookSpeech.KEY)?.voices?.value.orEmpty().filter { it.chinese == chinese }
+
+internal fun AppSession.voice(chinese: Boolean, mode: DictMode = this.mode): BookVoice? {
+    val list = voices(chinese, mode)
+    val wanted = settings.value.let { if (chinese) it.bookVoiceChinese else it.bookVoiceEnglish }
+    return list.firstOrNull { it.id == wanted } ?: list.firstOrNull()
+}
+
+/** The silence after a sentence, longer at the end of a paragraph, or as the user set it (MED-109). */
+internal fun AppSession.silence(paragraph: Boolean): Silence {
+    val s = settings.value
+    return Silence(if (paragraph) PhrasePauses.PARAGRAPH else PhrasePauses.SENTENCE, s.sentencePause * 500, s.matchSentenceLength)
+}
+
+/** One line, and no sign the voice would take for a reading. Every character keeps its place. */
+internal fun String.forVoice(): String = withoutPinyinMarks().replace('\n', ' ')
+
+/** [text] of [script] for a voice that reads Simplified best; as it is where that would move its characters. */
+internal suspend fun AppSession.simplifiedForVoice(text: String, script: ScriptVariant): String {
+    val plain = text.forVoice()
+    if (voice(true) == null) return plain
+    val source = if (script in ScriptVariant.sources) script else ScriptVariant.TRADITIONAL
+    val simplified = runCatching { ScriptConverters.get(env).convert(plain, source, ScriptVariant.SIMPLIFIED).text }.getOrNull()
+    return simplified?.takeIf { it.length == plain.length } ?: plain
+}
+
+/** Speaks [text], a sentence or a passage, and returns when it was heard (MED-020). */
+internal suspend fun AppSession.readSentences(text: String, mode: DictMode, languageTag: String): Boolean {
+    val chinese = !languageTag.startsWith("en")
+    val tag = if (chinese) languageTag else "en-US"
+    val speech = env.service<BookSpeech>(BookSpeech.KEY) ?: return env.speaker.speak(text, tag)
+    val traditional = languageTag == "zh-TW" || mode == DictMode.CANTONESE && settings.value.script(mode) == Script.TRADITIONAL
+    val pieces = sentencesOf(text, chinese).map { r ->
+        val part = text.substring(r.first, r.last + 1)
+        val last = r.last >= text.trimEnd().lastIndex
+        SpokenPiece(if (chinese && traditional) simplifiedForVoice(part, ScriptVariant.TRADITIONAL) else part.forVoice(), if (last) Silence.NONE else silence(paragraph = text.getOrNull(r.last + 1) == '\n'))
+    }
+    var heard = false
+    pieces.forEachIndexed { i, piece ->
+        val following = pieces.subList(i + 1, minOf(pieces.size, i + 4))
+        if (speech.speak(piece.text, following, voice(chinese, mode), tag, settings.value.voiceSpeed / 100f, piece.pause, {}) {}) heard = true
+        else if (!heard) return false
+    }
+    return heard
+}
+
+/** Speaks a short sample with [voice] (MED-103). */
+internal suspend fun AppSession.sample(voice: BookVoice) {
+    env.service<BookSpeech>(BookSpeech.KEY)?.speak(sampleText(voice), emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", settings.value.voiceSpeed / 100f, Silence.NONE, {}) {}
+}

@@ -156,7 +156,7 @@ fun PassageText(
     val rubyStyle = remember(metrics.rubyFontSize, style.fontFamily) {
         TextStyle(fontSize = metrics.rubyFontSize.sp, fontWeight = FontWeight.Medium, fontFamily = style.fontFamily)
     }
-    val showBoundaries = prefs.showBoundaries && book == null
+    val showBoundaries = prefs.showBoundaries && (book == null || book.boundaries)
     val toneColors = prefs.toneColors
     val density = LocalDensity.current
     // Readings are measured and placed once per layout, not on every draw.
@@ -306,6 +306,8 @@ class BookTextLook(
     val behind: (DrawScope.(TextLayoutResult) -> Unit)? = null,
     val modifier: Modifier = Modifier,
     val onLayout: ((TextLayoutResult) -> Unit)? = null,
+    /** Whether the passage keeps its word-boundary lines and its own spacing: it is no page of a book. */
+    val boundaries: Boolean = false,
 )
 
 /** Convert Compose's nearest caret into the character cell under the pointer. */
@@ -440,7 +442,7 @@ internal fun passageAnnotatedString(
     val text = passage.text
     append(text)
     // A book is spaced and inked the same before its words are known, so nothing moves when they arrive.
-    if (book != null) addStyle(SpanStyle(color = palette.fg, letterSpacing = if (ruby) PASSAGE_LETTER_SPACING_EM.em else TextUnit.Unspecified), 0, text.length)
+    if (book != null && !book.boundaries) addStyle(SpanStyle(color = palette.fg, letterSpacing = if (ruby) PASSAGE_LETTER_SPACING_EM.em else TextUnit.Unspecified), 0, text.length)
     else addStyle(SpanStyle(color = palette.muted), 0, text.length)
     for (segment in passage.segments) {
         val start = segment.start.coerceIn(0, text.length)

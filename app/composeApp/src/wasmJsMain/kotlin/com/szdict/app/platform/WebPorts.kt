@@ -100,7 +100,7 @@ class WebTranslator : Translator {
 
     override fun translate(text: String, sourceLanguageTag: String) {
         val capped = text.take(1500)
-        jsOpen("https://translate.google.com/?sl=${jsEncode(sourceLanguageTag)}&tl=en&text=${jsEncode(capped)}&op=translate")
+        jsOpen("https://translate.google.com/?sl=${jsEncode(sourceLanguageTag)}&tl=${if (sourceLanguageTag == "en") "zh-CN" else "en"}&text=${jsEncode(capped)}&op=translate")
     }
 }
 

@@ -4,8 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.szdict.app.AppSession
-import com.szdict.app.feature.books.format.TextStyleKind
-import com.szdict.app.feature.conversion.ScriptConverters
 import com.szdict.app.feature.conversion.ScriptVariant
 import com.szdict.core.api.DictMode
 import kotlin.time.TimeSource
@@ -14,11 +12,32 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** A text that is read aloud: an open book, or what a photo says. */
+interface SpokenText {
+    val chinese: Boolean
+    /** The script of the text; null when it is not known. */
+    val shownScript: ScriptVariant?
+    /** Which text it is now: another one has other sentences. */
+    val page: Any?
+    fun sentences(): List<SentenceRef>
+    /** The characters of [key] as the voice gets them, each in its place; null when there is no such text. */
+    fun voiceText(key: TextKey): String?
+    /** The voice is at [offset] of [sentence]. */
+    fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean = false) {}
+    /** Goes on to the next part; false at the end. */
+    suspend fun advance(): Boolean = false
+    /** What the system's media controls say; null for no controls. */
+    fun card(current: SentenceRef?, playing: Boolean): NowPlaying.Info? = null
+}
+
+/** A pause of [ms] milliseconds between two sentences, from the moment this was made. */
+class Waiting(val ms: Int)
+
 /**
- * Reads the open book aloud (MED-100…MED-105), a sentence at a time: which sentence is heard is always known,
+ * Reads a text aloud (MED-100…MED-105), a sentence at a time: which sentence is heard is always known,
  * where in it the voice is only about. It goes on into the next chapter and while the app is in the background.
  */
-class BookPlayer(private val session: AppSession, private val reader: BookReader) : NowPlaying.Commands {
+class BookPlayer(private val session: AppSession, private val reader: SpokenText) : NowPlaying.Commands {
     private val speech: BookSpeech? = session.env.service(BookSpeech.KEY)
     private val controls: NowPlaying? = session.env.service(NowPlaying.KEY)
 
@@ -30,25 +49,24 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     /** The character of the text that is heard about now. */
     var position by mutableStateOf(0f)
         private set
+    /** The silence after [current], while it lasts. */
+    var waiting by mutableStateOf<Waiting?>(null)
+        private set
     /** Whether the place stays marked while nothing plays: after a pause, until the reader goes on by eye. */
     var marked by mutableStateOf(false)
     /** Where in [current] reading starts: the word the user tapped. */
     private var from = 0
     private var job: Job? = null
-    private val turns = Turns(session.scope)
+    private val turns = session.voiceTurns
+    private val mine: () -> Unit = { pause() }
     private var resumeAfterSheet = false
 
     val available: Boolean get() = speech != null
 
     /** Voices for [chinese] books, or none when the platform's own voice reads them. */
-    fun voices(chinese: Boolean): List<BookVoice> =
-        if (chinese && session.mode == DictMode.CANTONESE) emptyList() else speech?.voices?.value.orEmpty().filter { it.chinese == chinese }
+    fun voices(chinese: Boolean): List<BookVoice> = session.voices(chinese)
 
-    fun voice(chinese: Boolean): BookVoice? {
-        val wanted = session.settings.value.let { if (chinese) it.bookVoiceChinese else it.bookVoiceEnglish }
-        val list = voices(chinese)
-        return list.firstOrNull { it.id == wanted } ?: list.firstOrNull()
-    }
+    fun voice(chinese: Boolean): BookVoice? = session.voice(chinese)
 
     /** Starts at [start] unless there is a place to go on from. */
     fun start(start: SentenceRef?, at: Int = start?.start ?: 0) {
@@ -57,8 +75,9 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         resumeAfterSheet = false
         if (speech == null) return
         if (session.env.audio.isOutputMuted()) session.showNotice("Turn up the volume to hear this")
+        session.interruptBook?.takeIf { it !== mine }?.invoke()
         session.stopPlayback()
-        session.interruptBook = { pause() }
+        session.interruptBook = mine
         job?.cancel()
         playing = true
         marked = true
@@ -81,11 +100,15 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     private fun halt() {
         // Goes on from the word that was heard last.
         current?.let {
-            from = position.toInt().coerceIn(it.start, maxOf(it.start, it.end - 1))
-            if (playing) reader.heard(it, from)
+            // Between two sentences it goes on with the next one.
+            val next = if (waiting != null) reader.sentences().let { list -> list.getOrNull(list.indexOf(it) + 1) } else null
+            if (next != null) moveTo(next, next.start) else from = position.toInt().coerceIn(it.start, maxOf(it.start, it.end - 1))
+            if (playing) reader.heard(next ?: it, from)
         }
+        waiting = null
         playing = false
-        job?.cancel()
+        val own = job ?: return   // without one the voice is somebody else's
+        own.cancel()
         job = null
         speech?.stop()
     }
@@ -94,7 +117,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     override fun stop() {
         halt()
         resumeAfterSheet = false
-        controls?.clear()
+        if (reader.card(current, false) != null) controls?.clear()
     }
 
     override fun next() = step(1)
@@ -128,6 +151,9 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         if (was) show()
     }
 
+    /** The word sheet went on to another word: reading goes on from there. */
+    fun moved(sentence: SentenceRef?, offset: Int) { if (!playing && sentence != null) moveTo(sentence, offset) }
+
     fun sheetClosed() { if (resumeAfterSheet) start(null) }
 
     /** Forgets the place: another chapter or script was opened. */
@@ -155,7 +181,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
                 if (failures >= 2) { session.showNotice("There is no voice for this language on this device"); break }
                 val next = list.getOrNull(i + 1)
                 if (next != null) { moveTo(next, next.start); continue }
-                if (!reader.advanceChapter()) { reader.heard(sentence, sentence.start, atEnd = true); break }
+                if (!reader.advance()) { reader.heard(sentence, sentence.start, atEnd = true); break }
                 val first = reader.sentences().firstOrNull() ?: break
                 moveTo(first, first.start)
             }
@@ -167,19 +193,20 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
             if (!kotlin.coroutines.coroutineContext.isActive) speech?.stop()
             // The sound broke off by itself: never "playing" without a voice.
             else if (playing) { playing = false; show() }
+            waiting = null
         }
     }
 
     private suspend fun speak(sentence: SentenceRef, list: List<SentenceRef>, index: Int): Boolean {
         val engine = speech ?: return false
-        val chinese = reader.book.chinese
-        val settings = session.settings.value
+        val chinese = reader.chinese
         val offset = from.coerceIn(sentence.start, sentence.end - 1)
         val spoken = spokenText(sentence.key, offset, sentence.end) ?: return true
         val coming = coming(list, index, if (chinese) 160 else 500)
         from = sentence.start
         var ranges = 0
-        val speed = settings.bookSpeed / 100f
+        val speed = session.settings.value.voiceSpeed / 100f
+        waiting = null
         // Some voices do not say where they are: then the place moves on at the usual pace.
         val guess = session.scope.launch {
             delay(700)
@@ -192,7 +219,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         }
         val began = TimeSource.Monotonic.markNow()
         return try {
-            val heard = engine.speak(spoken, coming, voice(chinese), languageTag(chinese), speed, pauseAfter(list, index)) { r ->
+            val heard = engine.speak(spoken, coming, voice(chinese), languageTag(chinese), speed, pauseAfter(list, index), { waiting = Waiting(it) }) { r ->
                 ranges++
                 position = (offset + (r.start + maxOf(r.start, r.end - 1)) / 2f).coerceIn(sentence.start.toFloat(), sentence.end - 1f)
             }
@@ -204,15 +231,15 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     }
 
     /** A learner gets time to follow: more after a paragraph than after a sentence. */
-    private fun pauseAfter(list: List<SentenceRef>, i: Int): Int =
-        if (list.getOrNull(i + 1)?.key == list.getOrNull(i)?.key) PhrasePauses.SENTENCE else PhrasePauses.PARAGRAPH
+    private fun pauseAfter(list: List<SentenceRef>, i: Int): Silence =
+        session.silence(paragraph = list.getOrNull(i + 1)?.key != list.getOrNull(i)?.key)
 
-    private var preparedFor: ShownChapter? = null
+    private var preparedFor: Any? = null
     private val prepared = HashMap<SentenceRef, String?>()
 
     /** The sentences behind [index], about half a minute of them ([characters]): however short they are, the voice stays ahead. */
     private suspend fun coming(list: List<SentenceRef>, index: Int, characters: Int): List<SpokenPiece> {
-        if (preparedFor !== reader.shown || prepared.size > 200) { prepared.clear(); preparedFor = reader.shown }
+        if (preparedFor !== reader.page || prepared.size > 200) { prepared.clear(); preparedFor = reader.page }
         val out = ArrayList<SpokenPiece>()
         var length = 0
         for (i in index + 1..list.lastIndex) {
@@ -227,16 +254,10 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
 
     /** What the voice gets: the same characters, without the numbers of notes, in Simplified where that changes no length. */
     private suspend fun spokenText(key: TextKey, start: Int, end: Int): String? {
-        val text = reader.text(key) ?: return null
-        val chars = text.text.toCharArray()
-        for (s in text.spans) if (s.kind == TextStyleKind.NOTE) for (i in s.start until s.end) chars[i] = ' '
-        val part = chars.concatToString(start, end).withoutPinyinMarks().replace('\n', ' ')
+        val part = reader.voiceText(key)?.substring(start, end) ?: return null
         if (part.isBlank()) return null
         val script = reader.shownScript
-        if (!reader.book.chinese || script == null || script.isSimplified || voice(true) == null) return part
-        val source = if (script in ScriptVariant.sources) script else ScriptVariant.TRADITIONAL
-        val simplified = runCatching { ScriptConverters.get(session.env).convert(part, source, ScriptVariant.SIMPLIFIED).text }.getOrNull()
-        return if (simplified != null && simplified.length == part.length) simplified else part
+        return if (!reader.chinese || script == null || script.isSimplified) part.forVoice() else session.simplifiedForVoice(part, script)
     }
 
     private fun languageTag(chinese: Boolean): String = when {
@@ -252,7 +273,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         job?.cancel()
         session.stopPlayback()
         job = turns.start {
-            speech?.speak(sampleText(voice), emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", session.settings.value.bookSpeed / 100f, 0) {}
+            session.sample(voice)
         }
     }
 
@@ -262,24 +283,6 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     /** Brings the media controls up to date. */
     private fun show() {
         val controls = controls ?: return
-        val book = reader.book
-        val chapter = reader.shown
-        val list = reader.sentences()
-        val i = list.indexOf(current).coerceAtLeast(0)
-        val name = reader.displayTitle
-        // A short story is a book of one chapter with the same name: said once.
-        val part = chapter?.title?.trim()?.takeIf { it.isNotEmpty() && it != name.trim() }
-        controls.show(
-            NowPlaying.Info(
-                book = name,
-                title = part ?: name,
-                subtitle = listOf(if (part == null) "" else name, reader.displayAuthor).filter { it.isNotBlank() }.joinToString(" · "),
-                cover = BookCovers.cached(BookCovers.key(book)),
-                color = book.color,
-                playing = playing,
-                progress = if (list.isEmpty()) 0f else i.toFloat() / list.size,
-            ),
-            this,
-        )
+        controls.show(reader.card(current, playing) ?: return, this)
     }
 }

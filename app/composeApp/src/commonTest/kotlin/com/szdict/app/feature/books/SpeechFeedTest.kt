@@ -37,7 +37,7 @@ class SpeechFeedTest {
     fun aBusyMomentIsNotHeard() {
         val card = Card(); val feed = SpeechFeed(rate, card); val a = Voice(); val b = Voice()
         a.say(3_000); a.done = true; b.say(3_000); b.done = true
-        assertNotNull(feed.follow(listOf(a to 300, b to 300)))
+        assertNotNull(feed.follow(listOf(a to Silence(300), b to Silence(300))))
         feed.step()
         // Nobody writes for more than three seconds, across the end of the first sentence.
         card.pass(3_500); feed.step()
@@ -51,7 +51,7 @@ class SpeechFeedTest {
     @Test
     fun aSlowVoiceWaitsOnceInsteadOfStuttering() {
         val card = Card(); val feed = SpeechFeed(rate, card); val a = Voice()
-        val items = feed.follow(listOf(a to 0))!!
+        val items = feed.follow(listOf(a to Silence(0)))!!
         a.say(500); feed.step()
         assertTrue(!card.on, "too little to begin with")
         a.say(200); feed.step()
@@ -71,24 +71,24 @@ class SpeechFeedTest {
         val card = Card(); val feed = SpeechFeed(rate, card)
         val a = Voice(); val b = Voice(); val c = Voice()
         for (v in listOf(a, b, c)) { v.say(400); v.done = true }
-        val first = feed.follow(listOf(a to 100, b to 100))!!
+        val first = feed.follow(listOf(a to Silence(100), b to Silence(100)))!!
         feed.step(); card.pass(700)
         assertTrue(first[1].start == 500L && card.heard == 700L, "the second is heard before anybody asked for it")
         first[0].heard = true
-        val second = feed.follow(listOf(b to 100, c to 100))!!
+        val second = feed.follow(listOf(b to Silence(100), c to Silence(100)))!!
         assertTrue(second[0] === first[1])
         feed.step(); card.pass(800)
         assertEquals(1_500, card.heard)
         assertEquals(0, card.gaps)
         // Something else was asked for than what is written already: the sound begins anew.
-        assertNull(feed.follow(listOf(a to 100)))
+        assertNull(feed.follow(listOf(a to Silence(100))))
     }
 
     @Test
     fun theSameWordsTwiceAreHeardTwice() {
         val card = Card(); val feed = SpeechFeed(rate, card); val a = Voice()
         a.say(700); a.done = true
-        val items = feed.follow(listOf(a to 0, a to 0))!!
+        val items = feed.follow(listOf(a to Silence(0), a to Silence(0)))!!
         feed.step()
         assertEquals(1_400, card.sound.size)
         assertEquals(listOf(0L, 700L), items.map { it.start })
@@ -99,7 +99,7 @@ class SpeechFeedTest {
     fun aShortLastWordStillStarts() {
         val card = Card(); val feed = SpeechFeed(rate, card); val a = Voice()
         a.say(200); a.done = true
-        feed.follow(listOf(a to 0)); feed.step()
+        feed.follow(listOf(a to Silence(0))); feed.step()
         assertTrue(card.on)
     }
 }

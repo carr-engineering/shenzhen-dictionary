@@ -25,6 +25,9 @@ data class PassageSegment(
     val end: Int get() = start + length
 }
 
+/** The entries a spelling may stand for, the likeliest first, and the lowest of their levels ([PassageSegment.hskLevel]); null outside HSK. */
+data class WordForms(val entryIds: List<Int>, val hskLevel: Int?)
+
 /**
  * Immutable analysis of a text (ARCH-070, TXT-016/017): passed by value, never by engine-side id.
  * It records the dictionary [generation] and [mode] it was produced in; a span lookup against a

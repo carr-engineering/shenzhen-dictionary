@@ -13,6 +13,7 @@ import com.szdict.app.platform.toJsBytes
 import kotlin.coroutines.resume
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.Promise
+import kotlin.time.TimeSource
 import kotlinx.coroutines.await
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -190,8 +191,14 @@ private fun jsStopBook(): Unit = js("{ if (window.speechSynthesis) window.speech
 class WebBookSpeech : BookSpeech {
     override val voices: StateFlow<List<BookVoice>> = MutableStateFlow(emptyList())
 
-    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean =
-        say(sentence, languageTag, speed, onRange).also { if (it) delay((pause / speed).toLong()) }
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean {
+        val mark = TimeSource.Monotonic.markNow()
+        if (!say(sentence, languageTag, speed, onRange)) return false
+        val quiet = pause.real(speed, mark.elapsedNow().inWholeMilliseconds.toInt())
+        onSilence(quiet)
+        delay(quiet.toLong())
+        return true
+    }
 
     private suspend fun say(sentence: String, languageTag: String, speed: Float, onRange: (SpokenRange) -> Unit): Boolean =
         suspendCancellableCoroutine { cont ->

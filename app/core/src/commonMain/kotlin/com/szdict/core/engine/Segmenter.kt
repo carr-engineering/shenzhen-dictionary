@@ -1,5 +1,6 @@
 package com.szdict.core.engine
 
+import com.szdict.core.api.WordForms
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Reading
@@ -26,6 +27,8 @@ internal class HskDifficulty(private val words: Map<Int, Int>, private val chara
         for (cp in entry.simp.cps()) hardest = maxOf(hardest, characters[cpToString(cp)] ?: return null)
         return hardest.takeIf { it > 0 }
     }
+
+    fun ofCharacter(character: String): Int? = characters[character]
 }
 
 /**
@@ -47,6 +50,40 @@ internal class Segmenter(private val store: DictionaryStore) {
 
     /** Read once, with the first analysis: about 11,000 words and 3,000 characters. */
     private var hskLevels: HskDifficulty? = null
+
+    private suspend fun levels() = hskLevels ?: HskDifficulty(store.hskEntryLevels(), store.hskCharacterLevels()).also { hskLevels = it }
+
+    suspend fun wordForms(words: Collection<String>, simplified: Boolean?): Map<String, WordForms> {
+        val levels = levels()
+        val out = HashMap<String, WordForms>(words.size * 2)
+        for (part in words.toSet().chunked(1500)) {
+            currentCoroutineContext().ensureActive()
+            val hits = store.headwordExact(part.map(::lookupKey))
+            val entries = store.entries(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
+            for (word in part) {
+                val own = hits[lookupKey(word)]?.sortedWith(headComparator)?.mapNotNull { entries[it.proj.id] }?.distinctBy { it.id } ?: continue
+                // 后 in a Simplified text is 后 and 後, in a Traditional one only 后.
+                val spelled = own.filter { e -> (simplified != false && e.simp == word) || (simplified != true && e.trad == word) }.ifEmpty { own }
+                val known = spelled.filter { !it.isUnihan }.ifEmpty { spelled }
+                out[word] = WordForms(known.map { it.id }, known.mapNotNull(levels::of).minOrNull())
+            }
+        }
+        return out
+    }
+
+    suspend fun characterLevels(characters: Collection<String>): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        val rest = ArrayList<String>()
+        val levels = levels()
+        for (c in characters.toSet()) levels.ofCharacter(c)?.let { out[c] = it } ?: rest.add(c)
+        // HSK lists simplified characters: a traditional one has the level of what it is simplified to.
+        for (part in rest.chunked(1500)) {
+            val hits = store.headwordExact(part)
+            val entries = store.entries(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
+            for (c in part) hits[c]?.mapNotNull { h -> entries[h.proj.id]?.takeIf { it.trad == c }?.let { levels.ofCharacter(it.simp) } }?.minOrNull()?.let { out[c] = it }
+        }
+        return out
+    }
 
     /** Strategy override for tests: 0 = by dataset, 1 = unigram DAG, 2 = greedy. */
     internal var forceStrategy = 0
@@ -315,7 +352,7 @@ internal class Segmenter(private val store: DictionaryStore) {
 
         if (chosen.isNotEmpty()) {
             val entries = store.entries(chosen.map { it[1] }.toSet())
-            val levels = hskLevels ?: HskDifficulty(store.hskEntryLevels(), store.hskCharacterLevels()).also { hskLevels = it }
+            val levels = levels()
             for ((idx, id) in chosen.map { it[0] to it[1] }) {
                 val e = entries[id] ?: continue
                 val seg = segments[idx]

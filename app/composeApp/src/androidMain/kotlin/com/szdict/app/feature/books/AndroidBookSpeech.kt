@@ -60,14 +60,19 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpe
         files?.refresh()
     }
 
-    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean {
         if (voice != null && files != null) {
-            val heard = neuTts.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onRange)
+            val heard = neuTts.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onSilence, onRange)
             if (heard != null) return heard
             // The model does not run on this device: from now on the system's voice reads.
             _voices.value = emptyList()
         }
-        return system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange).also { if (it) delay((pause / speed).toLong()) }
+        val began = System.nanoTime()
+        if (!system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
+        val quiet = pause.real(speed, ((System.nanoTime() - began) / 1_000_000).toInt())
+        onSilence(quiet)
+        delay(quiet.toLong())
+        return true
     }
 
     override fun stop() {
@@ -156,7 +161,7 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
     }
 
     /** True when heard, false when this text cannot be said, null when the model does not run. */
-    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Default) {
+    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Default) {
         closing?.cancel()
         val clip = clip(text, voice)
         val next = listOf(clip to pause) + following.map { clip(it.text, voice) to it.pause }
@@ -179,6 +184,7 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
         val units = SpokenUnits(text)
         val rate = NeuTts.SAMPLE_RATE
         var last = -1
+        var silent = false
         while (true) {
             ensureActive()
             if (clip.done && clip.failed) return@withContext if (loaded) false else null
@@ -192,6 +198,8 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
                 val word = clip.words.indexAt((played - start).toDouble() / rate)
                 if (word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
             }
+            val quiet = item.quiet
+            if (!silent && quiet >= 0 && start >= 0 && played >= start + item.speech) { silent = true; onSilence((quiet / speed * 1000 / rate).toInt()) }
             // The next sentence is on its way already: it does not matter how long the caller takes.
             if (end in 0..played + rate / 10) break
             delay(20)
@@ -207,7 +215,7 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(NeuTts.SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
             .setBufferSizeInBytes(NeuTts.SAMPLE_RATE * 4 * BUFFER_SECONDS)
             .setTransferMode(AudioTrack.MODE_STREAM).build()
-        val feed = SpeechFeed(NeuTts.SAMPLE_RATE, this)
+        val feed = SpeechFeed(NeuTts.SAMPLE_RATE, this, speed)
 
         init {
             track.playbackParams = track.playbackParams.setSpeed(speed).setPitch(1f)

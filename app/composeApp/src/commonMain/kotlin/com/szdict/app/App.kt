@@ -583,6 +583,7 @@ private fun DetailHost(
                             is DetailRoute.Attribution -> AttributionScreen(session, onBack)
                             is DetailRoute.Library -> LibraryScreen(session, onBack)
                             is DetailRoute.Book -> ReaderScreen(session, route.file, onBack)
+                            is DetailRoute.BookWords -> com.szdict.app.feature.books.WordsScreen(session, route.file, route.list, onBack)
                             is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
                         }
                     }

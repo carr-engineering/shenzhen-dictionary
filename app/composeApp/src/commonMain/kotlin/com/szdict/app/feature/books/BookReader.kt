@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.szdict.app.AppSession
+import com.szdict.app.SheetSentence
+import com.szdict.app.chineseTag
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.books.format.Block
 import com.szdict.app.feature.books.format.BookContent
@@ -33,7 +35,7 @@ import kotlinx.coroutines.sync.withLock
 class ShownChapter(val index: Int, val title: String, val blocks: List<Block>, val start: BookPlace)
 
 /** An open book (TXT-130…): the chapter, its analysed texts, the place and the player. */
-class BookReader(private val session: AppSession, val library: BookLibrary, val file: String) {
+class BookReader(private val session: AppSession, val library: BookLibrary, val file: String) : SpokenText {
     val book: BookRecord get() = library.find(file) ?: BookRecord(file, "")
     var content by mutableStateOf<BookContent?>(null)
         private set
@@ -43,7 +45,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     var shown by mutableStateOf<ShownChapter?>(null)
         private set
     /** The script the text is shown in; null when it was never recognised. */
-    var shownScript by mutableStateOf<ScriptVariant?>(null)
+    override var shownScript by mutableStateOf<ScriptVariant?>(null)
         private set
     var displayTitle by mutableStateOf("")
         private set
@@ -140,8 +142,11 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     /** The dictionary changed: every text is looked up again. */
     fun dictionaryChanged() { if (shown != null) open(place) }
 
+    override val chinese: Boolean get() = book.chinese
+    override val page: Any? get() = shown
+
     /** Called by the player at the end of a chapter; false at the end of the book. */
-    internal suspend fun advanceChapter(): Boolean {
+    override suspend fun advance(): Boolean {
         val content = content ?: return false
         val index = shown?.index ?: return false
         if (index >= content.chapters.lastIndex) return false
@@ -218,7 +223,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     // ---- sentences ----
 
     /** Every sentence of the chapter, in reading order. */
-    fun sentences(): List<SentenceRef> {
+    override fun sentences(): List<SentenceRef> {
         val chapter = shown ?: return emptyList()
         sentenceCache?.takeIf { it.first === chapter }?.let { return it.second }
         val out = ArrayList<SentenceRef>()
@@ -263,7 +268,24 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val at = passage.normaliseOffset(offset)
         val word = passage.segmentAt(at)?.takeIf { it.matched }?.start ?: passage.englishWordAt(at)?.start ?: at
         player.tapped(sentenceAt(key, word), word)
-        session.toggleWordSheet(WordSheetRequest(owner = this, passage = passage, offset = at, mode = passage.mode, nested = true, restoreOnBack = true))
+        session.toggleWordSheet(WordSheetRequest(
+            owner = this, passage = passage, offset = at, mode = passage.mode, nested = true, restoreOnBack = true,
+            onSelectionChanged = { moved -> player.moved(sentenceAt(key, moved), moved) },
+            sentence = { sheetSentence(passage.text, sentenceAt(key, it)?.let { s -> s.start until s.end }) },
+        ))
+    }
+
+    /** The sentence at [range] of [text], for the word sheet; not one whose text has changed meanwhile. */
+    internal fun sheetSentence(text: String, range: IntRange?): SheetSentence? {
+        if (range == null || range.last >= text.length) return null
+        val chinese = looksChinese(text)
+        return SheetSentence(text.substring(range.first, range.last + 1).replace('\n', ' '), if (chinese) session.chineseTag(shownScript?.isTraditional != true) else "en")
+    }
+
+    /** The sentence the open word sheet is about, when it is one of [key]. */
+    fun lookedUp(key: TextKey): SentenceRef? {
+        val sheet = session.wordSheet?.takeIf { it.owner === this && it.sentence != null && it.passage === passages[key] } ?: return null
+        return sentenceAt(key, sheet.offset)
     }
 
     // ---- place ----
@@ -279,11 +301,35 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     }
 
     /** The voice is at [offset] of [sentence]. On screen the page follows and saves the place itself. */
-    internal fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean = false) {
+    override fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean) {
         val chapter = shown ?: return
         if (onScreen) return
         heardAway = true
         savePlace(BookPlace(chapter.index, sentence.key.block, if (sentence.key.text == 0) offset else 0), atEnd)
+    }
+
+    /** Without the numbers of notes. */
+    override fun voiceText(key: TextKey): String? {
+        val text = text(key) ?: return null
+        val chars = text.text.toCharArray()
+        for (s in text.spans) if (s.kind == TextStyleKind.NOTE) for (i in s.start until s.end) chars[i] = ' '
+        return chars.concatToString()
+    }
+
+    override fun card(current: SentenceRef?, playing: Boolean): NowPlaying.Info {
+        val list = sentences()
+        val name = displayTitle
+        // A short story is a book of one chapter with the same name: said once.
+        val part = shown?.title?.trim()?.takeIf { it.isNotEmpty() && it != name.trim() }
+        return NowPlaying.Info(
+            book = name,
+            title = part ?: name,
+            subtitle = listOf(if (part == null) "" else name, displayAuthor).filter { it.isNotBlank() }.joinToString(" · "),
+            cover = BookCovers.cached(BookCovers.key(book)),
+            color = book.color,
+            playing = playing,
+            progress = if (list.isEmpty()) 0f else list.indexOf(current).coerceAtLeast(0).toFloat() / list.size,
+        )
     }
 
     fun close() {

@@ -3,6 +3,8 @@ package com.szdict.app.feature.books
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -20,10 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +59,40 @@ internal fun <T : Any> Unfolding(value: T?, content: @Composable (T) -> Unit) {
         enter = (expandVertically(tween(320, easing = FastOutSlowInEasing), Alignment.Top) + fadeIn(tween(240, delayMillis = 80))).orFade(),
         exit = (shrinkVertically(tween(240, easing = FastOutSlowInEasing), Alignment.Top) + fadeOut(tween(140))).orFade(),
     ) { last.value?.let { content(it) } }
+}
+
+/**
+ * How many different words or characters there are of each level, with [some] of them in full colour and what
+ * [all] has on top of it, the ones used once, lighter. Shares are of what is shown.
+ */
+@Composable
+internal fun LevelBars(title: String, some: List<Int>, all: List<Int>?) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val shown = all ?: some
+    val total = shown.sum().coerceAtLeast(1)
+    val most = shown.max().coerceAtLeast(1)
+    val names = listOf("1", "2", "3", "4", "5", "6", "7–9", strings.text("Other"))
+    fun label(n: Int) = (n * 100f / total).let { if (it > 0f && it < 0.5f) "<1%" else "${it.roundToInt()}%" }
+    val spoken = title + ": " + names.indices.joinToString(", ") { (if (it < 7) "HSK ${names[it]}" else names[it]) + " " + label(shown[it]) + " (${shown[it]})" }
+    TextSizeAtMost(1.3f) {
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+            for (i in shown.indices) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val color = if (i < 7) palette.accent else palette.muted
+                val height by animateDpAsState((96.dp * (shown[i].toFloat() / most)).coerceAtLeast(3.dp), tween(260, easing = FastOutSlowInEasing))
+                val full by animateFloatAsState(if (shown[i] == 0) 1f else some[i].toFloat() / shown[i], tween(260, easing = FastOutSlowInEasing))
+                Text(label(shown[i]), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 1, softWrap = false)
+                Box(
+                    Modifier.padding(vertical = 3.dp).fillMaxWidth().height(height).clip(RoundedCornerShape(4.dp)).drawBehind {
+                        drawRect(color.copy(alpha = 0.35f))
+                        drawRect(color, Offset(0f, size.height * (1f - full)), Size(size.width, size.height * full))
+                    },
+                )
+                Text(names[i], style = MaterialTheme.typography.labelMedium, color = palette.muted, maxLines = 1, softWrap = false)
+                Text(shown[i].toString(), style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 1, softWrap = false)
+            }
+        }
+    }
 }
 
 @Composable

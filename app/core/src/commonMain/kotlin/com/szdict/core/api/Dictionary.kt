@@ -175,6 +175,16 @@ interface Dictionary {
 
     suspend fun analyse(text: String, segmentation: SegmentationMode = SegmentationMode.HANZI): AnalysedPassage
 
+    /**
+     * What the dictionary knows of [words] of a text by their spelling alone (TXT-142): every entry that may be
+     * meant, and how easy the easiest of them is. [written]: the script of the text; null when it is not known.
+     * A word without an entry is not in the answer.
+     */
+    suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> = emptyMap()
+
+    /** The HSK level of each of [characters], in either script; the ones outside HSK are not in the answer. */
+    suspend fun characterLevels(characters: Collection<String>): Map<String, Int> = emptyMap()
+
     /** Words covering the character at UTF-16 [offset] of [passage] (TXT-020…025). */
     suspend fun spansAt(passage: AnalysedPassage, offset: Int, script: Script): SpanCandidates
 

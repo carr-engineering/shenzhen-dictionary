@@ -76,11 +76,13 @@ internal fun SentenceActionButtons(
     onTranslate: () -> Unit,
     onCopy: suspend () -> Boolean,
     modifier: Modifier = Modifier,
+    /** Bare icons, side by side, for a row that is no higher than they are. */
+    plain: Boolean = false,
 ) {
     val strings = appStrings()
     val playLabel = strings.text(if (playing) "Stop sentence playback" else "Play sentence")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedActionButton(playLabel, enabled, onPlay) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (plain) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedActionButton(playLabel, enabled, onPlay, plain = plain) {
             AnimatedContent(
                 targetState = playing,
                 transitionSpec = {
@@ -96,8 +98,8 @@ internal fun SentenceActionButtons(
                 )
             }
         }
-        TranslateActionButton(strings.text("Translate sentence"), enabled, onTranslate)
-        CopyActionButton(strings.text("Copy sentence"), enabled, onCopy)
+        TranslateActionButton(strings.text("Translate sentence"), enabled, plain, onTranslate)
+        CopyActionButton(strings.text("Copy sentence"), enabled, onCopy, plain)
     }
 }
 
@@ -107,6 +109,7 @@ internal fun OutlinedActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
     confirmed: Boolean = false,
+    plain: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -115,7 +118,7 @@ internal fun OutlinedActionButton(
         OutlinedIconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.size(40.dp).semantics {
+            modifier = Modifier.size(if (plain) 48.dp else 40.dp).semantics {
                 contentDescription = label
                 if (confirmed) {
                     stateDescription = copiedLabel
@@ -123,24 +126,24 @@ internal fun OutlinedActionButton(
                 }
             },
             colors = IconButtonDefaults.outlinedIconButtonColors(
-                containerColor = if (confirmed) palette.accentSoft else Color.Transparent,
-                contentColor = palette.accent,
+                containerColor = if (confirmed && !plain) palette.accentSoft else Color.Transparent,
+                contentColor = if (plain) palette.fg else palette.accent,
                 disabledContentColor = palette.accent.copy(alpha = .35f),
             ),
-            border = BorderStroke(1.dp, palette.border),
+            border = if (plain) null else BorderStroke(1.dp, palette.border),
             content = content,
         )
     }
 }
 
 @Composable
-private fun TranslateActionButton(label: String, enabled: Boolean, onTranslate: () -> Unit) {
+private fun TranslateActionButton(label: String, enabled: Boolean, plain: Boolean, onTranslate: () -> Unit) {
     val scope = rememberCoroutineScope()
     val immediate = LocalSession.current.env.translator.requiresImmediateHandoff
     val convergence = remember { Animatable(0f) }
     var animation by remember { mutableStateOf<Job?>(null) }
 
-    OutlinedActionButton(label, enabled, onClick = {
+    OutlinedActionButton(label, enabled, plain = plain, onClick = {
         animation?.cancel()
         animation = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             convergence.snapTo(0f)
@@ -176,9 +179,9 @@ private fun TranslateActionButton(label: String, enabled: Boolean, onTranslate: 
 }
 
 @Composable
-internal fun CopyActionButton(label: String, enabled: Boolean, onCopy: suspend () -> Boolean) {
+internal fun CopyActionButton(label: String, enabled: Boolean, onCopy: suspend () -> Boolean, plain: Boolean = false) {
     val confirmation = rememberCopyConfirmation()
-    OutlinedActionButton(label, enabled, confirmed = confirmation.copied, onClick = { confirmation.run(onCopy) }) {
+    OutlinedActionButton(label, enabled, confirmed = confirmation.copied, plain = plain, onClick = { confirmation.run(onCopy) }) {
         CopyConfirmationIcon(confirmation, Modifier.size(21.dp)) {
             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.matchParentSize())
         }

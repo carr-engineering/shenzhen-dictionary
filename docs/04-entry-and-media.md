@@ -818,7 +818,7 @@ conversion is shown, the original otherwise.
 cross-fade+scale icon transition. Tapping stop cancels; tapping play on a different text switches.
 
 `MED-022` `[MUST]` TTS language follows the script/mode: Simplified Mandarin uses `zh-CN`, Traditional
-Mandarin `zh-TW`, Cantonese `yue-HK` (falling back to `zh-HK`).
+Mandarin `zh-TW`, Cantonese `yue-HK` (falling back to `zh-HK`). The voice is that of `MED-111`.
 
 `MED-023` `[MUST]` TTS availability varies by device. Initialisation failure, a missing voice, or a
 speak error must leave the UI consistent (button back to play) with no error dialog.
@@ -1077,7 +1077,7 @@ While a fetch is pending or after it fails, the affected control or section beha
 (`GLB-035`), except audio: TTS stands in while a clip loads or when it cannot be fetched (`MED-010`,
 `MED-011`).
 
-### Books read aloud
+### Reading aloud: books, photos and sentences
 
 `MED-100` `[MUST]` **Voices.** On Android and iOS books are read by NeuTTS Mini 1 on the device, in Mandarin and English;
 the system's voice reads Cantonese books, books on Web, and any book where the model is missing.
@@ -1115,6 +1115,19 @@ the voice itself falls behind, the sound waits once until two seconds are ready 
 
 `MED-108` `[MUST]` **The place follows the voice out of sight.** While the app is in the background the player saves the
 place at every sentence; back in the app, the page goes to where the voice is or stopped.
+
+`MED-109` `[MUST]` **Silence between sentences.** `sentence_pause` (`SET-035`) replaces the pause after a sentence with up to ten
+seconds, counted on the listener's clock whatever the speed; it is never shorter than the pauses of `MED-102`. With
+`match_sentence_length` the silence lasts as long as the sentence did, so it can be said again. While it lasts, a ring
+runs around the pause button; pausing then goes on with the next sentence.
+
+`MED-110` `[MUST]` **A photo read aloud.** A sentence printed over several lines is spoken as one: a full line followed by one
+of the same size, direction and edge right behind it goes on in it. Headings, signs and the items of a menu end with
+their line. The reading keeps its place when lines are corrected or converted.
+
+`MED-111` `[MUST]` **One voice for everything longer than a word.** Sentences in Search, Reading, OCR, grammar lessons and entries
+are read by the voices of `MED-100`, with the speed and pauses of the settings, a sentence at a time. Words keep their recorded clips.
+Cantonese and Web use the system's voice. Only one of a book, a photo and a sentence is read at a time.
 
 ---
 

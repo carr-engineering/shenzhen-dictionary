@@ -3,10 +3,12 @@
 package com.szdict.app.feature.books
 
 import com.szdict.app.platform.IosBundle
+import com.szdict.app.platform.preparePlaybackSession
 import com.szdict.app.platform.readFileBytes
 import com.szdict.app.platform.runOnMain
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.resume
+import kotlin.time.TimeSource
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CValue
@@ -49,6 +51,8 @@ import platform.Foundation.NSLog
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSRange
+import platform.UIKit.UIApplication
+import platform.UIKit.UIBackgroundTaskInvalid
 import platform.darwin.NSObject
 import platform.posix.memcpy
 
@@ -73,13 +77,19 @@ class IosBookSpeech : BookSpeech {
     override val voices: StateFlow<List<BookVoice>> = _voices
     private val system by lazy { SystemReader() }
 
-    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean {
+        preparePlaybackSession()
         if (voice != null && reader != null) {
-            val heard = reader.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onRange)
+            val heard = reader.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onSilence, onRange)
             if (heard != null) return heard
             _voices.value = emptyList()   // the model does not run here: the system's voice reads
         }
-        return system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, pause / speed / 1000.0, onRange)
+        val mark = TimeSource.Monotonic.markNow()
+        if (!system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
+        val quiet = pause.real(speed, mark.elapsedNow().inWholeMilliseconds.toInt())
+        onSilence(quiet)
+        waitAwake(quiet.toLong())
+        return true
     }
 
     override fun stop() {
@@ -96,6 +106,15 @@ class IosBookSpeech : BookSpeech {
 }
 
 private const val RATE = 24_000
+
+/** Nothing sounds during a pause of the system's voice: in the background the app would be put to sleep in it. */
+private suspend fun waitAwake(ms: Long) {
+    val app = UIApplication.sharedApplication
+    var task = UIBackgroundTaskInvalid
+    fun end() { if (task != UIBackgroundTaskInvalid) { app.endBackgroundTask(task); task = UIBackgroundTaskInvalid } }
+    if (ms > 1_000) task = app.beginBackgroundTaskWithExpirationHandler { end() }
+    try { delay(ms) } finally { end() }
+}
 
 private class NeuTtsReader(private val engine: NeuTtsEngine) {
     private class Clip(val text: String, val voice: BookVoice) {
@@ -162,7 +181,7 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
     }
 
     /** True when heard, false when this text cannot be said, null when the model does not run. */
-    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
+    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
         closing?.cancel()
         val clip = clip(text, voice)
         val coming = following.map { clip(it.text, voice) }
@@ -176,6 +195,8 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
             val base = out.scheduled
             var next = 0
             var last = -1
+            var quiet = 0
+            var silent = false
             while (out.usable) {
                 currentCoroutineContext().ensureActive()
                 while (next < clip.size) out.schedule(clip.chunks[next++])
@@ -184,7 +205,12 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
                 if (heard > 0 && word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
                 if (clip.done && next == clip.size) {
                     if (next == 0) return@withContext if (broken) null else false
-                    if (out.closedBy !== clip) { out.finish(RATE * pause / 1000); out.closedBy = clip }
+                    if (out.closedBy !== clip) {
+                        quiet = pause.own(speed, ((out.scheduled - base) * 1000 / RATE).toInt())
+                        out.finish((RATE.toLong() * quiet / 1000).toInt())
+                        out.closedBy = clip
+                    }
+                    if (!silent && heard >= out.scheduled - base - RATE.toLong() * quiet / 1000) { silent = true; onSilence((quiet / speed).toInt()) }
                     // The next sentence is put behind this one before the pause is over.
                     if (out.heard() >= out.scheduled - RATE / 10) return@withContext true
                 }
@@ -297,14 +323,13 @@ private class SystemReader {
     private val delegate = SpeechDelegate({ u, ok -> calls.remove(u)?.done?.invoke(ok) }, { u, at, n -> calls[u]?.range?.invoke(at, n) })
     private val synthesizer by lazy { AVSpeechSynthesizer().also { it.delegate = delegate } }
 
-    suspend fun speak(text: String, languageTag: String, speed: Float, pause: Double, onRange: (SpokenRange) -> Unit): Boolean = withContext(Dispatchers.Main.immediate) {
+    suspend fun speak(text: String, languageTag: String, speed: Float, onRange: (SpokenRange) -> Unit): Boolean = withContext(Dispatchers.Main.immediate) {
         val voice = AVSpeechSynthesisVoice.voiceWithLanguage(languageTag)
             ?: (if (languageTag.startsWith("zh")) AVSpeechSynthesisVoice.voiceWithLanguage("zh-CN") else null)
             ?: return@withContext false
         val utterance = AVSpeechUtterance.speechUtteranceWithString(text)
         utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * speed
-        utterance.postUtteranceDelay = pause
         suspendCancellableCoroutine { cont ->
             calls[utterance] = Call(
                 { ok -> if (cont.isActive) cont.resume(ok) },

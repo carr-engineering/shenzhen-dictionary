@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -335,6 +336,7 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
         }
         if (book.chinese) HskChart(book.levels, Modifier.padding(horizontal = 24.dp).padding(top = 16.dp))
         Spacer(Modifier.height(12.dp))
+        if (book.chinese) ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { onDismiss(); session.openBookWords(file, null) }
         ActionRow(Icons.Outlined.Edit, strings.text("Edit details"), palette.fg) { onDismiss(); session.openBookDetails(file) }
         ActionRow(Icons.Outlined.IosShare, strings.text("Share the file"), palette.fg) { onDismiss(); library.share(file) }
         if (book.isSample) ActionRow(Icons.Outlined.RemoveCircleOutline, strings.text("Remove from library"), palette.accent) { confirming = true }
@@ -343,7 +345,7 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+internal fun ActionRow(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 52.dp).padding(horizontal = 12.dp),

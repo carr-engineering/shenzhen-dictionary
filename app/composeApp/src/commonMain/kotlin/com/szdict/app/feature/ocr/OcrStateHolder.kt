@@ -10,6 +10,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.szdict.app.AppSession
+import com.szdict.app.SheetSentence
+import com.szdict.app.chineseTag
+import com.szdict.app.feature.books.BookPlayer
+import com.szdict.app.feature.books.SentenceRef
+import com.szdict.app.feature.books.SpokenText
+import com.szdict.app.feature.books.TextKey
+import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.ui.kit.WordLookup
 import com.szdict.app.feature.conversion.ConversionNotice
@@ -135,6 +142,99 @@ class OcrStateHolder(
         private set
     var conversionNotice: ConversionNotice? by mutableStateOf(null)
         private set
+
+    // ---- reading aloud (MED-110) ----
+
+    /** What a voice reads: the recognised lines, joined to sentences. Null before the first analysis. */
+    var spoken: PhotoText? by mutableStateOf(null)
+        private set
+    private var convertedSpoken: PhotoText? = null
+
+    private val source = object : SpokenText {
+        override val chinese get() = spoken?.text?.let(::looksChinese) != false
+        override val shownScript get() = if (originalSimplified()) ScriptVariant.SIMPLIFIED else ScriptVariant.TRADITIONAL
+        override val page get() = spoken
+        override fun sentences() = spoken?.sentences.orEmpty()
+        override fun voiceText(key: TextKey) = spoken?.text
+        override fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean) {
+            if (atEnd) return
+            // The place that is read comes into view, unless it is there already.
+            val line = spoken?.parts(sentence)?.firstOrNull() ?: return
+            val row = line.line + 1   // under the card with all text
+            if (viewMode == OcrViewMode.TEXT && listState.layoutInfo.visibleItemsInfo.let { all -> all.any { it.index == row } && all.last().index != row }) return
+            focusRequest = OcrFocusRequest(++focusId, line.line, lines.getOrNull(line.line)?.charIndexAt(line.start)?.let { CharRef(line.line, it) })
+        }
+    }
+    val player = BookPlayer(session, source)
+
+    /** Whether there is something to read aloud, and all of it was recognised. */
+    val canRead: Boolean get() = player.available && !recognising && spoken?.sentences?.isNotEmpty() == true
+
+    /** The word reading would start with, while its sheet is open. */
+    val lookedUpWord: String?
+        get() {
+            val sheet = session.wordSheet?.takeIf { it.owner === this } ?: return null
+            val p = sheet.passage
+            val word = p.segmentAt(sheet.offset)?.takeIf { it.matched } ?: return p.englishWordAt(sheet.offset)?.let { p.text.substring(it.start, it.end) } ?: p.text.getOrNull(sheet.offset)?.toString()
+            return p.text.substring(word.start, word.end)
+        }
+
+    fun toggleReading() {
+        if (player.playing) { player.pause(); return }
+        val looksUp = session.wordSheet?.owner === this
+        if (looksUp || player.marked && player.current != null) player.start(null) else player.start(spoken?.sentences?.firstOrNull())
+        if (looksUp) session.closeWordSheetOf(this)
+    }
+
+    /** The sentence that is read, or else the one of the word that is looked up. */
+    val shownSentence: SentenceRef?
+        get() {
+            player.current?.takeIf { player.playing || player.marked }?.let { return it }
+            val sheet = session.wordSheet?.takeIf { it.owner === this } ?: return null
+            val text = spoken ?: return null
+            return text.sentenceAt(text.indexOf(originalOffset(sheet.passage, sheet.offset) ?: return null))
+        }
+
+    /** The voice, on the lines: line and character, with the part of it that is over. Null while it is silent. */
+    val voicePlace: Pair<LinePart, Float>?
+        get() {
+            val text = spoken ?: return null
+            if (!(player.playing && player.waiting == null || player.marked && !player.playing && session.wordSheet == null)) return null
+            if (player.current == null) return null
+            val index = player.position.toInt()
+            val offset = text.offsetOf(index)
+            val line = text.review.lineAt(offset)
+            val at = offset - text.review.lineStart(line)
+            return LinePart(line, at, at + 1) to (player.position - index)
+        }
+
+    /** [offset] of the text on screen in the recognised text; converted text has the same lines. */
+    private fun originalOffset(passage: AnalysedPassage, offset: Int): Int? {
+        val original = review ?: return null
+        if (passage === original.passage) return offset
+        val shown = convertedReview?.takeIf { it.passage === passage } ?: return null
+        val line = shown.lineAt(offset)
+        val length = original.texts.getOrNull(line)?.length ?: return null
+        return original.lineStart(line) + (offset - shown.lineStart(line)).coerceIn(0, maxOf(0, length - 1))
+    }
+
+    private fun lookUp(target: ReviewText, offset: Int, start: Boolean) {
+        val text = spoken ?: return
+        val index = text.indexOf(originalOffset(target.passage, offset) ?: return)
+        val word = target.passage.segmentAt(offset)?.takeIf { it.matched }?.start ?: target.passage.englishWordAt(offset)?.start ?: offset
+        val from = text.indexOf(originalOffset(target.passage, word) ?: return)
+        val sentence = text.sentenceAt(index) ?: return
+        if (start) player.tapped(sentence, from) else player.moved(sentence, from)
+    }
+
+    /** The sentence at [offset] of [target], in the script [target] is in (TXT-136). */
+    private fun sentenceOf(target: ReviewText, offset: Int): SheetSentence? {
+        val converted = target !== review
+        val text = (if (converted) convertedSpoken else spoken)?.takeIf { it.review === target } ?: return null
+        val sentence = text.sentenceAt(text.indexOf(offset))?.takeIf { text.indexOf(offset) in it.start until it.end } ?: return null
+        val said = text.textOf(sentence)
+        return SheetSentence(said, if (looksChinese(said)) translateSourceTag(converted) else "en")
+    }
 
     /** An analysis / conversion pass is running (in-place progress, GLB-033). */
     var busy: Boolean by mutableStateOf(false)
@@ -352,6 +452,7 @@ class OcrStateHolder(
 
     private fun discard() {
         session.closeWordSheetOf(this)
+        silence()
         recognition.invalidate()
         textGeneration++
         rebuildJob?.cancel()
@@ -447,7 +548,14 @@ class OcrStateHolder(
             lines = emptyList()
             review = null
             convertedReview = null
+            silence()
         }
+    }
+
+    private fun silence() {
+        if (player.current != null) player.reset()
+        spoken = null
+        convertedSpoken = null
     }
 
     /**
@@ -588,6 +696,12 @@ class OcrStateHolder(
             ReviewText(converted.map { it?.text ?: "" }, converted.map { it?.passage }, dictionary.mode, dictionary.generation)
         } else null
 
+        val said = PhotoText(next, target.map { it.original })
+        // A corrected character changes no sentence: the voice keeps its place.
+        if (player.current != null && spoken?.sentences != said.sentences) player.reset()
+        spoken = said
+        convertedSpoken = convertedReview?.let { PhotoText(it, target.map { line -> line.original }) }
+
         // Keep the word sheet on the same character of the re-analysed line.
         val sheet = session.wordSheet
         if (sheet != null && sheet.owner === this) {
@@ -595,7 +709,7 @@ class OcrStateHolder(
             if (previous != null && sheet.passage === previous.passage && previousSelection != null && index != null) {
                 val line = target[index]
                 val offset = next.lineStart(index) + (line.selectableOffset(previousSelection.char) ?: line.charStart(previousSelection.char))
-                session.openWordSheet(sheet.copy(passage = next.passage, offset = offset, onSelectionChanged = { moved -> onStepped(next, moved) }))
+                session.openWordSheet(sheet.copy(passage = next.passage, offset = offset, onSelectionChanged = { moved -> onStepped(next, moved) }, sentence = { at -> sentenceOf(next, at) }))
             } else {
                 session.closeWordSheetOf(this)
             }
@@ -688,6 +802,7 @@ class OcrStateHolder(
             offset = offset,
             mode = target.passage.mode,
             onSelectionChanged = { moved -> onStepped(target, moved) },
+            sentence = { at -> sentenceOf(target, at) },
             headerExtra = if (overlapExtra == null) alternativesRow else {
                 {
                     overlapExtra()
@@ -695,10 +810,12 @@ class OcrStateHolder(
                 }
             },
         )
+        lookUp(target, offset, start = true)
         if (keepOpen) session.openWordSheet(request) else session.toggleWordSheet(request)
     }
 
     private fun onStepped(target: ReviewText, offset: Int) {
+        lookUp(target, offset, start = false)
         val line = target.lineAt(offset)
         val ref = if (target === review) lines.getOrNull(line)?.charIndexAt(offset - target.lineStart(line))?.let { CharRef(line, it) } else null
         focusRequest = OcrFocusRequest(++focusId, line, ref)
@@ -819,18 +936,16 @@ class OcrStateHolder(
         return text.isNotEmpty() && session.env.clipboard.writeText(text)
     }
 
-    private fun translateSourceTag(): String {
-        if (session.mode == DictMode.CANTONESE) return "yue"
+    private fun translateSourceTag(converted: Boolean = convertedReview != null): String {
         val applied = conversion.applied
-        val simplified = when {
-            convertedReview != null && applied != null -> applied.target.isSimplified
-            else -> when (conversion.detected?.kind) {
-                DetectedKind.SIMPLIFIED -> true
-                DetectedKind.TRADITIONAL -> false
-                else -> session.script == Script.SIMPLIFIED
-            }
-        }
-        return if (simplified) "zh-CN" else "zh-TW"
+        return session.chineseTag(if (converted && applied != null) applied.target.isSimplified else originalSimplified())
+    }
+
+    /** Whether the photo's own text is Simplified; the script of the settings where it does not show. */
+    private fun originalSimplified(): Boolean = when (conversion.detected?.kind) {
+        DetectedKind.SIMPLIFIED -> true
+        DetectedKind.TRADITIONAL -> false
+        else -> session.script == Script.SIMPLIFIED
     }
 
     // ---- save photo (CAM-071…CAM-084) ----

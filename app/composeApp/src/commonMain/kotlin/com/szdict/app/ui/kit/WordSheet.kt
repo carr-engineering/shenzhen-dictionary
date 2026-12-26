@@ -312,7 +312,8 @@ fun WordSheet(
                 audio = { card -> englishAudio(session, card.headword, playing) },
                 readings = TermReadings(session, request.mode),
             )
-            val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection)
+            val sentence = remember(request.passage, request.offset, request.sentence) { request.sentence?.invoke(request.offset) }
+            val scrollModifier = if (asDialog) Modifier.weight(1f, fill = false) else Modifier.weight(1f).nestedScroll(listConnection)
             LazyColumn(
                 Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
@@ -366,10 +367,11 @@ fun WordSheet(
                 }
                 // TXT-046: the bottom safe inset is a trailing item, not sheet padding.
                 item {
-                    val bottomInset = if (asDialog) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val bottomInset = if (asDialog || sentence != null) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     Spacer(Modifier.height(bottomInset + 12.dp))
                 }
             }
+            if (sentence != null) SentenceRow(session, sentence, request.mode, floating = asDialog)
         }
     }
 }

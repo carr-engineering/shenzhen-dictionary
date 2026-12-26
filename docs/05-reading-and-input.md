@@ -429,7 +429,7 @@ Mouse hover previews them (headword, IPA, first line).
 
 The Reading page has a library of books above its text field. A book is read in the app like a passage: every
 word can be tapped, readings and tone colours follow the settings, and a voice can read it aloud
-([04 — Entry and media](04-entry-and-media.md), `MED-100`…`MED-107`). Design approved 2026-12-25.
+([04 — Entry and media](04-entry-and-media.md), `MED-100`…`MED-111`). Design approved 2026-12-25.
 
 `TXT-110` `[MUST]` **Formats.** EPUB 2 and 3, Markdown and plain text, on every platform. What a file is
 is decided by its contents; its name only separates Markdown from plain text. A file may be 200 MB.
@@ -513,11 +513,43 @@ analysed a few paragraphs ahead of the page, never the whole book.
 `TXT-133` `[MUST]` **Notes** open over the page, and their words can be tapped too.
 
 `TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme, text size, script, `Show pronunciation` with its HSK level,
-voice speed (`SET-033`) and voice (`SET-032`).
+voice speed (`SET-033`), pauses (`SET-035`), voice (`SET-032`) and `Words to study` (`TXT-140`).
 
 `TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter
 and beside it the part of the book that is read, in per cent. It fades out a second after the page rests, and does not
 appear when the voice moves the page or the whole chapter fits on the screen.
+
+`TXT-136` `[MUST]` **The sentence of a tapped word.** In a book and in OCR the word sheet ends with one slim row, `This sentence`,
+with `Listen`, `Translate` and `Copy` (`MED-020`). It stays in place while the words above it scroll, and the sheet
+opens no higher than without it. The sentence is tinted in the text.
+
+#### Words to study
+
+`TXT-140` `[MUST]` **Page.** Opened from a book's three dots in the library (whole book) and in the reader (the chapter being
+read), for Chinese books. It shows the numbers of `TXT-141` and the list of `TXT-142`: two pages below 840 dp, two panes from
+there, with the chapter button at the right edge of the first pane and `Export` at the right edge of the second. What
+scrolls goes from edge to edge under a bar of the page's colour that lets it show through, without a line or shadow.
+The app does not know which words the user knows, so a word to study is one above a chosen HSK level, 3 to begin with or the level of `SET-030`.
+
+`TXT-141` `[MUST]` **Numbers.** Length in words and characters; average sentence; different words and characters, and how
+many of them are used once, as a number and in per cent; words and characters by HSK level. `Leave out words used once` is on
+at the start, because such words make a book look harder than it is; when it is off they are the lighter part of each bar. The page also says
+how much of the text the words up to the level make up.
+
+`TXT-142` `[MUST]` **List.** The most used words first, with how often each is used and its level; filtered by level and by
+number of uses. Splitting the text gives the written word only. A word with one reading shows it with all its meanings; one with several shows all
+readings and `3 possible readings`, which opens them in place. Its level is that of the easiest reading. The app never picks one for the user. A
+reading opens its entry.
+
+`TXT-143` `[MUST]` **Chapter.** The button at the top names the part that is shown. Its sheet lists the whole book and every
+chapter, each with its number of words to study, and marks where the user is.
+
+`TXT-144` `[MUST]` **Export**, of the most used 100, 300 or all words of the list: a text file for Anki (its header names
+separator, columns, tags and deck; one card per word with every reading on the back), a text file for Pleco (one line per reading,
+with numbered pinyin), or lines copied for Quizlet's import (1,000 at most). Files go to the system's share sheet, on Web to the downloads.
+
+`TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read first, and kept while the app runs. Meanings are
+looked up for the words near the screen only.
 
 ---
 
@@ -1056,6 +1088,11 @@ covered character (`GLB-058`, `TXT-033`) in reading order, crossing line boundar
   analysed; each with its own sentence action row.
 
 The `All text` card's action row ends with the script-conversion split button (`CAM-135`).
+
+`CAM-140` `[MUST]` **Read aloud.** A pill at the bottom right of a reviewed photo, over the image and the text view, starts at the
+selected word (`Read from 树根`) or at the beginning, and holds the speed. While it reads it has the sentence before,
+pause and the next one; the sentence is tinted and the word glows, on the image too. Tapping the speed opens the settings of `SET-032`…`SET-035`.
+Leaving OCR or the app pauses it; a new photo ends it.
 
 `CAM-070` `[MUST]` Selecting a character in the text view opens the same sheet. Stepping moves to the
 nearest covered character (`GLB-058`, `TXT-033`) in reading order across lines, skipping lines with no

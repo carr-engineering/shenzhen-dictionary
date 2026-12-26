@@ -59,7 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
-import com.szdict.app.feature.books.BookVoiceSettings
+import com.szdict.app.feature.books.ReadAloudSettings
 import com.szdict.app.feature.books.PronunciationLevel
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
@@ -204,7 +204,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
                 )
             }
-            item("book-voices") { BookVoiceSettings(session) }
+            item("read-aloud") { ReadAloudSettings(session) }
             item("boundaries") {
                 SettingToggle(strings.text("Reading boundaries"), settings.showBoundaries) { on ->
                     session.updateSettings { it.copy(showBoundaries = on) }

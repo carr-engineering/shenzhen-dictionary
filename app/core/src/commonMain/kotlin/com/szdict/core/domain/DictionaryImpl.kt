@@ -1,5 +1,6 @@
 package com.szdict.core.domain
 
+import com.szdict.core.api.WordForms
 import com.szdict.core.api.CharacterInfo
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.AudioPlan
@@ -807,6 +808,11 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             }
         }
     }
+
+    override suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> =
+        guard { segmenter.wordForms(words, written?.let { it == Script.SIMPLIFIED }) }
+
+    override suspend fun characterLevels(characters: Collection<String>): Map<String, Int> = guard { segmenter.characterLevels(characters) }
 
     override suspend fun spansAt(passage: AnalysedPassage, offset: Int, script: Script): SpanCandidates = guard {
         val text = passage.text
