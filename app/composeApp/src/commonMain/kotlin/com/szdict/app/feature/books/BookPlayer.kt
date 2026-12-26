@@ -35,6 +35,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
     /** Where in [current] reading starts: the word the user tapped. */
     private var from = 0
     private var job: Job? = null
+    private val turns = Turns(session.scope)
     private var resumeAfterSheet = false
 
     val available: Boolean get() = speech != null
@@ -62,7 +63,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         playing = true
         marked = true
         current = target
-        job = session.scope.launch { run() }
+        job = turns.start { run() }
     }
 
     /** The first time somebody listens is when the question about notifications makes sense (MED-106). */
@@ -160,6 +161,8 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
             show()
         } finally {
             if (!kotlin.coroutines.coroutineContext.isActive) speech?.stop()
+            // The sound broke off by itself: never "playing" without a voice.
+            else if (playing) { playing = false; show() }
         }
     }
 
@@ -244,7 +247,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         pause()
         job?.cancel()
         session.stopPlayback()
-        job = session.scope.launch {
+        job = turns.start {
             speech?.speak(sampleText(voice), emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", session.settings.value.bookSpeed / 100f, 0) {}
         }
     }
