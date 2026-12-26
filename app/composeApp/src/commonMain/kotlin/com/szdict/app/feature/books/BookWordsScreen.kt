@@ -202,7 +202,7 @@ private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Un
             if (numbers == null) Counting(study, Modifier) else Numbers(study, numbers, onList)
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
-            BackAndTitle(strings.text("Words to study"), onBack) { PickerPill(placeName(strings, study, study.chapter), onPick) }
+            BackAndTitle(strings.text("Words to study"), onBack) { if (study.hasChapters) PickerPill(placeName(strings, study, study.chapter), onPick) }
         }
     }
 }
@@ -319,7 +319,7 @@ private fun WordsPane(
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Beside the numbers the chapter is chosen there.
-                if (onBack != null) PickerPill(placeName(strings, study, study.chapter), onPick)
+                if (onBack != null && study.hasChapters) PickerPill(placeName(strings, study, study.chapter), onPick)
                 PickerPill(aboveName(strings, study.above), onClick = onFilter)
                 PickerPill(usesName(strings, study.uses), onClick = onFilter)
             }

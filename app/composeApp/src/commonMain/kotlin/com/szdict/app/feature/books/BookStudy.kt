@@ -154,8 +154,11 @@ class BookStudy private constructor(private val session: AppSession, private val
 
     private var job: Job? = null
 
+    /** Whether there is a choice between chapters: with a single one the whole book is the same thing. */
+    val hasChapters: Boolean get() = titles.size > 1
+
     fun open(chapter: Int?, here: Int?) {
-        this.chapter = chapter
+        this.chapter = chapter.takeIf { titles.size != 1 }
         this.here = here
     }
 
@@ -179,6 +182,7 @@ class BookStudy private constructor(private val session: AppSession, private val
             val names = titlesOf(texts)
             chapters.addAll(List(texts.size) { null })
             titles += names
+            if (names.size == 1) chapter = null
             val order = listOfNotNull(here?.takeIf { it in texts.indices }) + texts.indices.filter { it != here }
             val all = TextCount()
             val counted = arrayOfNulls<TextCount>(texts.size)

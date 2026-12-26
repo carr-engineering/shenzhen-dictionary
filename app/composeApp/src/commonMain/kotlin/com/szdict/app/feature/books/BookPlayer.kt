@@ -54,6 +54,10 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
         private set
     /** Whether the place stays marked while nothing plays: after a pause, until the reader goes on by eye. */
     var marked by mutableStateOf(false)
+    /** The reader chose the place by tapping a word, perhaps before anything was read aloud. */
+    private var chosen = false
+    /** Whether [current] is a place to go on from. */
+    val hasPlace: Boolean get() = current != null && (marked || chosen)
     /** Where in [current] reading starts: the word the user tapped. */
     private var from = 0
     private var job: Job? = null
@@ -146,13 +150,13 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
     fun tapped(sentence: SentenceRef?, offset: Int) {
         val was = playing || resumeAfterSheet
         if (playing) halt()
-        sentence?.let { moveTo(it, offset) }
+        sentence?.let { moveTo(it, offset); chosen = true }
         resumeAfterSheet = was
         if (was) show()
     }
 
     /** The word sheet went on to another word: reading goes on from there. */
-    fun moved(sentence: SentenceRef?, offset: Int) { if (!playing && sentence != null) moveTo(sentence, offset) }
+    fun moved(sentence: SentenceRef?, offset: Int) { if (!playing && sentence != null) { moveTo(sentence, offset); chosen = true } }
 
     fun sheetClosed() { if (resumeAfterSheet) start(null) }
 
@@ -161,6 +165,7 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
         halt()
         current = null
         marked = false
+        chosen = false
         resumeAfterSheet = false
     }
 
@@ -188,6 +193,7 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
             speech?.stop()
             playing = false
             marked = false
+            chosen = false
             show()
         } finally {
             if (!kotlin.coroutines.coroutineContext.isActive) speech?.stop()

@@ -251,11 +251,11 @@ private fun softFade(color: Color, curve: Float): Brush = Brush.verticalGradient
 
 internal enum class ReaderSheet { CONTENTS, OPTIONS, VOICES }
 
-/** Pressing play (MED-101): from the place that was paused if it can still be seen, else from the first line on screen. */
+/** Pressing play (MED-101): from the paused place or the tapped word if it can still be seen, else from the first line on screen. */
 private fun BookReader.startReading() {
     val at = player.current
     val seen = view?.isVisible(at?.key, player.position.toInt()) == true
-    if (at != null && player.marked && seen) { player.start(null); return }
+    if (player.hasPlace && seen) { player.start(null); return }
     val first = view?.firstVisible()
     val (sentence, offset) = first?.let { firstSentenceFrom(it.first, it.second) } ?: sentences().firstOrNull()?.let { it to it.start } ?: return
     player.start(sentence, offset)
