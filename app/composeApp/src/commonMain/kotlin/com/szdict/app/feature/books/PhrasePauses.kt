@@ -21,6 +21,10 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
     /** Energy of the loudest hundredth of a second so far. */
     private var loudest = 0.0
 
+    private class Word(val text: String, val start: Double, val end: Double)
+    private val words = ArrayDeque<Word>()
+    private var finished = false
+
     fun audio(samples: FloatArray) {
         if (samples.isEmpty()) return
         chunks.addLast(samples)
@@ -31,38 +35,54 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
             for (i in from until from + window) sum += samples[i] * samples[i]
             if (sum > loudest) loudest = sum
         }
-        // What follows the last known word may turn out to be behind a comma: it waits for the next word.
-        pass(lastEnd)
+        drain()
     }
 
-    /** Word [text], as the voice names it: with the sign that follows it. */
+    /** Word [text], as the voice names it: with the sign that follows it. Often known before it can be heard. */
     fun word(text: String, start: Double, end: Double) {
-        val from = (start * rate).toLong()
-        if (pending > 0) {
-            val gap = quietest(maxOf(passed, lastEnd - rate / 25), minOf(received, from + rate / 25))
-            if (gap != null) {
-                fade(gap)
-                pass(gap)
-                emit(FloatArray(pending))
-                added += pending
-                lastPause = gap
-            }
-            pending = 0
-        }
-        word(start + added.toDouble() / rate, end + added.toDouble() / rate)
-        lastEnd = (end * rate).toLong()
-        val sign = text.trimEnd('"', '”', '’', '」', '』', ')', '）').lastOrNull()
-        pending = when {
-            sign == null -> 0
-            sign in ";:；：—" -> LONG * rate / 1000
-            // Short phrases stay together, or the voice would stop at every second word.
-            sign in ",，" && lastEnd - lastPause >= SHORTEST * rate / 1000 -> SHORT * rate / 1000
-            else -> 0
-        }
-        if (pending == 0) pass(lastEnd)
+        words.addLast(Word(text, start, end))
+        drain()
     }
 
-    fun finish() = pass(received)
+    fun finish() {
+        finished = true
+        drain()
+        pass(received)
+    }
+
+    /** Passes on what is certain. A pause waits for the sound on both sides of it, or it would tear a word apart. */
+    private fun drain() {
+        val margin = rate * MARGIN / 1000
+        while (true) {
+            val next = words.firstOrNull() ?: break
+            val from = (next.start * rate).toLong()
+            if (pending > 0) {
+                if (received < from + margin && !finished) break
+                val gap = quietest(maxOf(passed, lastEnd - margin), minOf(received, from + margin))
+                if (gap != null) {
+                    fade(gap)
+                    pass(gap)
+                    emit(FloatArray(pending))
+                    added += pending
+                    lastPause = gap
+                }
+                pending = 0
+            }
+            words.removeFirst()
+            word(next.start + added.toDouble() / rate, next.end + added.toDouble() / rate)
+            lastEnd = (next.end * rate).toLong()
+            val sign = next.text.trimEnd('"', '”', '’', '」', '』', ')', '）').lastOrNull()
+            pending = when {
+                sign == null -> 0
+                sign in ";:；：—" -> LONG * rate / 1000
+                // Short phrases stay together, or the voice would stop at every second word.
+                sign in ",，" && lastEnd - lastPause >= SHORTEST * rate / 1000 -> SHORT * rate / 1000
+                else -> 0
+            }
+        }
+        // What follows the last known word may turn out to be behind a comma: it waits for the next word.
+        pass(if (pending > 0) lastEnd - margin else lastEnd)
+    }
 
     private fun pass(until: Long) {
         while (passed < minOf(until, received)) {
@@ -120,6 +140,8 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         const val SENTENCE = 320
         const val PARAGRAPH = 550
         const val SHORTEST = 1_000
+        /** How far beside the times of the words the rest may lie. */
+        private const val MARGIN = 60
         /** 26 dB below the loudest sound: a breath, not a syllable. */
         private const val QUIET = 0.0025
     }

@@ -96,4 +96,27 @@ class BookSpeechTest {
         pauses.finish()
         assertEquals(tone.toList(), out)
     }
+
+    @Test
+    fun aWordThatIsKnownBeforeItIsHeardDoesNotTearTheSound() {
+        val rate = 24_000
+        val source = speech(rate)
+        // However far the words run ahead of the sound, the result is the same.
+        val results = listOf(0, 3, 8, 13, 25).map { late ->
+            val out = ArrayList<Float>()
+            val times = ArrayList<Pair<Double, Double>>()
+            val pauses = PhrasePauses(rate, { chunk -> chunk.forEach(out::add) }, { a, b -> times += a to b })
+            for (i in 0 until 25) {
+                if (i == late) { pauses.word("wo3,", 0.0, 1.2); pauses.word("lai2", 1.3, 2.3) }
+                pauses.audio(source.copyOfRange(i * 2400, (i + 1) * 2400))
+            }
+            if (late == 25) { pauses.word("wo3,", 0.0, 1.2); pauses.word("lai2", 1.3, 2.3) }
+            pauses.finish()
+            assertEquals(source.size + rate * PhrasePauses.SHORT / 1000, out.size, "words after $late chunks")
+            // Every sound is there, and nothing silent lies inside it.
+            for (at in listOf(0.2, 0.5, 0.9, 1.1)) assertEquals(source[(at * rate).toInt()], out[(at * rate).toInt()], "at $at, words after $late chunks")
+            out.toList() to times.toList()
+        }
+        assertEquals(1, results.toSet().size)
+    }
 }
