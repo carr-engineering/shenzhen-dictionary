@@ -39,7 +39,6 @@ import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
 import platform.AVFAudio.AVAudioFormat
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPlayerNode
-import platform.AVFAudio.AVAudioUnitTimePitch
 import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
@@ -185,7 +184,7 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
                 if (heard > 0 && word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
                 if (clip.done && next == clip.size) {
                     if (next == 0) return@withContext if (broken) null else false
-                    if (out.closedBy !== clip) { out.schedule(FloatArray(maxOf(1, RATE * pause / 1000))); out.closedBy = clip }
+                    if (out.closedBy !== clip) { out.finish(RATE * pause / 1000); out.closedBy = clip }
                     // The next sentence is put behind this one before the pause is over.
                     if (out.heard() >= out.scheduled - RATE / 10) return@withContext true
                 }
@@ -210,8 +209,11 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
         }
     }
 
-    /** One player with its speed control; counts in the voice's own time. */
-    private class Output(private val engine: AVAudioEngine, private val player: AVAudioPlayerNode, private val pitch: AVAudioUnitTimePitch, private val format: AVAudioFormat) {
+    /** One player, fed with speech at the wanted speed; counts in the voice's own time. */
+    private class Output(private val engine: AVAudioEngine, private val player: AVAudioPlayerNode, private val format: AVAudioFormat) {
+        private val stretch = SpeechStretch(RATE, 1f)
+        /** How far the player's clock is ahead of the speech: it goes on while it has nothing to play. */
+        private var ahead = 0L
         var scheduled = 0L
             private set
         var usable = true
@@ -220,22 +222,37 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
         var closedBy: Any? = null
         private val observer = NSNotificationCenter.defaultCenter.addObserverForName(AVAudioEngineConfigurationChangeNotification, engine, NSOperationQueue.mainQueue) { close() }
 
-        fun setSpeed(speed: Float) { if (pitch.rate != speed) pitch.rate = speed }
+        fun setSpeed(speed: Float) { stretch.speed = speed }
 
         fun schedule(samples: FloatArray) {
+            scheduled += samples.size
+            val before = stretch.made
+            play(stretch.add(samples), before)
+        }
+
+        /** The end of a sentence, with [silence] samples behind it. */
+        fun finish(silence: Int) {
+            scheduled += silence
+            val before = stretch.made
+            play(stretch.finish(silence), before)
+        }
+
+        private fun play(samples: FloatArray, before: Long) {
             if (samples.isEmpty() || !usable) return
+            ahead = maxOf(ahead, clock() - before)
             val buffer = AVAudioPCMBuffer(pCMFormat = format, frameCapacity = samples.size.convert())
             buffer.frameLength = samples.size.convert()
             val target = buffer.floatChannelData?.get(0) ?: return
             samples.usePinned { memcpy(target, it.addressOf(0), (samples.size * 4).convert()) }
             player.scheduleBuffer(buffer, completionHandler = null)
-            scheduled += samples.size
         }
 
-        fun heard(): Long {
+        fun heard(): Long = stretch.source((clock() - ahead).coerceIn(0, stretch.made)).coerceAtMost(scheduled)
+
+        private fun clock(): Long {
             val now = player.lastRenderTime ?: return 0
             val time = player.playerTimeForNodeTime(now) ?: return 0
-            return time.sampleTime.coerceIn(0, scheduled)
+            return time.sampleTime
         }
 
         fun close() {
@@ -250,16 +267,13 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
             fun open(): Output? {
                 val engine = AVAudioEngine()
                 val player = AVAudioPlayerNode()
-                val pitch = AVAudioUnitTimePitch()
                 val format = AVAudioFormat(standardFormatWithSampleRate = RATE.toDouble(), channels = 1u)
                 engine.attachNode(player)
-                engine.attachNode(pitch)
-                engine.connect(player, pitch, format)
-                engine.connect(pitch, engine.mainMixerNode, format)
+                engine.connect(player, engine.mainMixerNode, format)
                 engine.prepare()
                 if (!engine.startAndReturnError(null)) return null
                 player.play()
-                return Output(engine, player, pitch, format)
+                return Output(engine, player, format)
             }
         }
     }

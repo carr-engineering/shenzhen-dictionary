@@ -1094,7 +1094,9 @@ at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all
 engine often names a word before its sound is there: a pause waits for the sound on both sides and needs a rest of 40 ms to go
 into, else it is left out. A cut inside a word sounds like a dropout.
 
-`MED-103` `[MUST]` Speed and voices follow `SET-032` and `SET-033`; the speed changes at the same pitch.
+`MED-103` `[MUST]` Speed and voices follow `SET-032` and `SET-033`; the speed changes at the same pitch, with a method
+made for speech that repeats or leaves out whole periods of the voice: Android's player, and `SpeechStretch` on iOS, whose own
+time stretch scatters the pulses of a voice and makes it sound like a robot.
 
 `MED-104` `[MUST]` **Screen off.** Reading goes on with the screen locked and the app in the background, with the system's
 media controls: title, author, cover, play and pause, and one sentence back or forward. On Android a

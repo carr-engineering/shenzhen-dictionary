@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -100,6 +101,7 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -163,13 +165,13 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
             }
         }
 
-        // ---- the scrims: a full one behind the controls, a thin one under the clock without them ----
+        // ---- the fades: the text stays visible almost to the top edge; under the controls it fades from lower down ----
         val reduceMotion = LocalReduceMotion.current
         val shown by animateFloatAsState(if (bar) 1f else 0f, if (reduceMotion) snap() else tween(200))
-        Box(Modifier.fillMaxWidth().height(top + 10.dp).background(Brush.verticalGradient(0f to palette.bg, 0.7f to palette.bg.copy(alpha = 0.86f), 1f to palette.bg.copy(alpha = 0f))))
+        Box(Modifier.fillMaxWidth().height(top + 14.dp).background(remember(palette.bg) { softFade(palette.bg, 2f) }))
         Box(
-            Modifier.fillMaxWidth().height(top + barHeight + 24.dp).graphicsLayer { alpha = shown }
-                .background(Brush.verticalGradient(0f to palette.bg, 0.72f to palette.bg.copy(alpha = 0.94f), 1f to palette.bg.copy(alpha = 0f))),
+            Modifier.fillMaxWidth().height(top + barHeight + 12.dp).graphicsLayer { alpha = shown }
+                .background(remember(palette.bg) { softFade(palette.bg, 1.6f) }),
         )
 
         // ---- the controls ----
@@ -189,10 +191,13 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FloatingSurface(CircleShape) { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, strings.text("Back"), onClick = onBack) }
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+            Box(Modifier.weight(1f)) { FloatingSurface(CircleShape) { Column(
+                Modifier.heightIn(min = 50.dp).padding(horizontal = 20.dp, vertical = 4.dp).semantics(mergeDescendants = true) { heading() },
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(reader.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (reader.displayAuthor.isNotBlank()) Text(reader.displayAuthor, style = MaterialTheme.typography.bodySmall, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            } } }
             if (chapter != null) FloatingSurface(CircleShape) {
                 Row {
                     if (player.available) BarButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, strings.text(if (player.playing) "Pause reading aloud" else "Read aloud"), onClick = toggle)
@@ -223,6 +228,11 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
         }
     }
 }
+
+/** From nearly solid at the top edge to nothing, without a visible end; a higher [curve] stays solid for longer. */
+private fun softFade(color: Color, curve: Float): Brush = Brush.verticalGradient(
+    *Array(13) { i -> val x = i / 12f; val left = 1f - x.pow(curve); x to color.copy(alpha = 0.94f * left * left) },
+)
 
 internal enum class ReaderSheet { CONTENTS, OPTIONS, VOICES }
 

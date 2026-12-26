@@ -498,8 +498,9 @@ in the shown script. They are part of the app: `Remove from library` takes one o
 keeps its place, and the + sheet then offers `Bring back the sample books`.
 
 `TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round
-back button, title and author, and one pill with play, contents and three dots. The bar hides when scrolling
-down and returns when scrolling up; a fade behind it keeps the title legible and leaves with it. While the voice
+back button, title and author in a surface of their own, and one pill with play, contents and three dots. The bar hides
+when scrolling down and returns when scrolling up. The text fades softly and stays visible almost to the top edge. An open
+book has the whole window: the rail of a wide window slides away and returns when the book is closed. While the voice
 reads and the bar is hidden a round pause button stays; after pausing it stays for a few seconds.
 
 `TXT-131` `[MUST]` **Place.** The place is a block and a character of a chapter, saved while reading, so it survives

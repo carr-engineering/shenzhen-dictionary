@@ -26,8 +26,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -288,15 +290,21 @@ private fun AppContent(session: AppSession) {
 
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
-                        when (navigation) {
-                            NavigationStyle.BOTTOM_BAR -> Unit
-                            NavigationStyle.RAIL -> AppRail(destinations, session.destination, selectDestination)
-                            NavigationStyle.EXPANDED_RAIL -> AppExpandedRail(destinations, session.destination, selectDestination)
+                        // An open book has the whole window, also under a word opened from it (TXT-130).
+                        val railShown = navigation != NavigationStyle.BOTTOM_BAR && !bookOpen
+                        val still = LocalReduceMotion.current
+                        AnimatedVisibility(
+                            railShown,
+                            enter = if (still) EnterTransition.None else expandHorizontally(tween(220), expandFrom = Alignment.End),
+                            exit = if (still) ExitTransition.None else shrinkHorizontally(tween(220), shrinkTowards = Alignment.End),
+                        ) {
+                            if (navigation == NavigationStyle.EXPANDED_RAIL) AppExpandedRail(destinations, session.destination, selectDestination)
+                            else AppRail(destinations, session.destination, selectDestination)
                         }
                         // Side insets (a camera column beside a portrait screen, a side navigation bar) are
                         // kept clear here once for every page: the rail already pads the start side. Both sides count
                         // as used from here on, or a page's top bar would clear the rail's side a second time.
-                        val sideInsets = if (navigation == NavigationStyle.BOTTOM_BAR) WindowInsetsSides.Horizontal else WindowInsetsSides.End
+                        val sideInsets = if (!railShown) WindowInsetsSides.Horizontal else WindowInsetsSides.End
                         BoxWithConstraints(
                             Modifier.weight(1f).fillMaxHeight()
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(sideInsets))
