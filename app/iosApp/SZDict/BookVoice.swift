@@ -23,6 +23,7 @@ final class BookVoice: NeuTtsEngine {
             var options = neutts_options_default()
             options.data_dir = data
             options.telemetry = 0
+            options.pinyin = 1   // a text may say how characters are read: 还{huan2} (bookvoice/neutts-pinyin.patch)
             return failure(neutts_model_open("\(directory)/neutts-backbone-q8_0.gguf", "\(directory)/neutts-decoder-q8_0.gguf", &options, &model))
         }
     }

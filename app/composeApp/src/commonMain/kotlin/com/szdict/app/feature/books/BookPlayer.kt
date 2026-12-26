@@ -230,7 +230,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         val text = reader.text(key) ?: return null
         val chars = text.text.toCharArray()
         for (s in text.spans) if (s.kind == TextStyleKind.NOTE) for (i in s.start until s.end) chars[i] = ' '
-        val part = chars.concatToString(start, end).replace('\n', ' ')
+        val part = chars.concatToString(start, end).withoutPinyinMarks().replace('\n', ' ')
         if (part.isBlank()) return null
         val script = reader.shownScript
         if (!reader.book.chinese || script == null || script.isSimplified || voice(true) == null) return part

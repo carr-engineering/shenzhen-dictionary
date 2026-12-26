@@ -4,7 +4,8 @@
 #
 #   tools/stage-book-voice.sh <neutts checkout> <folder with the two .gguf files> [--pack <folder for the archives>]
 #
-# In the checkout, before: runtime/scripts/build_android.sh and, for iOS, runtime/scripts/build_apple.sh --slices
+# The checkout is NeuTTS 2.0.1 (commit 508ae30) with app/bookvoice/neutts-pinyin.patch applied (git apply): it adds typed
+# pinyin (ARCH-211). In it, before: runtime/scripts/build_android.sh and, for iOS, runtime/scripts/build_apple.sh --slices
 # "ios ios-sim", both with NEUTTS_TELEMETRY_URL= NEUTTS_TELEMETRY_DEFAULT=-1, so the library can send nothing.
 #
 #   app/bookvoice/libs/                              the Android library and its header
@@ -15,6 +16,7 @@ SRC="$1"; MODELS="$2"; PACK=""
 [[ "${3:-}" == "--pack" ]] && PACK="$4"
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$SRC/runtime/dist"
+grep -q " pinyin; " "$SRC/runtime/dist/android/include/neutts.h" || { echo "NeuTTS was built without app/bookvoice/neutts-pinyin.patch" >&2; exit 1; }
 OUT="$APP/bookvoicepack/src/main/assets/book-voice"
 
 mkdir -p "$APP/bookvoice/libs/arm64-v8a" "$APP/bookvoice/libs/include" "$OUT/voices" "$OUT/licenses"
@@ -27,6 +29,8 @@ rm -rf "$OUT/neutts-data"; mkdir -p "$OUT/neutts-data"
 cp "$DIST/android/neutts-data/zh_g2p.bin" "$OUT/neutts-data/"
 cp -R "$DIST/android/neutts-data/base" "$DIST/android/neutts-data/english" "$OUT/neutts-data/"
 cp "$SRC/LICENSE" "$OUT/licenses/NeuTTS-LICENSE.txt"
+# Clause 4 (b): the library is a changed version, and says so.
+printf 'NeuTTS 2.0.1 by Neuphonic, changed for SZ Dict in December 2026: Chinese text can carry typed pinyin.\nThe change: app/bookvoice/neutts-pinyin.patch in the source code of the app.\n' > "$OUT/licenses/NeuTTS-CHANGES.txt"
 cp "$SRC/THIRD_PARTY_NOTICES.md" "$OUT/licenses/NeuTTS-THIRD_PARTY_NOTICES.txt"
 python3 - "$SRC/neutts/voices" "$OUT/voices" <<'PY'
 import json, shutil, sys

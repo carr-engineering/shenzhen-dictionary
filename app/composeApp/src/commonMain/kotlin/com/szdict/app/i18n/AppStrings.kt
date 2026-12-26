@@ -578,7 +578,7 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Cantonese frequency table and language model" to "粤语词频表和语言模型",
     "Cantonese frequency counts and word pairs" to "粤语词频统计和词语搭配数据",
     "Voice recognition runtime" to "语音识别运行时",
-    "Voices that read books aloud on Android and iOS (© Neuphonic Limited)" to "Android 和 iOS 版朗读书籍的声音（© Neuphonic Limited）",
+    "Voices that read books aloud on Android and iOS, in a version changed for SZ Dict (© Neuphonic Limited)" to "Android 和 iOS 版朗读书籍的声音，为 SZ Dict 修改过的版本（© Neuphonic Limited）",
     "The texts of the three books in the library: 落花生, 一件小事 and 呼蘭河傳" to "书库中三本书的文本：《落花生》《一件小事》《呼兰河传》",
     "Public domain; Wikisource edition CC BY-SA 4.0" to "公有领域；维基文库版本 CC BY-SA 4.0",
     "Inference runtime for voice recognition and, in the Android and iOS apps, text recognition" to "语音识别以及 Android 版和 iOS 版文字识别的推理运行时",

@@ -119,4 +119,10 @@ class BookSpeechTest {
         }
         assertEquals(1, results.toSet().size)
     }
+
+    @Test
+    fun bracesOfABookAreNotPinyin() {
+        assertEquals("他{huan2}".length, "他{huan2}".withoutPinyinMarks().length)
+        assertEquals("他（huan2）", "他{huan2}".withoutPinyinMarks())
+    }
 }

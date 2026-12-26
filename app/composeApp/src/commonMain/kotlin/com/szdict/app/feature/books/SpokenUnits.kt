@@ -56,3 +56,6 @@ class SpokenWords {
 /** The voices of the NeuTTS files this app ships: names only (MED-103). */
 internal fun neuTtsVoices(names: Map<String, String>): List<BookVoice> =
     names.map { (id, language) -> BookVoice(id, id.replaceFirstChar { it.uppercase() }, language == "zh") }.sortedBy { it.name }
+
+/** The voice takes `还{huan2}` as "read this character huan2" (ARCH-211). Braces of a book are ordinary signs, as many as before. */
+fun String.withoutPinyinMarks(): String = replace('{', '（').replace('}', '）')

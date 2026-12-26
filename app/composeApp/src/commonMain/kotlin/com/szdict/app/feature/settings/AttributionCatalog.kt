@@ -149,7 +149,7 @@ internal val DataSourceCredits: List<Credit> = listOf(
 
 internal val ModelCredits: List<Credit> = listOf(
     Credit(
-        "NeuTTS Mini 1", "Voices that read books aloud on Android and iOS (© Neuphonic Limited)", "NeuTTS Open License 1.1",
+        "NeuTTS Mini 1", "Voices that read books aloud on Android and iOS, in a version changed for SZ Dict (© Neuphonic Limited)", "NeuTTS Open License 1.1",
         listOf(CreditLink("NeuTTS", "https://github.com/neuphonic/neutts"), CreditLink("Model", "https://huggingface.co/neuphonic/neutts-mini-1")),
         platforms = setOf(AppPlatform.ANDROID, AppPlatform.IOS),
     ),

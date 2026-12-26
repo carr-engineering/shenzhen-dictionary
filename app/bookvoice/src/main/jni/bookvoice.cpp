@@ -57,6 +57,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_szdict_bookvoice_NeuTts_open(JN
     neutts_options options = neutts_options_default();
     options.data_dir = dir.c_str();
     options.telemetry = 0;
+    options.pinyin = 1;   // a text may say how characters are read: 还{huan2} (bookvoice/neutts-pinyin.patch)
     return failure(env, neutts_model_open(utf8(env, backbone).c_str(), utf8(env, decoder).c_str(), &options, &model));
 }
 

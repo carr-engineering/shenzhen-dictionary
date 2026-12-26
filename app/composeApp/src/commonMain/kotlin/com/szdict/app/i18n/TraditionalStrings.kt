@@ -548,7 +548,7 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Cantonese frequency table and language model" to "粵語詞頻表和語言模型",
     "Cantonese frequency counts and word pairs" to "粵語詞頻統計和詞語搭配資料",
     "Voice recognition runtime" to "語音辨識執行階段",
-    "Voices that read books aloud on Android and iOS (© Neuphonic Limited)" to "Android 和 iOS 版朗讀書籍的聲音（© Neuphonic Limited）",
+    "Voices that read books aloud on Android and iOS, in a version changed for SZ Dict (© Neuphonic Limited)" to "Android 和 iOS 版朗讀書籍的聲音，為 SZ Dict 修改過的版本（© Neuphonic Limited）",
     "The texts of the three books in the library: 落花生, 一件小事 and 呼蘭河傳" to "書庫中三本書的文本：《落花生》《一件小事》《呼蘭河傳》",
     "Public domain; Wikisource edition CC BY-SA 4.0" to "公有領域；維基文庫版本 CC BY-SA 4.0",
     "Inference runtime for voice recognition and, in the Android and iOS apps, text recognition" to "語音辨識以及 Android 版和 iOS 版文字辨識的推論執行階段",

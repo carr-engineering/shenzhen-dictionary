@@ -604,6 +604,13 @@ first use, since NeuTTS reads files), and inside the iOS app. The native library
 build without them works and reads with the system's voice. The caches NeuTTS writes beside its model are
 never packed.
 
+`ARCH-211` `[MUST]` The library is NeuTTS 2.0.1 with `app/bookvoice/neutts-pinyin.patch`. With `neutts_options.pinyin`
+set, Chinese text may say how characters are read, in braces behind them: `还{huan2}书`, `银行{yin2 hang2}`. Tones are
+1 to 4; 5, 0 or no digit is the neutral tone; ü is `v`, `u:` or `ü`; `r5` is 儿. The other characters are read as
+before, and words are cut as if the braces were not there. A reading that does not exist is left out, never read
+aloud. Braces of a book's own text are replaced before the voice gets it. The licence asks that changed files and
+the app's notices say so (`licenses/NeuTTS-CHANGES.txt`).
+
 ### 10. Settings and persistence
 
 `ARCH-110` `[REC]` One `SettingsStore` port exposing an observable snapshot plus an atomic update, over

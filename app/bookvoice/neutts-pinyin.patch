@@ -1,0 +1,375 @@
+diff --git a/runtime/include/neutts.h b/runtime/include/neutts.h
+index f670a21..2670c86 100644
+--- a/runtime/include/neutts.h
++++ b/runtime/include/neutts.h
+@@ -20,6 +20,8 @@
+  * Text is plain UTF-8: numbers, dates, symbols and abbreviations are written out for you.
+  * Functions that can fail return a neutts_status; neutts_last_error() explains the last failure on the calling thread.
+  * Calls on one model run one at a time. Close a model's voices before the model.
++ *
++ * Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+  */
+ #ifndef NEUTTS_H
+ #define NEUTTS_H
+@@ -72,7 +74,11 @@ typedef struct {
+     const char * data_dir;       /* the text front-end's data; NULL: the backbone's folder */
+     int          neural_engine;  /* neutts_neural_engine */
+     int          telemetry;      /* 1: count this model's use for the daily usage report; 0: don't (README.md) */
+-    int          reserved[4];    /* 0: for later options. Start from neutts_options_default(), which sets them. */
++    int          pinyin;         /* 1: Chinese text may say how characters are read, in braces behind them: 还{huan2},
++                                  * 银行{yin2 hang2}. Tones 1 to 4; 5, 0 or none for the neutral tone; lv4, lu:4 or lü4.
++                                  * Braces with a syllable that doesn't exist, or more syllables than characters, are
++                                  * left out: the engine then reads the characters itself. 0: braces mean nothing. */
++    int          reserved[3];    /* 0: for later options. Start from neutts_options_default(), which sets them. */
+ } neutts_options;
+ 
+ NEUTTS_API const char *   neutts_version(void);
+diff --git a/runtime/src/neutts.cpp b/runtime/src/neutts.cpp
+index fde2c43..3798527 100644
+--- a/runtime/src/neutts.cpp
++++ b/runtime/src/neutts.cpp
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #include "neutts.h"
+ 
+ #include "neutts_mini.h"
+@@ -15,6 +16,7 @@
+ #include "normaliser/spanish/normalise.h"
+ #ifdef NEUTTS_HAVE_CHINESE
+ #include "normaliser/chinese/normalise.h"
++#include "normaliser/frontend/ZhFrontend.h"
+ #endif
+ #ifdef NEUTTS_HAVE_JAPANESE
+ #include "normaliser/frontend/JaFrontend.h"
+@@ -148,6 +150,7 @@ struct neutts_model {
+     bool          counted = false;  // telemetry: this model's use goes into the usage report
+     mutable std::mutex mu;
+     mutable std::map<std::string, std::unique_ptr<normaliser::Normaliser>> normalisers;
++    bool          pinyin = false;   // readings in braces, in Chinese
+     std::string data_dir, files_dir;   // the text front-end's data, the model files
+ 
+     // Japanese needs a dictionary of 107 MB, which comes separately.
+@@ -186,7 +189,11 @@ struct neutts_model {
+                 if (!slot) slot = make_normaliser(iso, british);
+                 n = slot.get();
+             }
+-            const std::string written = neutts_written_text(text, iso);
++            std::string marked = text;
++#ifdef NEUTTS_HAVE_CHINESE
++            if (iso == "zh") marked = normaliser::frontend::ZhFrontend::MarkReadings(marked, pinyin);
++#endif
++            const std::string written = neutts_written_text(marked, iso);
+ #ifdef NEUTTS_HAVE_JAPANESE
+             if (iso == "ja") {   // word by word: the engine's units, and their timings
+                 for (const std::string & word : normaliser::frontend::JaFrontend().Units(n->Process(written, false))) {
+@@ -349,6 +356,7 @@ static neutts_status model_open(const char * backbone_path, const char * decoder
+     if (s != MTTS_OK) return from_engine(s);
+     m->data_dir = dir;
+     m->files_dir = files_dir;
++    m->pinyin = o.pinyin != 0;
+     const double open_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+     {
+         std::lock_guard<std::mutex> lock(g_data_mu);
+diff --git a/runtime/src/runtime/text/include/normaliser/frontend/ZhFrontend.h b/runtime/src/runtime/text/include/normaliser/frontend/ZhFrontend.h
+index 1f0c657..5612be9 100644
+--- a/runtime/src/runtime/text/include/normaliser/frontend/ZhFrontend.h
++++ b/runtime/src/runtime/text/include/normaliser/frontend/ZhFrontend.h
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #pragma once
+ 
+ #include "normaliser/frontend/Frontend.h"
+@@ -9,6 +10,9 @@ class ZhFrontend : public Frontend {
+ 
+   ZhFrontend();
+   std::string operator()(const std::string& text) const override;
++
++  // zh::MarkReadings (zh_g2p.h): for the text before the normaliser sees it.
++  static std::string MarkReadings(const std::string& text, bool typed);
+ };
+ 
+ }
+diff --git a/runtime/src/runtime/text/src/chinese/normalise.cpp b/runtime/src/runtime/text/src/chinese/normalise.cpp
+index 3efe36e..f4acf6a 100644
+--- a/runtime/src/runtime/text/src/chinese/normalise.cpp
++++ b/runtime/src/runtime/text/src/chinese/normalise.cpp
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #include "normaliser/chinese/normalise.h"
+ 
+ #include <unicode/normalizer2.h>
+@@ -248,6 +249,7 @@ icu::UnicodeString ChineseNormaliser::RemoveSymbols(const icu::UnicodeString& te
+   static const IcuRegex disallowed = py::CompileRegex(
+       u"[^一-鿿㐀-䶿"
+       u"　-〿"
++      u"\\uE000-\\uF8FF"   // typed readings (zh_g2p.h)
+       u"a-zA-Z0-9\\s,.!?'\"-]");
+ 
+   icu::UnicodeString folded;
+diff --git a/runtime/src/runtime/text/src/frontend/zh_frontend.cpp b/runtime/src/runtime/text/src/frontend/zh_frontend.cpp
+index 38c8165..5e2baf6 100644
+--- a/runtime/src/runtime/text/src/frontend/zh_frontend.cpp
++++ b/runtime/src/runtime/text/src/frontend/zh_frontend.cpp
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #include "normaliser/frontend/ZhFrontend.h"
+ 
+ #include "frontend/zh_g2p.h"
+@@ -8,4 +9,6 @@ ZhFrontend::ZhFrontend() { zh::EnsureLoaded(); }
+ 
+ std::string ZhFrontend::operator()(const std::string& text) const { return zh::G2p(text); }
+ 
++std::string ZhFrontend::MarkReadings(const std::string& text, bool typed) { return zh::MarkReadings(text, typed); }
++
+ }
+diff --git a/runtime/src/runtime/text/src/frontend/zh_g2p.cpp b/runtime/src/runtime/text/src/frontend/zh_g2p.cpp
+index aca209c..f6f18b7 100644
+--- a/runtime/src/runtime/text/src/frontend/zh_g2p.cpp
++++ b/runtime/src/runtime/text/src/frontend/zh_g2p.cpp
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #include "frontend/zh_g2p.h"
+ 
+ #include <algorithm>
+@@ -10,6 +11,7 @@
+ #include <memory>
+ #include <stdexcept>
+ #include <string_view>
++#include <unordered_map>
+ 
+ #if defined(_WIN32)
+ #include <fstream>
+@@ -179,6 +181,52 @@ struct Data {
+   double Emit(uint8_t state, char32_t c) const { return emit[(c - emit_lo) * 4 + state]; }
+ };
+ 
++// Every syllable the model can be given: each base of the pronunciation table, in every tone. Reading r is the
++// syllable bases[r / 5] in tone r % 5, 0 being the neutral tone, which is written without a digit.
++struct Readings {
++  static constexpr char32_t kFirst = 0xE000, kLast = 0xF8FF;
++  std::vector<std::string> bases;
++  std::vector<std::string> written;
++  std::unordered_map<std::string, uint32_t> index;
++
++  explicit Readings(const Data& d) {
++    for (uint32_t i = 0; i < d.nsyl; ++i) {
++      std::string s(d.Syl(static_cast<uint16_t>(i)));
++      if (!s.empty() && s.back() >= '1' && s.back() <= '4') s.pop_back();
++      if (s.empty() || s.find_first_of("0123456789") != std::string::npos || !index.emplace(s, bases.size()).second) continue;
++      bases.push_back(s);
++      for (int tone = 0; tone < 5; ++tone) written.push_back(tone ? s + static_cast<char>('0' + tone) : s);
++    }
++    if (written.size() > kLast - kFirst + 1) throw std::runtime_error("normaliser: too many syllables for typed pinyin");
++  }
++
++  static bool Is(char32_t c) { return c >= kFirst && c <= kLast; }
++
++  // huan2, HUAN2, lu:4, lv4, lü4, de, de5, de0, r5. -1: no such syllable.
++  int Find(std::string s) const {
++    int tone = 0;
++    if (!s.empty() && s.back() >= '0' && s.back() <= '5') {
++      tone = (s.back() - '0') % 5;
++      s.pop_back();
++    }
++    std::string base;
++    for (size_t i = 0; i < s.size(); ++i) {
++      const unsigned char c = static_cast<unsigned char>(s[i]);
++      if (c == 0xC3 && i + 1 < s.size() && (static_cast<unsigned char>(s[i + 1]) | 0x20) == 0xBC) {
++        base += 'v';
++        ++i;
++      } else if (c == ':' && !base.empty() && base.back() == 'u') {
++        base.back() = 'v';
++      } else {
++        base += c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : static_cast<char>(c);
++      }
++    }
++    if (base == "r") base = "er";
++    const auto it = index.find(base);
++    return it == index.end() ? -1 : static_cast<int>(it->second * 5 + tone);
++  }
++};
++
+ struct Mapping {
+   const uint8_t* base = nullptr;
+   size_t size = 0;
+@@ -427,6 +475,7 @@ bool IsAsciiAlnum(char32_t c) {
+ 
+ struct Scratch {
+   std::vector<char32_t> cps;
++  std::vector<int32_t> given;   // per character: its typed reading, or -1
+   std::vector<uint32_t> dag_off, dag_end;
+   std::vector<double> dag_w;
+   std::vector<double> route_p;
+@@ -441,6 +490,28 @@ Scratch& ThreadScratch() {
+   return sc;
+ }
+ 
++const Readings& TypedReadings() {
++  static const Readings r(Instance());
++  return r;
++}
++
++// Takes the readings that MarkReadings put into the text out again: the words are cut as if they weren't there.
++void TakeReadings(const Data& d, Scratch& sc) {
++  sc.given.clear();
++  if (std::none_of(sc.cps.begin(), sc.cps.end(), Readings::Is)) return;
++  const size_t known = TypedReadings().written.size();
++  size_t n = 0;
++  for (const char32_t c : sc.cps) {
++    if (!Readings::Is(c)) {
++      sc.cps[n++] = c;
++      sc.given.push_back(-1);
++    } else if (n > 0 && c - Readings::kFirst < known && (d.Flags(sc.cps[n - 1]) & kFlagHans)) {
++      sc.given[n - 1] = static_cast<int32_t>(c - Readings::kFirst);
++    }
++  }
++  sc.cps.resize(n);
++}
++
+ class G2pEngine {
+  public:
+   G2pEngine(const Data& d, Scratch& sc) : d_(d), sc_(sc), s_(sc.cps.data()) {}
+@@ -669,7 +740,7 @@ class G2pEngine {
+         const uint32_t next = d_.phrase.Child(node, s_[k]);
+         if (next == 0) {
+           if (last_len) {
+-            Phrase(last_node, last_len, out);
++            Phrase(last_node, last_len, pos, out);
+             pos += last_len;
+           } else {
+             Char(s_[pos], pos, out);
+@@ -686,7 +757,7 @@ class G2pEngine {
+       }
+       if (missed) continue;
+       if (last_len) {
+-        Phrase(last_node, last_len, out);
++        Phrase(last_node, last_len, pos, out);
+         pos += last_len;
+       } else {
+         for (size_t k = pos; k < b; ++k) Char(s_[k], k, out);
+@@ -696,14 +767,24 @@ class G2pEngine {
+   }
+ 
+   template <class Out>
+-  void Phrase(uint32_t node, size_t len, Out& out) const {
++  void Phrase(uint32_t node, size_t len, size_t at, Out& out) const {
+     const uint32_t start = d_.phrase_syl_start[node];
+     if (start + len > d_.phrase_syls_n) throw std::runtime_error("normaliser: corrupt zh_g2p phrase table");
+-    for (size_t i = 0; i < len; ++i) out.Dict(d_.Syl(d_.phrase_syls[start + i]));
++    for (size_t i = 0; i < len; ++i) {
++      if (!Given(at + i, out)) out.Dict(d_.Syl(d_.phrase_syls[start + i]));
++    }
++  }
++
++  template <class Out>
++  bool Given(size_t at, Out& out) const {
++    if (at >= sc_.given.size() || sc_.given[at] < 0) return false;
++    out.Dict(TypedReadings().written[static_cast<size_t>(sc_.given[at])]);
++    return true;
+   }
+ 
+   template <class Out>
+   void Char(char32_t c, size_t at, Out& out) const {
++    if (Given(at, out)) return;
+     const uint16_t id = d_.CharSyl(c);
+     if (id != kNoSyl) {
+       out.Dict(d_.Syl(id));
+@@ -763,6 +844,7 @@ std::string G2p(const std::string& utf8) {
+   const Data& d = Instance();
+   Scratch& sc = ThreadScratch();
+   Decode(utf8, sc.cps);
++  TakeReadings(d, sc);
+   std::string out;
+   out.reserve(utf8.size() * 2);
+   G2pEngine eng(d, sc);
+@@ -771,10 +853,60 @@ std::string G2p(const std::string& utf8) {
+   return out;
+ }
+ 
++std::string MarkReadings(const std::string& utf8, bool typed) {
++  const Data& d = Instance();
++  std::vector<char32_t> in, out;
++  Decode(utf8, in);
++  for (size_t i = 0; i < in.size();) {
++    if (Readings::Is(in[i])) {
++      ++i;
++      continue;
++    }
++    if (typed && in[i] == U'{' && !out.empty() && (d.Flags(out.back()) & kFlagHans)) {
++      size_t end = i + 1;
++      std::vector<std::string> syllables(1);
++      while (end < in.size()) {
++        const char32_t c = in[end];
++        if (c == U' ') {
++          if (!syllables.back().empty()) syllables.emplace_back();
++        } else if (IsAsciiAlnum(c) || c == U':' || c == 0xFC || c == 0xDC) {
++          Encode(c, syllables.back());
++        } else {
++          break;
++        }
++        ++end;
++      }
++      if (end < in.size() && in[end] == U'}') {
++        if (syllables.back().empty()) syllables.pop_back();
++        const size_t k = syllables.size();
++        bool fits = k > 0 && k <= out.size();
++        std::vector<int> found;
++        for (size_t s = 0; fits && s < k; ++s) {
++          found.push_back(TypedReadings().Find(syllables[s]));
++          fits = found.back() >= 0 && (d.Flags(out[out.size() - k + s]) & kFlagHans);
++        }
++        if (fits) {
++          const std::vector<char32_t> chars(out.end() - static_cast<std::ptrdiff_t>(k), out.end());
++          out.resize(out.size() - k);
++          for (size_t s = 0; s < k; ++s) {
++            out.push_back(chars[s]);
++            out.push_back(Readings::kFirst + static_cast<char32_t>(found[s]));
++          }
++        }
++        i = end + 1;
++        continue;
++      }
++    }
++    out.push_back(in[i++]);
++  }
++  return EncodeRange(out.data(), out.data() + out.size());
++}
++
+ std::vector<std::string> JiebaCut(const std::string& utf8) {
+   const Data& d = Instance();
+   Scratch& sc = ThreadScratch();
+   Decode(utf8, sc.cps);
++  sc.given.clear();
+   std::vector<std::string> out;
+   G2pEngine eng(d, sc);
+   eng.Cut(sc.cps.size(), [&](size_t b, size_t e) {
+@@ -787,6 +919,7 @@ std::vector<std::string> LazyPinyin(const std::string& utf8) {
+   const Data& d = Instance();
+   Scratch& sc = ThreadScratch();
+   Decode(utf8, sc.cps);
++  sc.given.clear();
+   std::vector<std::string> out;
+   G2pEngine eng(d, sc);
+   ListSink sink(sc.cps.data(), out);
+diff --git a/runtime/src/runtime/text/src/frontend/zh_g2p.h b/runtime/src/runtime/text/src/frontend/zh_g2p.h
+index 2edef42..5544fdd 100644
+--- a/runtime/src/runtime/text/src/frontend/zh_g2p.h
++++ b/runtime/src/runtime/text/src/frontend/zh_g2p.h
+@@ -1,3 +1,4 @@
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
+ #pragma once
+ 
+ #include <string>
+@@ -11,6 +12,12 @@ void EnsureLoaded();
+ 
+ std::string G2p(const std::string& utf8);
+ 
++// Typed pinyin. In a text, 还{huan2} or 银行{yin2 hang2}: the syllables in braces belong to the characters before them.
++// Returns the text with each reading as one private-use character (U+E000...) behind its character, which the normaliser
++// leaves alone and G2p takes for the reading. Braces that can't be used are left out, so that they are never read aloud.
++// With `typed` false braces stay as they are; private-use characters of the text itself always go.
++std::string MarkReadings(const std::string& utf8, bool typed);
++
+ std::vector<std::string> JiebaCut(const std::string& utf8);
+ 
+ std::vector<std::string> LazyPinyin(const std::string& utf8);
