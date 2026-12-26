@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlin.math.max
 
@@ -28,6 +29,8 @@ internal actual fun ClearNavigationBar() {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     SideEffect { if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false }
 }
+
+internal actual fun fadingDialog(strength: Float): DialogProperties? = null
 
 /**
  * Android reports where each cutout is (`DisplayCutout.boundingRects`), so the rule is worked out here: a

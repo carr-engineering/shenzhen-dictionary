@@ -166,8 +166,6 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
         }
     }
     val selected = (requested ?: shown).coerceIn(0, chips.lastIndex)
-    // Shadow only while stuck with content passing beneath; in flow the row is part of the page.
-    val stuck by remember { derivedStateOf { PartsLayout.isStuck(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) } }
     var request by remember { mutableIntStateOf(0) }
     var jumping by remember { mutableStateOf(false) }
     // A block near the end cannot reach the top: its chip stays selected until the user scrolls.
@@ -175,7 +173,7 @@ private fun PartsNav(state: PartsState, list: LazyListState, actions: EntryActio
         snapshotFlow { list.isScrollInProgress }.collect { scrolling -> if (scrolling && !jumping) requested = null }
     }
     FollowSelectedChip(chipRow, selected = selected, chipCount = chips.size)
-    TranslucentChipBar(scrolledUnder = stuck, onBarHeight = { navHeight = it }) {
+    TranslucentChipBar(onBarHeight = { navHeight = it }) {
         LazyRow(
             state = chipRow,
             modifier = Modifier.fillMaxWidth().padding(vertical = ChipBarVerticalPadding),

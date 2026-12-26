@@ -118,14 +118,16 @@ internal fun ReadAloudSheet(session: AppSession, player: BookPlayer, chinese: Bo
     var voices by remember { mutableStateOf(false) }
     if (voices) { VoiceSheet(session, player, chinese, wide) { voices = false; onDismiss() }; return }
     val title = strings.text("Reading aloud")
-    AppSheet(onDismiss, wide, title) {
-        SheetTitle(title, onDismiss)
+    // The voices come once this one has slid out.
+    var toVoices by remember { mutableStateOf(false) }
+    AppSheet({ if (toVoices) voices = true else onDismiss() }, wide, title) { close ->
+        SheetTitle(title) { close() }
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             VoiceSpeedAndPause(session) { player.settingsChanged() }
             VoiceDownload(session)
             player.voice(chinese)?.let { voice ->
                 HorizontalDivider(color = LocalDictionaryPalette.current.border)
-                VoiceRow(strings.text(if (chinese) "Chinese voice" else "English voice"), voice) { voices = true }
+                VoiceRow(strings.text(if (chinese) "Chinese voice" else "English voice"), voice) { toVoices = true; close() }
             }
         }
     }

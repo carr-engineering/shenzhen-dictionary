@@ -115,8 +115,8 @@ internal fun ContentsSheet(reader: BookReader, wide: Boolean, onDismiss: () -> U
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val here = reader.shown?.index ?: 0
-    AppSheet(onDismiss, wide, strings.text("Contents"), scrolls = false) {
-        SheetTitle(strings.text("Contents"), onDismiss)
+    AppSheet(onDismiss, wide, strings.text("Contents"), scrolls = false) { close ->
+        SheetTitle(strings.text("Contents")) { close() }
         val list = rememberLazyListState((here - 2).coerceAtLeast(0))
         LazyColumn(
             Modifier.weight(1f, fill = false).heightIn(max = 520.dp).fadeAtTop(palette.panel) { if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat() }.selectableGroup(),
@@ -126,7 +126,7 @@ internal fun ContentsSheet(reader: BookReader, wide: Boolean, onDismiss: () -> U
                 val selected = i == here
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.accentSoft else palette.panel)
-                        .selectable(selected, role = Role.Button) { onDismiss(); if (!selected) { reader.player.pause(); reader.open(BookPlace(i)) } }
+                        .selectable(selected, role = Role.Button) { if (!selected) { reader.player.pause(); reader.open(BookPlace(i)) }; close() }
                         .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
@@ -149,18 +149,18 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
     val book = reader.book
     val chapter = reader.shown ?: return
     val fade = LocalAppearanceFade.current
-    AppSheet(onDismiss, wide, strings.text("Reading options")) {
+    AppSheet(onDismiss, wide, strings.text("Reading options")) { close ->
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             BookCover(reader.displayTitle, book.color, rememberCover(library, book), Modifier.size(44.dp, 60.dp).clip(RoundedCornerShape(6.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(reader.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.fg)
                 if (reader.displayAuthor.isNotBlank()) Text(reader.displayAuthor, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            OutlinedButton(onClick = { onDismiss(); session.openBookDetails(book.file) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg)) {
+            OutlinedButton(onClick = { close { session.openBookDetails(book.file) } }, colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg)) {
                 Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp))
                 Text(strings.text("Edit"), Modifier.padding(start = 8.dp))
             }
-            WithTooltip(strings.text("Close")) { IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, strings.text("Close"), tint = palette.fg) } }
+            WithTooltip(strings.text("Close")) { IconButton(onClick = { close() }) { Icon(Icons.Rounded.Close, strings.text("Close"), tint = palette.fg) } }
         }
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.padding(top = 14.dp)) {
@@ -172,7 +172,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 ProgressLine(book.progress, palette.accent, palette.border)
             }
             if (book.chinese) Box(Modifier.bleedHorizontally(24.dp)) {
-                ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { onDismiss(); reader.player.pause(); session.openBookWords(book.file, chapter.index) }
+                ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { reader.player.pause(); close { session.openBookWords(book.file, chapter.index) } }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldLabel(strings.text("Theme"))
@@ -205,7 +205,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 VoiceSpeedAndPause(session) { reader.player.settingsChanged() }
                 VoiceDownload(session)
                 val voice = reader.player.voice(book.chinese)
-                if (voice != null) VoiceRow(strings.text("Voice"), voice, onVoices)
+                if (voice != null) VoiceRow(strings.text("Voice"), voice) { close(onVoices) }
                 AllowControls(session)
             }
             Spacer(Modifier.height(4.dp))
@@ -256,8 +256,8 @@ internal fun VoiceSheet(session: AppSession, player: BookPlayer, chinese: Boolea
     val title = strings.text(if (chinese) "Chinese voice" else "English voice")
     session.settings.collectAsState().value   // the chosen voice
     DisposableEffect(Unit) { onDispose { player.sampleEnds() } }
-    AppSheet(onDismiss, wide, title) {
-        SheetTitle(title, onDismiss)
+    AppSheet(onDismiss, wide, title) { close ->
+        SheetTitle(title) { close() }
         VoiceList(player.voices(chinese), player.voice(chinese)) { voice ->
             session.updateSettings { it.withVoice(voice) }
             player.sample(voice)
@@ -355,9 +355,9 @@ internal fun ReadAloudSettings(session: AppSession) {
     }
     open?.let { chinese ->
         val title = strings.text(if (chinese) "Chinese voice" else "English voice")
-        val close = { open = null; sample?.cancel(); sample = null; speech.stop() }
-        AppSheet(close, wide, title) {
-            SheetTitle(title, close)
+        val closed = { open = null; sample?.cancel(); sample = null; speech.stop() }
+        AppSheet(closed, wide, title) { close ->
+            SheetTitle(title) { close() }
             VoiceList(session.voices(chinese), session.voice(chinese)) { voice ->
                 session.updateSettings { it.withVoice(voice) }
                 sample?.cancel()

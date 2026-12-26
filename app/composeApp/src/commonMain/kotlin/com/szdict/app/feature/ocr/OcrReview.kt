@@ -5,11 +5,9 @@ import com.szdict.app.ui.kit.WordHoverHit
 import com.szdict.app.ui.kit.moveToItem
 import com.szdict.app.ui.kit.LocalReduceMotion
 import com.szdict.app.ui.kit.orFade
-import com.szdict.app.ui.kit.BarShadow
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -139,11 +137,6 @@ internal fun ReviewPhase(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     val headerHeight = with(density) { headerHeightPx.toDp() }
     val listState = holder.listState
-    val shadowAlpha by animateFloatAsState(
-        targetValue = if (holder.viewMode == OcrViewMode.TEXT && listState.canScrollBackward) 1f else 0f,
-        animationSpec = tween(180),
-        label = "ocr-header-shadow",
-    )
     val hasAllTextCard = holder.lines.any { it.text.isNotBlank() }
 
     // Stepping from the sheet scrolls the text list to the owning line, below the header (CAM-070).
@@ -234,10 +227,8 @@ internal fun ReviewPhase(
                 }
             }
 
-            Column(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+            Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                 ReviewHeader(holder, pickImage, onHeight = { headerHeightPx = it })
-                // CAM-061: the gradient shadow fades in only when the text list can scroll up.
-                BarShadow(shadowAlpha)
             }
         }
     }

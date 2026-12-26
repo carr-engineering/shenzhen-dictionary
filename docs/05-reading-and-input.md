@@ -1034,7 +1034,7 @@ completes.
 
 Dropping or pasting an image during review replaces the capture (`CAM-130`).
 
-`CAM-061` `[MUST]` Its bottom gradient shadow fades in only when the text list can scroll up.
+`CAM-061` `[MUST]` It is translucent, without a line or shadow under it: the text list shows through as it scrolls beneath.
 
 #### 6.1 Image view
 

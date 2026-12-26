@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.szdict.app.platform.IosHost
 import kotlin.math.max
 
@@ -40,3 +43,8 @@ actual fun startBarPadding(width: Dp): PaddingValues {
 
 @Composable
 internal actual fun ClearNavigationBar() = Unit
+
+// The transition of its own shrinks the dialog as it closes.
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun fadingDialog(strength: Float): DialogProperties? =
+    DialogProperties(scrimColor = Color.Black.copy(alpha = 0.6f * strength), animateTransition = false)

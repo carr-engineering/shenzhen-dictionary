@@ -38,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -47,7 +46,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -63,11 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -169,6 +169,17 @@ private fun PickerPill(label: String, onClick: () -> Unit) {
         Row(Modifier.padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 4.dp).size(20.dp), tint = palette.fg)
+        }
+    }
+}
+
+/** A pill that does something: the size of a [PickerPill], in the accent colour. */
+@Composable
+private fun ActionPill(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val palette = LocalDictionaryPalette.current
+    Surface(onClick, Modifier.heightIn(min = 44.dp).alpha(if (enabled) 1f else 0.4f).semantics { role = Role.Button }, enabled, CircleShape, palette.accentSoft) {
+        Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = palette.accent, maxLines = 1)
         }
     }
 }
@@ -312,10 +323,7 @@ private fun WordsPane(
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
             BackAndTitle(if (words == null) "" else strings.text("{0} words", grouped(words.size)), onBack) {
-                OutlinedButton(onExport, Modifier.heightIn(min = 44.dp), enabled = !words.isNullOrEmpty(), border = BorderStroke(1.dp, palette.border), colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.panel, contentColor = palette.fg)) {
-                    Icon(Icons.Outlined.IosShare, null, Modifier.size(18.dp))
-                    Text(strings.text("Export"), Modifier.padding(start = 8.dp))
-                }
+                ActionPill(strings.text("Export"), enabled = !words.isNullOrEmpty(), onExport)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Beside the numbers the chapter is chosen there.
@@ -397,8 +405,8 @@ private fun StudyWordRow(study: BookStudy, word: StudyWord, onOpen: (Int) -> Uni
 private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    AppSheet(onDismiss, wide, strings.text("Words from"), scrolls = false) {
-        SheetTitle(strings.text("Words from"), onDismiss)
+    AppSheet(onDismiss, wide, strings.text("Words from"), scrolls = false) { close ->
+        SheetTitle(strings.text("Words from")) { close() }
         Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp).padding(bottom = 6.dp)) {
             Hint(strings.text("Chapter"), Modifier.weight(1f))
             Hint(aboveName(strings, study.above) + if (study.uses > 1) ", " + usesName(strings, study.uses) else "")
@@ -414,7 +422,7 @@ private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit
                 val numbers = study.numbers(chapter)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.accentSoft else palette.panel)
-                        .selectable(selected, role = Role.RadioButton) { study.chapter = chapter; onDismiss() }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                        .selectable(selected, role = Role.RadioButton) { study.chapter = chapter; close() }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -439,15 +447,15 @@ private fun WideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun FilterSheet(study: BookStudy, numbers: StudyNumbers?, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
-    AppSheet(onDismiss, wide, strings.text("Which words")) {
-        SheetTitle(strings.text("Which words"), onDismiss)
+    AppSheet(onDismiss, wide, strings.text("Which words")) { close ->
+        SheetTitle(strings.text("Which words")) { close() }
         Column(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FieldLabel(strings.text("Above HSK level"))
             SegmentedPillRow(listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), study.above, { study.above = it }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
             FieldLabel(strings.text("Used at least"), Modifier.padding(top = 10.dp))
             SegmentedPillRow(USES.map { "$it×" }, USES.indexOf(study.uses), { study.uses = USES[it] }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
             val count = remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses)?.size ?: 0 }
-            WideButton(strings.text("Show {0} words", grouped(count)), enabled = true, onDismiss)
+            WideButton(strings.text("Show {0} words", grouped(count)), enabled = true) { close() }
         }
     }
 }
@@ -464,8 +472,8 @@ private fun ExportSheet(session: AppSession, library: BookLibrary, study: BookSt
     val amounts = listOf(100, 300).filter { it < words.size } + if (format.file) words.size else minOf(words.size, WordExport.MOST_COPIED)
     var chosen by remember { mutableIntStateOf(1) }
     val at = chosen.coerceIn(amounts.indices)
-    AppSheet(onDismiss, wide, strings.text("Export words")) {
-        SheetTitle(strings.text("Export words"), onDismiss)
+    AppSheet(onDismiss, wide, strings.text("Export words")) { close ->
+        SheetTitle(strings.text("Export words")) { close() }
         Column(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 8.dp)) {
             if (amounts.size > 1) {
                 FieldLabel(strings.text("How many, most used first"), Modifier.padding(bottom = 8.dp))
@@ -493,7 +501,7 @@ private fun ExportSheet(session: AppSession, library: BookLibrary, study: BookSt
                         val text = study.written(format, wanted, title)
                         if (format.file) library.shareText("$title – ${format.label}.txt", text)
                         else if (session.env.clipboard.writeText(text)) session.showNotice("Copied")
-                        onDismiss()
+                        close()
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { session.showNotice("The words could not be exported") } finally { busy = false }
                 }
             }

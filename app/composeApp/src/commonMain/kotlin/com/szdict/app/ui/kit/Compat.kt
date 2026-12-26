@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.core.api.InputMethod
@@ -67,6 +68,9 @@ expect fun imeVisible(): Boolean
 /** Inside a sheet or dialog with a window of its own: no bar of the system's over what scrolls behind its navigation buttons. */
 @Composable
 internal expect fun ClearNavigationBar()
+
+/** A dialog that only fades, now at [strength]; null where the system's own way of opening and closing one is used. */
+internal expect fun fadingDialog(strength: Float): DialogProperties?
 
 /**
  * Room for a bar of the given width down the window's start edge (the navigation rail): its start, top and

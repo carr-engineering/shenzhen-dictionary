@@ -46,6 +46,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -84,6 +86,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -247,39 +250,73 @@ internal fun AppDialog(onDismissRequest: () -> Unit, content: @Composable () -> 
  * away from the bottom of a phone, and a wide window has no use for a sheet across all of it. What does not fit
  * scrolls: behind the navigation bar at the bottom, and out of sight under a fade at the top. A [content] with a
  * list of its own sets [scrolls] to false and does the same with [fadeAtTop] and [sheetBottom].
+ *
+ * What closes it from inside goes through the [SheetCloser] the content is given, never straight to
+ * [onDismissRequest]: a sheet that is simply taken away vanishes, or shrinks on iOS, instead of sliding out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, scrolls: Boolean = true, content: @Composable ColumnScope.(SheetCloser) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val scroll = rememberScrollState()
     val scroller = if (scrolls) Modifier.fadeAtTop(palette.panel) { scroll.value.toFloat() }.verticalScroll(scroll) else Modifier
     val layers = LocalPageLayers.current
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    val scope = rememberCoroutineScope()
     if (wide) {
-        AppDialog(onDismissRequest) {
-            Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = label }, MaterialTheme.shapes.extraLarge, palette.panel, palette.fg) {
-                Column(scroller.padding(top = 20.dp, bottom = if (scrolls) 12.dp else 0.dp), content = content)
+        val reduceMotion = LocalReduceMotion.current
+        val shown = remember { Animatable(0f) }
+        val fading = if (layers == null) fadingDialog(shown.value) else null
+        val close = remember(fading != null) {
+            var closing = false
+            SheetCloser { then ->
+                if (fading == null) { dismiss(); then() }
+                else if (!closing) { closing = true; scope.launch { shown.moveTo(0f, reduceMotion, tween(150)); dismiss(); then() } }
             }
+        }
+        val panel: @Composable () -> Unit = {
+            Surface(Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = label }, MaterialTheme.shapes.extraLarge, palette.panel, palette.fg) {
+                Column(scroller.padding(top = 20.dp, bottom = if (scrolls) 12.dp else 0.dp)) { content(close) }
+            }
+        }
+        if (fading == null) AppDialog(onDismissRequest, panel)
+        else {
+            LaunchedEffect(Unit) { shown.moveTo(1f, reduceMotion, tween(150)) }
+            val sized = keepTextSize(panel)
+            Dialog({ close() }, fading) { Box(Modifier.graphicsLayer { alpha = shown.value }) { sized() } }
         }
         return
     }
-    val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().then(scroller).padding(bottom = if (scrolls) sheetBottom(false) else 0.dp).semantics { paneTitle = label }, content = content)
+    val state = if (layers == null) rememberModalBottomSheetState(skipPartiallyExpanded = true) else null
+    val close = remember(state) {
+        SheetCloser { then ->
+            if (state == null) { dismiss(); then() }
+            // Caught and pulled up again on its way out, it stays.
+            else scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) { dismiss(); then() } }
+        }
     }
-    if (layers == null) {
+    val body: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().then(scroller).padding(bottom = if (scrolls) sheetBottom(false) else 0.dp).semantics { paneTitle = label }) { content(close) }
+    }
+    if (state != null) {
         val sized = keepTextSize(body)
         ModalBottomSheet(
-            onDismissRequest, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            onDismissRequest, sheetState = state,
             containerColor = palette.panel, contentColor = palette.fg,
             dragHandle = { SheetHandle() },
             // The bottom inset is part of what scrolls.
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         ) { ClearNavigationBar(); sized() }
-    } else OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
+    } else if (layers != null) OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), palette.panel, palette.fg) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }
         }
     }
+}
+
+/** Closes an [AppSheet] the way a drag does, then does what was asked. */
+internal class SheetCloser(private val run: (then: () -> Unit) -> Unit) {
+    operator fun invoke(then: () -> Unit = {}) = run(then)
 }
 
 /** The room under the last row of a sheet: clear of the navigation bar, which a dialog ([wide]) does not touch. */

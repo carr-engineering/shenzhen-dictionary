@@ -254,21 +254,20 @@ internal fun SheetTitle(title: String, onClose: () -> Unit) {
 @Composable
 internal fun AddBookSheet(session: AppSession, library: BookLibrary, onDismiss: () -> Unit) {
     val strings = appStrings()
-    AppSheet(onDismiss, isWideWindow(), strings.text("Add a book")) {
-        SheetTitle(strings.text("Add a book"), onDismiss)
-        AddRow(Icons.Outlined.UploadFile, strings.text("Choose a file"), strings.text("EPUB, Markdown or text")) { onDismiss(); library.pick() }
+    AppSheet(onDismiss, isWideWindow(), strings.text("Add a book")) { close ->
+        SheetTitle(strings.text("Add a book")) { close() }
+        AddRow(Icons.Outlined.UploadFile, strings.text("Choose a file"), strings.text("EPUB, Markdown or text")) { close { library.pick() } }
         AddRow(Icons.Outlined.Public, strings.text("Browse Project Gutenberg"), strings.text("Free classics in Chinese, in your browser. Open the downloaded file with this app.")) {
-            onDismiss()
-            session.env.links.open(GUTENBERG_URL)
+            close { session.env.links.open(GUTENBERG_URL) }
         }
         if (library.removedSamples.isNotEmpty()) {
             val names = library.removedSamples.map { rememberBookNames(session, it).first }
-            AddRow(Icons.Outlined.AutoStories, strings.text("Bring back the sample books"), names.joinToString(" · ")) { onDismiss(); library.restoreSamples() }
+            AddRow(Icons.Outlined.AutoStories, strings.text("Bring back the sample books"), names.joinToString(" · ")) { close { library.restoreSamples() } }
         }
         if (library.canChooseFolder) {
             val label = library.folderLabel
-            if (label == null) AddRow(Icons.Outlined.FolderOpen, strings.text("Bring back books from a folder"), strings.text("After reinstalling the app")) { onDismiss(); library.chooseFolder() }
-            else AddRow(Icons.Outlined.FolderOpen, strings.text("Change the books folder"), strings.text("Your books are in {0}", label)) { onDismiss(); library.chooseFolder() }
+            if (label == null) AddRow(Icons.Outlined.FolderOpen, strings.text("Bring back books from a folder"), strings.text("After reinstalling the app")) { close { library.chooseFolder() } }
+            else AddRow(Icons.Outlined.FolderOpen, strings.text("Change the books folder"), strings.text("Your books are in {0}", label)) { close { library.chooseFolder() } }
         }
     }
 }
@@ -321,7 +320,9 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
         )
         return
     }
-    AppSheet(onDismiss, isWideWindow(), title) {
+    // The question comes once the sheet has slid out.
+    var asking by remember { mutableStateOf(false) }
+    AppSheet({ if (asking) confirming = true else onDismiss() }, isWideWindow(), title) { close ->
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {
             BookCover(title, book.color, rememberCover(library, book), Modifier.size(60.dp, 84.dp).clip(RoundedCornerShape(8.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -332,15 +333,15 @@ internal fun BookSheet(session: AppSession, library: BookLibrary, file: String, 
                     style = MaterialTheme.typography.bodyMedium, color = palette.muted,
                 )
             }
-            WithTooltip(strings.text("Close")) { IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, strings.text("Close"), tint = palette.fg) } }
+            WithTooltip(strings.text("Close")) { IconButton(onClick = { close() }) { Icon(Icons.Rounded.Close, strings.text("Close"), tint = palette.fg) } }
         }
         if (book.chinese) HskChart(book.levels, Modifier.padding(horizontal = 24.dp).padding(top = 16.dp))
         Spacer(Modifier.height(12.dp))
-        if (book.chinese) ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { onDismiss(); session.openBookWords(file, null) }
-        ActionRow(Icons.Outlined.Edit, strings.text("Edit details"), palette.fg) { onDismiss(); session.openBookDetails(file) }
-        ActionRow(Icons.Outlined.IosShare, strings.text("Share the file"), palette.fg) { onDismiss(); library.share(file) }
-        if (book.isSample) ActionRow(Icons.Outlined.RemoveCircleOutline, strings.text("Remove from library"), palette.accent) { confirming = true }
-        else ActionRow(Icons.Outlined.DeleteOutline, strings.text("Delete book"), palette.accent) { confirming = true }
+        if (book.chinese) ActionRow(Icons.Outlined.School, strings.text("Words to study"), palette.fg) { close { session.openBookWords(file, null) } }
+        ActionRow(Icons.Outlined.Edit, strings.text("Edit details"), palette.fg) { close { session.openBookDetails(file) } }
+        ActionRow(Icons.Outlined.IosShare, strings.text("Share the file"), palette.fg) { close { library.share(file) } }
+        if (book.isSample) ActionRow(Icons.Outlined.RemoveCircleOutline, strings.text("Remove from library"), palette.accent) { asking = true; close() }
+        else ActionRow(Icons.Outlined.DeleteOutline, strings.text("Delete book"), palette.accent) { asking = true; close() }
     }
 }
 

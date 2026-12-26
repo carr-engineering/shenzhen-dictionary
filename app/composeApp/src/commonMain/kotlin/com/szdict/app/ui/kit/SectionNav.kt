@@ -50,14 +50,11 @@ fun SectionNav(chips: List<SectionChip>, labels: IntArray, list: LazyListState, 
         }
     }
     val selected = (requested ?: shown).coerceIn(0, maxOf(0, chips.lastIndex))
-    val stuck by remember(navIndex) {
-        derivedStateOf { list.firstVisibleItemIndex > navIndex || (list.firstVisibleItemIndex == navIndex && list.firstVisibleItemScrollOffset > 0) }
-    }
     LaunchedEffect(list) {
         snapshotFlow { list.isScrollInProgress }.collect { scrolling -> if (scrolling && !jumping) requested = null }
     }
     FollowSelectedChip(chipRow, selected = selected, chipCount = chips.size)
-    TranslucentChipBar(scrolledUnder = stuck, onBarHeight = { navHeight = it }) {
+    TranslucentChipBar(onBarHeight = { navHeight = it }) {
         LazyRow(
             state = chipRow,
             modifier = Modifier.fillMaxWidth().padding(vertical = ChipBarVerticalPadding),

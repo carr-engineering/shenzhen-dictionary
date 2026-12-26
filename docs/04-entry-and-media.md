@@ -452,7 +452,7 @@ single-character headword), empty ones skipped — a chip row (the HSK selector'
 chips, `TranslucentChipBar`) starts the section, between its label and the first block; with fewer
 there is no row. The DICT tab has **no** chip row at its top. The row scrolls in with the page; once it
 reaches the top of the list viewport it **sticks** there, translucent with content scrolling beneath
-and its shadow shown, for as long as the user is within the section (it is the end of the list). The
+and no shadow, for as long as the user is within the section (it is the end of the list). The
 chip of the block under the row is selected and kept in view; tapping a chip scrolls its target (the
 character's heading, or its `Appears in`) to just under the stuck row.
 
