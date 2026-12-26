@@ -101,6 +101,13 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import kotlin.math.roundToInt
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -170,8 +177,8 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
         val shown by animateFloatAsState(if (bar) 1f else 0f, if (reduceMotion) snap() else tween(200))
         Box(Modifier.fillMaxWidth().height(top + 14.dp).background(remember(palette.bg) { softFade(palette.bg, 2f) }))
         Box(
-            Modifier.fillMaxWidth().height(top + barHeight + 12.dp).graphicsLayer { alpha = shown }
-                .background(remember(palette.bg) { softFade(palette.bg, 1.6f) }),
+            Modifier.fillMaxWidth().height(top + barHeight + 48.dp).graphicsLayer { alpha = shown }
+                .background(remember(palette.bg) { softFade(palette.bg, 3.4f) }),
         )
 
         // ---- the controls ----
@@ -191,13 +198,10 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FloatingSurface(CircleShape) { BarButton(Icons.AutoMirrored.Rounded.ArrowBack, strings.text("Back"), onClick = onBack) }
-            Box(Modifier.weight(1f)) { FloatingSurface(CircleShape) { Column(
-                Modifier.heightIn(min = 50.dp).padding(horizontal = 20.dp, vertical = 4.dp).semantics(mergeDescendants = true) { heading() },
-                verticalArrangement = Arrangement.Center,
-            ) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
                 Text(reader.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (reader.displayAuthor.isNotBlank()) Text(reader.displayAuthor, style = MaterialTheme.typography.bodySmall, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } } }
+            }
             if (chapter != null) FloatingSurface(CircleShape) {
                 Row {
                     if (player.available) BarButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, strings.text(if (player.playing) "Pause reading aloud" else "Read aloud"), onClick = toggle)
@@ -231,7 +235,7 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
 
 /** From nearly solid at the top edge to nothing, without a visible end; a higher [curve] stays solid for longer. */
 private fun softFade(color: Color, curve: Float): Brush = Brush.verticalGradient(
-    *Array(13) { i -> val x = i / 12f; val left = 1f - x.pow(curve); x to color.copy(alpha = 0.94f * left * left) },
+    *Array(13) { i -> val x = i / 12f; val left = 1f - x.pow(curve); x to color.copy(alpha = 0.96f * left * left) },
 )
 
 internal enum class ReaderSheet { CONTENTS, OPTIONS, VOICES }
@@ -417,6 +421,51 @@ private fun ChapterPage(
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 12.dp))
                 } else Text(strings.text("The end"), color = palette.muted, style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+    ScrollMark(reader, chapter, list, contentTop, bottom, quiet = { player.playing && following })
+}
+
+/** While the reader moves the page, not the voice: where it is in the chapter, on the right edge, and how much of the book is read (TXT-135). */
+@Composable
+private fun ScrollMark(reader: BookReader, chapter: ShownChapter, list: LazyListState, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, quiet: () -> Boolean) {
+    val content = reader.content ?: return
+    val palette = LocalDictionaryPalette.current
+    val span = remember(chapter) { PageSpan(content.chapters[chapter.index].starts) }
+    var moving by remember { mutableStateOf(false) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress && !quiet() }.collectLatest { if (it) moving = true else { delay(900); moving = false } }
+    }
+    val shown by animateFloatAsState(if (moving) 1f else 0f, if (LocalReduceMotion.current) snap() else tween(if (moving) 120 else 400))
+    if (shown == 0f) return
+    val seen by remember(list, span) {
+        derivedStateOf {
+            val items = list.layoutInfo.visibleItemsInfo.filter { it.index < chapter.blocks.size }
+            val first = items.firstOrNull()
+            val last = items.lastOrNull()
+            if (first == null || last == null) 0f to 1f
+            else {
+                val end = list.layoutInfo.viewportEndOffset
+                val to = if (!list.canScrollForward) 1f else span.at(last.index, (end - last.offset).toFloat() / last.size.coerceAtLeast(1))
+                (if (!list.canScrollBackward) 0f else span.at(first.index, -first.offset.toFloat() / first.size.coerceAtLeast(1))) to to
+            }
+        }
+    }
+    if (seen.first <= 0f && seen.second >= 1f) return   // all of it is on the screen
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = top, bottom = bottom).graphicsLayer { alpha = shown }.clearAndSetSemantics { }) {
+        val length = (maxHeight * (seen.second - seen.first)).coerceAtLeast(44.dp).coerceAtMost(maxHeight)
+        // The mark meets both ends of its way exactly at the ends of the chapter.
+        val way = seen.first / (1f - (seen.second - seen.first)).coerceAtLeast(0.001f)
+        Row(
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, ((maxHeight - length).toPx() * way.coerceIn(0f, 1f)).roundToInt()) }.height(length).padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val read = if (seen.second >= 1f && chapter.index == content.chapters.lastIndex) 1f
+                else content.progress(chapter.index, (content.chapters[chapter.index].length * seen.first).toInt())
+            Surface(shape = CircleShape, color = palette.panel, contentColor = palette.muted, border = BorderStroke(1.dp, palette.border)) {
+                Text(percent(read), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
+            }
+            Box(Modifier.width(4.dp).fillMaxHeight().background(palette.accent.copy(alpha = 0.7f), CircleShape))
         }
     }
 }

@@ -498,8 +498,8 @@ in the shown script. They are part of the app: `Remove from library` takes one o
 keeps its place, and the + sheet then offers `Bring back the sample books`.
 
 `TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round
-back button, title and author in a surface of their own, and one pill with play, contents and three dots. The bar hides
-when scrolling down and returns when scrolling up. The text fades softly and stays visible almost to the top edge. An open
+back button, title and author, and one pill with play, contents and three dots. The bar hides
+when scrolling down and returns when scrolling up. The text fades softly and stays visible almost to the top edge; under the controls the fade is strong enough to keep the title legible. An open
 book has the whole window: the rail of a wide window slides away and returns when the book is closed. While the voice
 reads and the bar is hidden a round pause button stays; after pausing it stays for a few seconds.
 
@@ -514,6 +514,10 @@ analysed a few paragraphs ahead of the page, never the whole book.
 
 `TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme, text size, script, `Show pronunciation` with its HSK level,
 voice speed (`SET-033`) and voice (`SET-032`).
+
+`TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter
+and beside it the part of the book that is read, in per cent. It fades out a second after the page rests, and does not
+appear when the voice moves the page or the whole chapter fits on the screen.
 
 ---
 
