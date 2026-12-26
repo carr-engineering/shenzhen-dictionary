@@ -519,9 +519,9 @@ voice speed (`SET-033`), pauses (`SET-035`), voice (`SET-032`) and `Words to stu
 and beside it the part of the book that is read, in per cent. It fades out a second after the page rests, and does not
 appear when the voice moves the page or the whole chapter fits on the screen.
 
-`TXT-136` `[MUST]` **The sentence of a tapped word.** In a book and in OCR the word sheet ends with one slim row, `This sentence`,
-with `Listen`, `Translate` and `Copy` (`MED-020`). It stays in place while the words above it scroll, and the sheet
-opens no higher than without it. The sentence is tinted in the text.
+`TXT-136` `[MUST]` **The sentence of a tapped word.** In a book and in OCR the list of the word sheet ends with `This sentence`,
+with `Listen`, `Translate` and `Copy` (`MED-020`). It is an item below the last card and scrolls with the cards; it is never
+fixed to the bottom of the sheet, and the sheet opens no higher than without it. The sentence is tinted in the text.
 
 #### Words to study
 
