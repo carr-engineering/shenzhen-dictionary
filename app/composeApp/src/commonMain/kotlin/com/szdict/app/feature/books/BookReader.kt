@@ -71,6 +71,11 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     /** The page on screen, or null while there is none. */
     internal var view: PageView? = null
 
+    /** False while the app is in the background: no page moves then, and the player keeps the place. */
+    var onScreen by mutableStateOf(true)
+    /** The voice went on out of sight: the page has to catch up. */
+    internal var heardAway = false
+
     val player = BookPlayer(session, this)
 
     init {
@@ -271,6 +276,14 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val before = chapter.starts[new.block.coerceIn(0, chapter.blocks.size)] + new.offset
         val progress = if (atEnd && new.chapter == content.chapters.lastIndex) 1f else content.progress(new.chapter, before.coerceAtMost(chapter.length))
         library.update(file) { it.copy(place = new, progress = progress) }
+    }
+
+    /** The voice is at [offset] of [sentence]. On screen the page follows and saves the place itself. */
+    internal fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean = false) {
+        val chapter = shown ?: return
+        if (onScreen) return
+        heardAway = true
+        savePlace(BookPlace(chapter.index, sentence.key.block, if (sentence.key.text == 0) offset else 0), atEnd)
     }
 
     fun close() {

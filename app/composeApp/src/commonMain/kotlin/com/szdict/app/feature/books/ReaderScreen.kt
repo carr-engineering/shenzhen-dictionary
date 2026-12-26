@@ -98,7 +98,12 @@ import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.focusReturnsHere
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -112,6 +117,8 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val strings = appStrings()
     if (!library.loaded) { Box(Modifier.fillMaxSize().background(palette.bg)); return }
     val reader = remember(file) { BookReader.of(session, file) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(reader, lifecycle) { lifecycle.currentStateFlow.collect { reader.onScreen = it.isAtLeast(Lifecycle.State.STARTED) } }
     val settings by session.settings.collectAsState()
     LaunchedEffect(settings.dictionaryMode, settings.script) { reader.settingsChanged() }
     val generation = session.dataGeneration
@@ -322,6 +329,7 @@ private fun ChapterPage(
         if (!settled) return@LaunchedEffect
         snapshotFlow { Triple(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, list.canScrollForward) }.distinctUntilChanged().collectLatest {
             delay(250)
+            if (!reader.onScreen) return@collectLatest
             val first = view.firstVisible(contentTopPx) ?: return@collectLatest
             val offset = if (first.first.text == 0) first.second else 0
             reader.savePlace(BookPlace(chapter.index, first.first.block, offset), atEnd = !list.canScrollForward)
@@ -338,7 +346,23 @@ private fun ChapterPage(
             if (key == null) return@collect
             val line = view.line(key, at)
             val height = view.height
-            if (line == null || line.start < view.top || line.endInclusive > height * 0.78f) bring(key, at, maxOf(view.top, height * 0.24f), animate = true)
+            try {
+                if (line == null || line.start < view.top || line.endInclusive > height * 0.78f) bring(key, at, maxOf(view.top, height * 0.24f), animate = true)
+            } catch (e: CancellationException) {
+                // A finger stopped the movement: the page still follows the next word.
+                currentCoroutineContext().ensureActive()
+            }
+        }
+    }
+    // Back from the background, the page goes to where the voice is or stopped.
+    LaunchedEffect(settled) {
+        if (!settled) return@LaunchedEffect
+        snapshotFlow { reader.onScreen }.collect { on ->
+            if (!on || !reader.heardAway) return@collect
+            reader.heardAway = false
+            val key = player.current?.key ?: return@collect
+            if (player.playing) following = true
+            else bring(key, player.position.toInt(), maxOf(view.top, view.height * 0.24f), animate = false)
         }
     }
 

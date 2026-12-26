@@ -80,7 +80,10 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
 
     private fun halt() {
         // Goes on from the word that was heard last.
-        current?.let { from = position.toInt().coerceIn(it.start, maxOf(it.start, it.end - 1)) }
+        current?.let {
+            from = position.toInt().coerceIn(it.start, maxOf(it.start, it.end - 1))
+            if (playing) reader.heard(it, from)
+        }
         playing = false
         job?.cancel()
         job = null
@@ -145,13 +148,14 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
                 val sentence = current ?: break
                 val list = reader.sentences()
                 val i = list.indexOf(sentence)
+                reader.heard(sentence, from)
                 show()
                 val heard = speak(sentence, list, i)
                 failures = if (heard) 0 else failures + 1
                 if (failures >= 2) { session.showNotice("There is no voice for this language on this device"); break }
                 val next = list.getOrNull(i + 1)
                 if (next != null) { moveTo(next, next.start); continue }
-                if (!reader.advanceChapter()) break
+                if (!reader.advanceChapter()) { reader.heard(sentence, sentence.start, atEnd = true); break }
                 val first = reader.sentences().firstOrNull() ?: break
                 moveTo(first, first.start)
             }
