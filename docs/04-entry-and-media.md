@@ -1086,11 +1086,12 @@ the system's voice reads Cantonese books, books on Web, and any book where the m
 starts at the first sentence on screen. Tapping a word pauses and moves the place to that word; closing the
 sheet or pressing play goes on from it. The page follows the voice until the user scrolls away.
 
-`MED-102` `[MUST]` **Sentences and pauses.** The text is spoken a sentence at a time, the next one prepared while one is
+`MED-102` `[MUST]` **Sentences and pauses.** The text is spoken a sentence at a time, the next half minute prepared while one is
 heard. So the sentence being heard is always known: it is tinted. The place inside it is approximate, so it is
 shown as a soft glow without a hard edge. A sentence is spoken in one go, which keeps its melody; pauses for learners
 are then added in its quietest points: 130 ms after a comma that ends a phrase of a second or more, 220 ms
-at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed.
+at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed. Where the
+voice runs on without a rest there is no pause: the times of the words are not exact, and a cut syllable sounds broken.
 
 `MED-103` `[MUST]` Speed and voices follow `SET-032` and `SET-033`; the speed changes at the same pitch.
 
@@ -1104,6 +1105,10 @@ media controls: title, author, cover, play and pause, and one sentence back or f
 voice starts; the voice reads whatever the answer. It has no room for a reason, so after a refusal it is not
 repeated by itself: the reader's three dots say what notifications are for, with `Allow`, which asks again or opens
 the system's settings.
+
+`MED-107` `[MUST]` **No dropouts.** On Android a thread of its own supplies the sound card, with four seconds of speech in
+the buffer and the next sentences behind them, so neither the page nor the notification can interrupt the sound. If
+the voice itself falls behind, the sound waits once until two seconds are ready instead of stuttering.
 
 ---
 

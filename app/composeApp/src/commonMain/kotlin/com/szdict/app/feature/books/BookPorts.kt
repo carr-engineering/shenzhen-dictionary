@@ -52,6 +52,9 @@ internal fun sampleText(voice: BookVoice): String = if (voice.chinese) "你好�
 /** What of the spoken sentence is heard now, in characters. Exact to about a word. */
 data class SpokenRange(val start: Int, val end: Int)
 
+/** A sentence that comes next, with the silence behind it in milliseconds of the voice's own time. */
+data class SpokenPiece(val text: String, val pause: Int)
+
 /** Reads books aloud (MED-100); service key [KEY]. */
 interface BookSpeech {
     /** Voices ready for use; empty means the platform's own voice, which has no choice here. */
@@ -62,11 +65,11 @@ interface BookSpeech {
 
     /**
      * Speaks [sentence] and returns when it was heard, false when nothing could be played. [following] is
-     * prepared meanwhile, so the next call starts without a gap. [speed] 1 is the app's normal speed: every engine
+     * prepared meanwhile and may already be on its way to the sound card, so the next call goes on without a gap. [speed] 1 is the app's normal speed: every engine
      * slows its own to it ([NEUTTS_NORMAL], [SYSTEM_NORMAL]). [pause] is the silence after the sentence, in milliseconds at the
      * voice's own speed.
      */
-    suspend fun speak(sentence: String, following: List<String>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean
+    suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean
 
     /** Silences at once and forgets what was prepared. */
     fun stop()

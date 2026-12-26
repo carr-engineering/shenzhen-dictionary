@@ -5,7 +5,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -19,7 +21,6 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingQueue
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -28,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +60,7 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpe
         files?.refresh()
     }
 
-    override suspend fun speak(sentence: String, following: List<String>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
         if (voice != null && files != null) {
             val heard = neuTts.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onRange)
             if (heard != null) return heard
@@ -81,15 +81,20 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpe
     }
 }
 
-/** Makes the speech a sentence or two ahead on one thread and plays it without a gap, stretched to the wanted speed. */
+/**
+ * Makes the speech half a minute ahead on one thread and plays it on another, stretched to the wanted speed. Neither
+ * waits for the thread that draws: however busy the app is, the sound goes on (MED-107).
+ */
 private class NeuTtsReader(private val files: BookVoiceFiles) {
-    private class Clip(val text: String, val voice: BookVoice) {
-        val chunks = LinkedBlockingQueue<FloatArray>()
+    private class Clip(val text: String, val voice: BookVoice) : SpeechFeed.Source {
+        private val chunks = ArrayList<FloatArray>()
         val words = SpokenWords()
-        @Volatile var done = false
+        @Volatile override var done = false
         @Volatile var failed = false
         @Volatile var wanted = true
         @Volatile var frames = 0L
+        fun add(chunk: FloatArray) { synchronized(chunks) { chunks.add(chunk) }; frames += chunk.size }
+        override fun chunk(index: Int): FloatArray? = synchronized(chunks) { chunks.getOrNull(index) }
     }
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "book-voice").apply { priority = Thread.NORM_PRIORITY + 1 } }.asCoroutineDispatcher()
@@ -100,18 +105,20 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
     private var transcripts: Map<String, String> = emptyMap()
     private var closing: Job? = null
 
-    private var track: AudioTrack? = null
-    private var written = 0L
+    /** Guards [output] and everything in it. */
+    private val lock = Object()
+    private var output: Output? = null
 
     private fun clip(text: String, voice: BookVoice): Clip = synchronized(clips) {
         val key = voice.id + "\n" + text
-        clips.getOrPut(key) { Clip(text, voice).also { clip -> scope.launch { make(clip) } } }.also { it.wanted = true }
+        clips.getOrPut(key) { Clip(text, voice).also { clip -> scope.launch { make(clip) } } }
     }
 
     /** On the worker: the model, the voice, and the speech of one clip. */
     private fun make(clip: Clip) {
         if (!clip.wanted) { clip.failed = true; clip.done = true; return }
-        val pauses = PhrasePauses(NeuTts.SAMPLE_RATE, { clip.frames += it.size; clip.chunks.add(it) }, clip.words::add)
+        val pauses = PhrasePauses(NeuTts.SAMPLE_RATE, clip::add, clip.words::add)
+        val began = System.nanoTime()
         val error = runCatching {
             prepare(clip.voice) ?: NeuTts.say(clip.text, if (clip.voice.chinese) "zh" else "en", object : NeuTts.Sink() {
                 override fun audio(samples: FloatArray): Boolean {
@@ -123,11 +130,12 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
         }.getOrElse { it.toString() }
         pauses.finish()
         if (error != null) {
-            Log.w("BookVoice", error)
+            Log.w(TAG, error)
             clip.failed = clip.frames == 0L
         }
         clip.words.complete = true
         clip.done = true
+        Log.i(TAG, "made ${clip.frames * 1000 / NeuTts.SAMPLE_RATE} ms in ${(System.nanoTime() - began) / 1_000_000} ms")
     }
 
     private fun prepare(voice: BookVoice): String? {
@@ -148,80 +156,96 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
     }
 
     /** True when heard, false when this text cannot be said, null when the model does not run. */
-    suspend fun speak(text: String, following: List<String>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.IO) {
+    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Default) {
         closing?.cancel()
         val clip = clip(text, voice)
-        val coming = following.map { clip(it, voice) }
+        val next = listOf(clip to pause) + following.map { clip(it.text, voice) to it.pause }
         // What nobody will hear any more is dropped.
         synchronized(clips) {
-            clips.values.removeAll { old -> (old !== clip && old !in coming).also { if (it) old.wanted = false } }
+            clips.values.removeAll { old -> next.none { it.first === old }.also { if (it) old.wanted = false } }
         }
-        val out = track(speed) ?: return@withContext null
+        val (out, item) = synchronized(lock) {
+            val going = output?.takeIf { it.speed == speed && !it.feed.broken }
+            val items = going?.feed?.follow(next)
+            if (going != null && items != null) going to items.first()
+            else {
+                output?.close()
+                val fresh = runCatching { Output(speed) }.getOrNull()
+                output = fresh
+                if (fresh == null) null to null else fresh to fresh.feed.follow(next)!!.first()
+            }.also { lock.notifyAll() }
+        }
+        if (out == null || item == null) return@withContext null
         val units = SpokenUnits(text)
-        val base = written
         val rate = NeuTts.SAMPLE_RATE
         var last = -1
-        fun report() {
-            val heard = head(out) - base
-            val word = clip.words.indexAt(heard.toDouble() / rate)
-            if (heard > 0 && word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
+        while (true) {
+            ensureActive()
+            if (clip.done && clip.failed) return@withContext if (loaded) false else null
+            val (played, start, end) = synchronized(lock) {
+                // Stopping closes the output; the sentence is over then.
+                if (output !== out) throw CancellationException("stopped")
+                if (out.feed.broken) return@withContext false
+                Triple(out.played(), item.start, item.end)
+            }
+            if (start >= 0 && played > start) {
+                val word = clip.words.indexAt((played - start).toDouble() / rate)
+                if (word >= 0 && word != last) { last = word; units.at(word, clip.words.count)?.let(onRange) }
+            }
+            // The next sentence is on its way already: it does not matter how long the caller takes.
+            if (end in 0..played + rate / 10) break
+            delay(20)
         }
-        try {
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val chunk = clip.chunks.poll()
-                if (chunk == null) {
-                    if (clip.done && clip.chunks.isEmpty()) break
-                    report()
-                    delay(15)
-                    continue
-                }
-                var at = 0
-                while (at < chunk.size) {
-                    currentCoroutineContext().ensureActive()
-                    val n = out.write(chunk, at, minOf(chunk.size - at, rate / 20), AudioTrack.WRITE_NON_BLOCKING)
-                    if (n < 0) return@withContext false
-                    at += n
-                    written += n
-                    if (n == 0) { report(); delay(15) }
-                }
-            }
-            if (clip.failed) return@withContext if (loaded) false else null
-            // A breath between two sentences.
-            val silence = FloatArray(rate * pause / 1000)
-            var at = 0
-            while (at < silence.size) {
-                val n = out.write(silence, at, silence.size - at, AudioTrack.WRITE_NON_BLOCKING)
-                if (n < 0) return@withContext false
-                at += n
-                written += n
-                if (n == 0) { report(); delay(15) }
-            }
-            // The next sentence is written while the end of this one still sounds.
-            while (head(out) < written - rate / 10) { currentCoroutineContext().ensureActive(); report(); delay(15) }
-            true
-        } finally {
-            synchronized(clips) { clips.values.remove(clip) }
+        synchronized(lock) { item.heard = true }
+        true
+    }
+
+    /** The sound card, and what goes to it. Used under [lock] only. */
+    private class Output(val speed: Float) : SpeechFeed.Out {
+        private val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(NeuTts.SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(NeuTts.SAMPLE_RATE * 4 * BUFFER_SECONDS)
+            .setTransferMode(AudioTrack.MODE_STREAM).build()
+        val feed = SpeechFeed(NeuTts.SAMPLE_RATE, this)
+
+        init {
+            track.playbackParams = track.playbackParams.setSpeed(speed).setPitch(1f)
+            // The system would wait for a full buffer before the first sound.
+            if (Build.VERSION.SDK_INT >= 31) track.setStartThresholdInFrames(NeuTts.SAMPLE_RATE / 10)
+            else track.setBufferSizeInFrames(NeuTts.SAMPLE_RATE * SpeechFeed.START / 1000)
+        }
+
+        override fun write(samples: FloatArray, from: Int, count: Int): Int = track.write(samples, from, count, AudioTrack.WRITE_NON_BLOCKING)
+        override fun played(): Long = track.playbackHeadPosition.toLong() and 0xffffffffL
+        override fun play() {
+            track.play()
+            if (Build.VERSION.SDK_INT < 31) track.setBufferSizeInFrames(track.bufferCapacityInFrames)
+        }
+        override fun hold() = track.pause()
+
+        fun close() {
+            Log.i(TAG, "played ${played() * 1000 / NeuTts.SAMPLE_RATE} ms, waited ${feed.waits} times, underruns ${track.underrunCount}")
+            runCatching { track.pause(); track.flush() }
+            track.release()
         }
     }
 
-    /** Stopping releases the track on another thread; the sentence is over then. */
-    private fun head(track: AudioTrack): Long =
-        try { track.playbackHeadPosition.toLong() and 0xffffffffL } catch (e: IllegalStateException) { throw CancellationException("stopped") }
-
-    private fun track(speed: Float): AudioTrack? = runCatching {
-        val current = track ?: AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(NeuTts.SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(NeuTts.SAMPLE_RATE * 4 / 2, AudioTrack.getMinBufferSize(NeuTts.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT) * 2))
-            .setTransferMode(AudioTrack.MODE_STREAM).build().also { track = it; written = 0; it.play() }
-        if (current.playbackParams.speed != speed) current.playbackParams = current.playbackParams.setSpeed(speed).setPitch(1f)
-        current
-    }.getOrNull()
+    init {
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+            while (true) {
+                synchronized(lock) {
+                    while (output?.feed?.idle != false) lock.wait()
+                    runCatching { output?.feed?.step() }.onFailure { Log.w(TAG, it); output?.close(); output = null }
+                }
+                Thread.sleep(10)
+            }
+        }, "book-audio").apply { isDaemon = true }.start()
+    }
 
     fun stop() {
-        track?.let { runCatching { it.pause(); it.flush(); it.release() } }
-        track = null
+        synchronized(lock) { output?.close(); output = null }
         // A minute later the model leaves the memory.
         closing?.cancel()
         closing = scope.launch {
@@ -231,6 +255,12 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
             loaded = false
             openVoice = null
         }
+    }
+
+    private companion object {
+        const val TAG = "BookVoice"
+        /** At 0.7 of the voice's pace nearly six seconds in which the rest of the phone may be busy. */
+        const val BUFFER_SECONDS = 4
     }
 }
 

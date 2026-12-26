@@ -145,7 +145,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
                 val list = reader.sentences()
                 val i = list.indexOf(sentence)
                 show()
-                val heard = speak(sentence, list.drop(i + 1).take(2))
+                val heard = speak(sentence, list, i)
                 failures = if (heard) 0 else failures + 1
                 if (failures >= 2) { session.showNotice("There is no voice for this language on this device"); break }
                 val next = list.getOrNull(i + 1)
@@ -154,6 +154,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
                 val first = reader.sentences().firstOrNull() ?: break
                 moveTo(first, first.start)
             }
+            speech?.stop()
             playing = false
             marked = false
             show()
@@ -162,15 +163,13 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         }
     }
 
-    private suspend fun speak(sentence: SentenceRef, following: List<SentenceRef>): Boolean {
+    private suspend fun speak(sentence: SentenceRef, list: List<SentenceRef>, index: Int): Boolean {
         val engine = speech ?: return false
         val chinese = reader.book.chinese
         val settings = session.settings.value
         val offset = from.coerceIn(sentence.start, sentence.end - 1)
         val spoken = spokenText(sentence.key, offset, sentence.end) ?: return true
-        // A learner gets time to follow: more after a paragraph than after a sentence.
-        val pause = if (following.firstOrNull()?.key == sentence.key) PhrasePauses.SENTENCE else PhrasePauses.PARAGRAPH
-        val coming = following.mapNotNull { spokenText(it.key, it.start, it.end) }
+        val coming = coming(list, index, if (chinese) 160 else 500)
         from = sentence.start
         var ranges = 0
         val speed = settings.bookSpeed / 100f
@@ -186,7 +185,7 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         }
         val began = TimeSource.Monotonic.markNow()
         return try {
-            val heard = engine.speak(spoken, coming, voice(chinese), languageTag(chinese), speed, pause) { r ->
+            val heard = engine.speak(spoken, coming, voice(chinese), languageTag(chinese), speed, pauseAfter(list, index)) { r ->
                 ranges++
                 position = (offset + (r.start + maxOf(r.start, r.end - 1)) / 2f).coerceIn(sentence.start.toFloat(), sentence.end - 1f)
             }
@@ -195,6 +194,28 @@ class BookPlayer(private val session: AppSession, private val reader: BookReader
         } finally {
             guess.cancel()
         }
+    }
+
+    /** A learner gets time to follow: more after a paragraph than after a sentence. */
+    private fun pauseAfter(list: List<SentenceRef>, i: Int): Int =
+        if (list.getOrNull(i + 1)?.key == list.getOrNull(i)?.key) PhrasePauses.SENTENCE else PhrasePauses.PARAGRAPH
+
+    private var preparedFor: ShownChapter? = null
+    private val prepared = HashMap<SentenceRef, String?>()
+
+    /** The sentences behind [index], about half a minute of them ([characters]): however short they are, the voice stays ahead. */
+    private suspend fun coming(list: List<SentenceRef>, index: Int, characters: Int): List<SpokenPiece> {
+        if (preparedFor !== reader.shown || prepared.size > 200) { prepared.clear(); preparedFor = reader.shown }
+        val out = ArrayList<SpokenPiece>()
+        var length = 0
+        for (i in index + 1..list.lastIndex) {
+            if (out.size >= 2 && length >= characters || out.size >= 12) break
+            val s = list[i]
+            val text = prepared.getOrPut(s) { spokenText(s.key, s.start, s.end) } ?: continue
+            out += SpokenPiece(text, pauseAfter(list, i))
+            length += text.length
+        }
+        return out
     }
 
     /** What the voice gets: the same characters, without the numbers of notes, in Simplified where that changes no length. */

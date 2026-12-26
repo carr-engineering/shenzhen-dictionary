@@ -83,4 +83,17 @@ class BookSpeechTest {
         pauses.finish()
         assertEquals(24_000 * 5 / 2, out.size)
     }
+
+    @Test
+    fun aVoiceThatRunsOnBehindACommaIsNotCut() {
+        val rate = 24_000
+        val tone = FloatArray(rate * 5 / 2) { (0.5 * sin(2 * PI * 200 * it / rate)).toFloat() }
+        val out = ArrayList<Float>()
+        val pauses = PhrasePauses(rate, { chunk -> chunk.forEach(out::add) }, { _, _ -> })
+        pauses.audio(tone.copyOf())
+        pauses.word("shuo1,", 0.0, 1.2)
+        pauses.word("lai2", 1.3, 2.3)
+        pauses.finish()
+        assertEquals(tone.toList(), out)
+    }
 }

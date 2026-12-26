@@ -1,8 +1,11 @@
 package com.szdict.app.feature.books
 
+import kotlin.math.abs
+
 /**
  * Gives a learner time between the phrases of a sentence (MED-102). The voice says the sentence in one go, so its
- * melody stays whole; the pause is put in afterwards, at the quietest point behind a comma or a semicolon. Works on
+ * melody stays whole; the pause is put in afterwards, at the quietest point behind a comma or a semicolon, and left out
+ * where the voice runs on without one: the times of the words are not exact, and a cut syllable sounds broken. Works on
  * the speech while it is made: [emit] gets the samples to play and [word] the times of each word in them.
  */
 class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit, private val word: (Double, Double) -> Unit) {
@@ -15,11 +18,19 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
     private var lastEnd = 0L
     private var lastPause = 0L
     private var pending = 0
+    /** Energy of the loudest hundredth of a second so far. */
+    private var loudest = 0.0
 
     fun audio(samples: FloatArray) {
         if (samples.isEmpty()) return
         chunks.addLast(samples)
         received += samples.size
+        val window = rate / 100
+        for (from in 0..samples.size - window step window) {
+            var sum = 0.0
+            for (i in from until from + window) sum += samples[i] * samples[i]
+            if (sum > loudest) loudest = sum
+        }
         // What follows the last known word may turn out to be behind a comma: it waits for the next word.
         pass(lastEnd)
     }
@@ -29,10 +40,13 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         val from = (start * rate).toLong()
         if (pending > 0) {
             val gap = quietest(maxOf(passed, lastEnd - rate / 25), minOf(received, from + rate / 25))
-            pass(gap)
-            emit(FloatArray(pending))
-            added += pending
-            lastPause = gap
+            if (gap != null) {
+                fade(gap)
+                pass(gap)
+                emit(FloatArray(pending))
+                added += pending
+                lastPause = gap
+            }
             pending = 0
         }
         word(start + added.toDouble() / rate, end + added.toDouble() / rate)
@@ -62,10 +76,25 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         }
     }
 
-    /** The middle of the quietest hundredth of a second between [from] and [to]. */
-    private fun quietest(from: Long, to: Long): Long {
+    /** Lets the sound end and begin softly around [gap]: five milliseconds on each side. */
+    private fun fade(gap: Long) {
+        val length = rate / 200
+        var at = passed
+        for (chunk in chunks) {
+            if (at > gap + length) break
+            for (i in maxOf(0L, gap - length - at).toInt() until chunk.size) {
+                val away = abs(at + i - gap)
+                if (at + i > gap + length) break
+                chunk[i] *= (away.toFloat() / length).coerceAtMost(1f)
+            }
+            at += chunk.size
+        }
+    }
+
+    /** The middle of the quietest hundredth of a second between [from] and [to]; null when the voice does not rest there. */
+    private fun quietest(from: Long, to: Long): Long? {
         val window = rate / 100
-        if (to - from <= window) return from.coerceIn(passed, received)
+        if (to - from <= window) return null
         val part = FloatArray((to - from).toInt())
         var at = passed
         for (chunk in chunks) {
@@ -81,7 +110,7 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
             sum += part[i] * part[i] - part[i - window] * part[i - window]
             if (sum < best) { best = sum; where = i - window + 1 }
         }
-        return from + where + window / 2
+        return if (best > loudest * QUIET) null else from + where + window / 2
     }
 
     companion object {
@@ -91,5 +120,7 @@ class PhrasePauses(private val rate: Int, private val emit: (FloatArray) -> Unit
         const val SENTENCE = 320
         const val PARAGRAPH = 550
         const val SHORTEST = 1_000
+        /** 26 dB below the loudest sound: a breath, not a syllable. */
+        private const val QUIET = 0.0025
     }
 }

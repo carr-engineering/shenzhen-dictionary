@@ -429,7 +429,7 @@ Mouse hover previews them (headword, IPA, first line).
 
 The Reading page has a library of books above its text field. A book is read in the app like a passage: every
 word can be tapped, readings and tone colours follow the settings, and a voice can read it aloud
-([04 — Entry and media](04-entry-and-media.md), `MED-100`…`MED-105`). Design approved 2026-12-25.
+([04 — Entry and media](04-entry-and-media.md), `MED-100`…`MED-107`). Design approved 2026-12-25.
 
 `TXT-110` `[MUST]` **Formats.** EPUB 2 and 3, Markdown and plain text, on every platform. What a file is
 is decided by its contents; its name only separates Markdown from plain text. A file may be 200 MB.

@@ -190,7 +190,7 @@ private fun jsStopBook(): Unit = js("{ if (window.speechSynthesis) window.speech
 class WebBookSpeech : BookSpeech {
     override val voices: StateFlow<List<BookVoice>> = MutableStateFlow(emptyList())
 
-    override suspend fun speak(sentence: String, following: List<String>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean =
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean =
         say(sentence, languageTag, speed, onRange).also { if (it) delay((pause / speed).toLong()) }
 
     private suspend fun say(sentence: String, languageTag: String, speed: Float, onRange: (SpokenRange) -> Unit): Boolean =

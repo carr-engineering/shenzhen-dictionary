@@ -74,7 +74,7 @@ class IosBookSpeech : BookSpeech {
     override val voices: StateFlow<List<BookVoice>> = _voices
     private val system by lazy { SystemReader() }
 
-    override suspend fun speak(sentence: String, following: List<String>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
+    override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean {
         if (voice != null && reader != null) {
             val heard = reader.speak(sentence, following, voice, speed * BookSpeech.NEUTTS_NORMAL, pause, onRange)
             if (heard != null) return heard
@@ -163,10 +163,10 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
     }
 
     /** True when heard, false when this text cannot be said, null when the model does not run. */
-    suspend fun speak(text: String, following: List<String>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
+    suspend fun speak(text: String, following: List<SpokenPiece>, voice: BookVoice, speed: Float, pause: Int, onRange: (SpokenRange) -> Unit): Boolean? = withContext(Dispatchers.Main.immediate) {
         closing?.cancel()
         val clip = clip(text, voice)
-        val coming = following.map { clip(it, voice) }
+        val coming = following.map { clip(it.text, voice) }
         // What nobody will hear any more is dropped.
         clips.values.removeAll { old -> (old !== clip && old !in coming).also { if (it) old.wanted = false } }
         val units = SpokenUnits(text)
