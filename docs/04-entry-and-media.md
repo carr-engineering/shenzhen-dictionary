@@ -1111,6 +1111,9 @@ the system's settings.
 the buffer and the next sentences behind them, so neither the page nor the notification can interrupt the sound. If
 the voice itself falls behind, the sound waits once until two seconds are ready instead of stuttering.
 
+`MED-108` `[MUST]` **The place follows the voice out of sight.** While the app is in the background the player saves the
+place at every sentence; back in the app, the page goes to where the voice is or stopped.
+
 ---
 
 ### Deferred (post-v1)
