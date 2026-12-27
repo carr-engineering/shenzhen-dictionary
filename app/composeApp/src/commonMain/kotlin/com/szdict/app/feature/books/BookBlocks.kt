@@ -72,6 +72,7 @@ import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.SegmentationMode
+import kotlin.math.exp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -209,23 +210,33 @@ private fun DrawScope.drawDots(layout: TextLayoutResult, span: StyleSpan, color:
     }
 }
 
+/** A bell curve (normal distribution) from one end of the voice's line to the other, three deviations each side, 0 at the ends. */
+private val VoiceBell: List<Pair<Float, Float>> = List(25) { i ->
+    val at = i / 24f
+    val z = (at - 0.5f) * 6f
+    val foot = exp(-4.5f)
+    at to ((exp(-z * z / 2f) - foot) / (1f - foot)).coerceIn(0f, 1f)
+}
+
 /**
- * The sentence that is heard, tinted, and in it a soft light around the place of the voice (MED-102): the edge of
- * the tint is exact, the light has no edge, because the voice only knows about where it is.
+ * The sentence that is heard, tinted, and under it a line that is strongest at the place of the voice and fades to
+ * both sides like a bell curve (MED-102): the edge of the tint is exact, the line has no ends, because the voice only
+ * knows about where it is.
  */
 internal fun DrawScope.drawSentence(layout: TextLayoutResult, sentence: SentenceRef, position: Float, palette: DictionaryPalette, glows: Boolean) {
     val end = minOf(sentence.end, layout.layoutInput.text.length)
     if (sentence.start >= end) return
     val tint = palette.amber.copy(alpha = 0.13f)
     // Between two sentences nothing is said.
-    val glow = palette.amber.copy(alpha = if (glows) 0.42f else 0f)
+    val bell = if (glows) VoiceBell.map { (at, height) -> at to palette.amber.copy(alpha = 0.95f * height) }.toTypedArray() else null
     val chinese = looksChinese(layout.layoutInput.text.text)
     val radius = CornerRadius(5.dp.toPx())
     val centre = position.toInt().coerceIn(sentence.start, end - 1)
     val centreLine = layout.getLineForOffset(centre)
     val centreBox = layout.getBoundingBox(centre)
     val x = centreBox.left + centreBox.width * (position - centre).coerceIn(0f, 1f)
-    val reach = centreBox.height * if (chinese) 1.9f else 2.2f
+    val reach = centreBox.height * if (chinese) 2.4f else 2.8f
+    val stroke = 3.dp.toPx()
     for (line in layout.getLineForOffset(sentence.start)..layout.getLineForOffset(end - 1)) {
         val from = maxOf(sentence.start, layout.getLineStart(line))
         val to = minOf(end, layout.getLineEnd(line, visibleEnd = true))
@@ -235,7 +246,8 @@ internal fun DrawScope.drawSentence(layout: TextLayoutResult, sentence: Sentence
         val top = layout.getLineTop(line) + 1.dp.toPx()
         val size = Size(right - left, layout.getLineBottom(line) - layout.getLineTop(line) - 2.dp.toPx())
         drawRoundRect(tint, Offset(left, top), size, radius)
-        // At the end of a line the light runs on at the start of the next one.
+        if (bell == null) continue
+        // At the end of a line the voice's line runs on at the start of the next one.
         val here = when (line) {
             centreLine -> x
             centreLine + 1 -> left - (layout.getLineRight(centreLine) - x)
@@ -244,8 +256,8 @@ internal fun DrawScope.drawSentence(layout: TextLayoutResult, sentence: Sentence
         } ?: continue
         if (here + reach < left || here - reach > right) continue
         drawRoundRect(
-            Brush.horizontalGradient(0f to Color.Transparent, 0.35f to glow, 0.65f to glow, 1f to Color.Transparent, startX = here - reach, endX = here + reach),
-            Offset(left, top), size, radius,
+            Brush.horizontalGradient(*bell, startX = here - reach, endX = here + reach),
+            Offset(left, top + size.height - stroke), Size(size.width, stroke), CornerRadius(stroke / 2f),
         )
     }
 }

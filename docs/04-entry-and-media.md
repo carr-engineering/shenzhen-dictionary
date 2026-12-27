@@ -1090,7 +1090,8 @@ sheet or pressing play goes on from it. The page follows the voice until the use
 
 `MED-102` `[MUST]` **Sentences and pauses.** The text is spoken a sentence at a time, the next half minute prepared while one is
 heard. So the sentence being heard is always known: it is tinted. The place inside it is approximate, so it is
-shown as a soft glow without a hard edge. A sentence is spoken in one go, which keeps its melody; pauses for learners
+shown as a line under the text that is strongest at the voice, fades to both sides like a bell curve and flows with
+it, never as a mark around one word (user decision 2026-12-27); on a photo it is a soft glow. A sentence is spoken in one go, which keeps its melody; pauses for learners
 are then added in its quietest points: 130 ms after a comma that ends a phrase of a second or more, 220 ms
 at ； ： and dashes, 320 ms after a sentence and 550 ms after a paragraph, all longer at a slower speed. The
 engine often names a word before its sound is there: a pause waits for the sound on both sides and needs a rest of 40 ms to go
