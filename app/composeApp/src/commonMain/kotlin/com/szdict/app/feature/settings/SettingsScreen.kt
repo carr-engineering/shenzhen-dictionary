@@ -106,10 +106,10 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
 
     val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
-    RouteScaffold(strings.text("Settings"), onBack, modifier) {
+    RouteScaffold(strings.text("Settings"), onBack, modifier) { side ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp + bottomInset),
+            contentPadding = PaddingValues(start = side, end = side, top = 20.dp, bottom = 20.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (widgetModel != null) {

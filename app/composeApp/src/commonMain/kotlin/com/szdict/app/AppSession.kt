@@ -186,6 +186,9 @@ val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is Det
 /** The library and an open book take the whole window; words opened from them lie over them, never beside the Reading page. */
 val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails || this is DetailRoute.BookWords
 
+/** Routes that take the whole window and keep the readable width themselves, so that they scroll from its sides too (GLB-067). */
+val DetailRoute.fillsWindow: Boolean get() = isBook || this is DetailRoute.SettingsRoute || this is DetailRoute.Privacy || this is DetailRoute.Attribution
+
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
  * stack (ARCH-042), the word sheet, single-owner playback, and navigation signals.

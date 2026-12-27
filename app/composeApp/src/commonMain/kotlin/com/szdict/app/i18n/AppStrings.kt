@@ -181,7 +181,7 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Export words" to "导出词语",
     "How many, most used first" to "数量（最常用的在前）",
     "All {0}" to "全部 {0}",
-    "A text file with pinyin, meaning and HSK level" to "包含拼音、释义和 HSK 等级的文本文件",
+    "A finished deck: open the file and Anki adds the cards" to "现成的牌组：打开文件，Anki 就会添加卡片",
     "A text file for Pleco's flashcard import" to "用于 Pleco 抽认卡导入的文本文件",
     "Copies the words, ready to paste into a new set" to "复制词语，可粘贴到新的学习集",
     "Save {0} words" to "保存 {0} 个词",

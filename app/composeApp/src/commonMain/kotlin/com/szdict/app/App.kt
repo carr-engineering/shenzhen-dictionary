@@ -575,7 +575,7 @@ private fun DetailHost(
                 // The route is opaque to touches too: nothing reaches the screen it covers. Over the
                 // whole of a wide window it keeps the readable width, centred (GLB-067).
                 Box(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {
-                    Box(if (route.isBook) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
+                    Box(if (route.fillsWindow) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
                         val onBack = { session.popRoute(route.key); Unit }
                         when (route) {
                             is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::clearRoutes)

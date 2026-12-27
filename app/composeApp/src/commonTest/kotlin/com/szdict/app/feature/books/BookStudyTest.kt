@@ -5,6 +5,8 @@ import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.WordForms
 import kotlinx.coroutines.test.runTest
+import com.szdict.app.feature.books.format.Zip
+import com.szdict.app.feature.books.format.crc32
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,31 +73,41 @@ class BookStudyTest {
     private val unknown = StudyWord("闰土", 2, 8, emptyList()) to null
 
     @Test
-    fun ankiFile() {
-        val lines = WordExport.write(WordFormat.ANKI, "故乡\n1", listOf(bank, go, unknown)).trimEnd('\n').split('\n')
-        assertEquals(listOf("#separator:tab", "#html:true", "#columns:Front\tBack\tTags", "#tags column:3", "#deck:故乡 1"), lines.take(5))
-        assertEquals("银行\t<b>yín háng</b><br>bank &lt;money&gt;; a &amp; b<br><br>HSK 2\tHSK2", lines[5])
-        assertEquals("行\t<b>xíng</b><br>to walk<br><br><b>lǚ</b><br>row line<br><br>HSK 1\tHSK1", lines[6])
-        assertEquals("闰土\tNot in HSK\tNotinHSK", lines[7])
-        assertTrue(lines.drop(5).all { l -> l.count { it == '\t' } == 2 })
+    fun ankiNotes() {
+        val (a, b, c) = listOf(bank, go, unknown).map { (word, info) -> WordExport.note(word, info) }
+        assertEquals(listOf("银行", "yín háng", "yin2 hang2", "bank &lt;money&gt;; a &amp; b", "HSK 2", "HSK2"), listOf(a.word, a.pronunciation, a.numbered, a.meaning, a.level, a.tag))
+        assertEquals(listOf("xíng / lǚ", "xing2 / lü3", "<b>xíng</b> to walk<br><b>lǚ</b> row line"), listOf(b.pronunciation, b.numbered, b.meaning))
+        assertEquals(listOf("闰土", "", "", "Not in HSK"), listOf(c.word, c.pronunciation, c.meaning, c.level))
+        assertEquals("故乡.apkg", WordFormat.ANKI.fileName("故乡"))
+    }
+
+    @Test
+    fun ankiDeckIsAPackageWithADatabase() {
+        assertEquals(0xCBF43926.toInt(), crc32("123456789".encodeToByteArray()))
+        val zip = Zip.open(WordExport.write(WordFormat.ANKI, "故乡", listOf(bank, go, unknown), "mandarin", 1_798_329_600_000))!!
+        assertEquals(setOf("collection.anki2", "media"), zip.names)
+        val file = zip.read("collection.anki2")!!
+        assertEquals("SQLite format 3", file.decodeToString(0, 15))
+        // Six pages: the list of tables and one for each of the five.
+        assertEquals(6 * 16_384, file.size)
     }
 
     @Test
     fun plecoFileHasACardForEachReading() {
-        val lines = WordExport.write(WordFormat.PLECO, "故乡", listOf(bank, go, unknown)).trimEnd('\n').split('\n')
+        val lines = WordExport.text(WordFormat.PLECO, "故乡", listOf(bank, go, unknown)).trimEnd('\n').split('\n')
         assertEquals(listOf("// 故乡", "银行[銀行]\tyin2hang2\tbank <money>; a & b", "行\txing2\tto walk", "行\tlv3\trow line", "闰土"), lines)
     }
 
     @Test
     fun quizletTextHasOneLineForEachWord() {
-        val lines = WordExport.write(WordFormat.QUIZLET, "x", listOf(bank, go, unknown)).split('\n')
+        val lines = WordExport.text(WordFormat.QUIZLET, "x", listOf(bank, go, unknown)).split('\n')
         assertEquals(listOf("银行\tyín háng: bank <money>; a & b", "行\txíng: to walk / lǚ: row line", "闰土\t"), lines)
     }
 
     @Test
     fun longMeaningsEndAtAWholeOne() {
         val long = "one meaning; ".repeat(40).trimEnd(' ', ';')
-        val text = WordExport.write(WordFormat.QUIZLET, "x", listOf(StudyWord("字", 1, 1, listOf(1)) to WordInfo("字", "字", "字", listOf(WordReading("zì", "zi4", long, 1, 1)))))
+        val text = WordExport.text(WordFormat.QUIZLET, "x", listOf(StudyWord("字", 1, 1, listOf(1)) to WordInfo("字", "字", "字", listOf(WordReading("zì", "zi4", long, 1, 1)))))
         assertTrue(text.length < 240 && text.endsWith("one meaning"), text)
         assertFalse(";;" in text)
     }

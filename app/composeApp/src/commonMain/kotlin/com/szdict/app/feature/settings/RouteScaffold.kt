@@ -4,6 +4,7 @@ import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,9 +37,11 @@ internal val ReadableWidth: Dp = 720.dp
 /**
  * Frame of a pushed full-screen route (SET-005, SET-090): a top bar with a back/up control and
  * the title, drawn below the status bar, over a single centred pane of readable width.
+ * [content] fills the whole width, so that it scrolls from the sides of a wide window too, and keeps what it shows
+ * `side` away from both edges.
  */
 @Composable
-internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable (side: Dp) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     Column(modifier.fillMaxSize().background(palette.bg)) {
@@ -64,8 +67,8 @@ internal fun RouteScaffold(title: String, onBack: (() -> Unit)?, modifier: Modif
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = ReadableWidth).fillMaxSize()) { content() }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            content((maxWidth - ReadableWidth).coerceAtLeast(0.dp) / 2 + 20.dp)
         }
     }
 }
