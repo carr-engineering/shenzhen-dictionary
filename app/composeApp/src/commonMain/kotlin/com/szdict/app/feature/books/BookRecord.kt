@@ -53,8 +53,8 @@ data class BookRecord(
 ) {
     val isSample: Boolean get() = file.startsWith(SAMPLE_PREFIX)
 
-    /** Its picture has no title on it: covers write it over the picture. */
-    val untitledPicture: Boolean get() = isSample && cover == CoverKind.FILE
+    /** Its picture has no title on it: covers put it on a label over the picture. */
+    val untitledPicture: Boolean get() = isSample && cover == CoverKind.FILE && !BookSamples.titleInPicture(file)
 
     /** The conversion this book is shown with, or null when it is shown as it is in the file. */
     fun conversion(script: Script, mode: DictMode): ConversionPair? {

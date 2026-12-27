@@ -114,6 +114,8 @@ cd app
   (`ORG_GRADLE_PROJECT_hostedBookVoice=true xcodebuild …`); it then downloads the asset pack `book-voice` that
   `tools/pack-ios-book-voice.sh` makes and Apple hosts. That download works in builds from TestFlight and the App Store
   only, so leave the property out for a build you install by cable.
+  Releases are built that way (`BOOK_VOICE_IOS_HOSTED` in `ci/book-voice.lock`): `ci/appstore-submit.py` sends the pack
+  to review with the app until Apple has approved it once, and the workflow checks the archive for the voices or the marker.
   After switching between the two, build twice: Xcode looks at the staged folder before Gradle changes it.
 
 ## Web

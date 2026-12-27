@@ -280,7 +280,7 @@ class BookLibrary(private val session: AppSession) {
         session.scope.launch {
             val book = find(file) ?: return@launch
             val bytes = bytesOf(file) ?: return@launch
-            platform?.share(if (book.isSample) "${book.title}.md" else file, bytes)
+            platform?.share(if (book.isSample) "${book.title}.${BookSamples.fileName(file).substringAfterLast('.')}" else file, bytes)
         }
     }
 
@@ -298,7 +298,7 @@ class BookLibrary(private val session: AppSession) {
     suspend fun content(file: String): BookContent? {
         lastContent?.takeIf { it.first == file }?.let { return it.second }
         val bytes = bytesOf(file) ?: return null
-        val content = runCatching { withContext(Dispatchers.Default) { BookFormats.read(bytes, if (file.startsWith(BookRecord.SAMPLE_PREFIX)) "$file.md" else file) } }.getOrNull() ?: return null
+        val content = runCatching { withContext(Dispatchers.Default) { BookFormats.read(bytes, if (file.startsWith(BookRecord.SAMPLE_PREFIX)) BookSamples.fileName(file) else file) } }.getOrNull() ?: return null
         lastContent = file to content
         return content
     }

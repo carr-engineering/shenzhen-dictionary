@@ -59,7 +59,10 @@ internal fun BookCover(title: String, color: Int, picture: ImageBitmap?, modifie
         val short = minOf(width, height)
         // The title drawn on a cover is part of the picture: what holds the cover says it once.
         Box(Modifier.fillMaxSize().padding(short * 0.12f).clearAndSetSemantics {}, contentAlignment = if (high) Alignment.TopCenter else Alignment.Center) {
-            CoverTitle(title, width * 0.76f, if (high) height * 0.62f else height * 0.8f)
+            // On a picture the title stands on a label, like the slip on an old Chinese book: it is legible on any picture.
+            Box(if (picture != null) Modifier.background(coverColor(color)).padding(horizontal = short * 0.05f, vertical = short * 0.07f) else Modifier) {
+                CoverTitle(title, width * 0.76f, height * (if (picture != null) 0.46f else if (high) 0.62f else 0.8f))
+            }
         }
     }
 }

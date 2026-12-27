@@ -23,17 +23,27 @@ class BookCorpusTest {
         assertEquals("café crème", decodeText("café crème".toByteArray(Charsets.ISO_8859_1)))
     }
 
-    /** The books every library starts with: whole, in Traditional, and with their chapters (TXT-126). */
+    /** The books every library starts with: whole and with their chapters (TXT-126). */
     @Test
     fun booksToStartWith() = runBlocking {
-        val chapters = mapOf("luohuasheng" to 1, "yijianxiaoshi" to 1, "hulanhezhuan" to 7..60)
+        val chapters = mapOf("zhiminiao" to 7, "luohuasheng" to 1, "yijianxiaoshi" to 1, "hulanhezhuan" to 7..60)
         for ((name, expected) in chapters) {
-            val book = BookFormats.read(File("src/commonMain/composeResources/files/books/$name.md").readBytes(), "$name.md")
+            val file = BookSamples.fileName(BookRecord.SAMPLE_PREFIX + name)
+            val book = BookFormats.read(File("src/commonMain/composeResources/files/books/$file").readBytes(), file)
             val count = book.chapters.size
             println("$name: $count chapters, ${book.length} characters")
             if (expected is IntRange) assertTrue(count in expected, "$name: $count") else assertEquals(expected, count, name)
             assertTrue(looksChinese(book.chapters.first().blocks.flatMap { it.texts }.joinToString { it.text }))
         }
+        assertEquals(chapters.keys.toList(), BookSamples.all.map { it.file.removePrefix(BookRecord.SAMPLE_PREFIX) })
+        // The licence of the stories asks for the names of the people who made them.
+        val stories = BookFormats.read(File("src/commonMain/composeResources/files/books/zhiminiao.epub").readBytes(), "zhiminiao.epub")
+        val credits = stories.chapters.last().blocks.flatMap { it.texts }.joinToString(" ") { it.text }
+        for (name in listOf("Vicky Liu", "Wiehan de Jager", "creativecommons.org/licenses/by")) assertTrue(name in credits, name)
+        assertEquals(BookSamples.all.first().title, stories.title)
+        // The file says "African Storybook Project", which a cover cuts off.
+        assertTrue(stories.author.startsWith(BookSamples.all.first().author), stories.author)
+        println(stories.chapters.joinToString { "${it.title} (${it.blocks.size})" })
     }
 
     /** Prints what the readers make of a folder of real books: `BOOK_CORPUS=folder`. */
