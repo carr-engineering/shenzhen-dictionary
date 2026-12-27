@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,18 +99,13 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
-import kotlin.math.roundToInt
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -443,51 +437,7 @@ private fun ChapterPage(
             }
         }
     }
-    ScrollMark(reader, chapter, list, contentTop, bottom, quiet = { player.playing && following })
-}
-
-/** While the reader moves the page, not the voice: where it is in the chapter, on the right edge, and how much of the book is read (TXT-135). */
-@Composable
-private fun ScrollMark(reader: BookReader, chapter: ShownChapter, list: LazyListState, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, quiet: () -> Boolean) {
-    val content = reader.content ?: return
-    val palette = LocalDictionaryPalette.current
-    val span = remember(chapter) { PageSpan(content.chapters[chapter.index].starts) }
-    var moving by remember { mutableStateOf(false) }
-    LaunchedEffect(list) {
-        snapshotFlow { list.isScrollInProgress && !quiet() }.collectLatest { if (it) moving = true else { delay(900); moving = false } }
-    }
-    val shown by animateFloatAsState(if (moving) 1f else 0f, if (LocalReduceMotion.current) snap() else tween(if (moving) 120 else 400))
-    if (shown == 0f) return
-    val seen by remember(list, span) {
-        derivedStateOf {
-            val items = list.layoutInfo.visibleItemsInfo.filter { it.index < chapter.blocks.size }
-            val first = items.firstOrNull()
-            val last = items.lastOrNull()
-            if (first == null || last == null) 0f to 1f
-            else {
-                val end = list.layoutInfo.viewportEndOffset
-                val to = if (!list.canScrollForward) 1f else span.at(last.index, (end - last.offset).toFloat() / last.size.coerceAtLeast(1))
-                (if (!list.canScrollBackward) 0f else span.at(first.index, -first.offset.toFloat() / first.size.coerceAtLeast(1))) to to
-            }
-        }
-    }
-    if (seen.first <= 0f && seen.second >= 1f) return   // all of it is on the screen
-    BoxWithConstraints(Modifier.fillMaxSize().padding(top = top, bottom = bottom).graphicsLayer { alpha = shown }.clearAndSetSemantics { }) {
-        val length = (maxHeight * (seen.second - seen.first)).coerceAtLeast(44.dp).coerceAtMost(maxHeight)
-        // The mark meets both ends of its way exactly at the ends of the chapter.
-        val way = seen.first / (1f - (seen.second - seen.first)).coerceAtLeast(0.001f)
-        Row(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(0, ((maxHeight - length).toPx() * way.coerceIn(0f, 1f)).roundToInt()) }.height(length).padding(end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val read = if (seen.second >= 1f && chapter.index == content.chapters.lastIndex) 1f
-                else content.progress(chapter.index, (content.chapters[chapter.index].length * seen.first).toInt())
-            Surface(shape = CircleShape, color = palette.panel, contentColor = palette.muted, border = BorderStroke(1.dp, palette.border)) {
-                Text(percent(read), Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
-            }
-            Box(Modifier.width(4.dp).fillMaxHeight().background(palette.accent.copy(alpha = 0.7f), CircleShape))
-        }
-    }
+    ScrollMark(chapter, list, size, contentTop, bottom, quiet = { player.playing && following })
 }
 
 /** Fills while the voice waits between two sentences, so that a long pause does not look like the end (MED-109). */

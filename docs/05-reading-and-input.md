@@ -515,9 +515,10 @@ analysed a few paragraphs ahead of the page, never the whole book.
 `TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme, text size, script, `Show pronunciation` with its HSK level,
 voice speed (`SET-033`), pauses (`SET-035`), voice (`SET-032`) and `Words to study` (`TXT-140`).
 
-`TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter
-and beside it the part of the book that is read, in per cent. It fades out a second after the page rests, and does not
-appear when the voice moves the page or the whole chapter fits on the screen.
+`TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter,
+without a number (user decision 2026-12-27; the part of the book that is read is in the three dots, `TXT-134`). It moves with the
+page, evenly and never against it, and keeps its length while it is shown. It fades out a second after the page rests, and does
+not appear when the voice moves the page or the whole chapter fits on the screen.
 
 `TXT-136` `[MUST]` **The sentence of a tapped word.** In a book and in OCR the list of the word sheet ends with `This sentence`,
 with `Listen`, `Translate` and `Copy` (`MED-020`). It is an item below the last card and scrolls with the cards; it is never

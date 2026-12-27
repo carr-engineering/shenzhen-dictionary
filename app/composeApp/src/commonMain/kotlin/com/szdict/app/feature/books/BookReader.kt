@@ -372,17 +372,3 @@ internal fun convertText(text: BookText, converted: Converted): BookText {
         if (start < end) span.copy(start = start, end = end) else null
     })
 }
-
-/** How far down a chapter a block lies, from the characters before each block in [starts]; a picture counts like a line of text. */
-class PageSpan(starts: IntArray) {
-    private val before = FloatArray(starts.size) { starts[it] + it * BLOCK }
-    private val total = before.last().coerceAtLeast(1f)
-
-    /** 0 to 1 for the point [part] (0 to 1) down block [block]. */
-    fun at(block: Int, part: Float): Float {
-        val i = block.coerceIn(0, before.size - 2)
-        return ((before[i] + (before[i + 1] - before[i]) * part.coerceIn(0f, 1f)) / total).coerceIn(0f, 1f)
-    }
-
-    private companion object { const val BLOCK = 20f }
-}

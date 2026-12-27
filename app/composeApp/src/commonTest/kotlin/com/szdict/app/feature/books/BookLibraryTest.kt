@@ -69,14 +69,4 @@ class BookLibraryTest {
         assertTrue(colors[0] shr 16 > (colors[0] and 0xFF), "the red part leads: ${colors[0].toString(16)}")
         assertTrue(0x102060 in colors)
     }
-
-    @Test
-    fun theScrollMarkMovesEvenlyWithTheText() {
-        val span = PageSpan(intArrayOf(0, 100, 100, 300))   // text, a picture, text
-        assertEquals(0f, span.at(0, 0f))
-        assertEquals(1f, span.at(2, 1f))
-        assertEquals(120f / 360, span.at(1, 0f))
-        assertEquals(130f / 360, span.at(1, 0.5f))
-        assertEquals(1f, span.at(9, 3f))
-    }
 }
