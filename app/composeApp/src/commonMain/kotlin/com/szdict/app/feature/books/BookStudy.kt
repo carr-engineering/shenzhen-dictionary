@@ -72,8 +72,10 @@ class StudyNumbers(val words: List<StudyWord>, characters: Map<String, Int>, cha
     val wordTotal = words.sumOf { it.count }
     val characterTotal = characters.values.sum()
     val wordsOnce = words.count { it.count == 1 }
+    val wordsRepeated = words.size - wordsOnce
     val characterKinds = characters.size
     val charactersOnce = characters.values.count { it == 1 }
+    val charactersRepeated = characterKinds - charactersOnce
 
     private val wordLevels = tally(words.map { it.level to it.count })
     private val characterTally = tally(characters.map { (c, n) -> (characterLevels[c] ?: 8) to n })

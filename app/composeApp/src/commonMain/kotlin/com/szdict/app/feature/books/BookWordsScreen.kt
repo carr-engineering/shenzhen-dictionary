@@ -272,11 +272,11 @@ private fun Numbers(study: BookStudy, numbers: StudyNumbers, onList: (() -> Unit
     )
     FactRow(
         Fact(strings.text("Different words"), grouped(numbers.words.size), here),
-        Fact(strings.text("Words used once"), grouped(numbers.wordsOnce), strings.text("{0} of {1}", percentOf(numbers.wordsOnce, numbers.words.size), grouped(numbers.words.size))),
+        Fact(strings.text("Words used more than once"), grouped(numbers.wordsRepeated), strings.text("{0} of {1}", percentOf(numbers.wordsRepeated, numbers.words.size), grouped(numbers.words.size))),
     )
     FactRow(
         Fact(strings.text("Different characters"), grouped(numbers.characterKinds), here),
-        Fact(strings.text("Characters used once"), grouped(numbers.charactersOnce), strings.text("{0} of {1}", percentOf(numbers.charactersOnce, numbers.characterKinds), grouped(numbers.characterKinds))),
+        Fact(strings.text("Characters used more than once"), grouped(numbers.charactersRepeated), strings.text("{0} of {1}", percentOf(numbers.charactersRepeated, numbers.characterKinds), grouped(numbers.characterKinds))),
     )
 }
 
