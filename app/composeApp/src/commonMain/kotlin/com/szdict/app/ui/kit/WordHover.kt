@@ -181,6 +181,20 @@ internal class WordHoverState {
     private var presentation: WordHoverPresentation? = null
     private var owner: Any? = null
 
+    /** The page moves by itself (a voice reads it): words that pass under a mouse that lies still show nothing (TXT-137). */
+    var pageMoves = false
+    private var pointer: Offset? = null
+    private var pointerMoved = false
+
+    /** Every mouse event of the window, before the text under it gets it; also those sent again because the page moved. */
+    fun pointerAt(position: Offset) {
+        pointerMoved = position != pointer
+        pointer = position
+    }
+
+    /** Whether the word now under the mouse was pointed at, and did not just slide there. */
+    val pointedAt: Boolean get() = pointerMoved || !pageMoves
+
     fun show(target: Any, at: WordLookup, bounds: Rect) {
         if (owner !== target || lookup != at) visit++
         owner = target
@@ -249,7 +263,8 @@ internal fun Modifier.wordHover(
                         val kept = last?.takeIf {
                             state.isShowing(target) && lastSize == size && it.cell.inflate(slack).contains(mouse.position)
                         }
-                        val hit = if (coords != null && inside && !mouse.pressed) kept ?: lookupAt(mouse.position) else null
+                        val points = state.pointedAt || event.type == PointerEventType.Release
+                        val hit = if (coords != null && inside && !mouse.pressed) kept ?: (if (points) lookupAt(mouse.position) else null) else null
                         last = hit
                         lastSize = size
                         if (hit == null || coords == null) {

@@ -211,6 +211,8 @@ private fun AppContent(session: AppSession) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
+                        // Before the texts hear of it: they ask whether the mouse itself moved.
+                        event.changes.firstOrNull { it.type == PointerType.Mouse }?.let { hover.pointerAt(it.position) }
                         if (event.type != PointerEventType.Press) continue
                         val press = event.changes.firstOrNull { it.pressed && !it.previousPressed } ?: continue
                         lastPress[0] = press.position

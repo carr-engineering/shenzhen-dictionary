@@ -523,6 +523,10 @@ appear when the voice moves the page or the whole chapter fits on the screen.
 with `Listen`, `Translate` and `Copy` (`MED-020`). It is an item below the last card and scrolls with the cards; it is never
 fixed to the bottom of the sheet, and the sheet opens no higher than without it. The sentence is tinted in the text.
 
+`TXT-137` `[MUST]` **Hover while the voice reads.** Pointing at a word shows its choices as when nothing is read (`TXT-040`).
+When the voice moves the page the preview closes, and words that pass under a mouse lying still show nothing: the next
+preview comes when the mouse itself moves.
+
 #### Words to study
 
 `TXT-140` `[MUST]` **Page.** Opened from a book's three dots in the library (whole book) and in the reader (the chapter being

@@ -56,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.szdict.app.ui.kit.LocalWordHover
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -120,6 +119,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** An open book (TXT-130): the text and nothing under it; the controls float at the top and leave while the reader reads on. */
@@ -379,6 +379,16 @@ private fun ChapterPage(
             }
         }
     }
+    // The voice moves the page: the card of a hovered word goes with the word, and the next one waits for the mouse (TXT-137).
+    val hover = LocalWordHover.current
+    DisposableEffect(hover, player.playing) {
+        hover?.pageMoves = player.playing
+        onDispose { hover?.pageMoves = false }
+    }
+    LaunchedEffect(hover, player.playing) {
+        if (hover == null || !player.playing) return@LaunchedEffect
+        snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.drop(1).collect { hover.clear() }
+    }
     // Back from the background, the page goes to where the voice is or stopped.
     LaunchedEffect(settled) {
         if (!settled) return@LaunchedEffect
@@ -416,8 +426,7 @@ private fun ChapterPage(
         contentPadding = PaddingValues(start = side, end = side, top = contentTop, bottom = bottom),
     ) {
         itemsIndexed(chapter.blocks, key = { i, _ -> i }) { i, block ->
-            // While the voice moves the page, words pass under a mouse that lies still: no card then.
-            CompositionLocalProvider(LocalWordHover provides LocalWordHover.current.takeIf { !player.playing }) { BookBlock(look, i, block) }
+            BookBlock(look, i, block)
         }
         item("next") {
             Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
