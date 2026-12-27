@@ -617,6 +617,10 @@ the extension `SZDictAssets` and the shared app group for it. Such packs reach b
 `BOOK_VOICE_IOS_HOSTED` in `ci/book-voice.lock` decides for releases, through the Gradle property `hostedBookVoice`, and every other build
 carries the files. `app/tools/pack-ios-book-voice.sh` makes the pack; it is uploaded and reviewed apart from the app. The iOS app
 prefers files of its own over the pack.
+The app asks the system for the **folder** `book-voice`, never for one file and its neighbours: the system promises
+nothing about those, and on an iPad (2026-12-27) the voices were found by the folder but not by the model file. The place holds for one run of the app. When the
+pack is complete for the system but its files cannot be read, `Retry` removes it and downloads it again; the last
+messages are in `Library/Caches/book-voice-pack.log` on the device.
 
 ### 10. Settings and persistence
 
