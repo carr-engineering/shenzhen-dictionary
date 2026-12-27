@@ -43,6 +43,7 @@ internal object DemoVoice {
 
     val pack = object : VoiceModelPack {
         override val state: StateFlow<VoicePackState> = MutableStateFlow(VoicePackState.Present)
+        override val source get() = VoicePackSource.APP
         override fun refresh() = Unit
         override fun request() = Unit
     }

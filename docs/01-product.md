@@ -267,12 +267,13 @@ position, and the OCR capture with its recognition result are preserved. Normati
 
 ## 8. Offline expectations
 
-`PROD-070` `[MUST]` On **Android and iOS**, everything the app uses except the voice model — the
+`PROD-070` `[MUST]` On **Android and iOS**, everything the app uses except the voice models — the
 dictionary dataset and indexes, recorded audio, stroke data, character-decomposition data (with
 its stroke-to-component matches), example sentences, the OCR model, the
 handwriting model, the language model for combinations, the script-conversion dictionaries
 (`DATA-195`), the privacy policy text and the bundled fonts — is installed with the
-app. The **voice (ASR) model is the only separate download** (`VOICE-095`):
+app. The **speech recognition model** (`VOICE-095`) **and the natural voices** that read aloud (`MED-113`, `ARCH-210`, `ARCH-212`)
+**are the only separate downloads**. Both can be downloaded, and those of the app deleted, in Settings (`SET-036`). For recognition:
 - Play builds use an on-demand Play Asset Delivery pack. Voice shows its size before requesting
   it through the Play Store.
 - iOS uses system-managed language models. Voice asks for consent before requesting a missing

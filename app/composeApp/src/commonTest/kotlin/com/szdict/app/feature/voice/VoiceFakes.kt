@@ -121,6 +121,7 @@ open class FakeVoiceModelPack(initial: VoicePackState = VoicePackState.Present) 
 class FakeLanguagePack(initial: VoicePackState) : FakeVoiceModelPack(initial), LanguageVoiceModelPack {
     private var language = VoiceLanguage.MANDARIN
 
+    override fun pack(language: VoiceLanguage): VoiceModelPack = this
     override fun selectLanguage(language: VoiceLanguage) {
         if (this.language == language) return
         this.language = language

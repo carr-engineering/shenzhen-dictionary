@@ -33,6 +33,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Compose renders at the display's full refresh rate. -->
+	<!-- ARCH-212: the natural voices are an asset pack that Apple hosts, downloaded when the user asks. -->
+	<key>BAAppGroupID</key>
+	<string>group.com.szdict.app</string>
+	<key>BAHasManagedAssetPacks</key>
+	<true/>
+	<key>BAUsesAppleHosting</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<!-- ARCH-106: exactly these three usage strings (translated in InfoPlist.strings). -->

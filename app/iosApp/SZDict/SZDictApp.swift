@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         MainViewControllerKt.setAppleSpeechBackend(backend: SystemSpeech())
         #endif
         #if canImport(NeuTTS)
-        MainViewControllerKt.setBookVoice(engine: BookVoice())
+        MainViewControllerKt.setBookVoice(engine: BookVoice(), hosted: BookVoicePack())
         #endif
         TranslationPresenter.shared.install()
         MainViewControllerKt.setEdgeBars(bars: EdgeBarRegions.shared)

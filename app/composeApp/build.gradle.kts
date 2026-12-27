@@ -348,6 +348,11 @@ dependencies { add(strokeIosData.name, "engineering.carr:shenzhen-strokes-bundle
 val iosAssetsDir = layout.buildDirectory.dir("ios/assets")
 val iosFontsDir = layout.buildDirectory.dir("ios/fonts")
 val checkIosFonts = registerFontCheck("checkIosFonts", "iOS", iosFontsDir)
+val bookVoiceHostedMarker by tasks.registering {
+    val marker = layout.buildDirectory.file("ios/hosted/book-voice-hosted")
+    outputs.file(marker)
+    doLast { marker.get().asFile.writeText("") }
+}
 val stageIosAssets by tasks.registering(Sync::class) {
     dependsOn(checkIosFonts)
     from(rootProject.file("../pipeline/out")) {
@@ -372,7 +377,10 @@ val stageIosAssets by tasks.registering(Sync::class) {
         into("fonts")
     }
     // The voices for books (ARCH-210), when staged. NeuTTS on a Mac leaves its own caches beside the model.
-    from(rootProject.file("bookvoicepack/src/main/assets")) { exclude("**/*.neutts-*") }
+    // With -PhostedBookVoice Apple hosts them instead (ARCH-212) and only a marker is staged; the property is for
+    // TestFlight and the App Store, since no other build can download them.
+    if (providers.gradleProperty("hostedBookVoice").orNull == "true") from(bookVoiceHostedMarker)
+    else from(rootProject.file("bookvoicepack/src/main/assets")) { exclude("**/*.neutts-*") }
     into(iosAssetsDir)
 }
 tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach { dependsOn(stageIosAssets) }

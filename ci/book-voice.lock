@@ -3,3 +3,6 @@
 BOOK_VOICE_URL=https://github.com/carr-engineering/shenzhen-dictionary/releases/download/build-inputs
 BOOK_VOICE_ASSET=
 BOOK_VOICE_SHA256=
+# true: iOS builds leave the voices out and download the asset pack Apple hosts (ARCH-212). Only once that pack is
+# ready in App Store Connect (app/tools/pack-ios-book-voice.sh); until then they are inside the iOS app.
+BOOK_VOICE_IOS_HOSTED=false

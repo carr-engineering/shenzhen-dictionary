@@ -1524,6 +1524,7 @@ makes no network request for it, and recognition never uses the network. Size: `
   (`GLB-034`). Leaving the destination does not cancel a download in progress; returning shows its
   current state. If the platform later removes the pack (for example after app data is cleared), the
   destination returns to the download panel.
+- Settings shows the same state and can delete the pack (`SET-036`).
 - Once the pack is installed the model loads as in `VOICE-022`. The rest of the app never waits for
   or depends on the pack (`GLB-035`). The download carries no user data (`GLB-090`).
 

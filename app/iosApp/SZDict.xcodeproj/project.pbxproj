@@ -22,6 +22,9 @@
 		5A0000000000000000000903 /* PlayWordIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000806 /* PlayWordIntent.swift */; };
 		5A0000000000000000000904 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000805 /* Localizable.strings */; };
 		5A000000000000000000010B /* BookVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A000000000000000000000D /* BookVoice.swift */; };
+		5A000000000000000000010C /* BookVoicePack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A000000000000000000000E /* BookVoicePack.swift */; };
+		5A0000000000000000000911 /* AssetDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000821 /* AssetDownloader.swift */; };
+		5A0000000000000000000912 /* SZDictAssets.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 5A0000000000000000000825 /* SZDictAssets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,6 +34,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 5A0000000000000000000402;
 			remoteInfo = SZDictWidget;
+		};
+		5A0000000000000000000A11 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A0000000000000000000501 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A0000000000000000000403;
+			remoteInfo = SZDictAssets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -44,6 +54,17 @@
 				5A0000000000000000000108 /* SZDictWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A0000000000000000000207 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				5A0000000000000000000912 /* SZDictAssets.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -75,6 +96,12 @@
 		5A0000000000000000000811 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		5A0000000000000000000812 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		5A0000000000000000000813 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		5A000000000000000000000E /* BookVoicePack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookVoicePack.swift; sourceTree = "<group>"; };
+		5A0000000000000000000821 /* AssetDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDownloader.swift; sourceTree = "<group>"; };
+		5A0000000000000000000822 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A0000000000000000000823 /* SZDictAssets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SZDictAssets.entitlements; sourceTree = "<group>"; };
+		5A0000000000000000000824 /* Assets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Assets.xcconfig; sourceTree = "<group>"; };
+		5A0000000000000000000825 /* SZDictAssets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = SZDictAssets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -92,6 +119,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000223 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -100,9 +134,11 @@
 			children = (
 				5A0000000000000000000008 /* Config.xcconfig */,
 				5A0000000000000000000807 /* Widget.xcconfig */,
+				5A0000000000000000000824 /* Assets.xcconfig */,
 				5A0000000000000000000009 /* build-kotlin.sh */,
 				5A0000000000000000000302 /* SZDict */,
 				5A0000000000000000000304 /* SZDictWidget */,
+				5A0000000000000000000306 /* SZDictAssets */,
 				5A0000000000000000000305 /* Shared */,
 				5A0000000000000000000005 /* assets */,
 				5A0000000000000000000303 /* Products */,
@@ -115,6 +151,7 @@
 				5A0000000000000000000001 /* SZDictApp.swift */,
 				5A000000000000000000000B /* SystemSpeech.swift */,
 				5A000000000000000000000D /* BookVoice.swift */,
+				5A000000000000000000000E /* BookVoicePack.swift */,
 				5A0000000000000000000002 /* Assets.xcassets */,
 				5A000000000000000000000C /* AppIcon.icon */,
 				5A0000000000000000000006 /* Info.plist */,
@@ -130,6 +167,7 @@
 			children = (
 				5A000000000000000000000A /* SZDict.app */,
 				5A0000000000000000000808 /* SZDictWidget.appex */,
+				5A0000000000000000000825 /* SZDictAssets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -155,6 +193,16 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		5A0000000000000000000306 /* SZDictAssets */ = {
+			isa = PBXGroup;
+			children = (
+				5A0000000000000000000821 /* AssetDownloader.swift */,
+				5A0000000000000000000822 /* Info.plist */,
+				5A0000000000000000000823 /* SZDictAssets.entitlements */,
+			);
+			path = SZDictAssets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -167,12 +215,14 @@
 				5A0000000000000000000203 /* Frameworks */,
 				5A0000000000000000000204 /* Resources */,
 				5A0000000000000000000205 /* Embed Foundation Extensions */,
+				5A0000000000000000000207 /* Embed ExtensionKit Extensions */,
 				5A0000000000000000000206 /* Embed book voice */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				5A0000000000000000000A02 /* PBXTargetDependency */,
+				5A0000000000000000000A12 /* PBXTargetDependency */,
 			);
 			name = SZDict;
 			productName = SZDict;
@@ -196,6 +246,22 @@
 			productReference = 5A0000000000000000000808 /* SZDictWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5A0000000000000000000403 /* SZDictAssets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000604 /* Build configuration list for PBXNativeTarget "SZDictAssets" */;
+			buildPhases = (
+				5A0000000000000000000222 /* Sources */,
+				5A0000000000000000000223 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SZDictAssets;
+			productName = SZDictAssets;
+			productReference = 5A0000000000000000000825 /* SZDictAssets.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -211,6 +277,9 @@
 					};
 					5A0000000000000000000402 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					5A0000000000000000000403 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -231,6 +300,7 @@
 			targets = (
 				5A0000000000000000000401 /* SZDict */,
 				5A0000000000000000000402 /* SZDictWidget */,
+				5A0000000000000000000403 /* SZDictAssets */,
 			);
 		};
 /* End PBXProject section */
@@ -304,6 +374,7 @@
 				5A0000000000000000000101 /* SZDictApp.swift in Sources */,
 				5A0000000000000000000106 /* SystemSpeech.swift in Sources */,
 				5A000000000000000000010B /* BookVoice.swift in Sources */,
+				5A000000000000000000010C /* BookVoicePack.swift in Sources */,
 				5A0000000000000000000107 /* PlayWordIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -319,6 +390,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A0000000000000000000222 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A0000000000000000000911 /* AssetDownloader.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -326,6 +405,11 @@
 			isa = PBXTargetDependency;
 			target = 5A0000000000000000000402 /* SZDictWidget */;
 			targetProxy = 5A0000000000000000000A01 /* PBXContainerItemProxy */;
+		};
+		5A0000000000000000000A12 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A0000000000000000000403 /* SZDictAssets */;
+			targetProxy = 5A0000000000000000000A11 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -492,6 +576,54 @@
 			};
 			name = Release;
 		};
+		5A0000000000000000000707 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A0000000000000000000824 /* Assets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SZDictAssets/SZDictAssets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9HCAA7296L;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SZDictAssets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5A0000000000000000000708 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A0000000000000000000824 /* Assets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SZDictAssets/SZDictAssets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9HCAA7296L;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SZDictAssets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -518,6 +650,15 @@
 			buildConfigurations = (
 				5A0000000000000000000705 /* Debug */,
 				5A0000000000000000000706 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A0000000000000000000604 /* Build configuration list for PBXNativeTarget "SZDictAssets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A0000000000000000000707 /* Debug */,
+				5A0000000000000000000708 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -330,11 +330,11 @@ internal fun VoiceDownload(session: AppSession) {
             now is VoicePackState.Downloading && now.waitingForWifi -> "Download now"
             else -> null
         }
-        if (action != null) OutlinedButton(onClick = pack::request, colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg)) { Text(strings.text(action)) }
+        if (action != null) OutlinedButton(onClick = session.voiceOffers::download, colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg)) { Text(strings.text(action)) }
     }
 }
 
-/** Speed, pauses and voices of everything the app reads aloud (SET-031…035), in Settings. */
+/** Speed, pauses and voices of everything the app reads aloud (SET-031…035), in Settings; the download is in [com.szdict.app.feature.voice.VoiceModelsPanel]. */
 @Composable
 internal fun ReadAloudSettings(session: AppSession) {
     val speech = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY) } ?: return
@@ -347,7 +347,6 @@ internal fun ReadAloudSettings(session: AppSession) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(strings.text("Reading aloud"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = LocalDictionaryPalette.current.fg)
         VoiceSpeedAndPause(session) {}
-        VoiceDownload(session)
         // Cantonese is read by the system's voice, which has no choice here.
         if (voices.isNotEmpty()) for (chinese in listOf(true, false)) {
             session.voice(chinese)?.let { VoiceRow(strings.text(if (chinese) "Chinese voice" else "English voice"), it) { open = chinese } }

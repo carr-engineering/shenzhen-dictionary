@@ -78,6 +78,18 @@ sealed interface VoicePackState {
     data class Failed(val retryable: Boolean = true) : VoicePackState
 }
 
+/** Where an installed model comes from, and so who may delete it (SET-036). */
+enum class VoicePackSource {
+    /** Downloaded for this app, which can delete it. */
+    DOWNLOAD,
+
+    /** Part of the app itself. */
+    APP,
+
+    /** The system's own, shared with other apps. */
+    SYSTEM,
+}
+
 /**
  * Delivery of the voice model (ARCH-141, ARCH-142): bundled in the direct APK, an on-demand pack
  * on Google Play, or system Speech assets on iOS. The platform performs any download; the app
@@ -94,11 +106,19 @@ interface VoiceModelPack {
      * A platform waiting for Wi-Fi may show its own mobile-data confirmation.
      */
     fun request()
+
+    val source: VoicePackSource get() = VoicePackSource.DOWNLOAD
+
+    /** Deletes a model of [VoicePackSource.DOWNLOAD]; [state] is then [VoicePackState.Missing]. */
+    fun remove() {}
 }
 
 /** A recognizer whose system-managed assets are selected by spoken language. */
 interface LanguageVoiceModelPack : VoiceModelPack {
     fun selectLanguage(language: VoiceLanguage)
+
+    /** The assets of [language], whichever is selected (SET-036). */
+    fun pack(language: VoiceLanguage): VoiceModelPack
 }
 
 enum class MicPermissionStatus {

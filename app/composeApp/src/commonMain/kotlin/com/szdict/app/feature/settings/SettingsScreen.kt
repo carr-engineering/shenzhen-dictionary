@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
 import com.szdict.app.feature.books.ReadAloudSettings
+import com.szdict.app.feature.voice.DownloadedModelsSection
+import com.szdict.app.feature.voice.voiceModels
 import com.szdict.app.feature.books.PronunciationLevel
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
@@ -101,6 +103,8 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
     val gallery = session.env.services[SETTINGS_SERVICE_NO_GALLERY] != true
     val widgetShelf = session.env.services[SETTINGS_SERVICE_WIDGETS] as? WidgetShelf
     val widgetModel = widgetShelf?.let { rememberWidgetCardModel(it, mode) }
+
+    val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
     RouteScaffold(strings.text("Settings"), onBack, modifier) {
         LazyColumn(
@@ -225,6 +229,10 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                 }
             }
             item("privacy") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
+            if (hasVoiceModels) {
+                item("models-divider") { HorizontalDivider(color = palette.border) }
+                item("models") { DownloadedModelsSection(session) }
+            }
             item("divider") { HorizontalDivider(color = palette.border) }
             item("about") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

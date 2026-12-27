@@ -1,0 +1,6 @@
+{
+	"assetPackID": "book-voice",
+	"downloadPolicy": { "onDemand": {} },
+	"fileSelectors": [ { "directory": "book-voice" } ],
+	"platforms": [ "iOS" ]
+}

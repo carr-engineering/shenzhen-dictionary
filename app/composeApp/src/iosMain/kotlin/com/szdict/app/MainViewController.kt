@@ -11,6 +11,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.szdict.app.feature.books.BookPlatform
 import com.szdict.app.feature.books.BookSpeech
 import com.szdict.app.feature.books.IosBookPlatform
+import com.szdict.app.feature.books.HostedVoicesBackend
 import com.szdict.app.feature.books.IosBookSpeech
 import com.szdict.app.feature.books.IosNowPlaying
 import com.szdict.app.feature.books.NeuTtsEngine
@@ -143,8 +144,9 @@ fun setAppleSpeechBackend(backend: AppleSpeechBackend) {
 }
 
 /** Installs NeuTTS before the shared session is made; not called when the app was built without it. */
-fun setBookVoice(engine: NeuTtsEngine) {
+fun setBookVoice(engine: NeuTtsEngine, hosted: HostedVoicesBackend) {
     IosBookSpeech.engine = engine
+    IosBookSpeech.hosted = hosted
 }
 
 /**

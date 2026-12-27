@@ -44,4 +44,26 @@ class LanguageVoiceAssetsTest {
         assets.selectLanguage(VoiceLanguage.CANTONESE)
         assertEquals(VoicePackState.Downloading(0.3f), assets.state.value)
     }
+
+    @Test
+    fun everyLanguageHasItsOwnStateAndIsAskedForOnce() {
+        val requests = mutableListOf<Pair<VoiceLanguage, Boolean>>()
+        val reports = mutableMapOf<VoiceLanguage, (VoicePackState) -> Unit>()
+        val assets = LanguageVoiceAssets { language, download, report -> requests += language to download; reports[language] = report }
+        val english = assets.pack(VoiceLanguage.ENGLISH)
+        english.refresh()
+        reports.getValue(VoiceLanguage.ENGLISH)(VoicePackState.Missing(null))
+        english.request()
+        english.request()
+        reports.getValue(VoiceLanguage.ENGLISH)(VoicePackState.Downloading(0.5f))
+        english.request()
+        english.refresh()
+        assertEquals(listOf(VoiceLanguage.ENGLISH to false, VoiceLanguage.ENGLISH to true), requests)
+        assertEquals<VoicePackState>(VoicePackState.Downloading(0.5f), english.state.value)
+        assertEquals<VoicePackState>(VoicePackState.Checking, assets.pack(VoiceLanguage.CANTONESE).state.value)
+        // Voice shows the same download once the language is chosen there.
+        assets.selectLanguage(VoiceLanguage.ENGLISH)
+        assertEquals<VoicePackState>(VoicePackState.Downloading(0.5f), assets.state.value)
+        assertEquals(VoicePackSource.SYSTEM, english.source)
+    }
 }

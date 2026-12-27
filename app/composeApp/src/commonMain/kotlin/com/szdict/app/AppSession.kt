@@ -565,6 +565,9 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         if (notice === shown) notice = null
     }
 
+    /** The question whether to download the natural voices (MED-113). */
+    internal val voiceOffers = com.szdict.app.feature.books.VoiceOffers(this)
+
     /** Pauses the book that is read aloud; anything else that plays calls it first (MED-002). */
     var interruptBook: (() -> Unit)? = null
 

@@ -453,6 +453,7 @@ separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 | Show pronunciation | switch | default on (`SET-017`) |
 | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
 | Reading aloud | speed, pauses, voices | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
+| Downloaded models | section | each model, whether it is on the device, and its button (`SET-036`) — Android/iOS only |
 | Reading boundaries | switch | default on |
 | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
 | Privacy policy | link row | opens the privacy policy (`SET-090`) |
@@ -498,6 +499,7 @@ every platform, including Web.
 | `book_speed` | int | `100` | 70 … 200 in steps of 10 (`SET-033`) |
 | `sentence_pause` | int | `0` | half seconds, 0–20 (`SET-035`) |
 | `match_sentence_length` | bool | `false` | `SET-035` |
+| `natural_voices_declined` | bool | `false` | reading aloud does not ask about the natural voices any more (`MED-113`) |
 | `book_folder_asked` | bool | `false` | `SET-034` |
 | `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `input_method` | enum | `keyboard` | `keyboard` / `handwriting` (`SET-019`) |
@@ -551,6 +553,14 @@ voices' own pace is too fast for somebody following the characters.
 
 `SET-035` `[MUST]` `Pause between sentences` is a slider from `Short`, the voice's own pauses, to 10 seconds in half seconds.
 `Match sentence length` makes the pause as long as each sentence; the slider then has no effect and is dimmed (`MED-109`).
+
+`SET-036` `[MUST]` **Downloaded models.** A section of its own between the settings and `About & Attribution` lists, in one card,
+`Natural voices` (`MED-100`) and `Speech recognition` (`VOICE-020`), on iOS the
+latter once each for Mandarin, Cantonese and English. A row says whether the model is on the device, with the size of a missing one
+where the platform reports it, and has one button at most: `Download`, `Retry`, `Download now` while Play waits for Wi-Fi, or
+`Delete`. A running download shows its progress and no button. Only a model downloaded for this app can be deleted, after
+a question; one inside the app (direct APK) says `Included in the app`, and the system's own on iOS say `Downloaded, managed by
+the system`, since other apps may use them too. Opening Settings only reads the state and downloads nothing.
 
 `SET-018` `[MUST]` `ui_language` selects the UI language (`GLB-100`, `GLB-102`). `System` follows the
 device locale through the mapping and fallback of `GLB-101`; an explicit choice overrides it. Option

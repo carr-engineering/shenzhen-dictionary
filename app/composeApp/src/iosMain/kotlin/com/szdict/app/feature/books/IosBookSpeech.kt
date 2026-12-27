@@ -2,7 +2,8 @@
 
 package com.szdict.app.feature.books
 
-import com.szdict.app.platform.IosBundle
+import com.szdict.app.feature.voice.VoiceModelPack
+import com.szdict.app.feature.voice.VoicePackState
 import com.szdict.app.platform.preparePlaybackSession
 import com.szdict.app.platform.readFileBytes
 import com.szdict.app.platform.runOnMain
@@ -72,10 +73,22 @@ interface NeuTtsListener {
 
 /** Reads books aloud with NeuTTS where the app has its files, else with the system's voice (MED-100). */
 class IosBookSpeech : BookSpeech {
-    private val reader = engine?.takeIf { IosBundle.exists("$DIR/neutts-backbone-q8_0.gguf") }?.let(::NeuTtsReader)
-    private val _voices = MutableStateFlow(if (reader == null) emptyList() else neuTtsVoices(VOICES))
+    private val files: IosVoiceFiles? = if (engine == null) null else IosVoiceFiles.find(hosted)
+    private val reader = files?.let { NeuTtsReader(engine!!, it) }
+    private val _voices = MutableStateFlow(voicesFor(files?.state?.value))
     override val voices: StateFlow<List<BookVoice>> = _voices
+    override val pack: VoiceModelPack? = files
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val system by lazy { SystemReader() }
+
+    init {
+        if (files != null) {
+            scope.launch { files.state.collect { _voices.value = voicesFor(it) } }
+            files.refresh()
+        }
+    }
+
+    private fun voicesFor(state: VoicePackState?): List<BookVoice> = if (state is VoicePackState.Present) neuTtsVoices(VOICES) else emptyList()
 
     override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean {
         preparePlaybackSession()
@@ -98,10 +111,11 @@ class IosBookSpeech : BookSpeech {
     }
 
     companion object {
-        const val DIR = "book-voice"
         private val VOICES = mapOf("mei" to "zh", "hao" to "zh", "wei" to "zh", "amelia" to "en", "oscar" to "en")
         /** Set by the Swift host before the session exists, when the app was built with NeuTTS. */
         var engine: NeuTtsEngine? = null
+        /** Set with [engine]; used where the app does not carry the voices itself. */
+        var hosted: HostedVoicesBackend? = null
     }
 }
 
@@ -116,7 +130,7 @@ private suspend fun waitAwake(ms: Long) {
     try { delay(ms) } finally { end() }
 }
 
-private class NeuTtsReader(private val engine: NeuTtsEngine) {
+private class NeuTtsReader(private val engine: NeuTtsEngine, private val files: IosVoiceFiles) {
     private class Clip(val text: String, val voice: BookVoice) {
         /** Written by the voice's thread only; [size] says how many may be read. */
         val chunks = ArrayList<FloatArray>()
@@ -157,13 +171,14 @@ private class NeuTtsReader(private val engine: NeuTtsEngine) {
         })
         pauses.finish()
         if (error != null) NSLog("BookVoice: %s", error)
-        if (!loaded) broken = true
+        // Voices that were just deleted come back as new files: that is no broken model.
+        broken = !loaded && files.state.value is VoicePackState.Present
         clip.words.complete = true
         clip.done = true
     }
 
     private fun prepare(voice: BookVoice): String? {
-        val dir = IosBundle.path(IosBookSpeech.DIR)
+        val dir = files.directory() ?: return "the files are not on this device"
         if (!loaded) {
             engine.open(dir)?.let { return it }
             transcripts = readFileBytes("$dir/voices/voices.json")?.let { bytes ->

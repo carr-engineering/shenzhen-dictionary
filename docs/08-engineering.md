@@ -597,8 +597,8 @@ asks for it.
 ### 9a. Voices for books
 
 `ARCH-210` `[MUST]` The NeuTTS model and voices (89 MB) reach the device without the app using the network: an on-demand
-Play Asset Delivery pack (`bookvoicepack`, fetched from the voice settings), inside the direct APK (unpacked before
-first use, since NeuTTS reads files), and inside the iOS app. The native library is linked through the module
+Play Asset Delivery pack (`bookvoicepack`, fetched after `MED-113` or in Settings), inside the direct APK (unpacked before
+first use, since NeuTTS reads files), and inside the iOS app or, in store builds, as `ARCH-212` says. The native library is linked through the module
 `bookvoice` on Android and an embedded framework on iOS. `app/tools/stage-book-voice.sh` makes the files and
 `--pack` an archive of them; `ci/book-voice.lock` pins the archive and `app/tools/fetch-book-voice.sh` restores it. A
 build without them works and reads with the system's voice. The caches NeuTTS writes beside its model are
@@ -610,6 +610,13 @@ set, Chinese text may say how characters are read, in braces behind them: `还{h
 before, and words are cut as if the braces were not there. A reading that does not exist is left out, never read
 aloud. Braces of a book's own text are replaced before the voice gets it. The licence asks that changed files and
 the app's notices say so (`licenses/NeuTTS-CHANGES.txt`).
+
+`ARCH-212` `[MUST]` Store builds for iOS may leave the voices out and get them as an asset pack that Apple hosts (Background
+Assets, `book-voice`, on demand; `app/iosApp/book-voice-pack.json`): the system downloads and stores it, the app makes no request. The app needs
+the extension `SZDictAssets` and the shared app group for it. Such packs reach builds from TestFlight and the App Store only, so
+`BOOK_VOICE_IOS_HOSTED` in `ci/book-voice.lock` decides for releases, through the Gradle property `hostedBookVoice`, and every other build
+carries the files. `app/tools/pack-ios-book-voice.sh` makes the pack; it is uploaded and reviewed apart from the app. The iOS app
+prefers files of its own over the pack.
 
 ### 10. Settings and persistence
 

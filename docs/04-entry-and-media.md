@@ -1084,6 +1084,21 @@ While a fetch is pending or after it fails, the affected control or section beha
 `MED-100` `[MUST]` **Voices.** On Android and iOS books are read by NeuTTS Mini 1 on the device, in Mandarin and English;
 the system's voice reads Cantonese books, books on Web, and any book where the model is missing.
 
+`MED-113` `[MUST]` **The question about the natural voices.** Where the model is a download (`ARCH-210`, `ARCH-212`) and is not
+on the device, the first tap on `Read aloud` in a book or on a photo asks `Download the natural voices?` with the size the
+platform reports, and nothing is read before the answer:
+- `Download` starts it. The question then shows the progress and can be closed; the download goes on, also when the
+  page or the app is left. `Use the system voice` reads at once. When it is done the question offers `Listen`, or a
+  notice says so if it was closed.
+- While it runs, the next tap shows the progress again and never starts a second download, unless the user chose the system's
+  voice for the meantime.
+- `No thanks` reads with the system's voice and is remembered (`natural_voices_declined`); the download is then in
+  Settings (`SET-036`). Deleting the voices there counts as the same answer.
+- Closing the question without an answer reads nothing, and the next tap asks again.
+
+It is not asked for the speaker buttons of single sentences, for Chinese in Cantonese mode, whose voice is the system's, or
+where the model is part of the app.
+
 `MED-101` `[MUST]` **Where it starts.** Play goes on from the place where it paused if that is still on screen, else it
 starts at the first sentence on screen. Tapping a word pauses and moves the place to that word; closing the
 sheet or pressing play goes on from it. The page follows the voice until the user scrolls away.

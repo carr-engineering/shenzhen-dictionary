@@ -387,6 +387,7 @@ private fun AppContent(session: AppSession) {
                     bounds
                 } else null
                 WordHoverOverlay(session, hover, handoff, pinnedBounds, Modifier.matchParentSize())
+                com.szdict.app.feature.books.VoiceOfferDialog(session)
                 // Material's host shows and announces the notice; it stays for the short toast time (2 s),
                 // longer where accessibility settings ask for more time.
                 val snackbars = remember { SnackbarHostState() }

@@ -182,6 +182,12 @@ class OcrStateHolder(
 
     fun toggleReading() {
         if (player.playing) { player.pause(); return }
+        val text = spoken
+        val chinese = text?.sentences?.any { text.chinese(it) } ?: true
+        session.voiceOffers.readAloud(chinese, ::startReading)
+    }
+
+    private fun startReading() {
         val looksUp = session.wordSheet?.owner === this
         if (looksUp || player.marked && player.current != null) player.start(null) else player.start(spoken?.sentences?.firstOrNull())
         if (looksUp) session.closeWordSheetOf(this)

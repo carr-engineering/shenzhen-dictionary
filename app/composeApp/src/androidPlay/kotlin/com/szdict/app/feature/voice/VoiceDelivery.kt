@@ -86,12 +86,22 @@ abstract class PlayPack(
             AssetPackStatus.WAITING_FOR_WIFI, AssetPackStatus.REQUIRES_USER_CONFIRMATION -> confirm()
             AssetPackStatus.PENDING, AssetPackStatus.DOWNLOADING, AssetPackStatus.TRANSFERRING -> Unit
             else -> {
+                // Already here, not only when Play answers: a second tap must not ask twice.
+                status = AssetPackStatus.PENDING
                 _state.value = VoicePackState.Downloading(progress = null)
                 manager.fetch(listOf(pack))
                     .addOnSuccessListener { states -> states.packStates()[pack]?.let(::apply) }
                     .addOnFailureListener { failed() }
             }
         }
+    }
+
+    /** Play deletes the files; the next answer about the pack is that it is not installed (SET-036). */
+    override fun remove() {
+        listen()
+        status = AssetPackStatus.UNKNOWN
+        _state.value = VoicePackState.Checking
+        manager.removePack(pack).addOnCompleteListener { refresh() }
     }
 
     private fun apply(update: AssetPackState) {

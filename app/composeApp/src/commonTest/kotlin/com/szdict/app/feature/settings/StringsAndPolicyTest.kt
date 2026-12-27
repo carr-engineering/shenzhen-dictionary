@@ -51,6 +51,7 @@ class StringsAndPolicyTest {
             "Show pronunciation", "Show pronunciation above sentences", "Reading boundaries", "Save photos to gallery", "Privacy policy", "About & Attribution", "Version {0}",
             "Dataset {0}", "Open-source library licenses", "Data sources", "Models and engines", "Words", "Characters", "No HSK data",
             "Unable to load HSK words", "Choose HSK levels", "Word unavailable", AttributionIntro,
+            "Downloaded models", "Larger parts of the app that you download only if you want them. They then work offline.", "Natural voices", "Speech recognition", "Downloaded", "Not downloaded, {0}", "Download the natural voices?", "No thanks", "Use the system voice",
         ) + DataSourceCredits.map { it.role } + ModelCredits.map { it.role } + LibraryCredits.map { it.role }
         for (key in keys) {
             assertTrue(key in SimplifiedChineseStrings, "zh-Hans missing: $key")

@@ -58,6 +58,7 @@ interface AndroidVoiceModelPack : VoiceModelPack {
 class BundledVoiceModelPack(private val context: Context) : AndroidVoiceModelPack {
     private val _state = MutableStateFlow(read())
     override val state: StateFlow<VoicePackState> = _state
+    override val source get() = VoicePackSource.APP
 
     override fun refresh() {
         _state.value = read()
@@ -83,6 +84,7 @@ interface BookVoiceFiles : VoiceModelPack {
 class BundledBookVoices(private val context: Context) : BookVoiceFiles {
     private val bundled = runCatching { "neutts-backbone-q8_0.gguf" in context.assets.list(ASSETS).orEmpty() }.getOrDefault(false)
     override val state: StateFlow<VoicePackState> = MutableStateFlow(if (bundled) VoicePackState.Present else VoicePackState.Failed(retryable = false))
+    override val source get() = VoicePackSource.APP
     override fun refresh() = Unit
     override fun request() = Unit
 

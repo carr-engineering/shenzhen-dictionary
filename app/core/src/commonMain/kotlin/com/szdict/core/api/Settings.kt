@@ -78,6 +78,8 @@ data class Settings(
     val sentencePause: Int = 0,
     /** SET-035: instead of a fixed time, the voice waits as long as the sentence took. */
     val matchSentenceLength: Boolean = false,
+    /** MED-113: the user does not want the natural voices, or deleted them: reading aloud does not ask any more. */
+    val naturalVoicesDeclined: Boolean = false,
     /** SET-034: whether the place where books are kept was chosen. */
     val bookFolderAsked: Boolean = false,
 ) {
@@ -148,6 +150,7 @@ object SettingsKeys {
     const val VOICE_SPEED = "book_speed"
     const val SENTENCE_PAUSE = "sentence_pause"
     const val MATCH_SENTENCE_LENGTH = "match_sentence_length"
+    const val NATURAL_VOICES_DECLINED = "natural_voices_declined"
     const val BOOK_FOLDER_ASKED = "book_folder_asked"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
@@ -157,7 +160,7 @@ object SettingsKeys {
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
         WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, PRONUNCIATION_ABOVE, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
-        VOICE_SPEED, SENTENCE_PAUSE, MATCH_SENTENCE_LENGTH, BOOK_FOLDER_ASKED,
+        VOICE_SPEED, SENTENCE_PAUSE, MATCH_SENTENCE_LENGTH, NATURAL_VOICES_DECLINED, BOOK_FOLDER_ASKED,
     )
 }
 
@@ -197,6 +200,7 @@ object SettingsCodec {
             voiceSpeed = stored[SettingsKeys.VOICE_SPEED]?.trim()?.toIntOrNull()?.takeIf { it in VOICE_SPEEDS.first()..VOICE_SPEEDS.last() }?.let { (it + 5) / 10 * 10 } ?: d.voiceSpeed,
             sentencePause = stored[SettingsKeys.SENTENCE_PAUSE]?.trim()?.toIntOrNull()?.takeIf { it in 0..SENTENCE_PAUSE_MAX } ?: d.sentencePause,
             matchSentenceLength = bool(stored[SettingsKeys.MATCH_SENTENCE_LENGTH]) ?: d.matchSentenceLength,
+            naturalVoicesDeclined = bool(stored[SettingsKeys.NATURAL_VOICES_DECLINED]) ?: d.naturalVoicesDeclined,
             bookFolderAsked = bool(stored[SettingsKeys.BOOK_FOLDER_ASKED]) ?: d.bookFolderAsked,
         )
     }
@@ -227,6 +231,7 @@ object SettingsCodec {
         SettingsKeys.VOICE_SPEED to s.voiceSpeed.toString(),
         SettingsKeys.SENTENCE_PAUSE to s.sentencePause.toString(),
         SettingsKeys.MATCH_SENTENCE_LENGTH to s.matchSentenceLength.toString(),
+        SettingsKeys.NATURAL_VOICES_DECLINED to s.naturalVoicesDeclined.toString(),
         SettingsKeys.BOOK_FOLDER_ASKED to s.bookFolderAsked.toString(),
     )
 
