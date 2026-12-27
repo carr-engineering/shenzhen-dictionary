@@ -1,0 +1,20 @@
+[Unit]
+Description=Shenzhen Dictionary word pages of beta.szdict.com (GLB-113, REL-005)
+After=local-fs.target network.target
+
+[Service]
+DynamicUser=yes
+# Runs the renderer of the live release. When `current` moves to another release the service
+# restarts itself on that release's code and data; Caddy holds requests meanwhile (lb_try_duration).
+ExecStart=/usr/bin/python3 -B /var/www/szdict-beta/current/pages/_renderer/server.py --release /var/www/szdict-beta/current --port 8767
+Restart=always
+RestartSec=2
+# Both datasets in memory: about 500 MB.
+MemoryMax=1G
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Practice sheets (MED-090) are kept here between restarts: /var/cache/szdict-pages-beta.
+CacheDirectory=szdict-pages-beta
+NoNewPrivileges=yes
+

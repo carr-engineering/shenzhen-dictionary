@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the word pages of beta.szdict.com once a beta is live
+
+[Path]
+# There is nothing to run before the first beta.
+PathExists=/var/www/szdict-beta/current/pages/_renderer/server.py
+Unit=szdict-pages-beta.service
+
+[Install]
+WantedBy=multi-user.target

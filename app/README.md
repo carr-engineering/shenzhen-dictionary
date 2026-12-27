@@ -189,7 +189,7 @@ from the `PrivacyPolicy*.kt` sources).
 
 ## Release and deploy
 
-Every push to `main` runs `.github/workflows/release.yml`:
+Every push to `main` runs `.github/workflows/release.yml` (for `dev`, see [Betas](#betas)):
 
 1. **Version.** The next `YYYY.MM.DD-X` for today's UTC date (`REL-001`); `versionCode` is
    `YYYYMMDD × 100 + X` (`REL-002`). Gradle reads `-PappVersionName` / `-PappVersionCode`, and falls back
@@ -213,7 +213,7 @@ Every push to `main` runs `.github/workflows/release.yml`:
    - It goes into `/var/www/szdict/releases/<version>-<sha>/`, with unchanged files hard-linked from
      the live release.
    - It is then activated by atomically repointing `/var/www/szdict/current`. The last 5 releases are kept.
-   - The key may only run the server's forced command `/usr/local/bin/szdict-deploy`, which allows
+   - The key may only run the server's forced command `/usr/local/bin/szdict-deploy` (`ci/szdict-deploy`), which allows
      `current`, an rsync upload into `releases/` and `activate <release>`.
    - Caddy (`/etc/caddy/Caddyfile`) serves the hosting rules above, with HTTPS from Let's Encrypt and no
      access log. It speaks HTTP/1.1 and HTTP/2 only (global option `servers { protocols h1 h2 }`): over
@@ -241,6 +241,26 @@ Every push to `main` runs `.github/workflows/release.yml`:
 **Roll back** by reactivating an earlier release with the deploy key:
 `ssh -i <deploy key> szdict-deploy@45.115.38.102 activate <version>-<sha>`.
 Alternatively, as root, run `ln -sfn releases/<name> /var/www/szdict/current.tmp && mv -T /var/www/szdict/current.tmp /var/www/szdict/current` in `/var/www/szdict`.
+
+### Betas
+
+Every push to `dev` runs the same workflow as a beta (`REL-005`), **once the repository variable
+`BETA_RELEASES` is `true`**; until then such a push does nothing. Like any push, one whose last commit says
+`[skip ci]` starts nothing either.
+
+- **Version:** `X` counts from 51 (releases use 1 to 50), reserved by a tag `beta/<version>`.
+- **Google Play:** the open testing track (`beta` in the API). A tester's phone has either the beta or the release,
+  whichever has the higher number. The store listing is not touched. Set up once in Play Console: *Testing > Open
+  testing*, its countries and, if wanted, a limit on testers; and the service account's "Release apps to testing tracks".
+- **Web:** <https://beta.szdict.com>, from `/var/www/szdict-beta` (the last 2 betas are kept). It has its own word page
+  service on port 8767 and the rules below, with `X-Robots-Tag: noindex`; it shares the English clips and the link
+  preview images with szdict.com.
+- **Never:** the App Store, the production track, szdict.com, a GitHub release.
+
+Host setup, once: `ci/szdict-deploy` as `/usr/local/bin/szdict-deploy` (mode 755); `/var/www/szdict-beta/releases` owned
+by `szdict-deploy`, with `current` pointing to a placeholder in it; `ci/szdict-pages-beta.service` and
+`ci/szdict-pages-beta.path` in `/etc/systemd/system/`, then `sudo systemctl enable --now szdict-pages-beta.path` (it starts
+the service when the first beta is live); a `beta.szdict.com` site in the Caddyfile; an A record for `beta`.
 
 ### Static pages
 

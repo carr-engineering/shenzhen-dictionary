@@ -1,0 +1,40 @@
+#!/bin/sh
+# Forced command for the GitHub Actions deploy key of szdict.com (user szdict-deploy), installed as
+# /usr/local/bin/szdict-deploy. Allowed: rsync uploads into /var/www/szdict/releases (via rrsync), `current`
+# (prints the live release name) and `activate <name>` (atomically repoints /var/www/szdict/current, keeps 5).
+# beta.szdict.com has the same in /var/www/szdict-beta (keeps 2): rsync to beta/<name>/, `beta-current`
+# and `beta-activate <name>`.
+set -eu
+CMD="${SSH_ORIGINAL_COMMAND:-}"
+ROOT=/var/www/szdict
+KEEP=5
+case "$CMD" in
+  "rsync --server "*" . beta/"*)
+    ROOT=/var/www/szdict-beta
+    SSH_ORIGINAL_COMMAND="${CMD%% . beta/*} . ${CMD#* . beta/}"
+    export SSH_ORIGINAL_COMMAND ;;
+  beta-*)
+    ROOT=/var/www/szdict-beta
+    KEEP=2
+    CMD="${CMD#beta-}" ;;
+esac
+REL="$ROOT/releases"
+valid() { printf '%s\n' "$1" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]{1,2}-[0-9a-f]{7,40}$'; }
+case "$CMD" in
+  "rsync --server "*)
+    exec /usr/bin/rrsync -wo "$REL" ;;
+  current)
+    basename "$(readlink "$ROOT/current")" ;;
+  "activate "*)
+    NAME="${CMD#activate }"
+    valid "$NAME" || { echo "invalid release name: $NAME" >&2; exit 2; }
+    [ -f "$REL/$NAME/index.html" ] || { echo "release $NAME has no index.html" >&2; exit 3; }
+    ln -sfn "releases/$NAME" "$ROOT/current.tmp"
+    mv -T "$ROOT/current.tmp" "$ROOT/current"
+    echo "active: $NAME"
+    LIVE="$NAME"
+    ls -1t "$REL" | while read -r d; do valid "$d" && [ "$d" != "$LIVE" ] && echo "$d"; done \
+      | tail -n +"$KEEP" | while read -r old; do rm -rf "${REL:?}/$old"; echo "pruned: $old"; done ;;
+  *)
+    echo "command not allowed" >&2; exit 1 ;;
+esac

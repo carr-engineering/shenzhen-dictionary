@@ -1,5 +1,5 @@
 # The dataset snapshot the release workflow builds from (ci/fetch-build-inputs.sh). Written by
 # ci/publish-build-inputs.sh; commit it to ship the new data with the next release.
 BUILD_INPUTS_URL=https://github.com/carr-engineering/shenzhen-dictionary/releases/download/build-inputs
-DATASET_ASSET=dataset-2026.10.09_8123ab5-0c733c51.tar.gz
-DATASET_SHA256=0c733c518d116cbf902d21a7c340a2f19992f9f03b3a7b955c747daa446f5d10
+DATASET_ASSET=dataset-2026.10.09_b0f2ab9-efd72862.tar.gz
+DATASET_SHA256=efd72862b48a8096fc765e8ed378086f47b0221fe05b1edfcc49871e7010b12f

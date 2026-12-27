@@ -78,4 +78,4 @@ for path in /.well-known/assetlinks.json /.well-known/apple-app-site-association
   [ "$(curl -fsS "$BASE$path" | sha)" = "$(sha < "$DIST$path")" ] || fail "$path is not the deployed one"
   [ "$(header "$BASE$path" content-type)" = "application/json" ] || fail "$path is not served as application/json"
 done
-echo "szdict.com serves $(cat "$DIST/version.json")"
+echo "$BASE serves $(cat "$DIST/version.json")"

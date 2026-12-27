@@ -1349,7 +1349,7 @@ tag becomes a release on every platform.
 
 `REL-001` `[MUST]` One **date-based version** per release, shared by all platforms: `YYYY.MM.DD-X`,
 where the date is the day the release is cut (UTC) and `X` is a counter starting at 1 for that date
-(`2026.10.24-1`). `X` is at most 99. The dataset version is separate (`PIPE-160`…`PIPE-166`); Settings
+(`2026.10.24-1`). `X` is at most 50; 51 to 99 are betas (`REL-005`). The dataset version is separate (`PIPE-160`…`PIPE-166`); Settings
 shows both (`SET-040`).
 
 `REL-002` `[MUST]` **Android:** `versionName = "2026.10.24-1"`; `versionCode = YYYYMMDD × 100 + X`
@@ -1384,6 +1384,13 @@ commit built. Pushing such a tag is the only release trigger (`REL-040`).
 > Android signing uses the Play **upload key** of `engineering.carr.szdict`: the existing listing uses
 > Google-managed app signing, so `REL-041`'s single key is not available for it. See `app/README.md`
 > ("Release and deploy").
+
+`REL-005` `[MUST]` **Betas** (decision 2026-12-27): every push to `dev` is a beta for Android and the Web, while the
+repository variable `BETA_RELEASES` is `true`. It passes the same builds and tests as a release, then goes to Google
+Play's **open testing** track and to **beta.szdict.com**, which search engines are told not to index. `X` is 51 to 99 for a
+beta and 1 to 50 for a release (`REL-001`), so the two never claim the same `versionCode`; the tag is
+`beta/YYYY.MM.DD-X`. A beta never changes the production track, the store listing, the App Store, szdict.com or the
+GitHub releases. There is no iOS beta yet.
 
 ---
 

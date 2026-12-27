@@ -4,16 +4,22 @@
 # approved; skipped unless the repository variable APPSTORE_SUBMIT is "true"), and a GitHub Release
 # with the signed direct APK, the Web distribution and SHA256SUMS.
 # Release notes come from the commits since the previous release (ci/release-notes.py).
+#
+# Every push to dev is a beta (decision of 2026-12-27, REL-005) once the repository variable BETA_RELEASES is
+# "true": the same builds and tests, then Google Play's open testing track (`beta`) and
+# https://beta.szdict.com. A beta never reaches the production track, the store listing, the App
+# Store, szdict.com or the GitHub releases.
 name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
-# Runs one at a time so release numbers stay sequential; a newer push waits for the running release.
+# Runs one at a time per branch so release numbers stay sequential; a newer push waits for the running
+# release. Betas have numbers of their own, so they need not wait for a release.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -21,7 +27,6 @@ permissions:
 
 env:
   DEPLOY_TARGET: szdict-deploy@45.115.38.102
-  SITE: https://szdict.com
   # Gradle property pointing the app at the opencc-kmp publication made by ci/publish-deps.sh.
   OPENCC_REPOSITORY: ${{ github.workspace }}/.ci/opencc-maven
   # Upload certificate of the Play listing engineering.carr.szdict (REL-041).
@@ -30,8 +35,13 @@ env:
 jobs:
   prepare:
     name: Version
+    # Every other job needs this one or `deps`, which has the same condition: no other branch releases anything.
+    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/dev' && vars.BETA_RELEASES == 'true')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # the tag that reserves a beta's number
     outputs:
+      channel: ${{ steps.version.outputs.channel }}
       version: ${{ steps.version.outputs.version }}
       code: ${{ steps.version.outputs.code }}
       release: ${{ steps.version.outputs.release }}
@@ -44,11 +54,22 @@ jobs:
         name: Next version (REL-001, REL-002)
         run: |
           day="$(date -u +%Y.%m.%d)"
-          last="$(git tag -l "$day-*" | sed "s/^$day-//" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
-          x=$(( ${last:-0} + 1 ))
-          [ "$x" -le 99 ] || { echo "::error::more than 99 releases on $day (REL-001)"; exit 1; }
+          # Releases count from 1 to 50, betas from 51 to 99 (REL-005): Google Play takes a number only once.
+          case "$GITHUB_REF" in
+            refs/heads/main) channel=production tags="" first=1 most=50 ;;
+            refs/heads/dev) channel=beta tags="beta/" first=51 most=99 ;;
+            *) echo "::error::$GITHUB_REF is not released"; exit 1 ;;
+          esac
+          last="$(git tag -l "$tags$day-*" | sed "s|^$tags$day-||" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
+          x=$(( ${last:-$((first - 1))} + 1 ))
+          [ "$x" -le "$most" ] || { echo "::error::no $channel number left on $day (REL-001)"; exit 1; }
+          if [ "$channel" = beta ]; then
+            git tag "beta/$day-$x" "$GITHUB_SHA"
+            git push origin "refs/tags/beta/$day-$x"
+          fi
           previous="$(git tag -l '[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]-*' | sort -V | tail -n 1)"
           {
+            echo "channel=$channel"
             echo "version=$day-$x"
             echo "code=$(( $(date -u +%Y%m%d) * 100 + x ))"
             echo "release=$day-$x-${GITHUB_SHA::7}"
@@ -64,6 +85,7 @@ jobs:
 
   deps:
     name: Sibling libraries
+    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/dev' && vars.BETA_RELEASES == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -284,7 +306,7 @@ jobs:
     needs: [prepare, android, test]
     runs-on: ubuntu-24.04
     environment:
-      name: production
+      name: ${{ needs.prepare.outputs.channel }}
       url: https://play.google.com/store/apps/details?id=engineering.carr.szdict
     steps:
       - uses: actions/checkout@v5
@@ -297,20 +319,21 @@ jobs:
           name: notes
           path: notes
       - uses: astral-sh/setup-uv@v6
-      - name: Upload to the production track
+      - name: Upload to the production or the beta track
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          TRACK: ${{ needs.prepare.outputs.channel }}
         run: |
           [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set"; exit 1; }
-          uv run ci/play-upload.py engineering.carr.szdict "play/szdict-$VERSION.aab" notes/play-en-US.txt production
+          uv run ci/play-upload.py engineering.carr.szdict "play/szdict-$VERSION.aab" notes/play-en-US.txt "$TRACK"
 
   ios:
     name: iOS (App Store)
     needs: [prepare, test]
     # Off until the repository variable APPSTORE_SUBMIT is "true": the first App Store version is
     # uploaded and submitted by hand (decision of 2026-12-08); set the variable to hand it back to CI.
-    if: vars.APPSTORE_SUBMIT == 'true'
+    if: needs.prepare.outputs.channel == 'production' && vars.APPSTORE_SUBMIT == 'true'
     runs-on: xcode-27
     timeout-minutes: 180
     environment:
@@ -443,12 +466,12 @@ jobs:
           -Popencc.repository="$OPENCC_REPOSITORY"
 
   deploy:
-    name: Deploy szdict.com
+    name: Deploy the site
     needs: [prepare, web, test]
     runs-on: ubuntu-24.04
     environment:
-      name: production
-      url: https://szdict.com
+      name: ${{ needs.prepare.outputs.channel }}
+      url: ${{ needs.prepare.outputs.channel == 'beta' && 'https://beta.szdict.com' || 'https://szdict.com' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -460,6 +483,7 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           RELEASE: ${{ needs.prepare.outputs.release }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
           [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::the DEPLOY_* secrets are not set"; exit 1; }
           mkdir -p site && tar -xf out/site.tar -C site
@@ -467,21 +491,23 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh_cmd="ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes"
-          # The server only accepts these through its forced command (/usr/local/bin/szdict-deploy):
-          # `current`, rsync into releases/ and `activate <release>`.
-          current="$($ssh_cmd "$DEPLOY_TARGET" current)"
+          # The server only accepts these through its forced command (ci/szdict-deploy): `current`, rsync
+          # into releases/ and `activate <release>`; for beta.szdict.com the same with beta- and beta/.
+          case "$CHANNEL" in production) prefix="" folder="" ;; beta) prefix=beta- folder=beta/ ;; *) exit 1 ;; esac
+          current="$($ssh_cmd "$DEPLOY_TARGET" "${prefix}current")"
           echo "live before: $current"
           # Unchanged files are hard-linked from the live release, so only changes are transferred.
           rsync -a --checksum --delete --chmod=D755,F644 --link-dest="/$current" --stats \
-            -e "$ssh_cmd" site/ "$DEPLOY_TARGET:$RELEASE/" | grep -E 'files transferred|Total transferred file size'
-          $ssh_cmd "$DEPLOY_TARGET" activate "$RELEASE"
+            -e "$ssh_cmd" site/ "$DEPLOY_TARGET:$folder$RELEASE/" | grep -E 'files transferred|Total transferred file size'
+          $ssh_cmd "$DEPLOY_TARGET" "${prefix}activate" "$RELEASE"
           rm -f ~/.ssh/deploy
       - name: Verify
-        run: ci/verify-site.sh "$SITE" site
+        run: ci/verify-site.sh "${{ needs.prepare.outputs.channel == 'beta' && 'https://beta.szdict.com' || 'https://szdict.com' }}" site
 
   release:
     name: GitHub Release
     needs: [prepare, android, deploy]
+    if: needs.prepare.outputs.channel == 'production'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

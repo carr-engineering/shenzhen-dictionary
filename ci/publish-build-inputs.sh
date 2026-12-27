@@ -13,7 +13,10 @@ TAG="build-inputs"
 VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["mandarin"]["meta"]["dataset_version"])' "$OUT/build-report.json")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-COPYFILE_DISABLE=1 tar -C "$OUT" --exclude '.DS_Store' -czf "$TMP/dataset.tar.gz" .
+# Only what the builds and tests read: the pipeline's own studies also lie in pipeline/out, and the
+# snapshot is public.
+COPYFILE_DISABLE=1 tar -C "$OUT" --exclude '.DS_Store' -czf "$TMP/dataset.tar.gz" build-report.json fixture packs \
+  mandarin.db mandarin-lm.db mandarin-widget.json cantonese.db cantonese-lm.db cantonese-widget.json
 SHA="$(shasum -a 256 "$TMP/dataset.tar.gz" | cut -d' ' -f1)"
 # Named by content as well as dataset version: a rebuilt pack or widget file with the same dataset
 # version gets its own asset, and the snapshot an earlier release pinned is never replaced.
