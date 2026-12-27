@@ -178,8 +178,8 @@ from the `PrivacyPolicy*.kt` sources).
 - **Hosting.** Caddy serves static files. A first visit gets a [static page](#static-pages): the
   home, Reading, OCR, HSK and credits pages come from the release's `pages/` folder, and word pages
   from the word page service. The app takes over when the visitor needs it (`?app=1` on the same URL
-  serves `index.html`). Routes with no page of their own (`/zh/search`, `/yue/search`, `/settings`,
-  `/voice`) use `index.html`; so does every route once the service worker has the dictionary. Caddy
+  serves `index.html`). `/zh/search` and `/yue/search` show the mode's home page, which runs the
+  search. Routes with no page of their own (`/settings`, `/voice`) use `index.html`; so does every route once the service worker has the dictionary. Caddy
   serves `/privacy` from `privacy.html` (the running app opens its own bundled copy); `sw.js`,
   `index.html`, `data/manifest.json` and the pages must be revalidated on every request
   (`Cache-Control: no-cache`).
@@ -400,6 +400,11 @@ handle_errors 404 {
 	}
 }
 ```
+
+On szdict.com this block stands beside the rules of the releases before it since 2026-12-27: `handle @newPages`
+(matcher `file /pages/_hl/zh-Hans/index.html`) holds the block above and applies while `current` is a release that
+has these pages, `handle` the earlier rules otherwise. The change-over needs no hand on release day and undoes itself
+after a rollback; drop the earlier rules once the new release has settled.
 
 `caddy validate --config /etc/caddy/Caddyfile`, reload, then the next release's `ci/verify-site.sh`
 checks the pages and stops warning (run it by hand meanwhile: `sh ci/verify-site.sh https://szdict.com
