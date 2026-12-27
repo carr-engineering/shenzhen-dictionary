@@ -27,8 +27,18 @@ done
 [ "$(curl -fsS "$BASE/sw.js" | sha)" = "$(sha < "$DIST/sw.js")" ] || fail "sw.js is not the deployed one"
 
 index="$(sha < "$DIST/index.html")"
-for route in /zh/search /yue/search /settings; do
+for route in "/zh/search?app=1" "/yue/search?app=1" /settings; do
   [ "$(curl -fsS "$BASE$route" | sha)" = "$index" ] || fail "$route does not serve index.html"
+done
+# Without ?app the search route is the mode's home page, which runs the search (GLB-113). A host that has
+# not taken these rules over from app/README.md yet still answers with the app shell.
+for mode in zh yue; do
+  search="$(curl -fsS "$BASE/$mode/search" | sha)"
+  if [ "$search" = "$index" ]; then
+    echo "::warning::/$mode/search is still the app shell: apply app/README.md, \"Static pages\", on the host"
+  else
+    [ "$search" = "$(sha < "$DIST/pages/$mode.html")" ] || fail "/$mode/search serves neither pages/$mode.html nor index.html"
+  fi
 done
 status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
 
