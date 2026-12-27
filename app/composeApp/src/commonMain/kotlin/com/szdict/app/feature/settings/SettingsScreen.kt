@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,16 +26,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Policy
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppPlatform
 import com.szdict.app.AppSession
+import com.szdict.app.feature.books.BookSpeech
 import com.szdict.app.feature.books.ReadAloudSettings
 import com.szdict.app.feature.voice.DownloadedModelsSection
 import com.szdict.app.feature.voice.voiceModels
@@ -104,18 +105,19 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
     val widgetShelf = session.env.services[SETTINGS_SERVICE_WIDGETS] as? WidgetShelf
     val widgetModel = widgetShelf?.let { rememberWidgetCardModel(it, mode) }
 
+    val readsAloud = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY) != null }
     val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
     RouteScaffold(strings.text("Settings"), onBack, modifier) { side ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = side, end = side, top = 20.dp, bottom = 20.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             if (widgetModel != null) {
                 item("widgets") { WidgetCard(widgetModel, settings, ios = session.env.appPlatform == AppPlatform.IOS) }
             }
-            item("dictionary") {
+            section("language", strings.text("Language")) {
                 SettingBlock(strings.text("Dictionary")) {
                     SegmentedPillRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -129,8 +131,6 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                         },
                     )
                 }
-            }
-            item("script") {
                 // SET-011: the script is stored per dictionary mode; this control edits the active mode's.
                 SettingBlock(strings.text("Default script")) {
                     SegmentedPillRow(
@@ -145,8 +145,6 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                         },
                     )
                 }
-            }
-            item("language") {
                 SettingBlock(strings.text("App language")) {
                     // SET-018: each language is named in itself, whatever the current UI language.
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +159,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     }
                 }
             }
-            item("theme") {
+            section("appearance", strings.text("Appearance")) {
                 SettingBlock(strings.text("Theme")) {
                     val order = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
                     SegmentedPillRow(
@@ -173,76 +171,52 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                         onSelect = { index -> updateSoftly { it.copy(themeMode = order[index]) } },
                     )
                 }
-            }
-            item("text-size") {
                 SettingBlock(strings.text("Text size")) {
                     TextSizeRow(settings.textSize) { size -> updateSoftly { it.copy(textSize = size) } }
                 }
             }
-            item("characters") {
-                // SET-025: one group for how characters look, under a live preview of all three controls.
-                SettingBlock(strings.text("Characters and tones")) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StrokePreviewCard(settings)
-                        SettingToggle(
-                            strings.text("Tone coloring"), settings.toneColors,
-                            description = strings.text("Readings and characters colored by tone, everywhere in the app"),
-                        ) { on -> session.updateSettings { it.copy(toneColors = on) } }
-                        Text(strings.text("Stroke order speed"), style = MaterialTheme.typography.bodyLarge, color = palette.fg)
-                        val speeds = StrokeSpeed.entries
-                        SegmentedPillRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            equalWidth = true,
-                            minHeight = 48.dp,
-                            options = listOf(strings.text("Slow"), strings.text("Normal"), strings.text("Fast")),
-                            selectedIndex = speeds.indexOf(settings.strokeSpeed),
-                            onSelect = { index -> session.updateSettings { it.copy(strokeSpeed = speeds[index]) } },
-                        )
-                    }
+            // SET-025: how characters look, under a live preview of the controls.
+            section("characters", strings.text("Characters and tones")) {
+                StrokePreviewCard(settings)
+                SettingToggle(
+                    strings.text("Tone coloring"), settings.toneColors,
+                    description = strings.text("Readings and characters colored by tone, everywhere in the app"),
+                ) { on -> session.updateSettings { it.copy(toneColors = on) } }
+                SettingBlock(strings.text("Stroke order speed")) {
+                    val speeds = StrokeSpeed.entries
+                    SegmentedPillRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        equalWidth = true,
+                        minHeight = 48.dp,
+                        options = listOf(strings.text("Slow"), strings.text("Normal"), strings.text("Fast")),
+                        selectedIndex = speeds.indexOf(settings.strokeSpeed),
+                        onSelect = { index -> session.updateSettings { it.copy(strokeSpeed = speeds[index]) } },
+                    )
                 }
             }
-            item("pronunciation") {
+            section("texts", strings.text("Sentences and texts")) {
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.
                 PronunciationLevel(
                     session,
                     description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
                 )
-            }
-            item("read-aloud") { ReadAloudSettings(session) }
-            item("boundaries") {
                 SettingToggle(strings.text("Reading boundaries"), settings.showBoundaries) { on ->
                     session.updateSettings { it.copy(showBoundaries = on) }
                 }
             }
-            if (gallery) {
-                item("autosave") {
-                    SettingToggle(strings.text("Save photos to gallery"), settings.cameraAutoSave) { on ->
-                        session.updateSettings { it.copy(cameraAutoSave = on) }
-                    }
+            if (readsAloud) section("read-aloud", strings.text("Reading aloud")) { ReadAloudSettings(session) }
+            val voice = session.env.voiceAvailable
+            if (gallery || voice) section("input", strings.text(if (gallery && voice) "Camera and voice" else if (gallery) "Camera" else "Voice")) {
+                if (gallery) SettingToggle(strings.text("Save photos to gallery"), settings.cameraAutoSave) { on ->
+                    session.updateSettings { it.copy(cameraAutoSave = on) }
+                }
+                if (voice) SettingToggle(strings.text("Start listening when Voice opens"), settings.voiceAutoStart) { on ->
+                    session.updateSettings { it.copy(voiceAutoStart = on) }
                 }
             }
-            if (session.env.voiceAvailable) {
-                item("voice-auto-start") {
-                    SettingToggle(strings.text("Start listening when Voice opens"), settings.voiceAutoStart) { on ->
-                        session.updateSettings { it.copy(voiceAutoStart = on) }
-                    }
-                }
-            }
-            item("privacy") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
-            if (hasVoiceModels) {
-                item("models-divider") { HorizontalDivider(color = palette.border) }
-                item("models") { DownloadedModelsSection(session) }
-            }
-            item("divider") { HorizontalDivider(color = palette.border) }
-            item("about") {
+            if (hasVoiceModels) item("models") { DownloadedModelsSection(session) }
+            section("about", strings.text("About & Attribution")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        strings.text("About & Attribution"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.fg,
-                        modifier = Modifier.semantics { heading() },
-                    )
                     Text(strings.text("Version {0}", session.env.appVersion.ifBlank { "—" }),
                         style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                     Text(strings.text("Dataset {0}", datasetVersion?.ifBlank { null } ?: "—"),
@@ -250,20 +224,33 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     FeedbackNote(session)
                     Text(strings.text(AttributionIntro), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                 }
-            }
-            item("licences") {
-                OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.focusReturnsHere(showLicences).fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Rounded.Policy, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(strings.text("Open-source library licenses"))
+                Column {
+                    LinkRow(strings.text("Open-source library licenses"), Modifier.focusReturnsHere(showLicences)) { showLicences = true }
+                    LinkRow(strings.text("Data sources"), onClick = session::openAttribution)
+                    LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy)
                 }
                 if (showLicences) {
                     val platform = session.env.appPlatform
                     LibraryLicencesDialog(remember(platform) { LibraryCredits.filter { platform in it.platforms } }, onDismiss = { showLicences = false }, onOpen = session.env.links::open)
                 }
             }
-            item("sources") { LinkRow(strings.text("Data sources"), onClick = session::openAttribution) }
-            item("privacy-about") { LinkRow(strings.text("Privacy policy"), onClick = session::openPrivacy) }
+        }
+    }
+}
+
+private fun LazyListScope.section(key: String, title: String, content: @Composable ColumnScope.() -> Unit) = item(key) { SettingsSection(title, content = content) }
+
+/** A part of Settings (SET-002): its title, and everything that belongs to it on one card. */
+@Composable
+internal fun SettingsSection(title: String, note: String? = null, padded: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalDictionaryPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
+            Column(if (padded) Modifier.padding(16.dp) else Modifier, verticalArrangement = if (padded) Arrangement.spacedBy(16.dp) else Arrangement.Top, content = content)
         }
     }
 }
@@ -314,10 +301,10 @@ internal fun SettingToggle(label: String, checked: Boolean, description: String?
 }
 
 @Composable
-internal fun LinkRow(label: String, onClick: () -> Unit) {
+internal fun LinkRow(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Row(
-        Modifier.bleedHorizontally(RowInset).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
+        modifier.bleedHorizontally(RowInset).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = RowInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {

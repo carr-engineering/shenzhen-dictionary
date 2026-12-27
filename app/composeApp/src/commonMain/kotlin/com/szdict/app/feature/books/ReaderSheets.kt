@@ -383,7 +383,6 @@ internal fun ReadAloudSettings(session: AppSession) {
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
     var sample by remember { mutableStateOf<Job?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.text("Reading aloud"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = LocalDictionaryPalette.current.fg)
         VoiceSpeedAndPause(session) {}
         // Cantonese is read by the system's voice, which has no choice here.
         if (voices.isNotEmpty()) for (chinese in listOf(true, false)) {

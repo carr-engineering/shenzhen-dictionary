@@ -1,20 +1,17 @@
 package com.szdict.app.feature.voice
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
+import com.szdict.app.feature.settings.SettingsSection
 import com.szdict.app.feature.books.BookSpeech
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
@@ -95,31 +93,17 @@ internal fun DownloadedModelsSection(session: AppSession) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     LaunchedEffect(models) { models.forEach { it.pack.refresh() } }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                strings.text("Downloaded models"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, color = palette.fg,
-            )
-            Text(
-                strings.text("Larger parts of the app that you download only if you want them. They then work offline."),
-                style = MaterialTheme.typography.bodyMedium, color = palette.muted,
-            )
-        }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
-            Column {
-                models.groupBy { it.kind }.entries.forEachIndexed { index, (kind, entries) ->
-                    if (index > 0) HorizontalDivider(color = palette.border)
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (entries.any { it.language != null }) {
-                            Column {
-                                Text(strings.text(kind.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
-                                Text(strings.text(kind.use), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
-                            }
-                        }
-                        for (model in entries) VoiceModelRow(session, model)
+    SettingsSection(strings.text("Downloaded models"), strings.text("Larger parts of the app that you download only if you want them. They then work offline."), padded = false) {
+        models.groupBy { it.kind }.entries.forEachIndexed { index, (kind, entries) ->
+            if (index > 0) HorizontalDivider(color = palette.border)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entries.any { it.language != null }) {
+                    Column {
+                        Text(strings.text(kind.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
+                        Text(strings.text(kind.use), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                     }
                 }
+                for (model in entries) VoiceModelRow(session, model)
             }
         }
     }

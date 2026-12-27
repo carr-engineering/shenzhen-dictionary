@@ -48,6 +48,22 @@ class BookStudyTest {
     }
 
     @Test
+    fun countedWordsComeBackAsTheyWere() {
+        val first = TextCount(linkedMapOf("裡" to 1, "吃饭" to 5), linkedMapOf("裡" to 1, "吃" to 5, "饭" to 5), 3)
+        val second = TextCount(linkedMapOf("吃饭" to 2, "没有的" to 1), linkedMapOf("吃" to 2), 1)
+        val forms = mapOf("裡" to WordForms(listOf(7, 9), 1), "吃饭" to WordForms(listOf(4), null))
+        val text = CountedWords("a|b", listOf("一 \"x\"", ""), listOf(first, second), forms, mapOf("吃" to 1)).write()
+        val read = CountedWords.read(text, "a|b")!!
+        assertEquals(listOf("一 \"x\"", ""), read.titles)
+        assertEquals(listOf(first, second).map { Triple(it.words.toList(), it.characters.toList(), it.sentences) }, read.chapters.map { Triple(it.words.toList(), it.characters.toList(), it.sentences) })
+        assertEquals(forms, read.forms)
+        assertEquals(mapOf("吃" to 1), read.levels)
+        assertEquals(null, CountedWords.read(text, "a|c"), "another dictionary or app counts again")
+        assertEquals(null, CountedWords.read(text.dropLast(20), "a|b"), "a damaged file too")
+        assertEquals("sample_a.words", BookLibrary.wordsName("sample:a"))
+    }
+
+    @Test
     fun spellingsOfTheSameEntriesAreOneWord() {
         val words = studyWords(
             linkedMapOf("裡" to 1, "没有的" to 5, "裏" to 2),

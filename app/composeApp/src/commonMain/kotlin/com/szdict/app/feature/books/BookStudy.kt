@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.szdict.app.AppSession
 import com.szdict.app.feature.books.format.BookContent
-import com.szdict.app.feature.books.format.Chapter
 import com.szdict.app.feature.books.format.texts
 import com.szdict.app.feature.conversion.ScriptConverters
 import com.szdict.app.feature.conversion.analyseChunked
@@ -25,10 +24,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What was counted in a chapter: how often each word and character occurs, in order of appearance, and its sentences. */
-class TextCount {
-    val words = LinkedHashMap<String, Int>()
-    val characters = LinkedHashMap<String, Int>()
-    var sentences = 0
+class TextCount(words: Map<String, Int> = emptyMap(), characters: Map<String, Int> = emptyMap(), sentences: Int = 0) {
+    val words = LinkedHashMap(words)
+    val characters = LinkedHashMap(characters)
+    var sentences = sentences
         private set
 
     /** Adds [text], cut into words by [segments]. */
@@ -182,17 +181,22 @@ class BookStudy private constructor(private val session: AppSession, private val
 
     private suspend fun count() {
         try {
+            // The syllabus lists words of Mandarin, whichever mode the app is in.
+            val dictionary = session.dictionary(DictMode.MANDARIN)
+            // What the counts depend on: the text, how the app cuts it up, and the dictionary whose entries they name.
+            val stamp = listOf(1, session.env.appVersion, dictionary.info().datasetVersion, book.fingerprint, book.source?.name).joinToString("|")
+            val kept = library.countedWords(file)?.let { bytes -> withContext(Dispatchers.Default) { CountedWords.read(bytes.decodeToString(), stamp) } }
+            if (kept != null) return show(kept)
             val content: BookContent = library.content(file) ?: run { failed = true; return }
             val texts = content.chapters
-            val names = titlesOf(texts)
+            val ownTitles = texts.map { it.title.replace('\n', ' ') }
+            val names = titlesOf(ownTitles)
             chapters.addAll(List(texts.size) { null })
             titles += names
             if (names.size == 1) chapter = null
             val order = listOfNotNull(here?.takeIf { it in texts.indices }) + texts.indices.filter { it != here }
             val all = TextCount()
             val counted = arrayOfNulls<TextCount>(texts.size)
-            // The syllabus lists words of Mandarin, whichever mode the app is in.
-            val dictionary = session.dictionary(DictMode.MANDARIN)
             val written = book.source?.let { if (it.isSimplified) Script.SIMPLIFIED else Script.TRADITIONAL }
             for (i in order) {
                 val count = TextCount().also { counted[i] = it }
@@ -208,6 +212,8 @@ class BookStudy private constructor(private val session: AppSession, private val
             // In the order of the book, whichever chapter was counted first.
             for (i in texts.indices) counted[i]?.let { all += it }
             whole = numbersOf(all)
+            val result = CountedWords(stamp, ownTitles, counted.filterNotNull(), HashMap(forms), HashMap(levels))
+            library.keepCountedWords(file, withContext(Dispatchers.Default) { result.write().encodeToByteArray() })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -215,8 +221,20 @@ class BookStudy private constructor(private val session: AppSession, private val
         }
     }
 
-    private suspend fun titlesOf(chapters: List<Chapter>): List<String> {
-        val own = chapters.map { it.title.replace('\n', ' ') }
+    /** Shows what was counted on an earlier visit. */
+    private suspend fun show(kept: CountedWords) {
+        forms += kept.forms
+        levels += kept.levels
+        val names = titlesOf(kept.titles)
+        val numbers = kept.chapters.map { numbersOf(it) }
+        whole = numbersOf(TextCount().also { all -> kept.chapters.forEach { all += it } })
+        chapters += numbers
+        titles += names
+        if (names.size == 1) chapter = null
+        done = names.size
+    }
+
+    private suspend fun titlesOf(own: List<String>): List<String> {
         val pair = book.conversion(session.script, session.mode) ?: return own
         return try {
             ScriptConverters.get(session.env).convert(own.joinToString("\n"), pair.source, pair.target).text.split('\n').takeIf { it.size == own.size } ?: own

@@ -437,36 +437,37 @@ at `#g{id}`), all lessons shown, with its count among the page's figures.
 and opens as a pushed route (`SET-005`). It is a scrolling list with a `Settings` heading, sections
 separated by 18 dp, 20 dp horizontal padding, and status/nav-bar insets applied.
 
-`SET-002` `[MUST]` Controls, in order:
+`SET-002` `[MUST]` Settings is divided into sections (user decision 2026-12-27): a title, and below it one card with everything
+that belongs to it. A new setting goes into the section of its subject, never between two of them. In order:
 
-| Control | Type | Options / default |
-|---------|------|-------------------|
-| Widget card | card or row | Android/iOS only (`SET-026`) |
-| Dictionary | segmented | `中文 Mandarin` / `粵語 Cantonese` — default Mandarin |
-| Default script | segmented | `简体` / `繁體` — default Simplified (Mandarin), Traditional (Cantonese) |
-| App language | selector | `System` / `English` / `简体中文` / `繁體中文` — default System (`SET-018`) |
-| Theme | segmented | `Light` / `Dark` / `Auto` — default Auto |
-| Text size | five steps | `Default` / `Large` / `Larger` / `Very large` / `Largest` — default Default (`SET-027`) |
-| *Characters and tones* group | heading | a live preview card first (`SET-025`), then: |
-| Tone coloring | switch | default on; its line says it applies everywhere in the app |
-| Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
-| Show pronunciation | switch | default on (`SET-017`) |
-| Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
-| Reading aloud | speed, pauses, voices | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
-| Downloaded models | section | each model, whether it is on the device, and its button (`SET-036`) — Android/iOS only |
-| Reading boundaries | switch | default on |
-| Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
-| Privacy policy | link row | opens the privacy policy (`SET-090`) |
+| Section | Control | Type | Options / default |
+|---------|---------|------|-------------------|
+| – | Widget card | card or row | Android/iOS only (`SET-026`) |
+| Language | Dictionary | segmented | `中文 Mandarin` / `粵語 Cantonese` — default Mandarin |
+| | Default script | segmented | `简体` / `繁體` — default Simplified (Mandarin), Traditional (Cantonese) |
+| | App language | selector | `System` / `English` / `简体中文` / `繁體中文` — default System (`SET-018`) |
+| Appearance | Theme | segmented | `Light` / `Dark` / `Auto` — default Auto |
+| | Text size | five steps | `Default` / `Large` / `Larger` / `Very large` / `Largest` — default Default (`SET-027`) |
+| Characters and tones | Preview | live card | `SET-025` |
+| | Tone coloring | switch | default on; its line says it applies everywhere in the app |
+| | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
+| Sentences and texts | Show pronunciation | switch | default on (`SET-017`) |
+| | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
+| | Reading boundaries | switch | default on |
+| Reading aloud | Speed, pauses, voices | | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
+| Camera and voice | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
+| | Start listening when Voice opens | switch | where Voice is available; the section is named after what it has |
+| Downloaded models | each model | button | whether it is on the device (`SET-036`) — Android/iOS only |
+| About & Attribution | | | `SET-004` |
 
 `SET-003` `[MUST]` Changing any setting takes effect immediately and is persisted immediately; there is
 no Save button.
 
-`SET-004` `[MUST]` Below a divider: an `About & Attribution` block with the app version
+`SET-004` `[MUST]` The last section is `About & Attribution`, with the app version
 (`YYYY.MM.DD-X`, see the release section of [08 — Engineering](08-engineering.md)), the **dataset
 version** of the active dataset (source versions + pipeline commit, `PIPE-166`), an explanatory
-paragraph, a button opening an **open-source library licences** dialog (`SET-043`), a `Privacy
-policy` link (`SET-090`), a `Data sources` heading, and one card per bundled data source or model
-(`SET-040`). About & Attribution also credits the author and links to an email draft with a subject,
+paragraph, and three rows: the **open-source library licences** dialog (`SET-043`), `Data sources` with one card per bundled
+data source or model (`SET-040`), and last the `Privacy policy` (`SET-090`), which is linked nowhere else in Settings. About & Attribution also credits the author and links to an email draft with a subject,
 greeting, app name, platform and version in the current UI language. Long-pressing the version opens
 the developer screen (`ARCH-171`); there is no other entry point to it.
 
@@ -554,7 +555,7 @@ voices' own pace is too fast for somebody following the characters.
 `SET-035` `[MUST]` `Pause between sentences` is a slider from `Short`, the voice's own pauses, to 10 seconds in half seconds.
 `Match sentence length` makes the pause as long as each sentence; the slider then has no effect and is dimmed (`MED-109`).
 
-`SET-036` `[MUST]` **Downloaded models.** A section of its own between the settings and `About & Attribution` lists, in one card,
+`SET-036` `[MUST]` **Downloaded models.** The section before `About & Attribution` lists, in one card,
 `Natural voices` (`MED-100`) and `Speech recognition` (`VOICE-020`), on iOS the
 latter once each for Mandarin, Cantonese and English. A row says whether the model is on the device, with the size of a missing one
 where the platform reports it, and has one button at most: `Download`, `Retry`, `Download now` while Play waits for Wi-Fi, or

@@ -270,6 +270,7 @@ class BookLibrary(private val session: AppSession) {
                 val folder = platform?.folder()
                 folder?.delete(file)
                 if (book.cover == CoverKind.PICTURE) folder?.delete(pictureName(file.replace(':', '_')))
+                folder?.delete(wordsName(file))
                 saveNow()
             }
         }
@@ -315,6 +316,19 @@ class BookLibrary(private val session: AppSession) {
         CoverKind.FILE -> fileCover(book.file)
     }
 
+    /** The words of [file] as they were counted last, or null (TXT-145). */
+    internal suspend fun countedWords(file: String): ByteArray? = platform?.folder()?.read(wordsName(file))
+
+    /** Keeps the counted words beside the book; without room they are counted again next time. */
+    internal suspend fun keepCountedWords(file: String, bytes: ByteArray) {
+        mutex.withLock {
+            // The book may have been deleted while it was counted.
+            if (find(file) == null) return
+            val folder = platform?.folder() ?: return
+            if (folder.reachable()) folder.write(wordsName(file), bytes)
+        }
+    }
+
     // ---- the folder ----
 
     /**
@@ -341,6 +355,7 @@ class BookLibrary(private val session: AppSession) {
                         val name = freeFileName(book.file, existing + moved.map { it.file })
                         if (!target.write(name, bytes)) { complete = false; break }
                         old.read(pictureName(book.file))?.let { target.write(pictureName(name), it) }
+                        old.read(wordsName(book.file))?.let { target.write(wordsName(name), it) }
                         moved += book.copy(file = name)
                     }
                     if (!complete) { session.showNotice("The folder has no room for the books"); return@withLock then(false) }
@@ -384,6 +399,7 @@ class BookLibrary(private val session: AppSession) {
         private const val SAMPLE_LENGTH = 20_000
         private const val SAMPLE_PLACES = 40
         internal fun pictureName(file: String) = "$file.cover"
+        internal fun wordsName(file: String) = file.replace(':', '_') + ".words"
 
         private var instance: Pair<AppSession, BookLibrary>? = null
         fun of(session: AppSession): BookLibrary =

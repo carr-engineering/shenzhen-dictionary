@@ -562,7 +562,9 @@ opening it adds the cards with nothing to set; one card per word, the pronunciat
 on the back, tone numbers in a field that is not shown; a word exported again updates its card and keeps its progress), a text file for Pleco (one line per reading,
 with numbered pinyin, the only kind its import reads), or lines copied for Quizlet's import (1,000 at most). Files go to the system's share sheet, on Web to the downloads.
 
-`TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read first, and kept while the app runs. Meanings are
+`TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read first, and kept beside the book in the books folder
+(`<book>.words`), so that a book is counted once (user decision 2026-12-27). It is counted again after an update of the app or its
+dictionary, or when the script of the book is changed; the file goes with the book when that is deleted. Meanings are
 looked up for the words near the screen only.
 
 ---
