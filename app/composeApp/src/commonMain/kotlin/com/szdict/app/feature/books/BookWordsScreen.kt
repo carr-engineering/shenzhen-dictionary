@@ -498,9 +498,9 @@ private fun ExportSheet(session: AppSession, library: BookLibrary, study: BookSt
                     try {
                         val wanted = words.take(amounts[at])
                         study.lookUp(wanted)
-                        val text = study.written(format, wanted, title)
-                        if (format.file) library.shareText("$title – ${format.label}.txt", text)
-                        else if (session.env.clipboard.writeText(text)) session.showNotice("Copied")
+                        val made = study.written(format, wanted, title)
+                        if (format.file) library.shareMade(format.fileName(title), made)
+                        else if (session.env.clipboard.writeText(made.decodeToString())) session.showNotice("Copied")
                         close()
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { session.showNotice("The words could not be exported") } finally { busy = false }
                 }

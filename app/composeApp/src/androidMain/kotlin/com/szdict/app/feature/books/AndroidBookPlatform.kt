@@ -161,6 +161,7 @@ class AndroidBookPlatform(context: Context, private val activities: ActivityTrac
         fun typeOf(name: String): String = when (name.substringAfterLast('.').lowercase()) {
             "epub" -> "application/epub+zip"
             "md", "markdown" -> "text/markdown"
+            "apkg" -> "application/vnd.anki"
             else -> "text/plain"
         }
     }

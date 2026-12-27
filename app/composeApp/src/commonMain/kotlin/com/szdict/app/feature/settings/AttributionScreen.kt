@@ -75,10 +75,10 @@ fun AttributionScreen(session: AppSession, onBack: () -> Unit, modifier: Modifie
     val libraries = remember(platform) { LibraryCredits.filter { platform in it.platforms } }
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 
-    RouteScaffold(strings.text("About & Attribution"), onBack, modifier) {
+    RouteScaffold(strings.text("About & Attribution"), onBack, modifier) { side ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp + bottomInset),
+            contentPadding = PaddingValues(start = side, end = side, top = 20.dp, bottom = 20.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("intro") {

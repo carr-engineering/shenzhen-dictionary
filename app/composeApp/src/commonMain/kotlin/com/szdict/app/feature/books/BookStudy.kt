@@ -174,8 +174,11 @@ class BookStudy private constructor(private val session: AppSession, private val
         job = session.scope.launch { count() }
     }
 
-    fun written(format: WordFormat, words: List<StudyWord>, title: String): String =
-        WordExport.write(format, title, words.map { it to known[it.text] })
+    suspend fun written(format: WordFormat, words: List<StudyWord>, title: String): ByteArray {
+        val all = words.map { it to known[it.text] }
+        val dictionary = session.mode.name.lowercase()
+        return withContext(Dispatchers.Default) { WordExport.write(format, title, all, dictionary, library.now()) }
+    }
 
     private suspend fun count() {
         try {

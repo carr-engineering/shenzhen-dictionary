@@ -283,8 +283,8 @@ class BookLibrary(private val session: AppSession) {
         }
     }
 
-    /** Hands over a text made from a book, such as its words: to another app, or as a download on the web. */
-    suspend fun shareText(name: String, text: String) { platform?.share(name, text.encodeToByteArray()) }
+    /** Hands over a file made from a book, such as its words: to another app, or as a download on the web. */
+    suspend fun shareMade(name: String, bytes: ByteArray) { platform?.share(name, bytes) }
 
     suspend fun pickPicture(): ByteArray? = platform?.pickPicture()
 

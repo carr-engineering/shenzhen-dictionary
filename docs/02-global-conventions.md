@@ -427,7 +427,7 @@ written at once if the app stops first). On Android the activity handles locale 
 
 `GLB-067` `[SHOULD]` Content is constrained to a maximum readable width (~900 dp) and centred on
 wide viewports; in two-pane layouts the limit applies per pane (`GLB-125`). The word-candidate sheet
-caps at ~720 dp.
+caps at ~720 dp. Settings and its pages scroll from the whole width of the window, also beside the pane (user decision 2026-12-27).
 
 Use multiples of 4 dp for fixed layout spacing. Use 4 dp within tightly related content, 8 dp
 between cards and controls, 12 dp for compact insets, 16 dp for standard pane and card insets,

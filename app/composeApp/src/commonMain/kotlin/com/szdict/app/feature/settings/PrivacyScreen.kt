@@ -36,11 +36,11 @@ fun PrivacyScreen(session: AppSession, onBack: () -> Unit, modifier: Modifier = 
     val palette = LocalDictionaryPalette.current
     val policy = remember(strings.lang) { privacyPolicy(strings.lang) }
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    RouteScaffold(policy.title, onBack, modifier) {
+    RouteScaffold(policy.title, onBack, modifier) { side ->
         SelectionContainer {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp + bottomInset),
+                contentPadding = PaddingValues(start = side, end = side, top = 20.dp, bottom = 24.dp + bottomInset),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item("head") {

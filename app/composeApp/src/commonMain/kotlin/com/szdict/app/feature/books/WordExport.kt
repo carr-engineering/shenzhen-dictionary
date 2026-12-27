@@ -1,10 +1,13 @@
 package com.szdict.app.feature.books
 
 /** Where the words of a book can go (TXT-144). Quizlet has no import of files: its words are copied. */
-enum class WordFormat(val label: String, val hint: String, val file: Boolean) {
-    ANKI("Anki", "A text file with pinyin, meaning and HSK level", true),
-    PLECO("Pleco", "A text file for Pleco's flashcard import", true),
-    QUIZLET("Quizlet", "Copies the words, ready to paste into a new set", false),
+enum class WordFormat(val label: String, val hint: String, private val extension: String?) {
+    ANKI("Anki", "A finished deck: open the file and Anki adds the cards", "apkg"),
+    PLECO("Pleco", "A text file for Pleco's flashcard import", "txt"),
+    QUIZLET("Quizlet", "Copies the words, ready to paste into a new set", null);
+
+    val file: Boolean get() = extension != null
+    fun fileName(title: String): String = if (this == ANKI) "$title.$extension" else "$title – $label.$extension"
 }
 
 internal object WordExport {
@@ -12,14 +15,25 @@ internal object WordExport {
     const val MOST_COPIED = 1000
 
     /** [words] in the order they are given. A word that has several readings brings all of them, for nobody knows which one is meant. */
-    fun write(format: WordFormat, title: String, words: List<Pair<StudyWord, WordInfo?>>): String = when (format) {
-        WordFormat.ANKI -> buildString {
-            append("#separator:tab\n#html:true\n#columns:Front\tBack\tTags\n#tags column:3\n#deck:").append(plain(title)).append('\n')
-            for ((word, info) in words) {
-                val back = info?.readings.orEmpty().joinToString("<br><br>") { "<b>" + html(plain(it.reading)) + "</b><br>" + html(short(it.meaning)) }
-                append(html(info?.headword ?: word.text)).append('\t').append(back + (if (back.isEmpty()) "" else "<br><br>") + level(word.level)).append('\t').append(level(word.level).replace(" ", "")).append('\n')
-            }
-        }
+    fun write(format: WordFormat, title: String, words: List<Pair<StudyWord, WordInfo?>>, dictionary: String, now: Long): ByteArray =
+        if (format == WordFormat.ANKI) AnkiDeck.write(plain(title), words.map { (word, info) -> note(word, info) }, dictionary, now)
+        else text(format, title, words).encodeToByteArray()
+
+    /** Pronunciation with accents, a space between syllables; the tone numbers are in a field of their own that the card does not show. */
+    fun note(word: StudyWord, info: WordInfo?): AnkiNote {
+        val readings = info?.readings.orEmpty()
+        val numbered = readings.joinToString(" / ") { it.canonical.replace("u:", "ü") }
+        val shown = readings.joinToString(" / ") { it.reading }
+        return AnkiNote(
+            word = html(info?.headword ?: word.text), pronunciation = html(shown), numbered = if (numbered == shown) "" else html(numbered),
+            meaning = if (readings.size == 1) html(short(readings[0].meaning)) else readings.joinToString("<br>") { "<b>" + html(it.reading) + "</b> " + html(short(it.meaning)) },
+            level = level(word.level), tag = when (word.level) { in 1..6 -> "HSK${word.level}"; 7 -> "HSK7-9"; else -> "NotInHSK" },
+        )
+    }
+
+    /** Pleco reads tone numbers only and shows accents itself. */
+    fun text(format: WordFormat, title: String, words: List<Pair<StudyWord, WordInfo?>>): String = when (format) {
+        WordFormat.ANKI -> error("a deck is no text")
         WordFormat.PLECO -> buildString {
             append("// ").append(plain(title)).append('\n')
             for ((word, info) in words) {

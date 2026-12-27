@@ -137,11 +137,11 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
     }
 
     val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
-    RouteScaffold(strings.text(if (file == null) "Add this book?" else "Edit details"), leave) {
+    RouteScaffold(strings.text(if (file == null) "Add this book?" else "Edit details"), leave) { side ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         BookCover(shownTitle, record.color, shownPicture, Modifier.size(if (wide) 180.dp else 128.dp, if (wide) 252.dp else 180.dp).clip(RoundedCornerShape(14.dp)), titled = record.untitledPicture)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -186,7 +186,7 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
                     HskChart(if (record.chinese) record.levels else emptyList())
                     Spacer(Modifier.height(4.dp))
                 }
-                Box(Modifier.fillMaxWidth().background(palette.bg).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp + bottom)) {
+                Box(Modifier.fillMaxWidth().background(palette.bg).padding(start = side, end = side, top = 8.dp, bottom = 16.dp + bottom)) {
                     Button(
                         onClick = { if (file == null && library.canChooseFolder && library.folderLabel == null && !settings.bookFolderAsked) asking = true else finish() },
                         enabled = !library.adding, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

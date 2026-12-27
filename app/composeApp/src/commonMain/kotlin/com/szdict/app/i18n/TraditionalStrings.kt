@@ -153,7 +153,7 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Export words" to "匯出詞語",
     "How many, most used first" to "數量（最常用的在前）",
     "All {0}" to "全部 {0}",
-    "A text file with pinyin, meaning and HSK level" to "包含拼音、釋義和 HSK 等級的文字檔",
+    "A finished deck: open the file and Anki adds the cards" to "現成的牌組：打開檔案，Anki 就會加入卡片",
     "A text file for Pleco's flashcard import" to "用於 Pleco 抽認卡匯入的文字檔",
     "Copies the words, ready to paste into a new set" to "複製詞語，可貼到新的學習集",
     "Save {0} words" to "儲存 {0} 個詞",

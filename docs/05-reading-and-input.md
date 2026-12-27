@@ -557,9 +557,10 @@ reading opens its entry.
 `TXT-143` `[MUST]` **Chapter.** The button at the top names the part that is shown. Its sheet lists the whole book and every
 chapter, each with its number of words to study, and marks where the user is.
 
-`TXT-144` `[MUST]` **Export**, of the most used 100, 300 or all words of the list: a text file for Anki (its header names
-separator, columns, tags and deck; one card per word with every reading on the back), a text file for Pleco (one line per reading,
-with numbered pinyin), or lines copied for Quizlet's import (1,000 at most). Files go to the system's share sheet, on Web to the downloads.
+`TXT-144` `[MUST]` **Export**, of the most used 100, 300 or all words of the list: a deck for Anki (`.apkg`, user decision 2026-12-27:
+opening it adds the cards with nothing to set; one card per word, the pronunciation with accents and a space between syllables and every reading
+on the back, tone numbers in a field that is not shown; a word exported again updates its card and keeps its progress), a text file for Pleco (one line per reading,
+with numbered pinyin, the only kind its import reads), or lines copied for Quizlet's import (1,000 at most). Files go to the system's share sheet, on Web to the downloads.
 
 `TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read first, and kept while the app runs. Meanings are
 looked up for the words near the screen only.
