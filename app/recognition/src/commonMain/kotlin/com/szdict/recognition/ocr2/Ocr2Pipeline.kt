@@ -241,7 +241,7 @@ internal class Ocr2Pipeline(
         return OcrResult(image.width, image.height, Geometry.readingOrder(across, false, ::bounds) + grid?.columns.orEmpty() + Geometry.readingOrder(down, true, ::bounds))
     }
 
-    /** Whether every character of [line] lies within a character of another line that is larger or, at the same size, surer. */
+    /** Whether every character of [line] lies within a character of another line that is larger or, at the same size, surer, or repeats part of a longer line. */
     private fun repeats(line: OcrLine, lines: List<OcrLine>): Boolean {
         fun size(c: OcrChar): Double {
             val q = c.box
@@ -249,7 +249,13 @@ internal class Ocr2Pipeline(
         }
         return line.chars.all { c ->
             val centre = c.box.center
-            lines.any { other -> other !== line && other.chars.any { it.box.contains(centre.x, centre.y) && size(it) * it.confidence > size(c) * c.confidence } }
+            lines.any { other ->
+                other !== line && (
+                    other.chars.any { it.box.contains(centre.x, centre.y) && size(it) * it.confidence > size(c) * c.confidence } ||
+                        // The same glyphs again, in a line that has more of them.
+                        other.chars.size > line.chars.size && other.box.contains(centre.x, centre.y) && other.chars.any { it.text == c.text }
+                    )
+            }
         }
     }
 

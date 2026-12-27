@@ -41,6 +41,8 @@ internal object DbPostProcess {
     internal const val MIN_SIZE = 3.0
     /** Box threshold for a single glyph, whose kernel is often no rectangle. */
     private const val GLYPH_THRESHOLD = 0.45f
+    /** Box threshold for a row taken out of a fork: with the character beside it, it is no straight bar either. */
+    private const val ROW_THRESHOLD = 0.4f
 
     /**
      * @param map `height x width` probabilities.
@@ -61,10 +63,10 @@ internal object DbPostProcess {
     ): List<TextBox> {
         val out = ArrayList<TextBox>()
         /** Adds the line box around a kernel, given by its border or all its pixels; false when it does not look like one line. */
-        fun add(border: IntArray, limit: Float = boxThreshold, bent: Double = CurvedLine.BENT, part: Boolean = false): Boolean {
+        fun add(border: IntArray, limit: Float = boxThreshold, bent: Double = CurvedLine.BENT, part: Boolean = false, straight: Boolean = !curves): Boolean {
             val kernel = minAreaRect(border) ?: return true
             if (kernel.shortSide < MIN_SIZE) return true
-            val curve = if (!curves) null else CurvedLine.fit(
+            val curve = if (straight) null else CurvedLine.fit(
                 border, kernel, map, width, height,
                 imageWidth.toDouble() / width, imageHeight.toDouble() / height, unclipRatio, bent,
             )
@@ -106,9 +108,18 @@ internal object DbPostProcess {
                 if (region.isEmpty() || !spans(border, region)) continue
                 // A long line that sags a little is too bent for its rectangle and too straight for [CurvedLine.BENT].
                 if (curves && add(border, bent = 1.0, part = true)) continue
+                val rows = TangledRegion.rows(region)
+                if (rows.isNotEmpty()) {
+                    // Not flattened: the character beside the rows lies between them, which looks like a bend.
+                    for (row in rows) add(row, limit = ROW_THRESHOLD, part = true, straight = true)
+                    continue
+                }
                 val parts = TangledRegion.parts(region)
                 if (parts.single) add(upright(region), limit = GLYPH_THRESHOLD, part = true)
-                for (stroke in parts.strokes) add(stroke, bent = 1.0, part = true)
+                for (stroke in parts.strokes) {
+                    if (add(stroke, bent = 1.0, part = true)) continue
+                    for (row in TangledRegion.rows(stroke)) add(row, limit = ROW_THRESHOLD, part = true, straight = true)
+                }
             }
         }
         return sort(out)

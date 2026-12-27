@@ -222,6 +222,31 @@ class Ocr2PipelineTest {
     }
 
     @Test
+    fun rowsJoinedByTheCharacterBesideThemAreFoundApart() {
+        // A large character before two rows, as in a book title: it goes with the upper one.
+        val kernels = listOf(intArrayOf(90, 215, 149, 284), intArrayOf(140, 200, 450, 229), intArrayOf(140, 270, 600, 299))
+        val map = FloatArray(736 * 736) { i -> if (kernels.any { i % 736 in it[0]..it[2] && i / 736 in it[1]..it[3] }) 0.95f else 0.01f }
+        fun boxes(tangles: Boolean) = DbPostProcess.boxes(map, 736, 736, 736, 736, 0.3f, 0.6f, 1.5, 1000, tangles = tangles)
+        val (upper, lower) = boxes(tangles = true).also { assertEquals(2, it.size) }.sortedBy { it.points[1] }
+        assertTrue(upper.part && lower.part)
+        assertTrue(upper.points[0] < 90, "the upper row starts with the character")
+        assertTrue(lower.points[0] in 140f..160f, "the lower row leaves the character out")
+        assertTrue(upper.points[2] in 450f..520f)
+        assertTrue(lower.points[2] > 600)
+        assertEquals(0, boxes(tangles = false).size)
+    }
+
+    @Test
+    fun aRegionWithoutAForkHasNoRows() {
+        // A bar with a hole and a ragged edge.
+        val points = ArrayList<Int>()
+        for (y in 0 until 30) for (x in 0 until 300) if (!(x in 100..109 && y in 12..16)) { points.add(x); points.add(y) }
+        for (y in 30 until 34) for (x in 200 until 206) { points.add(x); points.add(y) }
+        assertEquals(0, TangledRegion.rows(points.toIntArray()).size)
+        assertEquals(0, TangledRegion.rows(IntArray(0)).size)
+    }
+
+    @Test
     fun aLineWronglyTakenForTurnedIsReadUpright() = runImmediate {
         var reads = 0
         val scripted = Scripted(listOf(intArrayOf(100, 300, 499, 339)), turned = true)
