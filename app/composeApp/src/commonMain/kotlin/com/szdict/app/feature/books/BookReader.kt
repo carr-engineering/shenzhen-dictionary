@@ -11,6 +11,7 @@ import com.szdict.app.chineseTag
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.books.format.Block
 import com.szdict.app.feature.books.format.BookContent
+import com.szdict.app.feature.books.format.ContentsTree
 import com.szdict.app.feature.books.format.BookText
 import com.szdict.app.feature.books.format.StyleSpan
 import com.szdict.app.feature.books.format.TextStyleKind
@@ -52,6 +53,9 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     var displayAuthor by mutableStateOf("")
         private set
     var titles by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** The table of contents (TXT-138), in the script on screen. */
+    var contents by mutableStateOf(ContentsTree(emptyList()))
         private set
     /** The note whose number was tapped. */
     var note by mutableStateOf<List<Block>?>(null)
@@ -107,6 +111,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val block = target.block.coerceIn(0, maxOf(0, blocks.lastIndex))
         if (conversion != pair || titles.isEmpty()) {
             titles = convertLines(content.chapters.map { it.title }, conversion)
+            contents = ContentsTree(content.contents.zip(convertLines(content.contents.map { it.title }, conversion)) { e, title -> e.copy(title = title) })
             convertLines(listOf(book.title, book.author), conversion).let { displayTitle = it[0]; displayAuthor = it[1] }
         }
         pair = conversion
@@ -280,12 +285,6 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         if (range == null || range.last >= text.length) return null
         val chinese = looksChinese(text)
         return SheetSentence(text.substring(range.first, range.last + 1).replace('\n', ' '), if (chinese) session.chineseTag(shownScript?.isTraditional != true) else "en")
-    }
-
-    /** The sentence the open word sheet is about, when it is one of [key]. */
-    fun lookedUp(key: TextKey): SentenceRef? {
-        val sheet = session.wordSheet?.takeIf { it.owner === this && it.sentence != null && it.passage === passages[key] } ?: return null
-        return sentenceAt(key, sheet.offset)
     }
 
     // ---- place ----

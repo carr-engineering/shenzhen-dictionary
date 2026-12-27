@@ -70,23 +70,23 @@ internal object Epub {
 
         val contents = nav?.let { navigation(zip, it.path) }?.takeIf { it.isNotEmpty() }
             ?: (items[spine?.get("toc")] ?: items.values.firstOrNull { it.type == "application/x-dtbncx+xml" })?.let { ncx(zip, it.path) }.orEmpty()
-        val points = contents.mapNotNull { (title, target) -> (anchors[target] ?: anchors[target.substringBefore('#')])?.let { it to title } }
+        val points = contents.mapNotNull { link -> (anchors[link.target] ?: anchors[link.target.substringBefore('#')])?.let { Point(it, link.title, link.level, link.linked) } }
         val files = order.mapNotNull { anchors[it.path] }.distinct()
         // Project Gutenberg makes its Chinese EPUBs out of plain text and leaves the chapters unmarked.
         val divided = divide(blocks, points, files, coverPath)
-        val whole = divided.sumOf { it.length }
-        val unmarked = whole > 5_000 && divided.size <= whole / CHAPTER_LIMIT + 3 && documents.values.any { d -> "x-ebookmaker" in d.first("body")?.get("class").orEmpty() }
+        val whole = divided.chapters.sumOf { it.length }
+        val unmarked = whole > 5_000 && divided.chapters.size <= whole / CHAPTER_LIMIT + 3 && documents.values.any { d -> "x-ebookmaker" in d.first("body")?.get("class").orEmpty() }
         val plain = if (!unmarked) null else PlainText.read(
             order.mapNotNull { documents[it.path] }.joinToString("\n\n") { d -> d.elementsOfText().joinToString("\n\n") { it.textContent.trim('\n') } }, "",
-        ).chapters
-        val chapters = if (plain != null && plain.size >= 3 && plain.size > 2 * divided.size && plain.sumOf { it.length } > whole * 0.95) plain else divided
+        ).takeIf { it.chapters.size >= 3 && it.chapters.size > 2 * divided.chapters.size && it.length > whole * 0.95 }
         return BookContent(
             title = metadata?.all("title")?.firstOrNull()?.textContent.orEmpty().clean(),
             author = metadata?.all("creator").orEmpty().map { it.textContent.clean() }.filter { it.isNotEmpty() }.distinct().joinToString(", "),
-            chapters = chapters,
+            chapters = plain?.chapters ?: divided.chapters,
             notes = notes(zip, documents, noteRefs),
             cover = coverPath?.let(zip::read),
             image = zip::read,
+            contents = plain?.contents ?: divided.contents,
         )
     }
 
@@ -109,21 +109,43 @@ internal object Epub {
         return items.values.firstOrNull { it.isImage() && "cover" in it.path.substringAfterLast('/').lowercase() }?.path
     }
 
-    private fun navigation(zip: Zip, path: String): List<Pair<String, String>> {
+    /** A line of the file's contents list; not [linked]: a heading over others, which leads where the first of them does. */
+    private class Link(val title: String, val target: String, val level: Int, val linked: Boolean)
+
+    private fun links(found: List<Triple<String, String?, Int>>): List<Link> {
+        val out = ArrayList<Link>()
+        for ((title, target, level) in found.asReversed()) {
+            val to = target ?: out.lastOrNull()?.takeIf { it.level > level }?.target ?: continue
+            if (title.isNotEmpty()) out += Link(title, to, level, linked = target != null)
+        }
+        return out.asReversed()
+    }
+
+    private fun navigation(zip: Zip, path: String): List<Link> {
         val document = zip.text(path)?.let(Markup::parse) ?: return emptyList()
         val dir = path.substringBeforeLast('/', "")
         val nav = document.all("nav").let { all -> all.firstOrNull { "toc" in it["epub:type"].orEmpty() } ?: all.firstOrNull() } ?: return emptyList()
-        return nav.all("a").mapNotNull { a -> a["href"]?.let { a.textContent.clean() to resolveReference(path, dir, it) } }.filter { it.first.isNotEmpty() }
+        val found = ArrayList<Triple<String, String?, Int>>()
+        fun add(e: Element, level: Int) {
+            for (c in e.elements) when (c.local) {
+                "ol", "ul" -> add(c, level + 1)
+                // A heading without a link stands beside its list: `<li><span>Part One</span><ol>…`.
+                "span" -> if (c.first("a") == null && e.local == "li" && e.elements.any { it.local == "ol" || it.local == "ul" }) found += Triple(c.textContent.clean(), null, level) else add(c, level)
+                "a" -> c["href"]?.let { found += Triple(c.textContent.clean(), resolveReference(path, dir, it), level) }
+                else -> add(c, level)
+            }
+        }
+        add(nav, 0)
+        return links(found)
     }
 
-    private fun ncx(zip: Zip, path: String): List<Pair<String, String>> {
+    private fun ncx(zip: Zip, path: String): List<Link> {
         val document = zip.text(path)?.let(Markup::parse) ?: return emptyList()
         val dir = path.substringBeforeLast('/', "")
-        return document.all("navpoint").mapNotNull { p ->
-            val title = p.child("navlabel")?.textContent?.clean().orEmpty()
-            val source = p.child("content")?.get("src") ?: return@mapNotNull null
-            if (title.isEmpty()) null else title to resolveReference(path, dir, source)
-        }
+        return links(document.all("navpoint").map { p ->
+            val level = generateSequence(p.parent) { it.parent }.count { it.local == "navpoint" }
+            Triple(p.child("navlabel")?.textContent?.clean().orEmpty(), p.child("content")?.get("src")?.takeIf { it.isNotBlank() }?.let { resolveReference(path, dir, it) }, level)
+        })
     }
 
     private fun notes(zip: Zip, documents: MutableMap<String, Element>, refs: Set<String>): Map<String, List<Block>> {
@@ -183,17 +205,19 @@ internal fun String.clean(): String = replace(Regex("[\\s\u00A0]+"), " ").trim()
 /** Longest run of one chapter before it is split where a paragraph ends. */
 internal const val CHAPTER_LIMIT = 60_000
 
+internal class Divided(val chapters: List<Chapter>, val contents: List<ContentsEntry>)
+
 /**
- * Cuts [blocks] into chapters at the [points] of the contents list (block index, title), or at the starts of the book's
+ * Cuts [blocks] into chapters at the [points] of the contents list, or at the starts of the book's
  * [files] without one. Text before the first point stays readable; a cover page and empty pages go.
  */
-internal fun divide(blocks: List<Block>, points: List<Pair<Int, String>>, files: List<Int>, coverPath: String?): List<Chapter> {
+internal fun divide(blocks: List<Block>, points: List<Point>, files: List<Int>, coverPath: String?): Divided {
     val cuts = LinkedHashMap<Int, String?>()
-    if (points.isNotEmpty()) points.sortedBy { it.first }.forEach { (at, title) -> if (at !in cuts) cuts[at] = title }
+    if (points.isNotEmpty()) points.filter { it.cuts }.sortedBy { it.at }.groupBy { it.at }.forEach { (at, here) -> cuts[at] = (here.firstOrNull { it.linked } ?: here.first()).title }
     else files.forEach { cuts[it] = null }
     if (0 !in cuts) cuts[0] = null
     val starts = cuts.keys.sorted()
-    val out = ArrayList<Chapter>()
+    val out = ArrayList<Pair<Int, Chapter>>()   // with the block each begins at
     var held: List<Block> = emptyList()
     var heldTitle: String? = null
     for ((n, from) in starts.withIndex()) {
@@ -202,6 +226,7 @@ internal fun divide(blocks: List<Block>, points: List<Pair<Int, String>>, files:
         val own = blocks.subList(from, to)
         if (n == 0 && own.all { it is Block.Image && it.path == coverPath || it is Block.Rule }) continue
         if (own.isEmpty()) continue
+        val begins = from - held.size
         val part = held + own
         val title = listOfNotNull(heldTitle, cuts[from]).filter { it.isNotBlank() }.distinct().joinToString(" · ")
         // A page with only a title (`Part One`) opens the chapter after it.
@@ -210,10 +235,13 @@ internal fun divide(blocks: List<Block>, points: List<Pair<Int, String>>, files:
         heldTitle = null
         // Text before the first chapter has no title of its own; the reader calls it the beginning.
         val opening = n == 0 && points.isNotEmpty() && cuts[from] == null
-        out += split(title.takeIf { it.isNotBlank() } ?: if (opening) "" else titleOf(part), part)
+        var at = begins
+        for (c in split(title.takeIf { it.isNotBlank() } ?: if (opening) "" else titleOf(part), part)) { out += at to c; at += c.blocks.size }
     }
-    if (held.isNotEmpty()) out += Chapter(heldTitle ?: titleOf(held), held)
-    return out.filter { c -> c.blocks.any { b -> b !is Block.Rule } }
+    if (held.isNotEmpty()) out += blocks.size - held.size to Chapter(heldTitle ?: titleOf(held), held)
+    val kept = out.filter { (_, c) -> c.blocks.any { b -> b !is Block.Rule } }
+    val chapters = kept.map { it.second }
+    return Divided(chapters, contentsOf(chapters, kept.map { it.first }, points))
 }
 
 internal fun titleOf(blocks: List<Block>): String =

@@ -150,16 +150,15 @@ internal fun BlockText(
         onDispose { if (look.placed[key] === placed) look.placed.remove(key) }
     }
     val player = reader.player
-    // The sentence that is read; else, without the light of the voice, the one of the word that is looked up.
-    val spoken = player.current?.takeIf { it.key == key && (player.playing || player.marked) }
-    val sentence = spoken ?: if (player.playing) null else reader.lookedUp(key)
+    // Only while the voice reads: a paused book is a page like any other (MED-102).
+    val sentence = player.current?.takeIf { it.key == key && player.playing }
     val shownSentence by rememberUpdatedState(sentence)
     val styles = remember(text, palette) { spanStyles(text.spans, palette) }
     val bookLook = remember(text, styles, palette, sentence != null) {
         BookTextLook(
             styles = styles,
             behind = if (sentence == null && text.spans.none { it.kind == TextStyleKind.DOTS }) null else { layout ->
-                shownSentence?.let { drawSentence(layout, it, player.position, palette, glows = player.playing && player.waiting == null || player.marked && look.session.wordSheet == null) }
+                shownSentence?.let { drawSentence(layout, it, player.position, palette, glows = player.waiting == null) }
                 for (s in text.spans) if (s.kind == TextStyleKind.DOTS) drawDots(layout, s, palette.fg)
             },
             modifier = Modifier.onPlaced { placed.coordinates = it },

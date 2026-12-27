@@ -522,11 +522,18 @@ not appear when the voice moves the page or the whole chapter fits on the screen
 
 `TXT-136` `[MUST]` **The sentence of a tapped word.** In a book and in OCR the list of the word sheet ends with `This sentence`,
 with `Listen`, `Translate` and `Copy` (`MED-020`). It is an item below the last card and scrolls with the cards; it is never
-fixed to the bottom of the sheet, and the sheet opens no higher than without it. The sentence is tinted in the text.
+fixed to the bottom of the sheet, and the sheet opens no higher than without it. On a photo the sentence is tinted; in a book only the tapped character is marked.
 
 `TXT-137` `[MUST]` **Hover while the voice reads.** Pointing at a word shows its choices as when nothing is read (`TXT-040`).
 When the voice moves the page the preview closes, and words that pass under a mouse lying still show nothing: the next
 preview comes when the mouse itself moves.
+
+`TXT-138` `[MUST]` **Table of contents.** It has the levels of the file: the nested contents list of an EPUB, the headings of a
+Markdown file, volumes and their chapters in plain text. A line leads to its place; a line with others under it has an arrow
+that opens and closes them. Beside `Close` one button expands everything or, when everything is open, collapses to the
+outermost level; a book without levels has no such button. What is open is kept for each book, in `library.json`. Until the
+user opens or closes something, only the way to the current chapter is open. The current chapter is marked, or the closed
+section it is in. (User decision 2026-12-27.)
 
 #### Words to study
 

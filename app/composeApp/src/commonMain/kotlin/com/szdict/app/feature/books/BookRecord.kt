@@ -46,6 +46,8 @@ data class BookRecord(
     val target: ScriptVariant? = null,
     /** Words by HSK level: 1–6, 7–9, others (TXT-122); empty for a book without Chinese. */
     val levels: List<Int> = emptyList(),
+    /** The open sections of its table of contents, by line (TXT-138); null until the user opens or closes one. */
+    val openSections: Set<Int>? = null,
     /** Recognises the same file added again. */
     val fingerprint: Long = 0,
 ) {
@@ -101,6 +103,7 @@ internal object LibraryJson {
             b.source?.let { put("source", JsonPrimitive(it.name)) }
             b.target?.let { put("target", JsonPrimitive(it.name)) }
             put("levels", JsonArray(b.levels.map(::JsonPrimitive)))
+            b.openSections?.let { put("openSections", JsonArray(it.sorted().map(::JsonPrimitive))) }
             put("fingerprint", JsonPrimitive(b.fingerprint))
         },
     )
@@ -134,6 +137,7 @@ internal object LibraryJson {
             source = variant("source"),
             target = variant("target"),
             levels = (o["levels"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
+            openSections = (o["openSections"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }?.toSet(),
             fingerprint = p("fingerprint")?.longOrNull ?: 0,
         )
     }

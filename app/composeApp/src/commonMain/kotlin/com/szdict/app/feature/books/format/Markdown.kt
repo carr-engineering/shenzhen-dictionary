@@ -40,8 +40,13 @@ internal class Markdown private constructor(source: String) {
         if (title.isEmpty()) title = (top.firstOrNull()?.value as? Block.Heading)?.text?.text.orEmpty()
         // One title and then parts under it, or several titles of the same rank.
         val level = if (top.size > 1) 1 else headings.filter { (it.value as Block.Heading).level > 1 }.minOfOrNull { (it.value as Block.Heading).level }
-        val points = headings.filter { (it.value as Block.Heading).level == level }.map { it.index to (it.value as Block.Heading).text.text }
-        return BookContent(title, author, divide(blocks, points, listOf(0), null), notes)
+        // The headings under those are in the contents list too, but begin no chapter.
+        val points = headings.mapNotNull { (at, block) ->
+            val heading = block as Block.Heading
+            if (level == null || heading.level < level) null else Point(at, heading.text.text, heading.level, cuts = heading.level == level)
+        }
+        val divided = divide(blocks, points, listOf(0), null)
+        return BookContent(title, author, divided.chapters, notes, contents = divided.contents)
     }
 
     private fun blocks(lines: List<String>, quote: Int): List<Block> {

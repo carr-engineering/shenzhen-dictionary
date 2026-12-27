@@ -47,7 +47,7 @@ internal object PlainText {
         val headings = if (chinese) chineseHeadings(lines) else englishHeadings(lines)
         val chapters = chapters(lines, headings, chinese)
         if (title.isEmpty()) title = fileName.substringBeforeLast('.').replace('_', ' ').trim()
-        return BookContent(title, author, chapters)
+        return BookContent(title, author, chapters.chapters, contents = chapters.contents)
     }
 
     /** `…且聽下回分解。第三回 …`: the next title on the last line of a chapter. */
@@ -184,7 +184,10 @@ internal object PlainText {
         return if (out.count { !it.listed } >= 5) out.filterNot { it.listed } else out.filterNot { it.listed && (repeated[norm(it.title)] ?: 0) > 2 }
     }
 
-    private fun chapters(lines: List<String>, headings: List<Heading>, chinese: Boolean): List<Chapter> {
+    /** A title over several chapters. */
+    private val VOLUME = Regex("^(?i:book|part|volume)\\b|^第[^回章節节\\s]{1,8}[卷部集]|^卷")
+
+    private fun chapters(lines: List<String>, headings: List<Heading>, chinese: Boolean): Divided {
         val kept = ArrayList<Heading>()
         var carried: String? = null
         headings.forEachIndexed { n, h ->
@@ -202,12 +205,12 @@ internal object PlainText {
             carried = null
         }
         val blocks = ArrayList<Block>()
-        val points = ArrayList<Pair<Int, String>>()
+        val points = ArrayList<Point>()
         fun add(from: Int, to: Int) { blocks += paragraphs(lines.subList(from, to), chinese) }
         add(0, kept.firstOrNull()?.line ?: lines.size)
         kept.forEachIndexed { n, h ->
             val title = plain(h.title).copy(spans = emptyList())
-            points += blocks.size to title.text
+            points += Point(blocks.size, title.text, if (VOLUME.containsMatchIn(title.text)) 0 else 1)
             blocks += Block.Heading(2, title)
             add(h.line + 1 + h.skip, kept.getOrNull(n + 1)?.line ?: lines.size)
         }

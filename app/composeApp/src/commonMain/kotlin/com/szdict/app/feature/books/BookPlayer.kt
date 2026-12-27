@@ -54,7 +54,7 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
     /** The silence after [current], while it lasts. */
     var waiting by mutableStateOf<Waiting?>(null)
         private set
-    /** Whether the place stays marked while nothing plays: after a pause, until the reader goes on by eye. */
+    /** Whether reading aloud goes on from [current] after a pause; a photo also shows the place meanwhile. */
     var marked by mutableStateOf(false)
     /** The reader chose the place by tapping a word, perhaps before anything was read aloud. */
     private var chosen = false

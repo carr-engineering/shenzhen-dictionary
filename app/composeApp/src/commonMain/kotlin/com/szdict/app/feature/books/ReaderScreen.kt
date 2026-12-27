@@ -207,7 +207,7 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
                         BarButton(if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, strings.text(if (player.playing) "Pause reading aloud" else "Read aloud"), onClick = toggle)
                         PauseRing(player.waiting, palette.accent, Modifier.size(38.dp))
                     }
-                    if (reader.titles.size > 1) BarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, strings.text("Contents"), Modifier.focusReturnsHere(menu == ReaderSheet.CONTENTS)) { menu = ReaderSheet.CONTENTS }
+                    if (reader.contents.entries.size > 1) BarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, strings.text("Contents"), Modifier.focusReturnsHere(menu == ReaderSheet.CONTENTS)) { menu = ReaderSheet.CONTENTS }
                     BarButton(Icons.Rounded.MoreVert, strings.text("Reading options"), Modifier.focusReturnsHere(menu == ReaderSheet.OPTIONS)) { menu = ReaderSheet.OPTIONS }
                 }
             }
@@ -230,7 +230,7 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
 
         reader.note?.let { NoteSheet(session, reader, it, bottom, Modifier.align(Alignment.BottomCenter)) }
         when (menu) {
-            ReaderSheet.CONTENTS -> ContentsSheet(reader, wide) { menu = null }
+            ReaderSheet.CONTENTS -> ContentsSheet(library, reader, wide) { menu = null }
             ReaderSheet.OPTIONS -> ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }) { menu = null }
             ReaderSheet.VOICES -> VoiceSheet(session, player, reader.chinese, wide) { menu = null }
             null -> Unit

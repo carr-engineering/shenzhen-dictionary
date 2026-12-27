@@ -5,6 +5,8 @@ import com.szdict.app.feature.books.format.BookContent
 import com.szdict.app.feature.books.format.BookException
 import com.szdict.app.feature.books.format.BookFormats
 import com.szdict.app.feature.books.format.BookProblem
+import com.szdict.app.feature.books.format.ContentsEntry
+import com.szdict.app.feature.books.format.ContentsTree
 import com.szdict.app.feature.books.format.Latex
 import com.szdict.app.feature.books.format.MathNode
 import com.szdict.app.feature.books.format.PlainText
@@ -90,6 +92,49 @@ class BookFormatsTest {
         assertEquals("OEBPS/img/p.jpg", (book.chapters[1].blocks[2] as Block.Image).path)
         assertTrue((book.chapters[1].blocks[3] as Block.Table).header)
         assertTrue(book.blocks().none { b -> b.texts.any { "注释" in it.text } })
+    }
+
+    private fun BookContent.outline() = contents.map { "${it.level} ${it.title} ${it.chapter}:${it.block}" }
+
+    @Test
+    fun contentsKeepTheirLevels() = runTest {
+        val body = """<h1 id="p1">上部</h1><h2 id="a">甲</h2><p>一</p><h2 id="b">乙</h2><p>二</p><h3 id="b1">乙一</h3><p>三</p><h1 id="p2">下部</h1><p>四</p><h2 id="c">丙</h2><p>五</p>"""
+        fun a(id: String, title: String) = """<a href="text/a%201.xhtml#$id">$title</a>"""
+        val nested = """<html><body><nav epub:type="toc"><ol><li>${a("p1", "上部")}<ol><li>${a("a", "甲")}</li><li>${a("b", "乙")}<ol><li>${a("b1", "乙一")}</li></ol></li></ol></li><li><span>下部</span><ol><li>${a("c", "丙")}</li></ol></li></ol></nav></body></html>"""
+        val book = read(zipOf(
+                "META-INF/container.xml" to CONTAINER,
+                "OEBPS/book.opf" to """<package><manifest><item id="nav" href="nav.xhtml" properties="nav"/><item id="a" href="text/a%201.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>""",
+                "OEBPS/nav.xhtml" to nested, "OEBPS/text/a 1.xhtml" to "<html><body>$body</body></html>",
+        ))
+        // The page with only `上部` opens the chapter after it; a heading without a link leads to its first chapter.
+        assertEquals(listOf("上部 · 甲", "乙", "乙一", "丙"), book.chapters.map { it.title })
+        assertEquals(listOf("0 上部 0:0", "1 甲 0:1", "1 乙 1:0", "2 乙一 2:0", "0 下部 3:0", "1 丙 3:0"), book.outline())
+        val ncx = """<ncx><navMap><navPoint><navLabel><text>上部</text></navLabel><content src="text/a%201.xhtml#p1"/><navPoint><navLabel><text>甲</text></navLabel><content src="text/a%201.xhtml#a"/></navPoint></navPoint><navPoint><navLabel><text>下部</text></navLabel><content src="text/a%201.xhtml#p2"/></navPoint></navMap></ncx>"""
+        val old = read(zipOf(
+            "META-INF/container.xml" to CONTAINER,
+            "OEBPS/book.opf" to """<package><manifest><item id="x" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="text/a%201.xhtml"/></manifest><spine toc="x"><itemref idref="a"/></spine></package>""",
+            "OEBPS/toc.ncx" to ncx, "OEBPS/text/a 1.xhtml" to "<html><body>$body</body></html>",
+        ))
+        assertEquals(listOf("0 上部 0:0", "1 甲 0:1", "0 下部 1:0"), old.outline())
+    }
+
+    @Test
+    fun headingsOfMarkdownAreContentsWithoutMoreChapters() = runTest {
+        val book = read("前言\n\n# 一\n\n甲\n\n### 细节\n\n乙\n\n## 小节\n\n丙\n\n# 二\n\n丁".encodeToByteArray(), "a.md")
+        assertEquals(listOf("", "一", "二"), book.chapters.map { it.title })
+        assertEquals(listOf("0  0:0", "0 一 1:0", "1 细节 1:2", "1 小节 1:4", "0 二 2:0"), book.outline())
+    }
+
+    @Test
+    fun sectionsOpenAndClose() {
+        val tree = ContentsTree(listOf(0, 1, 2, 1, 0, 1).mapIndexed { i, level -> ContentsEntry("$i", level, i) })
+        assertEquals(setOf(0, 1, 4), tree.sections)
+        assertEquals(listOf(0, 4), tree.visible(emptySet()))
+        assertEquals(listOf(0, 1, 3, 4), tree.visible(setOf(0)))
+        assertEquals(listOf(0, 4), tree.visible(setOf(1)), "a section inside a closed one stays out of sight")
+        assertEquals(tree.entries.indices.toList(), tree.visible(tree.sections))
+        assertEquals(listOf(1, 0), tree.above(2))
+        assertEquals(3, tree.at(3, 9))
     }
 
     @Test

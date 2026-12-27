@@ -241,11 +241,12 @@ internal fun problemText(problem: BookProblem): String = when (problem) {
 
 /** The title row of a sheet with its close button. */
 @Composable
-internal fun SheetTitle(title: String, onClose: () -> Unit) {
+internal fun SheetTitle(title: String, action: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
+        action?.invoke()
         WithTooltip(strings.text("Close")) { IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, strings.text("Close"), tint = palette.fg) } }
     }
 }

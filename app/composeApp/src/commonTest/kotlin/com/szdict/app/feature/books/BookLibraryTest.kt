@@ -13,7 +13,7 @@ class BookLibraryTest {
     fun libraryFileKeepsEverything() {
         val book = BookRecord(
             "a.epub", "红楼梦", "曹雪芹", true, CoverKind.PICTURE, 0x123456, 5, 7, BookPlace(3, 12, 40), 0.25f,
-            ScriptVariant.TRADITIONAL_TW, ScriptVariant.SIMPLIFIED_PHRASES, listOf(1, 2, 3, 4, 5, 6, 7, 8), -99L,
+            ScriptVariant.TRADITIONAL_TW, ScriptVariant.SIMPLIFIED_PHRASES, listOf(1, 2, 3, 4, 5, 6, 7, 8), setOf(0, 3), -99L,
         )
         val read = LibraryJson.read(LibraryJson.write(listOf(book, BookRecord("b.txt", "B", chinese = false)), setOf("sample:x")))
         assertEquals(book, read.books[0])

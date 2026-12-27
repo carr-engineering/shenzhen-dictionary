@@ -75,6 +75,8 @@ class BookContent(
     val cover: ByteArray? = null,
     /** Raw bytes of a picture of the book. */
     val image: (String) -> ByteArray? = { null },
+    /** The table of contents, in the order of the text (TXT-138). */
+    val contents: List<ContentsEntry> = chapters.mapIndexed { i, c -> ContentsEntry(c.title, 0, i) },
 ) {
     /** Characters before each chapter; the last value is the book's length. */
     val starts: IntArray = IntArray(chapters.size + 1).also { out -> chapters.forEachIndexed { i, c -> out[i + 1] = out[i] + c.length } }

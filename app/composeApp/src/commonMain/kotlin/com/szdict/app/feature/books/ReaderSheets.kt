@@ -25,6 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -109,28 +112,63 @@ internal fun NoteText(session: AppSession, reader: BookReader, text: BookText) {
     )
 }
 
-/** The chapters of the book (TXT-130). */
+/** The table of contents (TXT-138): sections open and close, and stay as they were left in each book. */
 @Composable
-internal fun ContentsSheet(reader: BookReader, wide: Boolean, onDismiss: () -> Unit) {
+internal fun ContentsSheet(library: BookLibrary, reader: BookReader, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val here = reader.shown?.index ?: 0
+    val tree = reader.contents
+    val here = remember(tree) { tree.at(reader.shown?.index ?: 0, reader.place.block) }
+    // Until something was opened or closed, only the way to the current chapter is open.
+    val first = remember(tree, here) { tree.above(here).toSet() }
+    val open = reader.book.openSections ?: first
+    fun set(sections: Set<Int>) = library.update(reader.file) { it.copy(openSections = sections) }
+    val visible = remember(tree, open) { tree.visible(open) }
+    // Inside a closed section the section stands for the current chapter.
+    val marked = if (here in visible) here else tree.above(here).firstOrNull { it in visible } ?: here
     AppSheet(onDismiss, wide, strings.text("Contents"), scrolls = false) { close ->
-        SheetTitle(strings.text("Contents")) { close() }
-        val list = rememberLazyListState((here - 2).coerceAtLeast(0))
+        val allOpen = open.containsAll(tree.sections)
+        SheetTitle(
+            strings.text("Contents"),
+            action = if (tree.sections.isEmpty()) null else {
+                {
+                    val label = strings.text(if (allOpen) "Collapse all" else "Expand all")
+                    WithTooltip(label) {
+                        IconButton(onClick = { set(if (allOpen) emptySet() else tree.sections) }) {
+                            Icon(if (allOpen) Icons.Rounded.UnfoldLess else Icons.Rounded.UnfoldMore, label, tint = palette.fg)
+                        }
+                    }
+                }
+            },
+        ) { close() }
+        val list = rememberLazyListState((visible.indexOf(marked) - 2).coerceAtLeast(0))
         LazyColumn(
             Modifier.weight(1f, fill = false).heightIn(max = 520.dp).fadeAtTop(palette.panel) { if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat() }.selectableGroup(),
             state = list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = sheetBottom(wide)),
         ) {
-            items(reader.titles.size) { i ->
-                val selected = i == here
+            items(visible, key = { it }) { i ->
+                val entry = tree.entries[i]
+                val selected = i == marked
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.accentSoft else palette.panel)
-                        .selectable(selected, role = Role.Button) { if (!selected) { reader.player.pause(); reader.open(BookPlace(i)) }; close() }
-                        .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .selectable(selected, role = Role.Button) { if (i != here) { reader.player.pause(); reader.open(BookPlace(entry.chapter, entry.block)) }; close() }
+                        // Deep levels keep room for their titles on a phone.
+                        .heightIn(min = 48.dp).padding(start = (14 + 18 * entry.level.coerceAtMost(5)).dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(chapterName(strings, reader.titles[i], i), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = if (selected) palette.accent else palette.fg, fontWeight = if (selected) FontWeight.SemiBold else null)
+                    Text(
+                        chapterName(strings, entry.title, entry.chapter), Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = 14.dp),
+                        style = if (entry.level == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                        color = if (selected) palette.accent else palette.fg, fontWeight = if (selected) FontWeight.SemiBold else null,
+                    )
+                    if (i in tree.sections) {
+                        val isOpen = i in open
+                        val label = strings.text(if (isOpen) "Collapse" else "Expand")
+                        val state = strings.text(if (isOpen) "Expanded" else "Collapsed")
+                        IconButton(onClick = { set(if (isOpen) open - i else open + i) }, Modifier.semantics { stateDescription = state }) {
+                            Icon(if (isOpen) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight, "$label: ${entry.title}", tint = palette.muted)
+                        }
+                    }
                 }
             }
         }

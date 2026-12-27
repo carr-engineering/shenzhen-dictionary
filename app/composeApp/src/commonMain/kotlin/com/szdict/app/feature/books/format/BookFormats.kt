@@ -33,7 +33,7 @@ object BookFormats {
         if (content.chapters.isEmpty()) throw BookException(BookProblem.EMPTY)
         val name = fileName.substringBeforeLast('.').replace('_', ' ').trim()
         return if (content.title.isNotBlank()) content
-        else BookContent(name, content.author, content.chapters, content.notes, content.cover, content.image)
+        else BookContent(name, content.author, content.chapters, content.notes, content.cover, content.image, content.contents)
     }
 
     private fun startsWith(bytes: ByteArray, at: Int, mark: String) =
