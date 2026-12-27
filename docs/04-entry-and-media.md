@@ -252,7 +252,8 @@ of `ENT-155`, the same as a Chinese term of an English card:
 2. then, for each character, a group `Words at「c」` of the words starting there within the text.
 
 The arrows step through the Chinese texts of that paragraph; the open one is highlighted. A text with one
-candidate in all (one character, one reading) opens its entry directly.
+candidate in all (one character, one reading) opens the sheet too, never its entry directly (user decision
+2026-12-27): a small text is easily missed, and the arrows lead to its neighbours.
 This is what makes `variant of 一點|一点[yi1 dian3]` offer both 一点 and 点.
 
 `ENT-055` `[MUST]` A **multi-code-point** reference is one single tap range, not one per character.
@@ -485,7 +486,8 @@ words that have some (`DATA-219`).
 
 `ENT-160` `[MUST]` **Lesson screen.** A lesson is a detail route like an entry (`GLB-125`): it opens in the
 side pane or over the list, is pushed over the page it was opened from, and has back, share
-(`GLB-117`) and the title in the bar once the page's own title has scrolled away. It keeps
+(`GLB-117`) and the title in the bar once the page's own title has scrolled away. The bar is translucent, without a
+shadow, and the lesson scrolls beneath it to the top edge (`GLB-074`; user decision 2026-12-27). It keeps
 the mode it was opened in: the lesson teaches Mandarin in both, so its sentences, pinyin and voice are
 Mandarin, while the script, the entries behind its words and the word sheet are those of the mode
 (user decision 2026-12-23). Example sentences have tone colours only in Mandarin mode, where they match the pinyin.
@@ -498,7 +500,7 @@ lessons**; **Source**, with the licence of that lesson.
 - **A Chinese word in the text** opens the term sheet (user decision 2026-12-24), as a Chinese term of a
   definition does (`ENT-054`, `ENT-155`): the word's own entry first (`DATA-219`), then the words at each of
   its characters. The arrows step through the Chinese words of that paragraph; the open one is highlighted.
-  A word with one candidate in all (我) opens its entry directly.
+  A word with one candidate in all (我) opens the sheet too (user decision 2026-12-27, `ENT-054`).
 - **An example sentence** works like one on a word's page (user decision 2026-12-24): a tap opens the
   word-candidate sheet at that place in the sentence, longest words first (`MED-043`, `MED-044`).
 - Text can be selected (`GLB-056`).

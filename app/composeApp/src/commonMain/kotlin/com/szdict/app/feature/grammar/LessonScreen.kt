@@ -169,7 +169,8 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
         frame = frame,
         titleVisible = titleVisible,
         action = lesson?.let { l -> { EntryShareButton(Routes.url(Route.Lesson(l.ref.id, l.ref.slug, route.mode)), title.orEmpty()) } },
-    ) {
+        behindBar = true,
+    ) { top ->
         val current = lesson
         when {
             current != null -> {
@@ -179,7 +180,7 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp + bottom + LocalSheetInset.current),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 4.dp, bottom = 24.dp + bottom + LocalSheetInset.current),
                 ) {
                     lessonItems(current, actions, allPatterns, { allPatterns = true }, allPoints, { allPoints = true })
                 }

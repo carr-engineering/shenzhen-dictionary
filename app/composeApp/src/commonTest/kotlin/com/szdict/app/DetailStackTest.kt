@@ -311,9 +311,9 @@ class DetailStackTest {
         assertNull(session.wordSheet)
     }
 
-    /** ENT-161: a word of a lesson shows its choices, its own entry first; the only choice opens at once. */
+    /** ENT-161: a word of a lesson shows its choices, its own entry first, also when there is only one. */
     @Test
-    fun aLessonWordShowsItsChoicesAndOpensAnOnlyOne() = runTest {
+    fun aLessonWordShowsItsChoicesEvenAnOnlyOne() = runTest {
         // 好 is entries 3 (hǎo) and 4 (hào) of the fake dictionary, 我 entry 5, 我们 entry 6.
         fun word(text: String, own: Int) = SheetTerm(text, text, word = GrammarRun.Word(text, text, own.toString()))
         val dictionary = object : Dictionary by FakeDictionary() {
@@ -334,7 +334,7 @@ class DetailStackTest {
         assertEquals(1, session.routes.size)
 
         assertTrue(session.openTerm("lesson", DictMode.MANDARIN, Script.SIMPLIFIED, terms, 2))
-        assertNull(session.wordSheet)
-        assertEquals(5, (session.routes.last() as DetailRoute.Entry).entryId)
+        assertEquals(2, session.wordSheet?.term?.index)
+        assertEquals(1, session.routes.size)
     }
 }

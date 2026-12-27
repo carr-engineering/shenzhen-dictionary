@@ -79,6 +79,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -91,6 +92,7 @@ import com.szdict.app.SheetTerm
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.openTerm
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.CHIP_BAR_ALPHA
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.UnderlineTabs
@@ -224,7 +226,11 @@ private const val SKELETON_DELAY_MS = 150L
 /** What the app bar of a route offers: back only where there is something to go back to, close in two-pane. */
 internal class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
 
-/** App bar with working back (and close when two-pane) around every content state (ENT-017). */
+/**
+ * App bar with working back (and close when two-pane) around every content state (ENT-017).
+ * With [behindBar] the bar is translucent and [content] fills the page to its top edge; the height the
+ * bar covers is passed to it, to start its content below (ENT-160). Without, that height is 0.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryFrame(
@@ -233,11 +239,13 @@ internal fun EntryFrame(
     titleVisible: Boolean = false,
     /** An app bar action before Close (a loaded entry's Share). */
     action: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
+    behindBar: Boolean = false,
+    content: @Composable (top: Dp) -> Unit,
 ) {
     val twoPane = frame.twoPane
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
+    val barColor = if (behindBar) palette.bg.copy(alpha = CHIP_BAR_ALPHA) else palette.bg
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         // Opaque: the side pane's placeholder and the entry leaving beneath must never show through.
@@ -274,7 +282,7 @@ internal fun EntryFrame(
                         closeButton()
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = palette.bg,
+                        containerColor = barColor,
                         titleContentColor = palette.fg,
                         navigationIconContentColor = palette.muted,
                         actionIconContentColor = palette.muted,
@@ -286,7 +294,9 @@ internal fun EntryFrame(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(palette.bg)
+                        .background(barColor)
+                        // What scrolls behind the bar is not tapped through it.
+                        .pointerInput(Unit) { }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .height(if (twoPane) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight)
                         .padding(start = 16.dp),
@@ -304,7 +314,8 @@ internal fun EntryFrame(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) { content() }
+        if (behindBar) Box(Modifier.fillMaxSize()) { content(padding.calculateTopPadding()) }
+        else Box(Modifier.fillMaxSize().padding(padding)) { content(0.dp) }
     }
 }
 
@@ -423,8 +434,7 @@ private fun EntryReady(
             onTerm = { terms, index ->
                 lookupJob[0]?.cancel()
                 lookupStatus = null
-                // ENT-054: the same grouped sheet as a Chinese term of an English card (ENT-155); only
-                // a term with a single candidate (one character, one reading) opens directly.
+                // ENT-054: the same grouped sheet as a Chinese term of an English card (ENT-155).
                 lookupJob[0] = scope.launch {
                     try {
                         if (!session.openTerm("entry-${route.key}", route.mode, script, terms, index)) {

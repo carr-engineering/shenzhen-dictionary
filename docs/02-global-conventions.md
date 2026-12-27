@@ -457,8 +457,8 @@ primary navigation hides while it is visible (`HW-001`…).
 
 `GLB-074` `[MUST]` Floating headers (search control, HSK level selector, camera result header) are
 translucent (~88% `bg`) with a bottom-only gradient shadow that fades in only when the content behind
-them can scroll up. The camera result header (`CAM-061`) and the entry page's chip rows are translucent
-without a shadow.
+them can scroll up. The camera result header (`CAM-061`), the entry page's chip rows and a grammar
+lesson's app bar (`ENT-160`) are translucent without a shadow.
 
 `GLB-076` `[MUST]` An entry's loading skeleton appears only when loading takes longer than 150 ms;
 an entry ready sooner appears at once, without a cross-fade. Fades between screens (destination
