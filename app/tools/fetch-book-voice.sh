@@ -10,5 +10,8 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 curl -fsSL --retry 3 -o "$TMP/voice.tar.gz" "$BOOK_VOICE_URL/$BOOK_VOICE_ASSET"
 actual="$(shasum -a 256 "$TMP/voice.tar.gz" | cut -d' ' -f1)"
 [[ "$actual" == "$BOOK_VOICE_SHA256" ]] || { echo "SHA-256 mismatch for $BOOK_VOICE_ASSET: $actual" >&2; exit 1; }
-tar -xzf "$TMP/voice.tar.gz" -C "$APP"
+mkdir "$TMP/files" && tar -xzf "$TMP/voice.tar.gz" -C "$TMP/files"
+# Archives made before 2026-12-28 have the folder's former name.
+if [[ -d "$TMP/files/bookvoicepack" ]]; then mv "$TMP/files/bookvoicepack" "$TMP/files/bookvoices"; fi
+cp -R "$TMP/files/." "$APP/"
 echo "voices for books restored: $BOOK_VOICE_ASSET"

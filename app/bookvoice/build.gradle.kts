@@ -7,7 +7,7 @@ plugins {
 
 // The voices that read books aloud (MED-100, ARCH-210): NeuTTS Mini 1 through its C interface. The library is a
 // large binary staged by tools/fetch-book-voice.sh, never committed. Without it the module compiles a stub and books
-// are read by the system's voice. The model is in the :bookvoicepack asset pack (on demand on Google Play);
+// are read by the system's voice. The model is in the :bookvoices asset pack (on demand on Google Play);
 // composeApp's `direct` flavour packages the same files.
 val native = file("libs/arm64-v8a/libneutts.so")
 val hasNeuTts = native.isFile && file("libs/include/neutts.h").isFile
@@ -35,7 +35,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 // A release without the voices is a build error: CI passes -PrequireBookVoice.
 val checkBookVoice by tasks.registering {
     val found = hasNeuTts
-    val model = rootProject.file("bookvoicepack/src/main/assets/book-voice/neutts-backbone-q8_0.gguf").isFile
+    val model = rootProject.file("bookvoices/src/main/assets/book-voice/neutts-backbone-q8_0.gguf").isFile
     val strict = providers.gradleProperty("requireBookVoice").isPresent
     doLast {
         if (!found || !model) {

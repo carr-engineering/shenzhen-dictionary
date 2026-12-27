@@ -182,7 +182,7 @@ android {
         create("play") { dimension = "distribution" }
         create("direct") { dimension = "distribution" }
     }
-    assetPacks += listOf(":voicepack", ":bookvoicepack")
+    assetPacks += listOf(":voicepack", ":bookvoices")
     // ARCH-201: the add-ons for Qualcomm phones (settings.gradle.kts) and the chips that get them.
     val qualcomm = rootProject.childProjects.keys.filter { it.startsWith("qualcomm_") }
     if (qualcomm.isNotEmpty()) {
@@ -229,7 +229,7 @@ android {
 // and its manifest removes the foreground-service permissions only the Play flavour needs (ARCH-107).
 // The Kotlin Multiplatform layout does not pick a flavour's manifest up by itself.
 android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("voicepack/src/main/assets"))
-android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("bookvoicepack/src/main/assets"))
+android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("bookvoices/src/main/assets"))
 android.sourceSets.getByName("direct").manifest.srcFile("src/androidDirect/AndroidManifest.xml")
 dependencies {
     // PERF-010: the baseline profile comes from :baselineprofile.
@@ -380,7 +380,7 @@ val stageIosAssets by tasks.registering(Sync::class) {
     // With -PhostedBookVoice Apple hosts them instead (ARCH-212) and only a marker is staged; the property is for
     // TestFlight and the App Store, since no other build can download them.
     if (providers.gradleProperty("hostedBookVoice").orNull == "true") from(bookVoiceHostedMarker)
-    else from(rootProject.file("bookvoicepack/src/main/assets")) { exclude("**/*.neutts-*") }
+    else from(rootProject.file("bookvoices/src/main/assets")) { exclude("**/*.neutts-*") }
     into(iosAssetsDir)
 }
 tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach { dependsOn(stageIosAssets) }

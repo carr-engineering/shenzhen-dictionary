@@ -6,8 +6,10 @@ plugins {
 }
 
 assetPack {
+    // Never a name that ends with another pack's: the Android Gradle plugin finds a pack's files by looking for
+    // "<name>/src/main/assets" anywhere in their path, so "bookvoicepack" was also taken for "voicepack".
     // The name the app asks the Play Store for (AndroidBookVoice.PACK).
-    packName.set("bookvoicepack")
+    packName.set("bookvoices")
     dynamicDelivery {
         deliveryType.set("on-demand")
     }

@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal object VoiceDelivery {
     fun pack(app: Application, activities: ActivityTracker): AndroidVoiceModelPack = PlayVoiceModelPack(app, activities)
 
-    /** The voices for books: the asset pack `bookvoicepack` (ARCH-210). */
+    /** The voices for books: the asset pack `bookvoices` (ARCH-210). */
     fun bookVoices(app: Application, activities: ActivityTracker, complete: (File) -> Boolean): BookVoiceFiles =
         PlayBookVoices(app, activities, complete)
 }
@@ -44,7 +44,7 @@ class PlayVoiceModelPack(context: Context, activities: ActivityTracker) :
 }
 
 private class PlayBookVoices(context: Context, activities: ActivityTracker, complete: (File) -> Boolean) :
-    PlayPack(context, activities, "bookvoicepack", "book-voice", complete), BookVoiceFiles {
+    PlayPack(context, activities, "bookvoices", "book-voice", complete), BookVoiceFiles {
     override fun directory(): File? = installedDir()
 }
 

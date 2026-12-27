@@ -273,7 +273,7 @@ jobs:
           # ARCH-210: once pinned, the voices for books are in the APK and in the bundle's own pack.
           if . ci/book-voice.lock && [ -n "$BOOK_VOICE_ASSET" ]; then
             unzip -l "$apk" | grep -q "assets/book-voice/neutts-backbone" || { echo "::error::the direct APK lacks the voices for books"; exit 1; }
-            unzip -l "$aab" | grep -q "bookvoicepack/assets/book-voice/neutts-backbone" || { echo "::error::the bundle lacks the bookvoicepack asset pack"; exit 1; }
+            unzip -l "$aab" | grep -q "bookvoices/assets/book-voice/neutts-backbone" || { echo "::error::the bundle lacks the bookvoices asset pack"; exit 1; }
             ! unzip -l "$aab" | grep -q " base/assets/book-voice/" || { echo "::error::the bundle's base module carries the voices for books"; exit 1; }
           fi
           # GLB-008: both carry the rare-character fonts.

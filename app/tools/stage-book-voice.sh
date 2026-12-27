@@ -10,14 +10,14 @@
 #
 #   app/bookvoice/libs/                              the Android library and its header
 #   app/bookvoice/ios-frameworks/                    NeuTTS.xcframework
-#   app/bookvoicepack/src/main/assets/book-voice/    the model, the voices for Mandarin and English, the notices
+#   app/bookvoices/src/main/assets/book-voice/    the model, the voices for Mandarin and English, the notices
 set -euo pipefail
 SRC="$1"; MODELS="$2"; PACK=""
 [[ "${3:-}" == "--pack" ]] && PACK="$4"
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$SRC/runtime/dist"
 grep -q " pinyin; " "$SRC/runtime/dist/android/include/neutts.h" || { echo "NeuTTS was built without app/bookvoice/neutts-pinyin.patch" >&2; exit 1; }
-OUT="$APP/bookvoicepack/src/main/assets/book-voice"
+OUT="$APP/bookvoices/src/main/assets/book-voice"
 
 mkdir -p "$APP/bookvoice/libs/arm64-v8a" "$APP/bookvoice/libs/include" "$OUT/voices" "$OUT/licenses"
 cp "$DIST/android/libs/arm64-v8a/libneutts.so" "$APP/bookvoice/libs/arm64-v8a/"
@@ -48,7 +48,7 @@ du -sh "$OUT" "$APP/bookvoice"/*/ | sed "s#$APP/##"
 
 if [[ -n "$PACK" ]]; then
   mkdir -p "$PACK"
-  COPYFILE_DISABLE=1 tar -C "$APP" -czf "$PACK/book-voice.tar.gz" bookvoice/libs bookvoice/ios-frameworks bookvoicepack/src/main/assets/book-voice
+  COPYFILE_DISABLE=1 tar -C "$APP" -czf "$PACK/book-voice.tar.gz" bookvoice/libs bookvoice/ios-frameworks bookvoices/src/main/assets/book-voice
   sha="$(shasum -a 256 "$PACK/book-voice.tar.gz" | cut -d' ' -f1)"
   mv "$PACK/book-voice.tar.gz" "$PACK/book-voice-${sha:0:8}.tar.gz"
   echo "Upload $PACK/book-voice-${sha:0:8}.tar.gz to the build-inputs release, then in ci/book-voice.lock:"
