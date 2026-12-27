@@ -256,7 +256,8 @@ Every push to `dev` runs the same workflow as a beta (`REL-005`), **once the rep
 `[skip ci]` starts nothing either.
 
 - **Version:** `X` counts from 51 (releases use 1 to 50), reserved by a tag `beta/<version>`.
-- **Google Play:** the open testing track (`beta` in the API). A tester's phone has either the beta or the release,
+- **Google Play:** off for now (decision of 2026-12-27): a beta builds and uploads the Android app only while the repository
+  variable `BETA_PLAY` is `true` as well. It then goes to the open testing track (`beta` in the API). A tester's phone has either the beta or the release,
   whichever has the higher number. The store listing is not touched. Set up once in Play Console: *Testing > Open
   testing*, its countries and, if wanted, a limit on testers; and the service account's "Release apps to testing tracks".
 - **Web:** <https://beta.szdict.com>, from `/var/www/szdict-beta` (the last 2 betas are kept). It has its own word page

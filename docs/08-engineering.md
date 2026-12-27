@@ -1392,9 +1392,10 @@ commit built. Pushing such a tag is the only release trigger (`REL-040`).
 > Google-managed app signing, so `REL-041`'s single key is not available for it. See `app/README.md`
 > ("Release and deploy").
 
-`REL-005` `[MUST]` **Betas** (decision 2026-12-27): every push to `dev` is a beta for Android and the Web, while the
-repository variable `BETA_RELEASES` is `true`. It passes the same builds and tests as a release, then goes to Google
-Play's **open testing** track and to **beta.szdict.com**, which search engines are told not to index. `X` is 51 to 99 for a
+`REL-005` `[MUST]` **Betas** (decision 2026-12-27): every push to `dev` is a beta of the Web app, while the
+repository variable `BETA_RELEASES` is `true`. It passes the same tests as a release, then goes to
+**beta.szdict.com**, which search engines are told not to index. Only while `BETA_PLAY` is `true` too is it also built for
+Android and sent to Google Play's **open testing** track. `X` is 51 to 99 for a
 beta and 1 to 50 for a release (`REL-001`), so the two never claim the same `versionCode`; the tag is
 `beta/YYYY.MM.DD-X`. A beta never changes the production track, the store listing, the App Store, szdict.com or the
 GitHub releases. There is no iOS beta yet.

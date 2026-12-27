@@ -6,8 +6,8 @@
 # Release notes come from the commits since the previous release (ci/release-notes.py).
 #
 # Every push to dev is a beta (decision of 2026-12-27, REL-005) once the repository variable BETA_RELEASES is
-# "true": the same builds and tests, then Google Play's open testing track (`beta`) and
-# https://beta.szdict.com. A beta never reaches the production track, the store listing, the App
+# "true": the same tests, then https://beta.szdict.com. Android goes along to Google Play's open testing
+# track (`beta`) only while the variable BETA_PLAY is "true" too. A beta never reaches the production track, the store listing, the App
 # Store, szdict.com or the GitHub releases.
 name: Release
 
@@ -188,6 +188,8 @@ jobs:
   android:
     name: Android
     needs: [prepare, deps]
+    # A beta is the website alone unless BETA_PLAY says otherwise (REL-005); `play` needs this job.
+    if: needs.prepare.outputs.channel == 'production' || vars.BETA_PLAY == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Free disk space

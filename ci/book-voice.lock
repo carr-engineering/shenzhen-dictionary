@@ -1,8 +1,8 @@
 # The voices for books (NeuTTS Mini 1) the apps are built with; made by app/tools/stage-book-voice.sh --pack and
 # restored by app/tools/fetch-book-voice.sh. Empty: books are read by the system's voice.
 BOOK_VOICE_URL=https://github.com/carr-engineering/shenzhen-dictionary/releases/download/build-inputs
-BOOK_VOICE_ASSET=
-BOOK_VOICE_SHA256=
+BOOK_VOICE_ASSET=book-voice-d6ed3f3c.tar.gz
+BOOK_VOICE_SHA256=d6ed3f3cc6fa576fb478591d1fd7b05c5498e7619ef9d1e5b066de968c86d44b
 # true: iOS builds leave the voices out and download the asset pack Apple hosts (ARCH-212). Only once that pack is
 # ready in App Store Connect (app/tools/pack-ios-book-voice.sh); until then they are inside the iOS app.
 BOOK_VOICE_IOS_HOSTED=false
