@@ -305,6 +305,7 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Appearance" to "外观",
     "Sentences and texts" to "句子和文章",
     "Camera and voice" to "相机和语音",
+    "A line under each word shows where it begins and ends" to "每个词下面的线标出它的开头和结尾",
     "Reading boundaries" to "显示分词间隔",
     "Screen assistant" to "屏幕助手",
     "Default assistant: On" to "默认助手：已开启",

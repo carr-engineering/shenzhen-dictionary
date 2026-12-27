@@ -1,7 +1,6 @@
 package com.szdict.app.feature.books
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +66,7 @@ import com.szdict.app.feature.books.format.BookText
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.conversion.analyseChunked
 import com.szdict.app.feature.settings.LetterScale
+import com.szdict.app.feature.settings.LinkRow
 import com.szdict.app.feature.settings.SettingToggle
 import com.szdict.app.feature.voice.VoicePackState
 import com.szdict.app.feature.voice.formatSize
@@ -272,17 +272,19 @@ private fun AllowControls(session: AppSession) {
 internal fun PronunciationLevel(session: AppSession, description: String? = null) {
     val strings = appStrings()
     val settings by session.settings.collectAsState()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         SettingToggle(strings.text(if (description == null) "Show pronunciation" else "Show pronunciation above sentences"), settings.showPronunciation, description) { on ->
             session.updateSettings { it.copy(showPronunciation = on) }
         }
-        if (settings.showPronunciation) {
-            Hint(strings.text("Only for words above HSK level"))
-            // Words above 7–9 are the ones outside HSK.
-            SegmentedPillRow(
-                listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), settings.pronunciationAbove.coerceIn(0, 7),
-                { level -> session.updateSettings { it.copy(pronunciationAbove = level) } }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
-            )
+        Unfolding(settings.takeIf { it.showPronunciation }) { shown ->
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Hint(strings.text("Only for words above HSK level"))
+                // Words above 7–9 are the ones outside HSK.
+                SegmentedPillRow(
+                    listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), shown.pronunciationAbove.coerceIn(0, 7),
+                    { level -> session.updateSettings { it.copy(pronunciationAbove = level) } }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
+                )
+            }
         }
     }
 }
@@ -324,18 +326,9 @@ private fun VoiceList(voices: List<BookVoice>, chosen: BookVoice?, onPick: (Book
 
 private fun Settings.withVoice(voice: BookVoice): Settings = if (voice.chinese) copy(bookVoiceChinese = voice.id) else copy(bookVoiceEnglish = voice.id)
 
+/** The chosen voice, as wide as the switches above it; a tap opens the list. */
 @Composable
-internal fun VoiceRow(label: String, voice: BookVoice, onClick: () -> Unit) {
-    val palette = LocalDictionaryPalette.current
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FieldLabel(label, Modifier.weight(1f))
-        Text(voice.name, style = MaterialTheme.typography.bodyLarge, color = palette.muted)
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.muted)
-    }
-}
+internal fun VoiceRow(label: String, voice: BookVoice, onClick: () -> Unit) = LinkRow(label, value = voice.name, onClick = onClick)
 
 /** Where the voices are fetched separately (Google Play, ARCH-210): the download. Until then the system's voice reads. */
 @Composable

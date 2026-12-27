@@ -60,6 +60,20 @@ class RealDatasetTest {
         assertEquals(yj.chinese.sections.sumOf { it.count }, yj.chinese.count)
     }
 
+    /** SET-037: `previewSentence` of the app; every step of the level control must hide something. */
+    @Test
+    fun theExampleInSettingsHasAWordOfEveryLevel() {
+        for ((mode, texts) in mapOf(
+            DictMode.MANDARIN to listOf("我经常去公园，感受古老建筑的宁静氛围。", "我經常去公園，感受古老建築的寧靜氛圍。"),
+            DictMode.CANTONESE to listOf("我经常去公园，感受古老建筑嘅宁静氛围。", "我經常去公園，感受古老建築嘅寧靜氛圍。"),
+        )) real(mode) { dict ->
+            for (text in texts) {
+                val words = dict.analyse(text).segments.filter { it.matched }
+                assertEquals((1..7).toSet(), words.mapNotNull { it.hskLevel }.toSet(), "$text ${words.map { text.substring(it.start, it.end) to it.hskLevel }}")
+            }
+        }
+    }
+
     @Test
     fun pinyinForms() = real { dict ->
         for (q in listOf("nihao", "ni3hao3", "ni hao", "nǐ hǎo", "nh", "nhao", "nih")) {

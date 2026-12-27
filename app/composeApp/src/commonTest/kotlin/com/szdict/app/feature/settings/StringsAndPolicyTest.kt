@@ -47,7 +47,7 @@ class StringsAndPolicyTest {
     @Test
     fun settingsStringsAreTranslatedInBothChineseTables() {
         val keys = listOf(
-            "Settings", "Language", "Appearance", "Characters and tones", "Sentences and texts", "Reading aloud", "Camera and voice", "Camera", "Voice", "Dictionary", "Default script", "App language", "System", "Theme", "Light", "Dark", "Auto", "Tone coloring",
+            "Settings", "Language", "Appearance", "Characters and tones", "Sentences and texts", "A line under each word shows where it begins and ends", "Reading aloud", "Camera and voice", "Camera", "Voice", "Dictionary", "Default script", "App language", "System", "Theme", "Light", "Dark", "Auto", "Tone coloring",
             "Show pronunciation", "Show pronunciation above sentences", "Reading boundaries", "Save photos to gallery", "Privacy policy", "About & Attribution", "Version {0}",
             "Dataset {0}", "Open-source library licenses", "Data sources", "Models and engines", "Words", "Characters", "No HSK data",
             "Unable to load HSK words", "Choose HSK levels", "Word unavailable", AttributionIntro,
