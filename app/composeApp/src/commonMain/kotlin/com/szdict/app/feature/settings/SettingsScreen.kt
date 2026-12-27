@@ -105,6 +105,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
     val widgetShelf = session.env.services[SETTINGS_SERVICE_WIDGETS] as? WidgetShelf
     val widgetModel = widgetShelf?.let { rememberWidgetCardModel(it, mode) }
 
+    val example by rememberPreviewPassage(session, mode, settings.script)
     val readsAloud = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY) != null }
     val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
@@ -195,12 +196,16 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                 }
             }
             section("texts", strings.text("Sentences and texts")) {
+                example?.let { SentencePreviewCard(session, it, mode) }
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.
                 PronunciationLevel(
                     session,
                     description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
                 )
-                SettingToggle(strings.text("Reading boundaries"), settings.showBoundaries) { on ->
+                SettingToggle(
+                    strings.text("Reading boundaries"), settings.showBoundaries,
+                    description = strings.text("A line under each word shows where it begins and ends"),
+                ) { on ->
                     session.updateSettings { it.copy(showBoundaries = on) }
                 }
             }
@@ -301,7 +306,7 @@ internal fun SettingToggle(label: String, checked: Boolean, description: String?
 }
 
 @Composable
-internal fun LinkRow(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun LinkRow(label: String, modifier: Modifier = Modifier, value: String? = null, onClick: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Row(
         modifier.bleedHorizontally(RowInset).fillMaxWidth().clip(MaterialTheme.shapes.medium).heightIn(min = 48.dp)
@@ -309,6 +314,7 @@ internal fun LinkRow(label: String, modifier: Modifier = Modifier, onClick: () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = palette.fg, modifier = Modifier.weight(1f))
+        if (value != null) Text(value, style = MaterialTheme.typography.bodyLarge, color = palette.muted)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.muted)
     }
 }

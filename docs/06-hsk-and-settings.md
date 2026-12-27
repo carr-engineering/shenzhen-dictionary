@@ -451,7 +451,8 @@ that belongs to it. A new setting goes into the section of its subject, never be
 | Characters and tones | Preview | live card | `SET-025` |
 | | Tone coloring | switch | default on; its line says it applies everywhere in the app |
 | | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
-| Sentences and texts | Show pronunciation | switch | default on (`SET-017`) |
+| Sentences and texts | Example | live sentence | `SET-037` |
+| | Show pronunciation | switch | default on (`SET-017`) |
 | | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
 | | Reading boundaries | switch | default on |
 | Reading aloud | Speed, pauses, voices | | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
@@ -585,6 +586,11 @@ starts the character being written again at that speed.
 character at a time, over and over: a 112 dp stroke canvas beside the idiom (the character being
 written underlined), its reading (`shān míng shuǐ xiù`, or `saan1 ming4 seoi2 sau3` in Cantonese
 mode), a short gloss and a `Replay` button. It follows the tone and speed controls as they change. The idiom has the four Mandarin tones in order, so tone colours show the whole palette.
+
+`SET-037` `[MUST]` *Sentences and texts* opens with an example sentence, 我经常去公园，感受古老建筑的宁静氛围。 (in Cantonese mode with 嘅),
+in the script of the mode (user decision 2026-12-27). It is a passage like any other: it shows at once what `Show pronunciation`, the
+HSK level, `Reading boundaries` and tone coloring do, and a tap on a word opens its sheet. It has a word of every HSK level, so that
+each step of the level control hides one more reading. The level control unfolds and folds away with `Show pronunciation`.
 
 `SET-027` `[MUST]` `text_size` multiplies the device's text size by 1, 1.15, 1.3, 1.6 or 2 everywhere in the app. The
 product stops at 200%, unless the device's own size is larger, which is then kept. The control is one letter per step

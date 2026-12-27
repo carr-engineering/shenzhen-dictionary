@@ -277,6 +277,7 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Appearance" to "外觀",
     "Sentences and texts" to "句子和文章",
     "Camera and voice" to "相機和語音",
+    "A line under each word shows where it begins and ends" to "每個詞下面的線標出它的開頭和結尾",
     "Reading boundaries" to "顯示分詞間隔",
     "Screen assistant" to "螢幕助手",
     "Default assistant: On" to "預設助手：已開啟",
