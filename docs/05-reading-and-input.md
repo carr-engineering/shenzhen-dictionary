@@ -545,7 +545,7 @@ The app does not know which words the user knows, so a word to study is one abov
 choice: the whole book is the same thing.
 
 `TXT-141` `[MUST]` **Numbers.** Length in words and characters; average sentence; different words and characters, and how
-many of them are used once, as a number and in per cent; words and characters by HSK level. `Leave out words used once` is on
+many of them are used more than once, as a number and in per cent (user decision 2026-12-27); words and characters by HSK level. `Leave out words used once` is on
 at the start, because such words make a book look harder than it is; when it is off they are the lighter part of each bar. The page also says
 how much of the text the words up to the level make up.
 

@@ -33,6 +33,8 @@ class BookStudyTest {
         val n = StudyNumbers(words, mapOf("x" to 5, "y" to 1), mapOf("x" to 2), 2)
         assertEquals(10, n.wordTotal)
         assertEquals(1, n.wordsOnce)
+        assertEquals(2, n.wordsRepeated)
+        assertEquals(1, n.charactersRepeated)
         assertEquals(listOf(1, 0, 0, 2, 0, 0, 0, 0), n.levels(ofCharacters = false, all = true))
         assertEquals(listOf(1, 0, 0, 1, 0, 0, 0, 0), n.levels(ofCharacters = false, all = false))
         // A character without a level is outside HSK.
