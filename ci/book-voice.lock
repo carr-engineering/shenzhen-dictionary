@@ -5,4 +5,4 @@ BOOK_VOICE_ASSET=book-voice-d6ed3f3c.tar.gz
 BOOK_VOICE_SHA256=d6ed3f3cc6fa576fb478591d1fd7b05c5498e7619ef9d1e5b066de968c86d44b
 # true: iOS builds leave the voices out and download the asset pack Apple hosts (ARCH-212). Only once that pack is
 # ready in App Store Connect (app/tools/pack-ios-book-voice.sh); until then they are inside the iOS app.
-BOOK_VOICE_IOS_HOSTED=false
+BOOK_VOICE_IOS_HOSTED=true

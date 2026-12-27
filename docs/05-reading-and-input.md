@@ -490,11 +490,14 @@ keeps the books inside the app. In a folder of their own the user can see, copy 
 reinstalling the app choosing the same folder brings back books, details and places (`library.json` beside them).
 It needs no permission. Web keeps books in the browser's storage for the site.
 
-`TXT-126` `[MUST]` **Books to start with.** Three classics written for ordinary readers, easiest first: 落花生
-(許地山, 1922), 一件小事 (魯迅, 1919) and 呼蘭河傳 (蕭紅, 1940), from the proofread texts of Chinese Wikisource.
-They are stored in Traditional, because Traditional → Simplified is nearly free of ambiguity, and shown in the
-user's script like any other book. Each has a cover drawn for the app without letters; the title is written over it
-in the shown script. They are part of the app: `Remove from library` takes one out and
+`TXT-126` `[MUST]` **Books to start with.** Four, easiest first. 指蜜鸟的复仇 is six illustrated stories of the African
+Storybook Project in simple Chinese (CC BY 3.0): an EPUB in Simplified whose last page names authors, illustrators and
+translator, which the licence requires. Then three classics written for ordinary readers: 落花生 (許地山, 1922), 一件小事
+(魯迅, 1919) and 呼蘭河傳 (蕭紅, 1940), from the proofread texts of Chinese Wikisource, stored in Traditional, because
+Traditional → Simplified is nearly free of ambiguity. All are shown in the user's script like any other book. Covers are made by people, never by AI,
+and in the public domain or part of the book: 呼蘭河傳 has the cover of its 1940s edition; the peanut plate of 1887 and a
+photo of Peking rickshaw pullers of 1917–1919 carry no title, so it stands on a label over them, in the shown script
+(`design/book-covers/make.py`). They are part of the app: `Remove from library` takes one out and
 keeps its place, and the + sheet then offers `Bring back the sample books`.
 
 `TXT-130` `[MUST]` **Page.** Vertical scrolling. Nothing is shown at the bottom of the page. At the top float a round

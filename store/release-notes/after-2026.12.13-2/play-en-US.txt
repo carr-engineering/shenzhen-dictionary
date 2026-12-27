@@ -1,7 +1,7 @@
 • Books: open EPUB, Markdown or text files, tap any word, or listen with a natural voice (optional download).
 • Words to study: a list from any chapter, also for Anki.
 • English to Chinese: 117,000 words and phrases.
-• HSK grammar: 593 points with lessons.
+• HSK grammar: 523 lessons in plain English.
 • Strokes for over 25,000 characters, and practice sheets to print.
 • Camera: better with curved, tilted and large text, and faster on many Snapdragon phones.
 • Text size up to 200%.

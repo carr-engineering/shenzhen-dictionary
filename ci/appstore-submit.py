@@ -13,7 +13,8 @@
    release) is left alone and this build is not submitted: the next release picks it up.
 3. Sets the version string, "release after approval", the build and the "What's New" text.
 4. Puts the screenshots and the search banner of store/images/ on the version (store_images.py).
-5. Submits it for review.
+5. Submits it for review, together with the newest version of each asset pack named in ASSET_PACKS
+   (space separated) that is not on the App Store yet: the build needs them (ARCH-212).
 
 Apple refuses the submission while the listing is incomplete (screenshots, description, privacy
 answers, age rating …); the error then names what is missing.
@@ -87,6 +88,41 @@ def state(version: dict) -> str:
     return a.get("appVersionState") or a.get("appStoreState") or ""
 
 
+PACK_LIVE = {"ACCEPTED", "PROCESSING_FOR_DISTRIBUTION", "READY_FOR_DISTRIBUTION"}
+
+
+def pack_to_submit(asc, app: str, name: str) -> str | None:
+    """The version of asset pack `name` that has to be reviewed with the app, or None when its newest one is approved."""
+    packs = asc.call("GET", f"/apps/{app}/backgroundAssets", params={"filter[assetPackIdentifier]": name})["data"]
+    packs = [p for p in packs if not p["attributes"].get("archived")]
+    if not packs:
+        raise SystemExit(f"asset pack {name} is not on App Store Connect; the app would have to download it")
+    answer = asc.call("GET", f"/backgroundAssets/{packs[0]['id']}/versions",
+                      params={"filter[state]": "COMPLETE", "include": "appStoreRelease", "limit": 200})
+    if not answer["data"]:
+        raise SystemExit(f"asset pack {name} has no processed version")
+    newest = max(answer["data"], key=lambda v: int(v["attributes"]["version"]))
+    release = (newest["relationships"].get("appStoreRelease") or {}).get("data") or {}
+    states = {r["id"]: r["attributes"]["state"] for r in answer.get("included", [])}
+    where = states.get(release.get("id"), "PREPARE_FOR_SUBMISSION")
+    print(f"asset pack {name} version {newest['attributes']['version']}: {where}")
+    return None if where in PACK_LIVE else newest["id"]
+
+
+def add_items(asc, submission: str, wanted: list[tuple[str, str, str]]) -> None:
+    """Puts what is not in the submission yet into it: (relationship, resource type, id)."""
+    items = asc.call("GET", f"/reviewSubmissions/{submission}/items",
+                     params={"include": "appStoreVersion,backgroundAssetVersion"})["data"]
+    there = {(kind, data["id"]) for i in items if i["attributes"].get("state") != "REMOVED"
+             for kind in ("appStoreVersion", "backgroundAssetVersion")
+             if (data := (i.get("relationships", {}).get(kind) or {}).get("data"))}
+    for kind, resource, id_ in wanted:
+        if (kind, id_) not in there:
+            asc.call("POST", "/reviewSubmissionItems", json={"data": {"type": "reviewSubmissionItems", "relationships": {
+                "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission}},
+                kind: {"data": {"type": resource, "id": id_}}}}})
+
+
 def main() -> None:
     bundle_id, version_string, build_number, notes_file = sys.argv[1:5]
     notes = open(notes_file, encoding="utf-8").read().strip()[:4000]
@@ -155,6 +191,7 @@ def main() -> None:
     store_images.sync_app_store(asc, app, version)
 
     # 5. Submit.
+    packs = [p for name in os.environ.get("ASSET_PACKS", "").split() if (p := pack_to_submit(asc, app, name))]
     open_submissions = asc.call("GET", "/reviewSubmissions", params={
         "filter[app]": app, "filter[platform]": "IOS", "filter[state]": "READY_FOR_REVIEW"})["data"]
     if open_submissions:
@@ -163,11 +200,8 @@ def main() -> None:
         submission = asc.call("POST", "/reviewSubmissions", json={"data": {
             "type": "reviewSubmissions", "attributes": {"platform": "IOS"},
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]["id"]
-    items = asc.call("GET", f"/reviewSubmissions/{submission}/items")["data"]
-    if not items:
-        asc.call("POST", "/reviewSubmissionItems", json={"data": {"type": "reviewSubmissionItems", "relationships": {
-            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission}},
-            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
+    add_items(asc, submission, [("appStoreVersion", "appStoreVersions", version)]
+              + [("backgroundAssetVersion", "backgroundAssetVersions", p) for p in packs])
     asc.call("PATCH", f"/reviewSubmissions/{submission}",
              json={"data": {"type": "reviewSubmissions", "id": submission, "attributes": {"submitted": True}}})
     print(f"version {version_string} ({build_number}) submitted for review; released automatically once approved")

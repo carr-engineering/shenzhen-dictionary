@@ -421,6 +421,13 @@ jobs:
           xcodebuild -project app/iosApp/SZDict.xcodeproj -scheme SZDict -configuration Release \
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/SZDict.xcarchive" "${auth[@]}" \
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" archive | tail -n 40
+          # ARCH-212: either the voices are inside or the app knows that Apple hosts them, never neither or both.
+          assets="$RUNNER_TEMP/SZDict.xcarchive/Products/Applications/SZDict.app/assets"
+          hosted=false; [ -e "$assets/book-voice-hosted" ] && hosted=true
+          inside=false; [ -d "$assets/book-voice" ] && inside=true
+          if [ "$hosted" != "${BOOK_VOICE_IOS_HOSTED:-false}" ] || [ "$hosted" = "$inside" ]; then
+            echo "::error::natural voices in the archive: inside=$inside, hosted=$hosted, expected hosted=${BOOK_VOICE_IOS_HOSTED:-false}"; exit 1
+          fi
           cat > "$RUNNER_TEMP/export.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -441,7 +448,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: uv run ci/appstore-submit.py com.szdict.app "$version" "$build" notes/appstore-en-US.txt
+        run: |
+          . ci/book-voice.lock
+          # The app left the voices out: Apple reviews and hosts them as an asset pack (ARCH-212).
+          if [ "$BOOK_VOICE_IOS_HOSTED" = true ]; then export ASSET_PACKS=book-voice; fi
+          uv run ci/appstore-submit.py com.szdict.app "$version" "$build" notes/appstore-en-US.txt
 
   test:
     name: Tests

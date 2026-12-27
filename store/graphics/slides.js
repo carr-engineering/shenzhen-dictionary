@@ -169,7 +169,7 @@ window.LISTING = {
       strokes: { title: 'Learn the strokes.\nThen draw them.',
         sub: 'Stroke-order animation and guided practice for every character.' },
       hsk: { title: 'The new HSK,\ngrammar included',
-        sub: 'All 11,000 words and 593 grammar points, with lessons in plain English.' },
+        sub: 'All 11,000 words, and 523 grammar lessons in plain English.' },
     },
   },
 };

@@ -1,8 +1,8 @@
-• Books: add EPUB, Markdown or text files to your library and tap any word to look it up. Three Chinese classics are included.
+• Books: add EPUB, Markdown or text files to your library and tap any word to look it up. Six illustrated stories for beginners and three Chinese classics are included.
 • Read aloud: listen to books with a natural voice, also in the background. Choose the speed, or start at any word. Text in photos can be read aloud too.
 • Words to study: a word list from a chapter or a whole book, with export to Anki.
 • English to Chinese: look up 117,000 English words and phrases, with Pinyin on the Chinese meanings.
-• HSK grammar: 593 points of the syllabus, level by level, with lessons in plain English.
+• HSK grammar: 523 lessons in plain English, level by level.
 • Camera: better with curved, tilted and large text, and with menu boards set in columns. The picture stays upright however you hold the device.
 • Pronunciation can show only for words above your HSK level.
 • Strokes: animations for over 25,000 characters, and practice sheets to print.
