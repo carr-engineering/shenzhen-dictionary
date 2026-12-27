@@ -125,12 +125,15 @@ internal class Ocr2Pipeline(
 
         var lastReport = kotlin.time.TimeSource.Monotonic.markNow()
         fun report(crops: List<Crop>, final: Boolean): OcrResult {
-            val result = layout(image, page, crops, ratioX, ratioY, originalWidth, originalHeight, padding)
+            fun layout(crops: List<Crop>, boardOnly: Boolean) = layout(image, page, crops, ratioX, ratioY, originalWidth, originalHeight, padding, boardOnly)
+            // The rows across a board set in columns read well too, but they are not its lines: a board stays as first found.
+            val first = crops.filterNot { it.box.again }
+            val result = (if (first.size < crops.size) layout(first, boardOnly = true) else null) ?: layout(chosen(crops), boardOnly = false)!!
             if (!final && result.lines.isNotEmpty()) onPartial?.invoke(result)
             lastReport = kotlin.time.TimeSource.Monotonic.markNow()
             return result
         }
-        val crops = detect(page).let { boxes -> timed("crop") { boxes.map { cut(page, it) } } }
+        val crops = detect(page, checkpoint).let { boxes -> timed("crop") { boxes.map { cut(page, it) } } }
         checkpoint()
         if (options.classify) classify(crops, checkpoint)
         read(crops, checkpoint) {
@@ -145,11 +148,11 @@ internal class Ocr2Pipeline(
         return reading.probability >= (if (crop.box.part) options.partScore else options.textScore) && reading.symbols.any { symbols[it.label].isNotBlank() }
     }
 
-    /** The lines of [crops] that were read, in image coordinates and reading order. */
+    /** The lines of [crops] that were read, in image coordinates and reading order; null when only a board set in columns is wanted and there is none. */
     private fun layout(
         image: OcrImage, page: BgrImage, crops: List<Crop>,
-        ratioX: Double, ratioY: Double, originalWidth: Double, originalHeight: Double, padding: Int,
-    ): OcrResult {
+        ratioX: Double, ratioY: Double, originalWidth: Double, originalHeight: Double, padding: Int, boardOnly: Boolean,
+    ): OcrResult? {
         val scaleX = ratioX * image.width / originalWidth
         val scaleY = ratioY * image.height / originalHeight
         val horizontal = ArrayList<OcrLine>()
@@ -236,6 +239,7 @@ internal class Ocr2Pipeline(
             return Box(c.x - along, c.y - across, c.x + along, c.y + across)
         }
         val grid = if (options.columns) ColumnGrid.find(horizontal + vertical) else null
+        if (boardOnly && grid == null) return null
         val across = grid?.rest?.filterNot { it.vertical } ?: horizontal
         val down = grid?.rest?.filter { it.vertical } ?: vertical
         return OcrResult(image.width, image.height, Geometry.readingOrder(across, false, ::bounds) + grid?.columns.orEmpty() + Geometry.readingOrder(down, true, ::bounds))
@@ -259,7 +263,7 @@ internal class Ocr2Pipeline(
         }
     }
 
-    private suspend fun detect(page: BgrImage): List<TextBox> {
+    private suspend fun detect(page: BgrImage, checkpoint: () -> Unit): List<TextBox> {
         val shorter = min(page.width, page.height)
         val longer = max(page.width, page.height)
         val grow = when {
@@ -280,12 +284,74 @@ internal class Ocr2Pipeline(
             val all = timed("detect") { nets.detect(h, w) { fill(it, filled, 0, w, DETECTOR_TABLES) } }
             FloatArray(width * height).also { for (y in 0 until height) all.copyInto(it, y * width, y * w, y * w + width) }
         }
+        val (boxes, regions) = timed("boxes") {
+            val regions = ArrayList<IntArray>()
+            val boxes = DbPostProcess.boxes(
+                map, width, height, page.width, page.height,
+                options.pixelThreshold, options.boxThreshold, options.unclipRatio, options.maxCandidates, options.curves, options.tangles, regions,
+            )
+            boxes to regions
+        }
+        if (!options.again || regions.isEmpty()) return boxes
+        val more = ArrayList<TextBox>()
+        for (i in regions.indices.sortedByDescending { regions[it].size }.take(options.maxLooks)) {
+            checkpoint()
+            val look = timed("boxes") { SecondLook.at(regions[i], page.width.toDouble() / width, page.height.toDouble() / height, boxes.filter { it.tangle != i }) } ?: continue
+            for (box in lookAgain(page, look, i)) {
+                // A longer line than the one found first is kept: that one may be a piece of it.
+                fun repeated(other: TextBox) = other.tangle != i && SecondLook.alike(box.points, other.points) && (
+                    SecondLook.share(box.points, other.points) >= REPEATED ||
+                        SecondLook.share(other.points, box.points) >= REPEATED &&
+                        DbPostProcess.distance(box.points, 0, 1) < LONGER * DbPostProcess.distance(other.points, 0, 1)
+                    )
+                if (boxes.none(::repeated) && more.none(::repeated)) more.add(box)
+            }
+        }
+        return boxes + more
+    }
+
+    /** The lines in one region of [page], looked at by itself; once more with more of the page around it when one is cut off. */
+    private suspend fun lookAgain(page: BgrImage, first: SecondLook, region: Int): List<TextBox> {
+        var look = first
+        var boxes = boxes(page, look)
+        if (boxes.any { look.cutOff(it.points) }) {
+            look.wider(boxes.map { it.points })?.let { look = it; boxes = boxes(page, it) }
+        }
+        return boxes.filterNot { look.cutOff(it.points) }.map { TextBox(look.toPage(it.points), it.score, part = true, tangle = region, again = true) }
+    }
+
+    private suspend fun boxes(page: BgrImage, look: SecondLook): List<TextBox> {
+        val input = timed("prepare") { look.cut(page) }
+        val map = timed("detect again") { nets.detect(look.height, look.width) { fill(it, input, 0, look.width, DETECTOR_TABLES) } }
         return timed("boxes") {
             DbPostProcess.boxes(
-                map, width, height, page.width, page.height,
-                options.pixelThreshold, options.boxThreshold, options.unclipRatio, options.maxCandidates, options.curves, options.tangles,
+                map, look.width, look.height, look.pageWidth, look.pageHeight,
+                options.pixelThreshold, options.boxThreshold, options.unclipRatio, options.maxCandidates, curves = false, tangles = false,
             )
         }
+    }
+
+    /**
+     * The crops to report: of every region looked at twice, the lines of the first look unless
+     * the second read clearly more: characters, each counted by its certainty.
+     */
+    private fun chosen(crops: List<Crop>): List<Crop> {
+        val again = crops.filter { it.box.again }.groupBy { it.box.tangle }
+        if (again.isEmpty()) return crops
+        fun worth(lines: List<Crop>) = lines.filter(::accepted).sumOf { crop ->
+            crop.reading!!.symbols.sumOf { if (symbols[it.label].isBlank()) 0.0 else it.probability.toDouble() }
+        }
+        val dropped = HashSet<Crop>()
+        for ((region, second) in again) {
+            // A line the first look found only in part belongs to that look.
+            val first = crops.filter { a ->
+                !a.box.again && (a.box.tangle == region || !a.box.part && second.any { b ->
+                    accepted(b) && SecondLook.alike(a.box.points, b.box.points) && SecondLook.share(a.box.points, b.box.points) >= REPEATED
+                })
+            }
+            dropped.addAll(if (worth(second) >= worth(first) + CLEARLY) first else second)
+        }
+        return crops.filter { it !in dropped }
     }
 
     private fun cut(page: BgrImage, box: TextBox): Crop {
@@ -425,6 +491,12 @@ internal class Ocr2Pipeline(
 
     private companion object {
         const val LINE_HEIGHT = 48
+        /** Two boxes show the same line when this share of one lies within the other. */
+        const val REPEATED = 0.5
+        /** A line at least this many times as long as one found first is not a repetition of it. */
+        const val LONGER = 1.3
+        /** What the second look at a region must read more than the first, in characters. */
+        const val CLEARLY = 0.5
         /** Input columns per output frame of the recogniser. */
         const val FRAME = 8
         /** Empty columns after a line. */

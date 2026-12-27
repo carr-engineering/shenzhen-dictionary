@@ -51,6 +51,21 @@ internal object TangledRegion {
         return found.copyOf(count)
     }
 
+    /** The usual thickness of the lines in a region of [pixels] (x, y pairs): the shorter of a pixel's runs across and down. */
+    fun thickness(pixels: IntArray): Int {
+        val n = pixels.size / 2
+        if (n == 0) return 0
+        val x0 = (0 until n).minOf { pixels[it * 2] }
+        val y0 = (0 until n).minOf { pixels[it * 2 + 1] }
+        val w = (0 until n).maxOf { pixels[it * 2] } - x0 + 1
+        val h = (0 until n).maxOf { pixels[it * 2 + 1] } - y0 + 1
+        val inside = BooleanArray(w * h)
+        for (i in 0 until n) inside[(pixels[i * 2 + 1] - y0) * w + pixels[i * 2] - x0] = true
+        val across = runs(inside, w, h, 1, w)
+        val down = runs(inside, h, w, w, 1)
+        return IntArray(n) { val p = (pixels[it * 2 + 1] - y0) * w + pixels[it * 2] - x0; minOf(across[p], down[p]) }.also { it.sort() }[n / 2]
+    }
+
     /** Takes the region with the given [pixels] (x, y pairs) apart; its strokes are x, y pairs as well. */
     fun parts(pixels: IntArray): Parts {
         val n = pixels.size / 2

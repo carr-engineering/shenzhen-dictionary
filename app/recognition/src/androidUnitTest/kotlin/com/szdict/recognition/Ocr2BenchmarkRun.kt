@@ -35,6 +35,7 @@ class Ocr2BenchmarkRun {
             detectorMaxSide = settings["detmax"]?.toInt() ?: defaults.detectorMaxSide,
             curves = settings["curves"]?.toBoolean() ?: defaults.curves,
             tangles = settings["tangles"]?.toBoolean() ?: defaults.tangles,
+            again = settings["again"]?.toBoolean() ?: defaults.again,
             columns = settings["columns"]?.toBoolean() ?: defaults.columns,
         )
         val nets = Ocr2Host.nets(settings["threads"]?.toInt() ?: 4)

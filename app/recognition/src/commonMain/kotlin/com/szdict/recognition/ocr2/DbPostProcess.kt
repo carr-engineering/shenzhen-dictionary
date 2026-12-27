@@ -21,6 +21,10 @@ internal class TextBox(
     val curve: CurvedLine? = null,
     /** Recovered from a region that is not one straight line ([TangledRegion]): less certain, and it may repeat glyphs of another box. */
     val part: Boolean = false,
+    /** The region that is not one straight line it was taken from, counted from 0; -1 for a straight line. */
+    val tangle: Int = -1,
+    /** Found when the region was looked at again ([SecondLook]). */
+    val again: Boolean = false,
 )
 
 /**
@@ -60,8 +64,14 @@ internal object DbPostProcess {
         maxCandidates: Int,
         curves: Boolean = true,
         tangles: Boolean = true,
+        /** Receives the pixels (x, y pairs of the map) of every region that is not one straight line, in the order of [TextBox.tangle]. */
+        regions: MutableList<IntArray>? = null,
     ): List<TextBox> {
         val out = ArrayList<TextBox>()
+        var tangle = -1
+        var tangled = 0
+        val text = BooleanArray(width * height) { map[it] > pixelThreshold }
+        val seen = BooleanArray(width * height)
         /** Adds the line box around a kernel, given by its border or all its pixels; false when it does not look like one line. */
         fun add(border: IntArray, limit: Float = boxThreshold, bent: Double = CurvedLine.BENT, part: Boolean = false, straight: Boolean = !curves): Boolean {
             val kernel = minAreaRect(border) ?: return true
@@ -76,7 +86,16 @@ internal object DbPostProcess {
                     p[i * 2] = p[i * 2].coerceIn(0.0, imageWidth - 1.0)
                     p[i * 2 + 1] = p[i * 2 + 1].coerceIn(0.0, imageHeight - 1.0)
                 }
-                out.add(TextBox(clockwise(p), curve.score, curve, part))
+                // Two rows joined at one end can pass for a bent line.
+                if (tangle < 0 && regions != null) {
+                    val region = TangledRegion.pixels(text, width, height, border[0], border[1], seen)
+                    if (region.isNotEmpty()) {
+                        regions.add(region)
+                        out.add(TextBox(clockwise(p), curve.score, curve, part, tangled++))
+                        return true
+                    }
+                }
+                out.add(TextBox(clockwise(p), curve.score, curve, part, tangle))
                 return true
             }
             val score = boxScore(map, width, height, kernel.corners)
@@ -95,17 +114,21 @@ internal object DbPostProcess {
                 ordered[i * 2 + 1] = ordered[i * 2 + 1].coerceIn(0f, (imageHeight - 1).toFloat())
             }
             if (distance(ordered, 0, 1).toInt() <= 3 || distance(ordered, 0, 3).toInt() <= 3) return true
-            out.add(TextBox(ordered, score.toFloat(), part = part))
+            out.add(TextBox(ordered, score.toFloat(), part = part, tangle = tangle))
             return true
         }
         val rejected = borders(map, width, height, pixelThreshold, maxCandidates).filterNot { add(it) }
         if (tangles && rejected.isNotEmpty()) {
-            val text = BooleanArray(width * height) { map[it] > pixelThreshold }
-            val seen = BooleanArray(width * height)
             for (border in rejected) {
                 val region = TangledRegion.pixels(text, width, height, border[0], border[1], seen)
-                // The border of a hole says nothing about the region: only its outline counts.
-                if (region.isEmpty() || !spans(border, region)) continue
+                if (region.isEmpty()) continue
+                // The border of a hole says nothing about the region: only its outline counts, which may come later.
+                if (!spans(border, region)) {
+                    for (i in region.indices step 2) seen[region[i + 1] * width + region[i]] = false
+                    continue
+                }
+                tangle = tangled++
+                regions?.add(region)
                 // A long line that sags a little is too bent for its rectangle and too straight for [CurvedLine.BENT].
                 if (curves && add(border, bent = 1.0, part = true)) continue
                 val rows = TangledRegion.rows(region)

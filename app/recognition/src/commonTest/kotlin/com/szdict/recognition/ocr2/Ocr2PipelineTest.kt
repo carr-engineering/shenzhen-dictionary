@@ -237,6 +237,34 @@ class Ocr2PipelineTest {
     }
 
     @Test
+    fun joinedRowsAreLookedAtAgainAndTheBetterReadingKept() = runImmediate {
+        // On the whole page two rows are one block; looked at by themselves they come apart.
+        val joined = listOf(intArrayOf(200, 300, 500, 325), intArrayOf(200, 326, 240, 414), intArrayOf(200, 415, 500, 440))
+        fun nets(second: List<IntArray>, unsure: Float) = object : Ocr2Nets by Scripted(joined) {
+            val whole = Scripted(joined)
+            val sizes = ArrayList<Pair<Int, Int>>()
+            override suspend fun detect(height: Int, width: Int, fill: (FloatSink) -> Unit): FloatArray {
+                sizes.add(width to height)
+                return (if (height == 736) whole else Scripted(second)).detect(height, width, fill)
+            }
+            // The longer lines of the second look are read well, those of the first not well enough to report.
+            override suspend fun recognize(batch: Int, width: Int, fill: (FloatSink) -> Unit) =
+                Scripted(emptyList(), probability = if (width > 240) 0.9f else unsure).recognize(batch, width, fill)
+        }
+        val apart = nets(listOf(intArrayOf(30, 24, 150, 30), intArrayOf(30, 60, 150, 66)), unsure = 0.6f)
+        val lines = Ocr2Pipeline(apart, labels).recognize(white(736, 736)).lines
+        assertEquals(2, apart.sizes.size)
+        assertTrue(apart.sizes[1].first * apart.sizes[1].second < 736 * 736 / 8)
+        assertEquals(2, lines.size)
+        assertTrue(lines.all { !it.vertical })
+        // Nothing found the second time: the first look stands.
+        val nothing = Ocr2Pipeline(nets(emptyList(), unsure = 0.9f), labels).recognize(white(736, 736)).lines
+        val once = Ocr2Pipeline(nets(emptyList(), unsure = 0.9f), labels, Ocr2Options(again = false)).recognize(white(736, 736)).lines
+        assertEquals(once.map { it.text to it.box }, nothing.map { it.text to it.box })
+        assertTrue(once.isNotEmpty())
+    }
+
+    @Test
     fun aRegionWithoutAForkHasNoRows() {
         // A bar with a hole and a ragged edge.
         val points = ArrayList<Int>()

@@ -973,6 +973,10 @@ download.
   the axis-aligned bounding box when corner points are unavailable).
 - `outline` — for a line that bends (print around a bottle), the closed polygon around it; `quad` is then
   the straight rectangle around the whole line. Such a line is flattened along its curve before it is read.
+  Where the detector joins several lines into one region (large print, a page at an angle, a title whose
+  rows touch), the region is taken apart and also looked at again by itself, turned level and scaled to the
+  size of its characters; the second reading replaces the first only when it reads clearly more. A board set in columns
+  keeps the first.
 - `vertical` — whether the line is read top to bottom. A board set in columns whose characters also line up
   as rows (a menu board) is listed as one vertical line per column, left to right, when its characters are
   clearly closer together down the columns than along the rows.

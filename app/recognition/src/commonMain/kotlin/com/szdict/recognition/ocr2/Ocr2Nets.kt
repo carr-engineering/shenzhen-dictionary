@@ -90,6 +90,10 @@ internal class Ocr2Options(
     val curves: Boolean = true,
     /** Whether a region of joined rows and columns is split into its lines ([TangledRegion]). */
     val tangles: Boolean = true,
+    /** Whether such a region is also looked at again, level and at a better scale, and the better reading kept ([SecondLook]). */
+    val again: Boolean = true,
+    /** At most this many regions of an image, the largest first. */
+    val maxLooks: Int = 12,
     /** Whether a board set in columns is listed column by column ([ColumnGrid]). */
     val columns: Boolean = true,
     /** Lines read so far are reported at most this often while reading. */
