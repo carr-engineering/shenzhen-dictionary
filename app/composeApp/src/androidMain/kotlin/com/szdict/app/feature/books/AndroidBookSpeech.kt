@@ -54,7 +54,7 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpe
     init {
         if (files != null) scope.launch {
             files.state.collect { state ->
-                _voices.value = if (state is VoicePackState.Present) neuTtsVoices(VOICES) else emptyList()
+                _voices.value = if (state is VoicePackState.Present) NeuTtsVoices else emptyList()
             }
         }
         files?.refresh()
@@ -82,7 +82,6 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpe
 
     private companion object {
         val REQUIRED = listOf("neutts-backbone-q8_0.gguf", "neutts-decoder-q8_0.gguf", "neutts-data/zh_g2p.bin", "voices/voices.json")
-        val VOICES = mapOf("mei" to "zh", "hao" to "zh", "wei" to "zh", "amelia" to "en", "oscar" to "en")
     }
 }
 

@@ -87,6 +87,12 @@ class BookPlayerTest {
     }
 
     @Test
+    fun meiAndAmeliaAreTheVoicesUntilOthersAreChosen() {
+        assertEquals(listOf("Mei", "Wei", "Hao"), NeuTtsVoices.filter { it.chinese }.map { it.name })
+        assertEquals("Amelia", NeuTtsVoices.first { !it.chinese }.name)
+    }
+
+    @Test
     fun everySentenceIsReadAndPreparedByTheVoiceOfItsLanguage() = runTest {
         val speech = Speech(listOf(BookVoice("mei", "Mei", true)))
         val player = player(mapOf(BookSpeech.KEY to speech), sign)

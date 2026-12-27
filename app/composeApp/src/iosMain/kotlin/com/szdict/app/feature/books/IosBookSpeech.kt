@@ -88,7 +88,7 @@ class IosBookSpeech : BookSpeech {
         }
     }
 
-    private fun voicesFor(state: VoicePackState?): List<BookVoice> = if (state is VoicePackState.Present) neuTtsVoices(VOICES) else emptyList()
+    private fun voicesFor(state: VoicePackState?): List<BookVoice> = if (state is VoicePackState.Present) NeuTtsVoices else emptyList()
 
     override suspend fun speak(sentence: String, following: List<SpokenPiece>, voice: BookVoice?, languageTag: String, speed: Float, pause: Silence, onSilence: (Int) -> Unit, onRange: (SpokenRange) -> Unit): Boolean {
         preparePlaybackSession()
@@ -111,7 +111,6 @@ class IosBookSpeech : BookSpeech {
     }
 
     companion object {
-        private val VOICES = mapOf("mei" to "zh", "hao" to "zh", "wei" to "zh", "amelia" to "en", "oscar" to "en")
         /** Set by the Swift host before the session exists, when the app was built with NeuTTS. */
         var engine: NeuTtsEngine? = null
         /** Set with [engine]; used where the app does not carry the voices itself. */

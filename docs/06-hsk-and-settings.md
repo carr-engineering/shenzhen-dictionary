@@ -544,7 +544,8 @@ reading, so that an easy word looks like plain text.
 `SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 
 `SET-032` `[MUST]` One voice for Chinese and one for English. They are listed by name, never by gender,
-and a tap chooses one and plays a sample.
+and a tap chooses one and plays a sample. Chinese: Mei, Wei, Hao; English: Amelia, Oscar. The first of each is the default
+(user decision 2026-12-28).
 
 `SET-033` `[MUST]` `book_speed` is one setting for everything read aloud but the recorded words, in percent of the app's normal speed: `0.7×`…`2.0×` in
 steps of 0.1. It can also be changed in a book and beside play in OCR. Normal is
