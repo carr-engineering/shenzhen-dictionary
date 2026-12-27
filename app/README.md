@@ -108,8 +108,8 @@ cd app
   With `--local-testing` the pack comes from the device's storage instead of the Play Store, so the
   download states can be tried offline; the real Play behaviour (the Wi-Fi hold above 200 MB, Play's
   mobile-data dialog) needs the internal testing track.
-- **Natural voices for reading aloud (`MED-113`, `ARCH-210`, `ARCH-212`).** 89 MB in `bookvoicepack/`, written by
-  `tools/fetch-book-voice.sh`. `play` delivers them as the on-demand pack `bookvoicepack`, which `--local-testing` above
+- **Natural voices for reading aloud (`MED-113`, `ARCH-210`, `ARCH-212`).** 89 MB in `bookvoices/`, written by
+  `tools/fetch-book-voice.sh`. `play` delivers them as the on-demand pack `bookvoices`, which `--local-testing` above
   covers too, and `direct` packages them. The iOS app carries them unless it is built with `-PhostedBookVoice=true`
   (`ORG_GRADLE_PROJECT_hostedBookVoice=true xcodebuild …`); it then downloads the asset pack `book-voice` that
   `tools/pack-ios-book-voice.sh` makes and Apple hosts. That download works in builds from TestFlight and the App Store

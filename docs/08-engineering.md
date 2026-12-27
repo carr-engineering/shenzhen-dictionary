@@ -597,7 +597,7 @@ asks for it.
 ### 9a. Voices for books
 
 `ARCH-210` `[MUST]` The NeuTTS model and voices (89 MB) reach the device without the app using the network: an on-demand
-Play Asset Delivery pack (`bookvoicepack`, fetched after `MED-113` or in Settings), inside the direct APK (unpacked before
+Play Asset Delivery pack (`bookvoices`, fetched after `MED-113` or in Settings), inside the direct APK (unpacked before
 first use, since NeuTTS reads files), and inside the iOS app or, in store builds, as `ARCH-212` says. The native library is linked through the module
 `bookvoice` on Android and an embedded framework on iOS. `app/tools/stage-book-voice.sh` makes the files and
 `--pack` an archive of them; `ci/book-voice.lock` pins the archive and `app/tools/fetch-book-voice.sh` restores it. A

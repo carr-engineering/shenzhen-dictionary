@@ -57,7 +57,7 @@ include(":voice")
 include(":voicepack")
 // The voices for books, delivered the same way (ARCH-210).
 include(":bookvoice")
-include(":bookvoicepack")
+include(":bookvoices")
 // Add-ons that Google Play installs on Qualcomm phones only (ARCH-201); all share one build script. Left
 // out where tools/fetch-qualcomm.sh was not run: the app then reads on the CPU everywhere.
 val qualcomm = file("qualcomm")

@@ -11,7 +11,7 @@ set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 [[ $# == 1 ]] || { echo "usage: tools/pack-ios-book-voice.sh <folder for the archive>" >&2; exit 2; }
 mkdir -p "$1"; OUT="$(cd "$1" && pwd)/book-voice.aar"
-cd "$APP/bookvoicepack/src/main/assets"
+cd "$APP/bookvoices/src/main/assets"
 [[ -f book-voice/neutts-backbone-q8_0.gguf ]] || { echo "The voices are not staged: run app/tools/fetch-book-voice.sh" >&2; exit 1; }
 # Caches NeuTTS writes beside the model when it runs on a Mac.
 [[ -z "$(find book-voice -name '*.neutts-*')" ]] || { echo "Remove the *.neutts-* caches in $PWD/book-voice first" >&2; exit 1; }
