@@ -53,9 +53,14 @@ class SpokenWords {
     val count: Int? get() = if (complete) size else null
 }
 
-/** The voices of the NeuTTS files this app ships: names only (MED-103). */
-internal fun neuTtsVoices(names: Map<String, String>): List<BookVoice> =
-    names.map { (id, language) -> BookVoice(id, id.replaceFirstChar { it.uppercase() }, language == "zh") }.sortedBy { it.name }
+/** The voices of the NeuTTS files this app ships, by name only and in the order they are listed: the first of a language is its default (SET-032). */
+internal val NeuTtsVoices: List<BookVoice> = listOf(
+    BookVoice("mei", "Mei", chinese = true),
+    BookVoice("wei", "Wei", chinese = true),
+    BookVoice("hao", "Hao", chinese = true),
+    BookVoice("amelia", "Amelia", chinese = false),
+    BookVoice("oscar", "Oscar", chinese = false),
+)
 
 /** The voice takes `还{huan2}` as "read this character huan2" (ARCH-211). Braces of a book are ordinary signs, as many as before. */
 fun String.withoutPinyinMarks(): String = replace('{', '（').replace('}', '）')
