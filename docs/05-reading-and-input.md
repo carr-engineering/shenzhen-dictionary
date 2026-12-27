@@ -744,7 +744,9 @@ horizontally inset 20 dp, with large corner rounding. 4:3 is deliberate: 16:9 mo
 and OCR wants the full sensor area. The preview and the capture share the same aspect ratio so what
 the user frames is exactly what is recognised.
 
-`CAM-021` `[MUST]` Preview scaling is fit-centre (letterboxed), never cropped.
+`CAM-021` `[MUST]` Preview scaling is fit-centre (letterboxed), never cropped. The picture is upright in every
+interface orientation: from the moment the camera opens, after a change of lens, and after the device
+is turned, including straight from one landscape side to the other.
 
 `CAM-022` `[MUST]` The rear camera is used by default, on every visit (on Web where the device has
 one, `facingMode: environment`; a desktop webcam is used as is). The **front camera is selectable**

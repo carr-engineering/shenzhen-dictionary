@@ -118,6 +118,8 @@ import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIColor
+import platform.UIKit.UIDevice
+import platform.UIKit.UIDeviceOrientationDidChangeNotification
 import platform.UIKit.UIInterfaceOrientationLandscapeLeft
 import platform.UIKit.UIInterfaceOrientationLandscapeRight
 import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
@@ -180,8 +182,16 @@ private class CameraPreviewView(session: AVCaptureSession) : UIView(frame = CGRe
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         previewLayer.frame = bounds
-        previewLayer.connection?.rotateTo(rotationAngle())
+        turnUpright()
         CATransaction.commit()
+    }
+
+    /**
+     * Turns the picture to the interface orientation. The layer has a connection only once the session
+     * has its input, which is after the first layout, and a new input brings a new connection.
+     */
+    fun turnUpright() {
+        previewLayer.connection?.rotateTo(rotationAngle())
     }
 
     /** Video rotation that shows the sensor image upright in the current interface orientation. */
@@ -322,6 +332,7 @@ private class IosCamera {
                 device = camera.takeIf { opened }
                 deviceFactor = 1f
                 view.front = camera?.position == AVCaptureDevicePositionFront
+                view.turnUpright()
                 onOpened(device)
             }
         }
@@ -398,7 +409,7 @@ private class IosCamera {
                     device = lens.device
                     deviceFactor = lens.factor
                     view.front = lens.device.position == AVCaptureDevicePositionFront
-                    view.setNeedsLayout()
+                    view.turnUpright()
                 }
                 onSwitched()
             }
@@ -501,6 +512,7 @@ actual fun CameraPreview(
     val density = LocalDensity.current.density
     val disposed = remember { booleanArrayOf(false) }
     var focusJob by remember { mutableStateOf<Job?>(null) }
+    var turnJob by remember { mutableStateOf<Job?>(null) }
     var opened by remember { mutableStateOf(false) }
 
     // CAM-025: open while composed; the system suspends the session in the background and resumes it.
@@ -548,8 +560,22 @@ actual fun CameraPreview(
         val resignObserver = NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationWillResignActiveNotification, null, NSOperationQueue.mainQueue) {
             camera.setTorch(false)
         }
+        // From one landscape to the other the view keeps its size, so it is not laid out again. The
+        // interface turns a moment after the device does.
+        UIDevice.currentDevice.beginGeneratingDeviceOrientationNotifications()
+        val turnObserver = NSNotificationCenter.defaultCenter.addObserverForName(UIDeviceOrientationDidChangeNotification, null, NSOperationQueue.mainQueue) {
+            turnJob?.cancel()
+            turnJob = scope.launch {
+                repeat(5) {
+                    camera.view.turnUpright()
+                    delay(200)
+                }
+            }
+        }
         onDispose {
             disposed[0] = true
+            NSNotificationCenter.defaultCenter.removeObserver(turnObserver)
+            UIDevice.currentDevice.endGeneratingDeviceOrientationNotifications()
             NSNotificationCenter.defaultCenter.removeObserver(observer)
             NSNotificationCenter.defaultCenter.removeObserver(resignObserver)
             camera.setTorch(false)   // CAM-039
