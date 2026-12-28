@@ -6,6 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.szdict.app.feature.settings.DictionaryDownload
+import com.szdict.app.feature.settings.DictionaryDownloadState
+import com.szdict.app.feature.settings.DictionaryDownloads
+import com.szdict.app.feature.settings.DictionaryFiles
+import com.szdict.app.feature.settings.dictionaryState
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.DictionaryFactory
@@ -35,7 +40,12 @@ private external interface WorkerEvent : JsAny {
     val error: String?
     val persistent: Boolean
     val background: Boolean
+    val text: String?
 }
+
+private fun jsAskStored(worker: Worker): Unit = js("{ worker.postMessage({ stored: true }); }")
+
+private fun jsInstall(worker: Worker, files: String): Unit = js("{ worker.postMessage({ install: files.split('\\n') }); }")
 
 private fun jsOnDatasetBroadcast(onUpdated: () -> Unit): Unit = js(
     """{
@@ -61,7 +71,7 @@ class WebDatasets(
     private val audio: WebAudioPlayer,
     private val scope: CoroutineScope,
     private val initialMode: DictMode?,
-) {
+) : DictionaryDownloads {
     /** Files being fetched now, by URL. */
     val downloads = mutableStateMapOf<String, Download>()
 
@@ -93,12 +103,23 @@ class WebDatasets(
 
     private var catalogRequested = false
 
+    private var worker: Worker? = null
+
+    // What Settings shows (SET-038), by file name relative to the data directory. Null until the worker has answered.
+    private var stored by mutableStateOf<Set<String>?>(null)
+    private var sizes by mutableStateOf<Map<String, Long>>(emptyMap())
+    private var asked by mutableStateOf<Set<DictionaryDownload>>(emptySet())
+    private var requested by mutableStateOf<Set<String>>(emptySet())
+    private var arrived by mutableStateOf<Set<String>>(emptySet())
+    private var requestFailed by mutableStateOf<Set<String>>(emptySet())
+
     init {
         jsOnDatasetBroadcast { updateInstalled = true }
         val worker = runCatching { jsCreateWorker() }.getOrNull()
         if (worker == null) {
             workerFailed = true
         } else {
+            this.worker = worker
             WebStore.attach(worker)
             // The driver owns `onmessage`; progress events arrive on a second listener.
             worker.addEventListener("message", { event: Event ->
@@ -121,18 +142,56 @@ class WebDatasets(
             "worker-error" -> onWorkerError()
             "storage" -> persistent = event.persistent
             "updated" -> updateInstalled = true
+            "stored" -> onStored(event.text.orEmpty())
+            "installed" -> {
+                val file = event.file?.removePrefix("$DATA_DIR/") ?: return
+                requested = requested - file
+                if (requested.isEmpty()) arrived = emptySet()
+                if (!event.persistent) persistent = false
+                if (event.error != null) requestFailed = requestFailed + file
+                else if (event.persistent) stored = stored?.plus(file)
+            }
             "download" -> {
                 val file = event.file ?: return
                 if (event.background) return   // an update beside the dataset in use: nothing to wait for
                 if (event.done) {
                     downloads.remove(file)
                     if (event.error != null && isDataset(file)) failures[file] = true
+                    val name = file.removePrefix("$DATA_DIR/")
+                    if (event.error == null && name in requested) arrived = arrived + name
                 } else {
                     failures.remove(file)
                     downloads[file] = Download(file, event.loaded.toLong(), event.total.toLong())
                 }
             }
         }
+    }
+
+    private fun onStored(text: String) {
+        val rows = text.lines().map { it.split('\t') }.filter { it.size == 3 }
+        fun name(row: List<String>) = row[0].removePrefix("$DATA_DIR/")
+        sizes = rows.mapNotNull { row -> row[1].toLongOrNull()?.takeIf { it > 0 }?.let { name(row) to it } }.toMap()
+        stored = rows.filter { it[2] == "1" }.map(::name).toSet()
+    }
+
+    override fun refresh() { worker?.let(::jsAskStored) }
+
+    override fun state(dictionary: DictionaryDownload): DictionaryDownloadState {
+        if (workerFailed) return DictionaryDownloadState.Unavailable(partly = false)
+        val stored = stored ?: return DictionaryDownloadState.Checking
+        val loaded = downloads.values.associate { it.file.removePrefix("$DATA_DIR/") to it.loaded }
+        return dictionaryState(dictionary, DictionaryFiles(asked, stored, sizes, loaded, requested, arrived, requestFailed, persistent))
+    }
+
+    override fun download(dictionary: DictionaryDownload) {
+        val worker = worker ?: return
+        val stored = stored ?: return
+        asked = asked + dictionary
+        val files = dictionary.files.filter { it !in stored && it !in requested && (sizes.isEmpty() || it in sizes) }
+        if (files.isEmpty()) return
+        requestFailed = requestFailed - files.toSet()
+        requested = requested + files
+        jsInstall(worker, files.joinToString("\n") { "$DATA_DIR/$it" })
     }
 
     /** Progress over the dataset files (not the lazily fetched packs), or null when none is downloading. */

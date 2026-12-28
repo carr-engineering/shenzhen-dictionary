@@ -107,6 +107,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
 
     val example by rememberPreviewPassage(session, mode, settings.script)
     val readsAloud = remember(session) { session.env.service<BookSpeech>(BookSpeech.KEY) != null }
+    val dictionaries = remember(session) { session.env.service<DictionaryDownloads>(DictionaryDownloads.KEY) }
     val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
     RouteScaffold(strings.text("Settings"), onBack, modifier) { side ->
@@ -219,6 +220,7 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     session.updateSettings { it.copy(voiceAutoStart = on) }
                 }
             }
+            if (dictionaries != null) item("dictionaries") { DictionariesSection(dictionaries) }
             if (hasVoiceModels) item("models") { DownloadedModelsSection(session) }
             section("about", strings.text("About & Attribution")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

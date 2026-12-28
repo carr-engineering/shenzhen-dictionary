@@ -51,6 +51,8 @@ class StringsAndPolicyTest {
             "Show pronunciation", "Show pronunciation above sentences", "Reading boundaries", "Save photos to gallery", "Privacy policy", "About & Attribution", "Version {0}",
             "Dataset {0}", "Open-source library licenses", "Data sources", "Models and engines", "Words", "Characters", "No HSK data",
             "Unable to load HSK words", "Choose HSK levels", "Word unavailable", AttributionIntro,
+            "Downloaded dictionaries", "Kept in this browser, so that they work offline. Parts that are missing are also downloaded when you first need them.", "Chinese–English, with example sentences and grammar", "Cantonese–English, with example sentences and grammar", "English–Chinese", "Partly downloaded, {0} left", "Partly downloaded", "Cannot be stored in this tab. Close other tabs of this site or free some space, then reload.",
+            "Partly downloaded. To download the rest, close other tabs of this site or free some space, then reload.",
             "Downloaded models", "Larger parts of the app that you download only if you want them. They then work offline.", "Natural voices", "Speech recognition", "Downloaded", "Not downloaded, {0}", "Download the natural voices?", "No thanks", "Use the system voice",
         ) + DataSourceCredits.map { it.role } + ModelCredits.map { it.role } + LibraryCredits.map { it.role }
         for (key in keys) {

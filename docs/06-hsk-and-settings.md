@@ -458,6 +458,7 @@ that belongs to it. A new setting goes into the section of its subject, never be
 | Reading aloud | Speed, pauses, voices | | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
 | Camera and voice | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
 | | Start listening when Voice opens | switch | where Voice is available; the section is named after what it has |
+| Downloaded dictionaries | Mandarin, Cantonese, English | button | whether it is stored in the browser (`SET-038`) — Web only |
 | Downloaded models | each model | button | whether it is on the device (`SET-036`) — Android/iOS only |
 | About & Attribution | | | `SET-004` |
 
@@ -564,6 +565,13 @@ where the platform reports it, and has one button at most: `Download`, `Retry`, 
 `Delete`. A running download shows its progress and no button. Only a model downloaded for this app can be deleted, after
 a question; one inside the app (direct APK) says `Included in the app`, and the system's own on iOS say `Downloaded, managed by
 the system`, since other apps may use them too. Opening Settings only reads the state and downloads nothing.
+
+`SET-038` `[MUST]` **Downloaded dictionaries (Web).** The same card as `SET-036` lists `Mandarin`, `Cantonese` and `English`, for the
+browser's storage (`ARCH-145`). Mandarin and Cantonese are the mode's dataset with its language model, sentences, grammar and character
+parts; English is the English pack. A row says `Downloaded`, `Not downloaded` or, when the dataset is stored and other files are not,
+`Partly downloaded`, with the size still to download, and has the button `Download` or `Retry`. A download shows its progress, runs while
+the app is used and continues where it stopped after an interruption. Nothing is deleted here. Where the browser gives the tab no storage, the row
+says so and has no button. Opening Settings only reads the state and downloads nothing.
 
 `SET-018` `[MUST]` `ui_language` selects the UI language (`GLB-100`, `GLB-102`). `System` follows the
 device locale through the mapping and fallback of `GLB-101`; an explicit choice overrides it. Option

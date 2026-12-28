@@ -118,27 +118,19 @@ private fun VoiceModelRow(session: AppSession, model: VoiceModelEntry) {
     val name = strings.text(model.kind.title)
     val language = model.language?.let { strings.text(it.label) }
     var deleting by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(language ?: name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (language == null) FontWeight.SemiBold else null, color = palette.fg)
-                if (language == null) Text(strings.text(model.kind.use), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
-                Text(line.status, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
-            }
-            line.action?.let { action ->
-                val label = strings.text(action.label)
-                val spoken = "$label, " + (language?.let { strings.text("{0}: {1}", name, it) } ?: name)
-                OutlinedButton(
-                    onClick = {
-                        if (action == VoiceModelLine.Action.DELETE) deleting = true
-                        else if (model.kind == VoiceModelEntry.Kind.READING) session.voiceOffers.download()
-                        else model.pack.request()
-                    },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg),
-                ) { Text(label, Modifier.clearAndSetSemantics { contentDescription = spoken }) }
-            }
-        }
-        (state as? VoicePackState.Downloading)?.takeIf { !it.waitingForWifi }?.let { DownloadBar(it.progress) }
+    val running = (state as? VoicePackState.Downloading)?.takeIf { !it.waitingForWifi }
+    DownloadRow(
+        title = language ?: name,
+        use = if (language == null) strings.text(model.kind.use) else null,
+        status = line.status,
+        action = line.action?.let { strings.text(it.label) },
+        spokenName = language?.let { strings.text("{0}: {1}", name, it) } ?: name,
+        downloading = running != null,
+        progress = running?.progress,
+    ) {
+        if (line.action == VoiceModelLine.Action.DELETE) deleting = true
+        else if (model.kind == VoiceModelEntry.Kind.READING) session.voiceOffers.download()
+        else model.pack.request()
     }
     if (deleting) AppAlertDialog(
         onDismissRequest = { deleting = false },
@@ -159,6 +151,35 @@ private fun VoiceModelRow(session: AppSession, model: VoiceModelEntry) {
             }) { Text(strings.text("Delete"), color = palette.accent) }
         },
     )
+}
+
+/** Something to download, in a card of Settings: its name, [use] and status, its one button, and the progress of a running download. */
+@Composable
+internal fun DownloadRow(
+    title: String,
+    use: String?,
+    status: String,
+    action: String?,
+    spokenName: String,
+    downloading: Boolean,
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    onAction: () -> Unit,
+) {
+    val palette = LocalDictionaryPalette.current
+    Column(modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (use != null) FontWeight.SemiBold else null, color = palette.fg)
+                if (use != null) Text(use, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+                Text(status, style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+            }
+            if (action != null) OutlinedButton(onClick = onAction, colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg)) {
+                Text(action, Modifier.clearAndSetSemantics { contentDescription = "$action, $spokenName" })
+            }
+        }
+        if (downloading) DownloadBar(progress)
+    }
 }
 
 /** A download's progress; without a figure from the platform the bar only moves. */

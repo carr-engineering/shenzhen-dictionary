@@ -31,7 +31,8 @@
 //   { evt: "download", file, loaded, total, done, error?, background }   progress of a fetch
 //   { evt: "storage", persistent }                                      whether OPFS is in use
 //   { evt: "updated", version }                                         a newer dataset is installed for the next visit
-//   { evt: "installed", file, persistent, error? }                      answer to an `install` message (below)
+//   { evt: "installed", file, persistent, error? }                      a file is stored; also the answer to an `install` message (below)
+//   { evt: "stored", text }                                             answer to a `stored` message: a line for every file, "name<TAB>size<TAB>1 if stored"
 //
 // szdict.com's static pages (GLB-113) store the datasets ahead of the app: they post
 // { install: [file, …] }, and each file is downloaded, verified and installed in OPFS as the app's
@@ -615,6 +616,7 @@ function ensurePooled(name) {
         delete pointers[name];
         throw e;
       }
+      notify({ evt: 'installed', file: name, persistent: true });
       return entry.file;
     });
     pending.set(name, p);
@@ -985,11 +987,27 @@ function installForPage(name) {
   }).catch((e) => notify({ evt: 'installed', file: name, persistent: !!pool, error: String((e && e.message) || e) }));
 }
 
+/** Tells Settings (SET-038) which files are stored, also those another tab holds, and how large each file of the release is. */
+async function reportStored() {
+  await ready.catch(() => {});
+  const [read, m] = await Promise.all([pool ? null : readPointers().catch(() => null), manifest(false)]);
+  // Read after the manifest arrived: a download may have been installed meanwhile.
+  const installed = (pool ? pointers : read?.pointers) || {};
+  const sizes = {};
+  for (const [name, file] of Object.entries((m && m.files) || {})) sizes['data/' + name] = file.size;
+  const names = new Set([...Object.keys(sizes), ...Object.keys(installed)]);
+  notify({ evt: 'stored', text: [...names].map((name) => [name, sizes[name] || 0, installed[name] ? 1 : 0].join('\t')).join('\n') });
+}
+
 // Queries run in arrival order; an open's download does not hold them up.
 let chain = ready;
 self.onmessage = (event) => {
   if (event.data && Array.isArray(event.data.install)) {
     for (const name of event.data.install) installForPage(name);
+    return;
+  }
+  if (event.data && event.data.stored) {
+    reportStored();
     return;
   }
   if (event.data && event.data.warm) {

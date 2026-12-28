@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.search.SearchStateHolder
+import com.szdict.app.feature.settings.DictionaryDownloads
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.platform.LocalStorageSettings
 import com.szdict.app.platform.WebAudioPlayer
@@ -81,7 +82,7 @@ fun main() {
         clipboard = WebClipboard(scope),
         translator = WebTranslator(),
         links = WebLinkOpener(),
-        services = webServices(scope),
+        services = webServices(scope) + (DictionaryDownloads.KEY to datasets),
         voiceAvailable = false,
         settingsIsDestination = true,
         systemLocaleTag = ::browserLanguageTag,
