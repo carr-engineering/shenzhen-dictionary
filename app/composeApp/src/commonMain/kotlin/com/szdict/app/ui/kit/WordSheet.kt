@@ -183,7 +183,7 @@ fun WordSheet(
     }
     val dragState = rememberDraggableState { delta -> dragBy(delta) }
     // The row list drags the sheet too: scrolling up grows it to full height before the rows move,
-    // and pulling down with the rows at their top shrinks it (TXT-040, TXT-045).
+    // and a pull down that starts with the rows at their top shrinks it (TXT-040, TXT-045).
     val listConnection = remember(maxPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -313,7 +313,7 @@ fun WordSheet(
                 readings = TermReadings(session, request.mode),
             )
             val sentence = remember(request.passage, request.offset, request.sentence) { request.sentence?.invoke(request.offset) }
-            val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection)
+            val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection).scrollsApartFromSheet()
             LazyColumn(
                 Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),

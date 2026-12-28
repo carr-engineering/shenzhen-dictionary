@@ -518,6 +518,11 @@ reading is omitted from these labels (`GLB-122`).
 `GLB-085` `[SHOULD]` Respect the platform reduce-motion setting: route transitions, sheet motion,
 pulse animations, and the stroke animation reduce to cross-fades or static states.
 
+`GLB-126` `[MUST]` **A swipe that scrolled a sheet's content never moves the sheet**, neither with the rest of the
+drag once the top is reached nor with the speed of the flick. Pulling the content down moves or closes the sheet only
+in a swipe that begins with the content at its top; the handle always does. This holds for every bottom sheet, the word
+sheet (`TXT-040`) included (user decision 2026-12-29).
+
 `GLB-086` `[SHOULD]` Contrast: body and label text meets WCAG AA against its background in both
 themes. The light tone colours, the light HSK level colours and the accent on its soft background meet AA
 (4.5:1) as well, because readings are drawn in them at 12 sp. The tone colours also meet it on `highlight` and `accentSoft`,

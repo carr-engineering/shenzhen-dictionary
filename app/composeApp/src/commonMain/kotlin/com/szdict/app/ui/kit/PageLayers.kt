@@ -302,7 +302,7 @@ internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String
         }
     }
     val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().then(scroller).padding(bottom = if (scrolls) sheetBottom(false) else 0.dp).semantics { paneTitle = label }) { content(close) }
+        Column(Modifier.fillMaxWidth().scrollsApartFromSheet().then(scroller).padding(bottom = if (scrolls) sheetBottom(false) else 0.dp).semantics { paneTitle = label }) { content(close) }
     }
     if (state != null) {
         val sized = keepTextSize(body)
