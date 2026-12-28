@@ -63,6 +63,7 @@ import com.szdict.app.feature.books.BookSpeech
 import com.szdict.app.feature.books.ReadAloudSettings
 import com.szdict.app.feature.voice.DownloadedModelsSection
 import com.szdict.app.feature.voice.voiceModels
+import com.szdict.app.feature.books.BoundariesToggle
 import com.szdict.app.feature.books.PronunciationLevel
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
@@ -200,15 +201,12 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                 example?.let { SentencePreviewCard(session, it, mode) }
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.
                 PronunciationLevel(
-                    session,
+                    settings.passages,
+                    onShow = { on -> session.updateSettings { it.copy(showPronunciation = on) } },
+                    onLevel = { level -> session.updateSettings { it.copy(pronunciationAbove = level) } },
                     description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
                 )
-                SettingToggle(
-                    strings.text("Reading boundaries"), settings.showBoundaries,
-                    description = strings.text("A line under each word shows where it begins and ends"),
-                ) { on ->
-                    session.updateSettings { it.copy(showBoundaries = on) }
-                }
+                BoundariesToggle(settings.showBoundaries) { on -> session.updateSettings { it.copy(showBoundaries = on) } }
             }
             if (readsAloud) section("read-aloud", strings.text("Reading aloud")) { ReadAloudSettings(session) }
             val voice = session.env.voiceAvailable

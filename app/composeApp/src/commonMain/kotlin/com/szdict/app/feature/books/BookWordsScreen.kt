@@ -127,7 +127,7 @@ fun WordsScreen(session: AppSession, file: String, list: Boolean, onBack: () -> 
     if (exporting && words != null) ExportSheet(session, library, study, words, sheetWide) { exporting = false }
 }
 
-private fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
+internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
 private fun percentOf(part: Int, all: Int): String = if (all == 0) "0%" else (part * 100f / all).let { if (it > 0f && it < 0.5f) "<1%" else "${it.roundToInt()}%" }
 private fun tenth(a: Int, b: Int): String = if (b == 0) "0" else (a * 10f / b).roundToInt().let { "${it / 10}.${it % 10}" }
 

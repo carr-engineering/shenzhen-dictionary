@@ -2,6 +2,9 @@ package com.szdict.core.api
 
 enum class ThemeMode(val stored: String) { SYSTEM("system"), LIGHT("light"), DARK("dark") }
 
+/** SET-040: the page colour of books, in a light and a dark version each; white is black in the dark. */
+enum class BookPage(val stored: String) { PAPER("paper"), WHITE("white"), SEPIA("sepia"), GREEN("green"), GREY("grey") }
+
 /** SET-024: how fast the stroke order animation writes (MED-063); Normal is the library's own timing. */
 enum class StrokeSpeed(val stored: String) { SLOW("slow"), NORMAL("normal"), FAST("fast") }
 
@@ -69,6 +72,11 @@ data class Settings(
     val pronunciationAbove: Int = 0,
     /** SET-031: text size of books, an index into [BOOK_TEXT_SIZES]. */
     val bookTextSize: Int = BOOK_TEXT_SIZE_DEFAULT,
+    val bookPage: BookPage = BookPage.PAPER,
+    /** SET-039: a book's own values of the three settings of the same name; null follows the app until it is changed in a book. */
+    val bookShowPronunciation: Boolean? = null,
+    val bookPronunciationAbove: Int? = null,
+    val bookShowBoundaries: Boolean? = null,
     /** SET-032: the voice that reads Chinese and English books aloud; blank is the first one there is. */
     val bookVoiceChinese: String = "",
     val bookVoiceEnglish: String = "",
@@ -86,6 +94,12 @@ data class Settings(
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
 
+    /** SET-039: how passages look on the pages of a book. */
+    val bookPassages: PassageSettings get() = PassageSettings(
+        bookShowPronunciation ?: showPronunciation, bookPronunciationAbove ?: pronunciationAbove, bookShowBoundaries ?: showBoundaries,
+    )
+    val passages: PassageSettings get() = PassageSettings(showPronunciation, pronunciationAbove, showBoundaries)
+
     fun script(mode: DictMode): Script = if (mode == DictMode.MANDARIN) scriptMandarin else scriptCantonese
     fun lastQuery(mode: DictMode): String = if (mode == DictMode.MANDARIN) lastQueryMandarin else lastQueryCantonese
 
@@ -98,6 +112,9 @@ data class Settings(
     fun withDictionaryModePreference(mode: DictMode): Settings =
         if (mode == dictionaryMode) this else copy(dictionaryMode = mode, voiceLanguage = VoiceLanguage.forDictionary(mode))
 }
+
+/** What a passage shows with its characters (SET-017, SET-030, `show_boundaries`). */
+data class PassageSettings(val showPronunciation: Boolean, val pronunciationAbove: Int, val showBoundaries: Boolean)
 
 /**
  * ENT-150: the floating word window's place, kept as its distance in dp from the nearer side
@@ -144,6 +161,10 @@ object SettingsKeys {
     const val WORD_WINDOW_PLACE = "word_window_place"
     const val PRONUNCIATION_ABOVE = "pronunciation_above"
     const val BOOK_TEXT_SIZE = "book_text_size"
+    const val BOOK_PAGE = "book_page"
+    const val BOOK_SHOW_PRONUNCIATION = "book_show_pronunciation"
+    const val BOOK_PRONUNCIATION_ABOVE = "book_pronunciation_above"
+    const val BOOK_SHOW_BOUNDARIES = "book_show_boundaries"
     const val BOOK_VOICE_CHINESE = "book_voice_chinese"
     const val BOOK_VOICE_ENGLISH = "book_voice_english"
     /** Named when only books had it. */
@@ -161,6 +182,7 @@ object SettingsKeys {
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
         WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, PRONUNCIATION_ABOVE, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
         VOICE_SPEED, SENTENCE_PAUSE, MATCH_SENTENCE_LENGTH, NATURAL_VOICES_DECLINED, BOOK_FOLDER_ASKED,
+        BOOK_PAGE, BOOK_SHOW_PRONUNCIATION, BOOK_PRONUNCIATION_ABOVE, BOOK_SHOW_BOUNDARIES,
     )
 }
 
@@ -194,6 +216,10 @@ object SettingsCodec {
             textSize = TextSize.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.TEXT_SIZE]?.trim(), true) } ?: d.textSize,
             pronunciationAbove = stored[SettingsKeys.PRONUNCIATION_ABOVE]?.trim()?.toIntOrNull()?.takeIf { it in 0..7 } ?: d.pronunciationAbove,
             bookTextSize = stored[SettingsKeys.BOOK_TEXT_SIZE]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_TEXT_SIZES.indices } ?: d.bookTextSize,
+            bookPage = BookPage.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.BOOK_PAGE]?.trim(), true) } ?: d.bookPage,
+            bookShowPronunciation = bool(stored[SettingsKeys.BOOK_SHOW_PRONUNCIATION]),
+            bookPronunciationAbove = stored[SettingsKeys.BOOK_PRONUNCIATION_ABOVE]?.trim()?.toIntOrNull()?.takeIf { it in 0..7 },
+            bookShowBoundaries = bool(stored[SettingsKeys.BOOK_SHOW_BOUNDARIES]),
             bookVoiceChinese = stored[SettingsKeys.BOOK_VOICE_CHINESE]?.trim().orEmpty(),
             bookVoiceEnglish = stored[SettingsKeys.BOOK_VOICE_ENGLISH]?.trim().orEmpty(),
             // Quarter steps of earlier versions move to the nearest tenth.
@@ -226,6 +252,11 @@ object SettingsCodec {
         SettingsKeys.WORD_WINDOW_PLACE to (s.wordWindowPlace?.encode() ?: ""),
         SettingsKeys.PRONUNCIATION_ABOVE to s.pronunciationAbove.toString(),
         SettingsKeys.BOOK_TEXT_SIZE to s.bookTextSize.toString(),
+        SettingsKeys.BOOK_PAGE to s.bookPage.stored,
+        // Blank while they follow the app.
+        SettingsKeys.BOOK_SHOW_PRONUNCIATION to s.bookShowPronunciation?.toString().orEmpty(),
+        SettingsKeys.BOOK_PRONUNCIATION_ABOVE to s.bookPronunciationAbove?.toString().orEmpty(),
+        SettingsKeys.BOOK_SHOW_BOUNDARIES to s.bookShowBoundaries?.toString().orEmpty(),
         SettingsKeys.BOOK_VOICE_CHINESE to s.bookVoiceChinese,
         SettingsKeys.BOOK_VOICE_ENGLISH to s.bookVoiceEnglish,
         SettingsKeys.VOICE_SPEED to s.voiceSpeed.toString(),

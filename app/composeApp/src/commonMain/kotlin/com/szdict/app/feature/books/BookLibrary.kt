@@ -233,6 +233,21 @@ class BookLibrary(private val session: AppSession) {
         if (levels.isNotEmpty()) update(file) { it.copy(levels = levels) }
     }
 
+    private var studyJob: Job? = null
+    private val studyTried = HashSet<String>()
+
+    /** Counts the words to study of the books that were never counted (TXT-146), one book at a time and once each. */
+    fun countWordsToStudy() {
+        if (studyJob?.isActive == true) return
+        studyJob = session.scope.launch {
+            while (true) {
+                val next = recent.firstOrNull { it.chinese && it.repeated.isEmpty() && it.file !in studyTried } ?: break
+                studyTried += next.file
+                BookStudy.count(session, next.file)
+            }
+        }
+    }
+
     fun setPicture(file: String, picture: ByteArray) {
         session.scope.launch {
             platform?.folder()?.write(pictureName(file.replace(':', '_')), picture)

@@ -497,6 +497,8 @@ every platform, including Web.
 | `tone_colors` | bool | `true` | `GLB-066`; applies to Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `show_pronunciation` | bool | `true` | global reading visibility (`SET-017`, `GLB-120`) |
 | `pronunciation_above` | int | `0` | 0–7 (`SET-030`) |
+| `book_show_pronunciation`, `book_pronunciation_above`, `book_show_boundaries` | as the app's | blank | blank follows the app (`SET-039`) |
+| `book_page` | enum | `paper` | `paper` / `white` / `sepia` / `green` / `grey` (`SET-040`) |
 | `book_text_size` | int | `3` | step of the reader's text size, 18–38 sp (`SET-031`) |
 | `book_voice_chinese`, `book_voice_english` | string | first voice | `SET-032` |
 | `book_speed` | int | `100` | 70 … 200 in steps of 10 (`SET-033`) |
@@ -504,7 +506,7 @@ every platform, including Web.
 | `match_sentence_length` | bool | `false` | `SET-035` |
 | `natural_voices_declined` | bool | `false` | reading aloud does not ask about the natural voices any more (`MED-113`) |
 | `book_folder_asked` | bool | `false` | `SET-034` |
-| `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
+| `show_boundaries` | bool | `true` | word-boundary underlines on Reading passages, books (`SET-039`), OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `input_method` | enum | `keyboard` | `keyboard` / `handwriting` (`SET-019`) |
 | `search_side` | enum | `english` | only written per `SRCH-026` |
 | `last_search_query` | string | `""` | per mode (`SET-013`); debounced 750 ms, flushed on stop |
@@ -540,7 +542,18 @@ immediately in all the others.
 Search sentences, OCR text, Reading, books and Voice. Word cards and entries always show theirs. A word of
 the syllabus has its own level; any other word has the level of its hardest character; a word with a
 character outside the syllabus always shows its reading. Tone colours stay on the words that show a
-reading, so that an easy word looks like plain text.
+reading, so that an easy word looks like plain text. Hiding the readings keeps the level: it is the same when they are shown again.
+
+`SET-039` `[MUST]` **Books have their own passage settings.** `Show pronunciation`, its HSK level and `Reading boundaries` are in the
+reader's three dots too (`TXT-134`). Each follows the app's setting until it is changed in a book; from then on that one is separate, for
+every book, and neither side changes the other (user decision 2026-12-29).
+
+`SET-040` `[MUST]` **Books have a page colour:** `Paper` (the app's own colours), `White`, `Sepia`, `Green` or `Grey`, chosen from a row of
+little book pages, each in its own paper, ink and accent, under the theme in the reader's three dots, for every book (user decision 2026-12-29). Each has a light and a dark version that
+follows the theme; `White` is `Black` in the dark. Each has its own accent (red, blue, brown, green, slate) for the controls, sheets, word sheet and word window
+of the open book; tone and HSK colours are adjusted to be legible on it (`GLB-086`). The rest of the app keeps its colours.
+A new page colour blends in: the page fades as in `GLB-069`, the colours of the menu blend for as long, and the outline of the chosen little page fades
+in while the one before fades out (user decision 2026-12-29); at once with reduced motion.
 
 `SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 

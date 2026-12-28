@@ -14,6 +14,7 @@ class BookLibraryTest {
         val book = BookRecord(
             "a.epub", "红楼梦", "曹雪芹", true, CoverKind.PICTURE, 0x123456, 5, 7, BookPlace(3, 12, 40), 0.25f,
             ScriptVariant.TRADITIONAL_TW, ScriptVariant.SIMPLIFIED_PHRASES, listOf(1, 2, 3, 4, 5, 6, 7, 8), setOf(0, 3), -99L,
+            listOf(9, 8, 7, 6, 5, 4, 3, 2),
         )
         val read = LibraryJson.read(LibraryJson.write(listOf(book, BookRecord("b.txt", "B", chinese = false)), setOf("sample:x")))
         assertEquals(book, read.books[0])
@@ -21,6 +22,15 @@ class BookLibraryTest {
         assertEquals(setOf("sample:x"), read.hiddenSamples)
         assertTrue(LibraryJson.read("{broken").books.isEmpty())
         assertTrue(LibraryJson.read("""{"books":[{"file":"../x"},{"title":"y"},3]}""").books.isEmpty())
+    }
+
+    @Test
+    fun wordsToStudyAreTheOnesAboveTheLevel() {
+        assertNull(BookRecord("a", "a").wordsToStudy(3), "not counted yet")
+        val words = listOf(StudyWord("a", 6, 1, listOf(1)), StudyWord("b", 3, 4, listOf(2)), StudyWord("c", 2, 8, listOf(3)), StudyWord("d", 1, 6, listOf(4)))
+        val numbers = StudyNumbers(words, emptyMap(), emptyMap(), 1)
+        val book = BookRecord("a", "a", repeated = numbers.levels(ofCharacters = false, all = false))
+        for (level in 1..6) assertEquals(numbers.above(level, 2).size, book.wordsToStudy(level), "level $level")
     }
 
     @Test

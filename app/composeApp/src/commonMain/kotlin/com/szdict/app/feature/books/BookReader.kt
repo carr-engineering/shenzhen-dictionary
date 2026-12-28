@@ -214,13 +214,13 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val at = visit
         chapter.blocks.forEachIndexed { b, block -> block.texts.forEachIndexed { t, text -> analyse(TextKey(b, t), text, at) } }
         if (at != visit) return
-        val settings = session.settings.value
+        val shown = session.settings.value.bookPassages
         var all = 0
         var read = 0
         for (p in passages.values) for (s in p.segments) {
             if (!s.matched) continue
             all++
-            if (settings.showPronunciation && showsReading(s.hskLevel, settings.pronunciationAbove)) read++
+            if (shown.showPronunciation && showsReading(s.hskLevel, shown.pronunciationAbove)) read++
         }
         wordCount = read to all
     }

@@ -60,6 +60,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.szdict.app.ui.theme.LocalIsDark
+import com.szdict.app.ui.theme.DarkDictionaryPalette
+import com.szdict.app.ui.theme.LightDictionaryPalette
+import com.szdict.app.ui.theme.onPage
+import com.szdict.core.api.BookPage
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import com.szdict.app.ui.kit.LocalReduceMotion
+import com.szdict.app.ui.theme.DictionaryPalette
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.szdict.app.ui.kit.LocalPageLayers
+import com.szdict.app.ui.theme.BlendSpec
+import com.szdict.app.ui.theme.blended
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.books.format.BookText
@@ -84,6 +108,7 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.PassageSettings
 import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.Settings
 import com.szdict.core.api.ThemeMode
@@ -220,6 +245,10 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                     { i -> if (themes[i] != settings.themeMode) { val set = { session.updateSettings { it.copy(themeMode = themes[i]) } }; if (fade == null) set() else fade.change { set() } } },
                     Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
                 )
+                LittlePages(settings.bookPage) { page ->
+                    val set = { session.updateSettings { it.copy(bookPage = page) } }
+                    if (page != settings.bookPage) { if (fade == null) set() else fade.change { set() } }
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldLabel(strings.text("Text size"))
@@ -233,10 +262,17 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
                 reader.refresh()
             }
             if (book.chinese) {
-                PronunciationLevel(session)
-                LaunchedEffect(chapter, settings.pronunciationAbove, settings.showPronunciation) { reader.countWords() }
+                // SET-039: a change here is the books' own from then on.
+                val passages = settings.bookPassages
+                PronunciationLevel(
+                    passages,
+                    onShow = { on -> session.updateSettings { it.copy(bookShowPronunciation = on) } },
+                    onLevel = { level -> session.updateSettings { it.copy(bookPronunciationAbove = level) } },
+                )
+                LaunchedEffect(chapter, passages.pronunciationAbove, passages.showPronunciation) { reader.countWords() }
                 val counted = reader.wordCount
-                Unfolding(counted.takeIf { settings.showPronunciation }) { Hint(strings.text("Shown for {0} of {1} words in this chapter", it.first, it.second)) }
+                Unfolding(counted.takeIf { passages.showPronunciation }) { Hint(strings.text("Shown for {0} of {1} words in this chapter", it.first, it.second)) }
+                BoundariesToggle(passages.showBoundaries) { on -> session.updateSettings { it.copy(bookShowBoundaries = on) } }
             }
             if (reader.player.available) {
                 HorizontalDivider(color = palette.border)
@@ -249,6 +285,74 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
             Spacer(Modifier.height(4.dp))
         }
     }
+}
+
+/** The page colours (SET-040): each a small book page with its ink and accent; the chosen one is lifted. */
+@Composable
+private fun LittlePages(selected: BookPage, onSelect: (BookPage) -> Unit) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    val dark = LocalIsDark.current
+    val app = if (dark) DarkDictionaryPalette else LightDictionaryPalette
+    val still = LocalReduceMotion.current
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
+        for (page in BookPage.entries) {
+            val colors = remember(page, dark) { app.onPage(page, dark) }.blended(still || LocalPageLayers.current != null)
+            val chosen = page == selected
+            // How far the page is chosen: its outline, shadow and lift come and go together.
+            val part by animateFloatAsState(if (chosen) 1f else 0f, if (still) snap() else BlendSpec)
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).selectable(chosen, role = Role.RadioButton) { onSelect(page) }.padding(start = 4.dp, top = 10.dp, end = 4.dp, bottom = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LittlePage(colors, palette.accent) { part }
+                Text(
+                    strings.text(pageName(page, dark)), style = MaterialTheme.typography.bodySmall, color = lerp(palette.muted, palette.fg, part),
+                    fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** A page with a heading and three lines, darker towards its spine; [ring] is the outline of the chosen one, as strong as it is [chosen]. */
+@Composable
+private fun LittlePage(colors: DictionaryPalette, ring: Color, chosen: () -> Float) {
+    val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 9.dp, bottomEnd = 9.dp, bottomStart = 5.dp)
+    Box(
+        Modifier.widthIn(max = 62.dp).fillMaxWidth().aspectRatio(0.75f)
+            .graphicsLayer {
+                translationY = -5.dp.toPx() * chosen()
+                shadowElevation = (2f + 3f * chosen()).dp.toPx()
+                this.shape = shape
+                clip = true
+            }
+            .background(colors.bg)
+            .drawBehind {
+                drawRect(Brush.horizontalGradient(listOf(colors.fg.copy(alpha = 0.16f), Color.Transparent), endX = size.width * 0.13f))
+                val left = size.width * 0.22f
+                val room = size.width * 0.64f
+                fun line(top: Float, width: Float, height: Float, color: Color) =
+                    drawRoundRect(color, Offset(left, size.height * top), Size(room * width, height), CornerRadius(height / 2))
+                line(0.14f, 0.6f, 6.dp.toPx(), colors.accent)
+                val ink = colors.fg.copy(alpha = 0.55f)
+                line(0.30f, 1f, 3.dp.toPx(), ink)
+                line(0.41f, 1f, 3.dp.toPx(), ink)
+                line(0.52f, 0.65f, 3.dp.toPx(), ink)
+                // Twice as wide as it shows: the outer half is clipped away.
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, colors.border, style = Stroke(2.dp.toPx()))
+                drawOutline(outline, ring, alpha = chosen(), style = Stroke(5.dp.toPx()))
+            },
+    )
+}
+
+private fun pageName(page: BookPage, dark: Boolean): String = when (page) {
+    BookPage.PAPER -> "Paper"
+    BookPage.WHITE -> if (dark) "Black" else "White"
+    BookPage.SEPIA -> "Sepia"
+    BookPage.GREEN -> "Green"
+    BookPage.GREY -> "Grey"
 }
 
 /** The letters of the reader's text sizes: a scale, not the sizes themselves. */
@@ -267,26 +371,30 @@ private fun AllowControls(session: AppSession) {
     }
 }
 
-/** The two pronunciation settings (SET-017, SET-030): the same in Settings and in the reader. */
+/** The two pronunciation settings (SET-017, SET-030), for the app in Settings and for books in the reader. The level outlives hiding the readings. */
 @Composable
-internal fun PronunciationLevel(session: AppSession, description: String? = null) {
+internal fun PronunciationLevel(passages: PassageSettings, onShow: (Boolean) -> Unit, onLevel: (Int) -> Unit, description: String? = null) {
     val strings = appStrings()
-    val settings by session.settings.collectAsState()
     Column {
-        SettingToggle(strings.text(if (description == null) "Show pronunciation" else "Show pronunciation above sentences"), settings.showPronunciation, description) { on ->
-            session.updateSettings { it.copy(showPronunciation = on) }
-        }
-        Unfolding(settings.takeIf { it.showPronunciation }) { shown ->
+        SettingToggle(strings.text(if (description == null) "Show pronunciation" else "Show pronunciation above sentences"), passages.showPronunciation, description, onShow)
+        Unfolding(passages.takeIf { it.showPronunciation }) { shown ->
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Hint(strings.text("Only for words above HSK level"))
                 // Words above 7–9 are the ones outside HSK.
                 SegmentedPillRow(
                     listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), shown.pronunciationAbove.coerceIn(0, 7),
-                    { level -> session.updateSettings { it.copy(pronunciationAbove = level) } }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
+                    onLevel, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
                 )
             }
         }
     }
+}
+
+/** Word segmentation made visible (`show_boundaries`): the same in Settings and in the reader. */
+@Composable
+internal fun BoundariesToggle(shown: Boolean, onChange: (Boolean) -> Unit) {
+    val strings = appStrings()
+    SettingToggle(strings.text("Reading boundaries"), shown, strings.text("A line under each word shows where it begins and ends"), onChange)
 }
 
 /** The voices for one language (MED-103): a tap chooses one and lets it be heard. */

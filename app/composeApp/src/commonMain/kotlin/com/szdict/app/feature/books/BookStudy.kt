@@ -16,6 +16,7 @@ import com.szdict.core.api.EntryCard
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
+import com.szdict.core.api.Settings
 import com.szdict.core.api.WordForms
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +150,7 @@ class BookStudy private constructor(private val session: AppSession, private val
     var here by mutableStateOf<Int?>(null)
         private set
     /** Words above this level are the ones to study; 0 for all. */
-    var above by mutableIntStateOf(session.settings.value.pronunciationAbove.takeIf { it in 1..6 } ?: 3)
+    var above by mutableIntStateOf(studyLevel(session.settings.value))
     /** And the ones used at least so often. */
     var uses by mutableIntStateOf(2)
 
@@ -211,7 +212,7 @@ class BookStudy private constructor(private val session: AppSession, private val
             }
             // In the order of the book, whichever chapter was counted first.
             for (i in texts.indices) counted[i]?.let { all += it }
-            whole = numbersOf(all)
+            whole = numbersOf(all).also(::keepTotals)
             val result = CountedWords(stamp, ownTitles, counted.filterNotNull(), HashMap(forms), HashMap(levels))
             library.keepCountedWords(file, withContext(Dispatchers.Default) { result.write().encodeToByteArray() })
         } catch (e: CancellationException) {
@@ -227,12 +228,15 @@ class BookStudy private constructor(private val session: AppSession, private val
         levels += kept.levels
         val names = titlesOf(kept.titles)
         val numbers = kept.chapters.map { numbersOf(it) }
-        whole = numbersOf(TextCount().also { all -> kept.chapters.forEach { all += it } })
+        whole = numbersOf(TextCount().also { all -> kept.chapters.forEach { all += it } }).also(::keepTotals)
         chapters += numbers
         titles += names
         if (names.size == 1) chapter = null
         done = names.size
     }
+
+    /** For the line under the book in the library (TXT-146). */
+    private fun keepTotals(numbers: StudyNumbers) = library.update(file) { it.copy(repeated = numbers.levels(ofCharacters = false, all = false)) }
 
     private suspend fun titlesOf(own: List<String>): List<String> {
         val pair = book.conversion(session.script, session.mode) ?: return own
@@ -272,10 +276,16 @@ class BookStudy private constructor(private val session: AppSession, private val
 
         /** The study of [file], kept until another book, script, mode or dictionary: counting a long book takes a while. */
         fun of(session: AppSession, file: String): BookStudy {
-            val now = listOf(session, file, session.script, session.mode, session.dataGeneration, BookLibrary.of(session).find(file)?.let { it.source to it.target })
+            val now = listOf(session, file, session.script, session.mode, session.dataGeneration, studyLevel(session.settings.value), BookLibrary.of(session).find(file)?.let { it.source to it.target })
             instance?.takeIf { key == now }?.let { return it }
             instance?.job?.cancel()
             return BookStudy(session, file).also { instance = it; key = now }
         }
+
+        /** Counts the words of [file] for the library, beside whatever page is open. */
+        internal suspend fun count(session: AppSession, file: String) = BookStudy(session, file).count()
+
+        /** The level above which words are to study at first: the one books show readings above, else 3. */
+        internal fun studyLevel(settings: Settings): Int = settings.bookPassages.pronunciationAbove.takeIf { it in 1..6 } ?: 3
     }
 }

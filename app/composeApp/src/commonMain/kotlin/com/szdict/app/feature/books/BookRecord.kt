@@ -50,7 +50,12 @@ data class BookRecord(
     val openSections: Set<Int>? = null,
     /** Recognises the same file added again. */
     val fingerprint: Long = 0,
+    /** Different words of each level, as in [levels], that the whole book uses more than once (TXT-146); empty until they are counted. */
+    val repeated: List<Int> = emptyList(),
 ) {
+    /** How many words above HSK [level] there are to study, as many as `Words to study` lists when it opens; null until they are counted. */
+    fun wordsToStudy(level: Int): Int? = repeated.takeIf { it.isNotEmpty() }?.drop(level)?.sum()
+
     val isSample: Boolean get() = file.startsWith(SAMPLE_PREFIX)
 
     /** Its picture has no title on it: covers put it on a label over the picture. */
@@ -105,6 +110,7 @@ internal object LibraryJson {
             put("levels", JsonArray(b.levels.map(::JsonPrimitive)))
             b.openSections?.let { put("openSections", JsonArray(it.sorted().map(::JsonPrimitive))) }
             put("fingerprint", JsonPrimitive(b.fingerprint))
+            put("repeated", JsonArray(b.repeated.map(::JsonPrimitive)))
         },
     )
 
@@ -139,6 +145,7 @@ internal object LibraryJson {
             levels = (o["levels"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
             openSections = (o["openSections"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }?.toSet(),
             fingerprint = p("fingerprint")?.longOrNull ?: 0,
+            repeated = (o["repeated"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
         )
     }
 }

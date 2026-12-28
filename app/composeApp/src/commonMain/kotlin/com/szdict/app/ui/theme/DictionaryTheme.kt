@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -79,9 +80,16 @@ fun DictionaryTheme(
     val palette = if (mode == DictMode.CANTONESE) base.forCantonese(dark) else base
     val family = appFontFamily()
     val typography = remember(family) { appTypography(family) }
+    PaletteTheme(palette, dark, typography, content)
+}
+
+/** [content] in the colours of [palette], in the app's shapes and type. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PaletteTheme(palette: DictionaryPalette, dark: Boolean, typography: Typography, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDictionaryPalette provides palette, LocalIsDark provides dark) {
         MaterialTheme(
-            colorScheme = schemeFrom(palette, dark),
+            colorScheme = remember(palette, dark) { schemeFrom(palette, dark) },
             shapes = dictionaryShapes,
             typography = typography,
             content = {

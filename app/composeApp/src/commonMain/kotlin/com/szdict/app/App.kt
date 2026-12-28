@@ -173,6 +173,7 @@ import com.szdict.app.ui.kit.imeVisible
 import com.szdict.app.ui.kit.startBarPadding
 import com.szdict.app.ui.theme.AppearanceFadeHost
 import com.szdict.app.ui.theme.DictionaryTheme
+import com.szdict.app.ui.theme.BookPageTheme
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
 /**
@@ -373,6 +374,8 @@ private fun AppContent(session: AppSession) {
                         }
                     }
                 }
+                // A word tapped in a book opens in the book's colours (SET-040).
+                val bookPage = settings.bookPage.takeIf { topRoute is DetailRoute.Book }
                 val handoff = if (floatingRequest != null) {
                     remember(session) {
                         if (session.wordLookupWithMouse) hover.handoff(floatingRequest, settings.script(floatingRequest.mode)) else null
@@ -380,14 +383,18 @@ private fun AppContent(session: AppSession) {
                 } else null
                 val pinnedBounds = if (floatingRequest != null) {
                     var bounds by remember { mutableStateOf<Rect?>(null) }
-                    FloatingWordWindow(
-                        session, floatingRequest, handoff, lastPress[0],
-                        onBounds = { bounds = it }, modifier = Modifier.matchParentSize(),
-                    )
+                    BookPageTheme(bookPage) {
+                        FloatingWordWindow(
+                            session, floatingRequest, handoff, lastPress[0],
+                            onBounds = { bounds = it }, modifier = Modifier.matchParentSize(),
+                        )
+                    }
                     bounds
                 } else null
-                WordHoverOverlay(session, hover, handoff, pinnedBounds, Modifier.matchParentSize())
-                com.szdict.app.feature.books.VoiceOfferDialog(session)
+                BookPageTheme(bookPage) {
+                    WordHoverOverlay(session, hover, handoff, pinnedBounds, Modifier.matchParentSize())
+                    com.szdict.app.feature.books.VoiceOfferDialog(session)
+                }
                 // Material's host shows and announces the notice; it stays for the short toast time (2 s),
                 // longer where accessibility settings ask for more time.
                 val snackbars = remember { SnackbarHostState() }
@@ -509,13 +516,16 @@ private fun BoxWithConstraintsScope.DestinationContent(
         }
         StatusBarScrim(Modifier.align(Alignment.TopCenter))
         layout.wordSheet?.let { request ->
-            WordSheet(
-                session = session,
-                request = request,
-                maxHeight = sheetMaxHeight,
-                onVisibleHeight = { wordSheetHeight = it },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            val settings by session.settings.collectAsState()
+            BookPageTheme(settings.bookPage.takeIf { topRoute is DetailRoute.Book }) {
+                WordSheet(
+                    session = session,
+                    request = request,
+                    maxHeight = sheetMaxHeight,
+                    onVisibleHeight = { wordSheetHeight = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
     }
 }

@@ -509,13 +509,13 @@ reads and the bar is hidden a round pause button stays; after pausing it stays f
 `TXT-131` `[MUST]` **Place.** The place is a block and a character of a chapter, saved while reading, so it survives
 a new text size, script, window size or restart.
 
-`TXT-132` `[MUST]` **Words.** Readings, tone colours and boundaries follow the settings, with the HSK level of
-`SET-030`. A tap opens the word sheet of `TXT-040`…; it never skips the choice between several words. Text is
+`TXT-132` `[MUST]` **Words.** Readings, their HSK level (`SET-030`) and boundaries follow the books' settings (`SET-039`), tone colours
+the app's. A tap opens the word sheet of `TXT-040`…; it never skips the choice between several words. Text is
 analysed a few paragraphs ahead of the page, never the whole book.
 
 `TXT-133` `[MUST]` **Notes** open over the page, and their words can be tapped too.
 
-`TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme, text size, script, `Show pronunciation` with its HSK level,
+`TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme and page colour (`SET-040`), text size, script, `Show pronunciation` with its HSK level, `Reading boundaries` (`SET-039`),
 voice speed (`SET-033`), pauses (`SET-035`), voice (`SET-032`) and `Words to study` (`TXT-140`).
 
 `TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter,
@@ -540,11 +540,11 @@ section it is in. (User decision 2026-12-27.)
 
 #### Words to study
 
-`TXT-140` `[MUST]` **Page.** Opened from a book's three dots in the library (whole book) and in the reader (the chapter being
+`TXT-140` `[MUST]` **Page.** Opened from a book's line (`TXT-146`) or three dots in the library (whole book) and in the reader (the chapter being
 read), for Chinese books. It shows the numbers of `TXT-141` and the list of `TXT-142`: two pages below 840 dp, two panes from
 there, with the chapter button at the right edge of the first pane and `Export` at the right edge of the second. What
 scrolls goes from edge to edge under a bar of the page's colour that lets it show through, without a line or shadow.
-The app does not know which words the user knows, so a word to study is one above a chosen HSK level, 3 to begin with or the level of `SET-030`. A book with a single chapter has no chapter
+The app does not know which words the user knows, so a word to study is one above a chosen HSK level, 3 to begin with or the level books show readings above (`SET-039`). A book with a single chapter has no chapter
 choice: the whole book is the same thing.
 
 `TXT-141` `[MUST]` **Numbers.** Length in words and characters; average sentence; different words and characters, and how
@@ -569,6 +569,11 @@ with numbered pinyin, the only kind its import reads), or lines copied for Quizl
 (`<book>.words`), so that a book is counted once (user decision 2026-12-27). It is counted again after an update of the app or its
 dictionary, or when the script of the book is changed; the file goes with the book when that is deleted. Meanings are
 looked up for the words near the screen only.
+
+`TXT-146` `[MUST]` **In the library.** Under the progress of every Chinese book, in the list and under the covers, a line in the accent
+colour opens its words, whole book (user decision 2026-12-29: a line, no cards). It says how many there are to study, the number the page
+shows when it opens: words above the level of `TXT-140` that the book uses more than once. The number is kept with the book in `library.json`. Books that were
+never counted are counted while the app is open after a visit to the library, one at a time and once each; until then, and for a book without such words, the line says `Words to study`.
 
 ---
 

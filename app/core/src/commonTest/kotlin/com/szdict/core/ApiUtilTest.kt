@@ -1,10 +1,12 @@
 package com.szdict.core
 
+import com.szdict.core.api.BookPage
 import com.szdict.core.api.DailyPick
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.InputMethod
 import com.szdict.core.api.LatestOnly
+import com.szdict.core.api.PassageSettings
 import com.szdict.core.api.QueryKind
 import com.szdict.core.api.Reading
 import com.szdict.core.api.Romanisation
@@ -235,6 +237,36 @@ class SettingsTest {
         assertEquals(Settings(), bad)
         // The quarter steps of earlier versions.
         assertEquals(listOf(80, 100, 130, 150, 180), listOf("75", "100", "125", "150", "175").map { SettingsCodec.decode(mapOf(SettingsKeys.VOICE_SPEED to it)).voiceSpeed })
+    }
+
+    @Test
+    fun thePageColourOfBooksIsKept() {
+        for (page in BookPage.entries) assertEquals(page, SettingsCodec.decode(SettingsCodec.encode(Settings(bookPage = page))).bookPage)
+        assertEquals(BookPage.PAPER, SettingsCodec.decode(mapOf(SettingsKeys.BOOK_PAGE to "pink")).bookPage)
+    }
+
+    @Test
+    fun booksFollowTheAppUntilASettingIsChangedInABook() {
+        val app = Settings(showPronunciation = false, pronunciationAbove = 2, showBoundaries = false)
+        assertEquals(app.passages, app.bookPassages)
+        // One setting changed in a book: that one is the books' own, the others still follow, and the app keeps its values.
+        val own = app.copy(bookPronunciationAbove = 4)
+        assertEquals(PassageSettings(false, 4, false), own.bookPassages)
+        assertEquals(app.passages, own.passages)
+        assertEquals(PassageSettings(true, 4, true), own.copy(showPronunciation = true, pronunciationAbove = 6, showBoundaries = true).bookPassages)
+        // The same value as the app's is a choice too.
+        assertEquals(false, own.copy(bookShowBoundaries = false).copy(showBoundaries = true).bookPassages.showBoundaries)
+        for (s in listOf(app, own, own.copy(bookShowPronunciation = true, bookShowBoundaries = false))) assertEquals(s, SettingsCodec.decode(SettingsCodec.encode(s)))
+        assertEquals(null, SettingsCodec.decode(mapOf(SettingsKeys.BOOK_PRONUNCIATION_ABOVE to "9")).bookPronunciationAbove)
+    }
+
+    @Test
+    fun theLevelOutlivesHidingTheReadings() {
+        fun reload(s: Settings) = SettingsCodec.decode(SettingsCodec.encode(s))
+        val hidden = reload(Settings(pronunciationAbove = 3, bookPronunciationAbove = 5).copy(showPronunciation = false, bookShowPronunciation = false))
+        val shown = reload(hidden.copy(showPronunciation = true, bookShowPronunciation = true))
+        assertEquals(3, shown.passages.pronunciationAbove)
+        assertEquals(5, shown.bookPassages.pronunciationAbove)
     }
 
     @Test

@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import com.szdict.app.ui.kit.LocalWordHover
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,10 +92,14 @@ import com.szdict.app.AppSession
 import com.szdict.app.feature.books.format.Block
 import com.szdict.app.feature.books.format.texts
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.LocalDisplayPrefs
+import com.szdict.app.ui.kit.LocalPageLayers
 import com.szdict.app.ui.kit.LocalReduceMotion
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.theme.BlendingTheme
+import com.szdict.app.ui.theme.BookPageTheme
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import androidx.lifecycle.Lifecycle
@@ -119,6 +124,14 @@ import kotlinx.coroutines.launch
 /** An open book (TXT-130): the text and nothing under it; the controls float at the top and leave while the reader reads on. */
 @Composable
 fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
+    val settings by session.settings.collectAsState()
+    BookPageTheme(settings.bookPage) {
+        CompositionLocalProvider(LocalDisplayPrefs provides LocalDisplayPrefs.current.with(settings.bookPassages)) { OpenBook(session, file, onBack) }
+    }
+}
+
+@Composable
+private fun OpenBook(session: AppSession, file: String, onBack: () -> Unit) {
     val library = remember(session) { BookLibrary.of(session) }
     LaunchedEffect(library) { library.load() }
     val palette = LocalDictionaryPalette.current
@@ -231,7 +244,9 @@ fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
         reader.note?.let { NoteSheet(session, reader, it, bottom, Modifier.align(Alignment.BottomCenter)) }
         when (menu) {
             ReaderSheet.CONTENTS -> ContentsSheet(library, reader, wide) { menu = null }
-            ReaderSheet.OPTIONS -> ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }) { menu = null }
+            ReaderSheet.OPTIONS -> BlendingTheme(inPage = LocalPageLayers.current != null, still = reduceMotion) {
+                ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }) { menu = null }
+            }
             ReaderSheet.VOICES -> VoiceSheet(session, player, reader.chinese, wide) { menu = null }
             null -> Unit
         }

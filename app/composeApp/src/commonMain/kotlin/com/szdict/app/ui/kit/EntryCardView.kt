@@ -58,6 +58,7 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.InsideWord
+import com.szdict.core.api.PassageSettings
 
 /**
  * Display preferences every card and passage needs (GLB-066, GLB-120). Provided once by the app
@@ -71,6 +72,9 @@ data class DisplayPrefs(
     /** SET-030: words up to this HSK level go without a reading in passages; 0 shows every reading. */
     val pronunciationAbove: Int = 0,
 ) {
+    fun with(passages: PassageSettings) =
+        copy(showPronunciation = passages.showPronunciation, showBoundaries = passages.showBoundaries, pronunciationAbove = passages.pronunciationAbove)
+
     /** Whether a passage shows the reading of a word of HSK [level] (null: outside HSK). */
     fun showsReading(level: Int?): Boolean = showPronunciation && showsReading(level, pronunciationAbove)
 

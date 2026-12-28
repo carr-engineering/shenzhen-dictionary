@@ -2,6 +2,7 @@ package com.szdict.app.feature.books
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -40,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +66,7 @@ import com.szdict.app.AppSession
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.feature.settings.ChoiceChip
 import com.szdict.app.ui.kit.WithTooltip
+import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.focusReturnsHere
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
@@ -69,6 +78,7 @@ private enum class LibrarySort(val label: String) { READ("Last read"), ADDED("Ad
 fun LibraryScreen(session: AppSession, onBack: () -> Unit) {
     val library = remember(session) { BookLibrary.of(session) }
     LaunchedEffect(library) { library.load() }
+    LaunchedEffect(library.loaded, library.books.size) { if (library.loaded) library.countWordsToStudy() }
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     var sort by rememberSaveable { mutableStateOf(LibrarySort.READ) }
@@ -150,7 +160,7 @@ private fun BookRow(session: AppSession, library: BookLibrary, book: BookRecord,
             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                 .combinedClickable(role = Role.Button, onLongClickLabel = strings.text("About this book"), onLongClick = onMore) { session.openBook(book.file) }
                 .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (book.chinese) Alignment.Top else Alignment.CenterVertically,
         ) {
             BookCover(title, book.color, rememberCover(library, book), Modifier.size(72.dp, 100.dp).clip(RoundedCornerShape(8.dp)), titled = book.untitledPicture)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -159,9 +169,39 @@ private fun BookRow(session: AppSession, library: BookLibrary, book: BookRecord,
                 Spacer(Modifier.height(4.dp))
                 ProgressLine(book.progress, palette.accent, palette.border)
                 Text(progressLine(strings, book), style = MaterialTheme.typography.bodySmall, color = palette.muted)
+                if (book.chinese) StudyLine(session, book, title)
             }
         }
         MoreButton(title, onMore)
+    }
+}
+
+/** The way to the words of a book, with how many there are to study once they are counted (TXT-146). */
+@Composable
+private fun StudyLine(session: AppSession, book: BookRecord, title: String, modifier: Modifier = Modifier) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val settings by session.settings.collectAsState()
+    val count = book.wordsToStudy(BookStudy.studyLevel(settings)) ?: 0
+    val label = when (count) {
+        0 -> strings.text("Words to study")
+        1 -> strings.text("1 word to study")
+        else -> strings.text("{0} words to study", grouped(count))
+    }
+    Row(
+        // The ripple reaches past the text, which stays in line with the title.
+        modifier.bleedHorizontally(8.dp).clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { session.openBookWords(book.file, null) }
+            .semantics { contentDescription = "$label: $title" }
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.School, null, Modifier.size(20.dp), tint = palette.accent)
+        Text(
+            label, Modifier.weight(1f, fill = false).padding(start = 8.dp, end = 2.dp).clearAndSetSemantics {},
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = palette.accent)
     }
 }
 
@@ -187,6 +227,7 @@ private fun BookTile(session: AppSession, library: BookLibrary, book: BookRecord
             MoreButton(title, onMore)
         }
         // Clear of the tile's rounded corners, which would cut its ends off.
-        ProgressLine(book.progress, palette.accent, palette.border, Modifier.padding(start = 2.dp, top = 6.dp, end = 2.dp, bottom = 12.dp))
+        ProgressLine(book.progress, palette.accent, palette.border, Modifier.padding(start = 2.dp, top = 6.dp, end = 2.dp, bottom = if (book.chinese) 2.dp else 12.dp))
+        if (book.chinese) StudyLine(session, book, title, Modifier.padding(start = 2.dp))
     }
 }

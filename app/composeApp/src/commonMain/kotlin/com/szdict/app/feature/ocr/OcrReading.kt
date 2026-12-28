@@ -146,7 +146,7 @@ internal fun sentenceLook(holder: OcrStateHolder, line: Int, length: Int): BookT
     fun shown(at: Int) = if (original == length || original == 0) at.coerceAtMost(length) else at * length / original
     val palette by rememberUpdatedState(LocalDictionaryPalette.current)
     return remember(holder, part, length) {
-        BookTextLook(boundaries = true, behind = { layout ->
+        BookTextLook(page = false, behind = { layout ->
             val voice = holder.voicePlace?.takeIf { it.first.line == line }
             drawSentence(
                 layout, SentenceRef(PhotoText.KEY, shown(part.start), shown(part.end)),

@@ -86,6 +86,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.app.ui.theme.LocalIsDark
+import com.szdict.app.ui.theme.PaletteTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -202,8 +204,12 @@ private fun Modifier.menuPlace(layer: PageLayer): Modifier = layout { measurable
 @Composable
 private fun OpenLayer(layers: PageLayers, menu: Boolean, onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     val layer = remember { PageLayer(menu, sheet) }
+    // The host composes it outside the page: it takes the page's colours along (a book has its own, SET-040).
+    val palette = LocalDictionaryPalette.current
+    val dark = LocalIsDark.current
+    val typography = MaterialTheme.typography
     SideEffect {
-        layer.content = content
+        layer.content = { PaletteTheme(palette, dark, typography) { content() } }
         layer.onDismiss = onDismiss
     }
     Box(
