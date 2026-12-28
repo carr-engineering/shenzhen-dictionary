@@ -9,7 +9,7 @@ DynamicUser=yes
 ExecStart=/usr/bin/python3 -B /var/www/szdict-beta/current/pages/_renderer/server.py --release /var/www/szdict-beta/current --port 8767
 Restart=always
 RestartSec=2
-# Both datasets in memory: about 500 MB.
+# Both datasets in memory: about 500 MB, and 50 to 100 MB for drawing practice sheets.
 MemoryMax=1G
 ProtectSystem=strict
 ProtectHome=yes

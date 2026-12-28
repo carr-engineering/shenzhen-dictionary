@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import struct
 import tempfile
 import threading
 from types import SimpleNamespace
@@ -62,6 +63,33 @@ class PracticeSheetTest(unittest.TestCase):
         pages = ps.plan([150.0, 150.0, 150.0], 3, 200.0, 230.0)
         self.assertEqual([p for p, _, _ in pages], [[0], [1, 2]] if 150 * 2 + ps.GAP + ps.word_height(1) <= 230 else [[0], [1], [2]])
         self.assertGreaterEqual(pages[-1][2], 1)
+
+    def test_stroke_archive_keeps_a_limited_number_of_glyphs(self):
+        # Keeping every decoded character made the service grow until its memory limit killed it (2026-12-28).
+        import practice_sheet as ps
+        chars = [chr(0x4E00 + i) for i in range(ps.StrokeArchive.MAX_GLYPHS + 50)]
+        with tempfile.TemporaryDirectory() as folder:
+            for ch in chars:
+                # Two characters per archive; no strokes, and a part label that names the character.
+                records = [bytes([0, 2, len(c.encode())]) + c.encode() for c in (chr(ord(ch) + ps.STROKE_SHARDS), ch)]
+                directory = struct.pack("<IIIIII", ord(ch) + ps.STROKE_SHARDS, 0, len(records[0]),
+                                        ord(ch), len(records[0]), len(records[1]))
+                raw = b"HZB1" + struct.pack("<II", 2, len(directory)) + bytes(8) + directory + b"".join(records)
+                (Path(folder) / f"{ord(ch) % ps.STROKE_SHARDS}.hzb").write_bytes(raw)
+            archive = ps.StrokeArchive(Path(folder))
+            for ch in chars + chars[:3]:             # the first ones again, after they were dropped
+                self.assertEqual([ch], archive.get(ch).components)
+                self.assertIs(archive.get(ch), archive.get(ch))
+            self.assertIsNone(archive.get("鿿"))     # no archive
+            self.assertEqual(ps.StrokeArchive.MAX_GLYPHS, len(archive._glyphs))
+
+    def test_sheets_are_kept_on_disk(self):
+        import practice_sheet as ps
+        with mock.patch.dict(os.environ, {"CACHE_DIRECTORY": "/var/cache/szdict-pages"}):
+            self.assertEqual(Path("/var/cache/szdict-pages/practice"), ps.sheets_folder())
+        with mock.patch.dict(os.environ), mock.patch.object(ps.sys, "platform", "linux"):
+            os.environ.pop("CACHE_DIRECTORY", None)
+            self.assertEqual(Path("/var/tmp/szdict-pages/practice"), ps.sheets_folder())   # /tmp is memory on the host
 
 
 DATA = Path(os.environ.get("SZDICT_DATA", Path(__file__).resolve().parents[1]

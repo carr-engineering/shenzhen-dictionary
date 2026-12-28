@@ -17,6 +17,7 @@ without them and answers 404 for these URLs (see server.py).
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 import io
 import math
@@ -24,6 +25,7 @@ import os
 from pathlib import Path
 import re
 import struct
+import sys
 import tempfile
 import threading
 import xml.etree.ElementTree as ET
@@ -153,43 +155,42 @@ STROKE_SHARDS = 4096     # WEB_SHARDS in pipeline/strokes/build.py
 
 
 class StrokeArchive:
-    """The release's strokes/<code point % 4096>.hzb, read as needed and kept."""
+    """The release's strokes/<code point % 4096>.hzb, read as needed. Only the glyphs drawn last are kept:
+    a decoded one takes about 80 KB, so all 25,000 characters would take 2 GB of the service's memory."""
+
+    MAX_GLYPHS = 256         # about 20 MB; a sheet asks for each of its few characters several times
 
     def __init__(self, folder: Path):
         self.folder = folder
-        self._shards: dict[int, tuple[bytes, dict, int] | None] = {}
-        self._glyphs: dict[str, Glyph | None] = {}
+        self._glyphs: OrderedDict[str, Glyph | None] = OrderedDict()     # least recently used first
         self._lock = threading.Lock()
 
-    def _shard(self, index: int):
-        if index not in self._shards:
-            try:
-                raw = (self.folder / f"{index}.hzb").read_bytes()
-            except FileNotFoundError:
-                self._shards[index] = None
-                return None
-            if raw[:4] != b"HZB1":
-                raise ValueError(f"strokes/{index}.hzb is not HZB1")
-            count, dir_len = struct.unpack_from("<II", raw, 4)
-            directory = {}
-            for i in range(count):
-                cp, offset, length = struct.unpack_from("<III", raw, 20 + 12 * i)
-                directory[cp] = (offset, length)
-            self._shards[index] = (raw, directory, 20 + dir_len)
-        return self._shards[index]
+    def _read(self, ch: str) -> Glyph | None:
+        cp = ord(ch)
+        file = self.folder / f"{cp % STROKE_SHARDS}.hzb"
+        try:
+            raw = file.read_bytes()
+        except FileNotFoundError:
+            return None
+        if raw[:4] != b"HZB1":
+            raise ValueError(f"strokes/{file.name} is not HZB1")
+        count, dir_len = struct.unpack_from("<II", raw, 4)
+        for i in range(count):
+            found, offset, length = struct.unpack_from("<III", raw, 20 + 12 * i)
+            if found == cp:
+                start = 20 + dir_len + offset
+                return decode_glyph(raw[start:start + length])
+        return None
 
     def get(self, ch: str) -> Glyph | None:
         with self._lock:
-            if ch not in self._glyphs:
-                cp = ord(ch)
-                shard = self._shard(cp % STROKE_SHARDS)
-                entry = shard[1].get(cp) if shard else None
-                if entry is None:
-                    self._glyphs[ch] = None
-                else:
-                    raw, _, base = shard
-                    self._glyphs[ch] = decode_glyph(raw[base + entry[0]:base + entry[0] + entry[1]])
-            return self._glyphs[ch]
+            if ch in self._glyphs:
+                self._glyphs.move_to_end(ch)
+                return self._glyphs[ch]
+            glyph = self._glyphs[ch] = self._read(ch)
+            if len(self._glyphs) > self.MAX_GLYPHS:
+                self._glyphs.popitem(last=False)
+            return glyph
 
 
 # ---------------------------------------------------------------- fonts
@@ -952,6 +953,16 @@ def render(s: Sheet, strokes: StrokeArchive, paper: str = "a4") -> bytes:
 # ---------------------------------------------------------------- the service's side
 
 
+def sheets_folder() -> Path:
+    """Where the sheets are kept: the unit's CacheDirectory, else a temporary folder on disk. On the host
+    /tmp is held in memory and counts towards the service's MemoryMax, so there it is /var/tmp."""
+    base = os.environ.get("CACHE_DIRECTORY")
+    if base:
+        return Path(base.split(":")[0]) / "practice"
+    temp = "/var/tmp" if sys.platform == "linux" else tempfile.gettempdir()
+    return Path(temp) / "szdict-pages" / "practice"
+
+
 class PracticeSheets:
     """Sheets for one release, kept on disk by word, script, paper, dataset version and [VERSION]."""
 
@@ -960,8 +971,7 @@ class PracticeSheets:
     def __init__(self, release: Path, generate, datasets: dict):
         self.release, self.generate, self.datasets = release, generate, datasets
         self.strokes = StrokeArchive(release / "strokes")
-        base = os.environ.get("CACHE_DIRECTORY") or os.path.join(tempfile.gettempdir(), "szdict-pages")
-        self.cache = Path(base.split(":")[0]) / "practice"
+        self.cache = sheets_folder()
         self.cache.mkdir(parents=True, exist_ok=True)
         self._writes = 0
         self._lock = threading.Lock()

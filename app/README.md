@@ -320,7 +320,8 @@ Practice sheets (MED-090) also need reportlab and fontTools: `sudo apt install p
 python3-fonttools`. Without them the service logs `practice sheets off` and answers 404 for
 `…/practice.pdf`; with them it draws each sheet on the first request (about 0.1 s) and keeps it
 in `/var/cache/szdict-pages` (the unit's `CacheDirectory`; after changing the unit, reinstall it
-as above and `sudo systemctl restart szdict-pages`).
+as above and `sudo systemctl restart szdict-pages`). With an older unit that lacks `CacheDirectory`
+they go to `/var/tmp`, never to `/tmp`: that is memory on the host and counts towards `MemoryMax`.
 
 Then replace the site's routing in `/etc/caddy/Caddyfile` (the `@spa` rewrite, the word preview
 rules and the `try_files`/`file_server` lines) with one `route` block, which runs in the order
