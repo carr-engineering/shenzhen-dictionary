@@ -2,13 +2,12 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 // The voices that read books aloud (MED-100, ARCH-210): NeuTTS Mini 1 through its C interface. The library is a
 // large binary staged by tools/fetch-book-voice.sh, never committed. Without it the module compiles a stub and books
 // are read by the system's voice. The model is in the :bookvoices asset pack (on demand on Google Play);
-// composeApp's `direct` flavour packages the same files.
+// androidApp's `direct` flavour packages the same files.
 val native = file("libs/arm64-v8a/libneutts.so")
 val hasNeuTts = native.isFile && file("libs/include/neutts.h").isFile
 
@@ -25,7 +24,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets.getByName("main").kotlin.srcDir(if (hasNeuTts) "src/neutts/kotlin" else "src/stub/kotlin")
+    sourceSets.getByName("main").kotlin.directories.add(if (hasNeuTts) "src/neutts/kotlin" else "src/stub/kotlin")
     // ndk-build comes with the NDK, so no CMake is needed; it also packages the prebuilt libneutts.so.
     if (hasNeuTts) externalNativeBuild { ndkBuild { path = file("src/main/jni/Android.mk") } }
 }

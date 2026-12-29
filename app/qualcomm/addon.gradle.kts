@@ -18,9 +18,8 @@ android {
     compileSdk = 36
     defaultConfig {
         minSdk = 26
-        ndk { abiFilters += listOf("arm64-v8a") }
     }
-    // The flavours of :composeApp.
+    // The flavours of :androidApp.
     flavorDimensions += "distribution"
     productFlavors {
         create("play") { dimension = "distribution" }
@@ -31,4 +30,4 @@ android {
     packaging { jniLibs.keepDebugSymbols += "**/*.so" }
 }
 
-dependencies { implementation(project(":composeApp")) }
+dependencies { implementation(project(":androidApp")) }

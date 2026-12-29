@@ -1,15 +1,20 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.library")
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // Platform-shared dictionary engine, store, domain use cases and state reduction (ARCH-003, ARCH-011).
 // No UI or platform SDK dependencies in commonMain. Host tests run on the JVM target.
 kotlin {
-    androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+    android {
+        namespace = "com.szdict.core"
+        compileSdk = 36
+        minSdk = 26
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     // Web (ARCH-026): the same store over the worker-based SQLite driver.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -33,7 +38,10 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
-            dependencies { implementation("androidx.sqlite:sqlite-bundled:2.7.1") }
+            dependencies {
+                implementation("androidx.sqlite:sqlite-bundled:2.7.1")
+                implementation(project(":core-native"))
+            }
         }
         iosMain.dependencies { implementation("androidx.sqlite:sqlite-bundled:2.7.1") }
         wasmJsMain.dependencies {
@@ -43,22 +51,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
-    }
-}
-
-android {
-    namespace = "com.szdict.core"
-    compileSdk = 36
-    // The file layer that opens the dictionaries inside the APK (src/androidMain/cpp, DATA-146).
-    ndkVersion = "28.2.13676358"
-    defaultConfig {
-        minSdk = 26
-        ndk { abiFilters += "arm64-v8a" }
-    }
-    externalNativeBuild { ndkBuild { path = file("src/androidMain/cpp/Android.mk") } }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 

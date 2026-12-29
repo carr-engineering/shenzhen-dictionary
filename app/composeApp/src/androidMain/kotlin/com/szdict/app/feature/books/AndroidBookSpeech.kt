@@ -11,9 +11,9 @@ import android.os.Process
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.szdict.app.VoiceDelivery
 import com.szdict.app.feature.voice.ActivityTracker
 import com.szdict.app.feature.voice.BookVoiceFiles
-import com.szdict.app.feature.voice.VoiceDelivery
 import com.szdict.app.feature.voice.VoiceModelPack
 import com.szdict.app.feature.voice.VoicePackState
 import com.szdict.bookvoice.NeuTts
@@ -41,9 +41,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Reads books aloud with NeuTTS where its files are on the device, else with the system's voice (MED-100). */
-class AndroidBookSpeech(context: Context, activities: ActivityTracker) : BookSpeech {
+class AndroidBookSpeech(context: Context, activities: ActivityTracker, delivery: VoiceDelivery) : BookSpeech {
     private val app = context.applicationContext as Application
-    private val files: BookVoiceFiles? = if (NeuTts.AVAILABLE) VoiceDelivery.bookVoices(app, activities) { dir -> REQUIRED.all { File(dir, it).isFile } } else null
+    private val files: BookVoiceFiles? = if (NeuTts.AVAILABLE) delivery.bookVoices(app, activities) { dir -> REQUIRED.all { File(dir, it).isFile } } else null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _voices = MutableStateFlow<List<BookVoice>>(emptyList())
     override val voices: StateFlow<List<BookVoice>> = _voices

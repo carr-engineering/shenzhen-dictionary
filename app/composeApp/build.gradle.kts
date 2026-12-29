@@ -15,26 +15,20 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Everything the Web build serves next to the app shell (never committed): one root per stageWeb* task.
 val webStaticDir = layout.buildDirectory.dir("web/static")
 // REL-001: one version YYYY.MM.DD-X for every platform. The release workflow passes -PappVersionName
-// (.github/workflows/release.yml); local builds use the literal.
-val appVersionName = providers.gradleProperty("appVersionName").orNull ?: "2026.12.01-3"
-// REL-002: versionCode = YYYYMMDD × 100 + X, unless -PappVersionCode overrides it.
-val appVersionCode = providers.gradleProperty("appVersionCode").orNull?.toInt()
-    ?: requireNotNull(Regex("""(\d{4})\.(\d{2})\.(\d{2})-(\d{1,2})""").matchEntire(appVersionName)) {
-        "appVersionName must be YYYY.MM.DD-X (REL-001), was $appVersionName"
-    }.destructured.let { (y, m, d, x) -> "$y$m$d".toInt() * 100 + x.toInt() }
+// (.github/workflows/release.yml); local builds use the one in gradle.properties.
+val appVersionName = providers.gradleProperty("appVersionName").get()
 val strokesVersion = providers.gradleProperty("strokesVersion").get()
 val webStaticRoots = listOf("data", "opencc", "strokes", "sqlite3", "fonts", "models", "pwa", "cjk").map { name -> webStaticDir.map { it.dir(name) } }
 
 plugins {
-    id("com.android.application")
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.compose")
-    id("androidx.baselineprofile")
 }
 
-// The app version for the Web build (Android reads it from BuildConfig).
+// The app version for the Web build (on Android, :androidApp knows it).
 val generateWebBuild by tasks.registering {
     val version = appVersionName
     val dir = layout.buildDirectory.dir("generated/webBuild/kotlin")
@@ -65,7 +59,15 @@ composeCompiler {
 }
 
 kotlin {
-    androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+    // The shared code as an Android library; :androidApp makes the app of it.
+    android {
+        namespace = "com.szdict.app"
+        compileSdk = 36
+        minSdk = 26
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        androidResources { enable = true }
+        withHostTest {}
+    }
 
     // iOS (PROD-020): a static framework hosted by the Xcode project in ../iosApp, whose first build
     // phase runs `:composeApp:embedAndSignAppleFrameworkForXcode`.
@@ -159,108 +161,6 @@ compose.resources {
     publicResClass = false
 }
 
-android {
-    namespace = "com.szdict.app"
-    compileSdk = 36
-
-    defaultConfig {
-        // The package of the existing Play Store listing, so releases update it; the Kotlin namespace stays com.szdict.app.
-        applicationId = "engineering.carr.szdict"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = appVersionCode
-        versionName = appVersionName
-        ndk { abiFilters += listOf("arm64-v8a") }
-    }
-    buildFeatures { buildConfig = true }
-    // VOICE-095, ARCH-142: how the voice model reaches the device. `play` (the Play bundle) leaves it
-    // to the on-demand asset pack :voicepack, which the Play Store downloads when Voice asks; `direct`
-    // (the APK of the GitHub release) packages the same files as assets. Release outputs:
-    // bundlePlayRelease for Google Play, assembleDirectRelease for the direct APK.
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("play") { dimension = "distribution" }
-        create("direct") { dimension = "distribution" }
-    }
-    assetPacks += listOf(":voicepack", ":bookvoices")
-    // ARCH-201: the add-ons for Qualcomm phones (settings.gradle.kts) and the chips that get them.
-    val qualcomm = rootProject.childProjects.keys.filter { it.startsWith("qualcomm_") }
-    if (qualcomm.isNotEmpty()) {
-        dynamicFeatures += qualcomm.map { ":$it" }
-        bundle { deviceTargetingConfig = file("device_targeting_config.xml") }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    // Uncompressed, so they are read in place: datasets and SQLite packs (DATA-146), models, audio.
-    androidResources {
-        noCompress += listOf("db", "bin", "onnx", "opus", "m4a", "hzb", "otf", "gguf", "mtv")
-        // GLB-103: only the three UI languages ship; translations bundled by libraries are removed.
-        // The locale config (res/xml/locales_config.xml) is maintained by hand, so it is not generated.
-        localeFilters += listOf("en", "b+zh+Hans", "b+zh+Hant")
-    }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    // REL-041: the release workflow signs with the Play upload key, supplied through the environment.
-    // Without ANDROID_KEYSTORE_FILE, release builds stay signed with the debug key (local builds).
-    signingConfigs {
-        val keystore = System.getenv("ANDROID_KEYSTORE_FILE")
-        if (!keystore.isNullOrBlank()) {
-            create("release") {
-                storeFile = file(keystore)
-                storeType = "pkcs12"
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-            }
-        }
-    }
-    buildTypes {
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-        }
-    }
-}
-
-// The direct APK packages the voice model the Play bundle delivers as an asset pack (VOICE-095),
-// and its manifest removes the foreground-service permissions only the Play flavour needs (ARCH-107).
-// The Kotlin Multiplatform layout does not pick a flavour's manifest up by itself.
-android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("voicepack/src/main/assets"))
-android.sourceSets.getByName("direct").assets.srcDir(rootProject.file("bookvoices/src/main/assets"))
-android.sourceSets.getByName("direct").manifest.srcFile("src/androidDirect/AndroidManifest.xml")
-dependencies {
-    // PERF-010: the baseline profile comes from :baselineprofile.
-    baselineProfile(project(":baselineprofile"))
-}
-// PERF-010: one profile for both flavours, kept in src/main/generated/baselineProfiles.
-baselineProfile { mergeIntoMain = true }
-// The Kotlin Multiplatform layout does not add the plugin's folder to the source set by itself.
-android.sourceSets.getByName("main").baselineProfiles.srcDir("src/main/generated/baselineProfiles")
-dependencies {
-    // Play Asset Delivery for the voice pack (VOICE-095); the Play flavour only.
-    "playImplementation"("com.google.android.play:asset-delivery:2.3.0")
-}
-
-// Dataset, packs and audio come from the pipeline output (PROD-090); they are copied into the
-// (gitignored) Android assets so the APK installs everything except the voice model (PROD-070).
-val syncDatasetAssets by tasks.registering(Sync::class) {
-    val out = rootProject.file("../pipeline/out")
-    from(out) {
-        include("mandarin.db", "mandarin-lm.db", "cantonese.db", "cantonese-lm.db")
-        include("mandarin-widget.json", "cantonese-widget.json")
-        include("packs/**")
-        // The English word list feeds the web host's clip generator only (DATA-179).
-        exclude("packs/en/**")
-        into("data")
-    }
-    into(layout.projectDirectory.dir("src/androidMain/assets"))
-    preserve { include("models/**") }
-}
-tasks.named("preBuild") { dependsOn(syncDatasetAssets) }
-
 // OpenCC dictionaries and configs for script conversion (ARCH-196, DATA-195): unpacked from the
 // opencc-kmp data publication into generated assets (`opencc/…`), without the Jieba and Japanese
 // resources the app never uses. The same directory is on the unit-test classpath for host tests.
@@ -281,9 +181,7 @@ val stageOpenccData by tasks.registering(Sync::class) {
     }
     into(openccAssetsDir)
 }
-android.sourceSets.getByName("main").assets.srcDir(openccAssetsDir)
-android.sourceSets.getByName("test").resources.srcDir(openccAssetsDir)
-tasks.named("preBuild") { dependsOn(stageOpenccData) }
+kotlin.sourceSets.getByName("androidHostTest").resources.srcDir(stageOpenccData)
 
 // GLB-008: a release without the rare-character fonts is a build error. CI passes -PrequireAppFonts;
 // a developer build only warns. A task of its own, because Gradle skips a copy that finds no files,
@@ -315,8 +213,6 @@ val stageAndroidFonts by tasks.registering(Sync::class) {
     }
     into(androidFontAssetsDir)
 }
-android.sourceSets.getByName("main").assets.srcDir(androidFontAssetsDir)
-tasks.named("preBuild") { dependsOn(stageAndroidFonts) }
 
 // ---- iOS bundle assets (ARCH-141) ----
 // Everything the iOS app reads in place from its bundle, staged into one directory that the Xcode
@@ -338,8 +234,8 @@ val stageStrokeNotices by tasks.registering(Sync::class) {
     }
     into(strokeNoticesDir)
 }
-android.sourceSets.getByName("main").assets.srcDir(strokeNoticesDir)
-tasks.named("preBuild") { dependsOn(stageStrokeNotices) }
+// The assets :androidApp packages from the three folders above.
+tasks.register("stageAndroidAssets") { dependsOn(stageOpenccData, stageAndroidFonts, stageStrokeNotices) }
 val strokeIosData by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false

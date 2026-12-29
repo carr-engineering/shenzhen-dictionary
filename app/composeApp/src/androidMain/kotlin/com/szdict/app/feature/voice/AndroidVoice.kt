@@ -14,7 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.szdict.app.BuildConfig
+import com.szdict.app.VoiceDelivery
 import com.szdict.voice.VoiceEngines
 import com.szdict.voice.VoiceModel
 import com.szdict.voice.VoiceModelFiles
@@ -27,13 +27,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** The Android voice services (registered by `PlatformServices` under [VoiceServices.KEY]). */
 object AndroidVoice {
-    fun services(context: Context, activities: ActivityTracker): VoiceServices {
+    fun services(context: Context, activities: ActivityTracker, delivery: VoiceDelivery, debug: Boolean): VoiceServices {
         val app = context.applicationContext as Application
-        if (BuildConfig.DEBUG && DemoVoice.requested(app)) {
+        if (debug && DemoVoice.requested(app)) {
             return VoiceServices(DemoVoice.capture, DemoVoice.recognizer, DemoVoice.pack, AndroidMicPermission(app, activities), activities)
         }
         // The flavour's delivery: bundled in the direct APK, an on-demand Play asset pack (VOICE-095).
-        val pack = VoiceDelivery.pack(app, activities)
+        val pack = delivery.pack(app, activities)
         return VoiceServices(
             capture = AndroidAudioCapture(app),
             recognizer = SherpaSpeechRecognizer(pack::files),
@@ -81,7 +81,7 @@ interface BookVoiceFiles : VoiceModelPack {
 }
 
 /** The direct APK's voices for books: assets, unpacked once per version of the files. */
-class BundledBookVoices(private val context: Context) : BookVoiceFiles {
+class BundledBookVoices(private val context: Context, private val versionCode: Int) : BookVoiceFiles {
     private val bundled = runCatching { "neutts-backbone-q8_0.gguf" in context.assets.list(ASSETS).orEmpty() }.getOrDefault(false)
     override val state: StateFlow<VoicePackState> = MutableStateFlow(if (bundled) VoicePackState.Present else VoicePackState.Failed(retryable = false))
     override val source get() = VoicePackSource.APP
@@ -91,7 +91,7 @@ class BundledBookVoices(private val context: Context) : BookVoiceFiles {
     @Synchronized
     override fun directory(): File? {
         if (!bundled) return null
-        val version = context.assets.openFd("$ASSETS/neutts-backbone-q8_0.gguf").use { it.length }.toString() + "-" + BuildConfig.VERSION_CODE
+        val version = context.assets.openFd("$ASSETS/neutts-backbone-q8_0.gguf").use { it.length }.toString() + "-" + versionCode
         val out = File(context.noBackupFilesDir, "book-voice")
         val stamp = File(out, "version")
         if (stamp.isFile && stamp.readText() == version) return out

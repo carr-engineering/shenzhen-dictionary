@@ -72,8 +72,8 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.szdict.app.MainActivity
 import com.szdict.app.R
+import com.szdict.app.toMainActivity
 import com.szdict.app.feature.hsk.WidgetMeanings
 import com.szdict.app.feature.hsk.WidgetPick
 import com.szdict.app.feature.hsk.WidgetProjection
@@ -322,7 +322,7 @@ private fun WordContent(row: WidgetRow, settings: Settings, colors: WidgetColors
     val syllables = remember(mode, row.reading) { WidgetReading.syllables(mode, row.reading) }
     // SET-064: the entry route of the widget's mode, carrying the natural key — never the entry id.
     val openEntry = Intent(Intent.ACTION_VIEW, Uri.parse(WidgetPick.url(mode, row)))
-        .setClass(context, MainActivity::class.java)
+        .toMainActivity(context)
         .putExtra(AndroidIntegrations.EXTRA_FROM_WIDGET, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     // Material You colours the text from the wallpaper, so tone colours would clash with it.

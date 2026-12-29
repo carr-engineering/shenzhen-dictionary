@@ -845,7 +845,7 @@ is about 180 MB. Read the installed file in place (store it uncompressed in the 
 asset pack and open it via a platform file descriptor or a read-only VFS; read it directly from the iOS
 bundle). On Web, the fetched file lives once in OPFS. *Built 2026-12-24 on Android:* the APK stores the
 databases uncompressed and SQLite reads them there through a small read-only file layer
-(`core/src/androidMain/cpp/packaged_db.c`, `PackagedDatabases.kt`). A file that cannot be read that way
+(`core-native/src/main/cpp/packaged_db.c`, `PackagedDatabases.kt`). A file that cannot be read that way
 is copied out as before, and copies of earlier versions are deleted. The raw 6.3 MB gzipped JSON source was **also**
 shipped in the reference package and must not be.
 

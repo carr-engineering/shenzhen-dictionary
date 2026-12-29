@@ -7,8 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
-import com.szdict.app.MainActivity
 import com.szdict.app.R
+import com.szdict.app.toMainActivity
 import com.szdict.app.integration.IncomingRouter
 
 /**
@@ -22,7 +22,7 @@ abstract class ShortcutWidgetReceiver(private val layout: Int, private val reque
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val open = PendingIntent.getActivity(
             context, requestCode,
-            intent(context).setClass(context, MainActivity::class.java)
+            intent(context).toMainActivity(context)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

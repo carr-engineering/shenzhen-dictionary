@@ -249,7 +249,7 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
           # VOICE-095: the Play bundle carries the voice model as an on-demand asset pack, the direct
           # APK packages it.
-          ./gradlew :composeApp:assembleDirectRelease :composeApp:bundlePlayRelease -PrequireVoiceModel -PrequireAppFonts \
+          ./gradlew :androidApp:assembleDirectRelease :androidApp:bundlePlayRelease -PrequireVoiceModel -PrequireAppFonts \
             -PappVersionName=${{ needs.prepare.outputs.version }} \
             -PappVersionCode=${{ needs.prepare.outputs.code }} \
             -Popencc.repository="$OPENCC_REPOSITORY"
@@ -260,8 +260,8 @@ jobs:
           CODE: ${{ needs.prepare.outputs.code }}
         run: |
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          apk=app/composeApp/build/outputs/apk/direct/release/composeApp-direct-release.apk
-          aab=app/composeApp/build/outputs/bundle/playRelease/composeApp-play-release.aab
+          apk=app/androidApp/build/outputs/apk/direct/release/androidApp-direct-release.apk
+          aab=app/androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab
           "$tools/apksigner" verify --print-certs "$apk" | tee certs.txt
           grep -qi "certificate SHA-256 digest: $UPLOAD_CERT_SHA256" certs.txt || { echo "::error::APK is not signed with the upload key"; exit 1; }
           "$tools/aapt2" dump badging "$apk" | head -n 1 | tee badging.txt
@@ -478,7 +478,7 @@ jobs:
       - run: ci/fetch-build-inputs.sh
       - working-directory: app
         run: >-
-          ./gradlew :core:jvmTest :composeApp:testPlayDebugUnitTest :recognition:testDebugUnitTest
+          ./gradlew :core:jvmTest :composeApp:testAndroidHostTest :recognition:testAndroidHostTest
           -Popencc.repository="$OPENCC_REPOSITORY"
 
   deploy:

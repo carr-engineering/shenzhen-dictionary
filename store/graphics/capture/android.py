@@ -9,8 +9,8 @@
 One emulator plays every form: its display is given the form's size and density. It needs an image without
 Google Play (`google_apis`), whose date can be set, and a debug build:
 
-  cd app && ./gradlew :composeApp:assembleDirectDebug
-  APK=…/composeApp-direct-debug.apk ./android.py phone     installs it first
+  cd app && ./gradlew :androidApp:assembleDirectDebug
+  APK=…/androidApp-direct-debug.apk ./android.py phone     installs it first
 
 SERIAL picks the emulator (default emulator-5554). Never a real phone: date, size and theme are changed.
 """

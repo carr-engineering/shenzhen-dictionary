@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 // Speech recognition engine for the Voice destination (ARCH-095): sherpa-onnx (JNI) for the
@@ -10,7 +9,7 @@ plugins {
 // tools/fetch-voice-model.sh, never committed. Without the library the module compiles a stub
 // engine and Voice reports itself unavailable; the rest of the app is unaffected (ARCH-122).
 // The model is not packaged here: it lives in the :voicepack asset pack (on demand on Google Play)
-// and composeApp's `direct` flavour packages the same files as assets (VOICE-095, ARCH-142).
+// and androidApp's `direct` flavour packages the same files as assets (VOICE-095, ARCH-142).
 val sherpaJar = file("libs/sherpa-onnx-classes.jar")
 val sherpaNative = file("src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so")
 val hasSherpa = sherpaJar.exists() && sherpaNative.exists()
@@ -30,11 +29,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets.getByName("main").kotlin.srcDir(if (hasSherpa) "src/sherpa/kotlin" else "src/stub/kotlin")
+    sourceSets.getByName("main").kotlin.directories.add(if (hasSherpa) "src/sherpa/kotlin" else "src/stub/kotlin")
     // No assets of its own (an older download in src/main/assets must not enter the APK). The
     // instrumented tests read the model from the asset pack's files, packaged into the test APK.
-    sourceSets.getByName("main").assets.setSrcDirs(emptyList<Any>())
-    sourceSets.getByName("androidTest").assets.srcDir(modelDir.parentFile)
+    sourceSets.getByName("main").assets.directories.clear()
+    sourceSets.getByName("androidTest").assets.directories.add(modelDir.parentFile.path)
     androidResources { noCompress += listOf("onnx") }
 }
 
@@ -47,7 +46,7 @@ dependencies {
     // only this module, so it adds that AAR itself.
     val reducedOnnxRuntime = rootProject.file("recognition/libs/onnxruntime-android.aar")
     if (reducedOnnxRuntime.isFile) androidTestImplementation(files(reducedOnnxRuntime))
-    androidTestImplementation(kotlin("test"))
+    androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }

@@ -36,8 +36,8 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.szdict.app.MainActivity
 import com.szdict.app.R
+import com.szdict.app.toMainActivity
 import com.szdict.app.feature.voice.ActivityTracker
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
@@ -172,7 +172,7 @@ class AndroidNowPlaying(context: Context, private val activities: ActivityTracke
     }
 
     private fun create() = MediaSession(app, "szdict-book").apply {
-        setSessionActivity(PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
+        setSessionActivity(PendingIntent.getActivity(app, 0, Intent().toMainActivity(app).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
         setCallback(object : MediaSession.Callback() {
             override fun onPlay() { resumeOnFocus = false; commands?.play() }
             override fun onPause() { resumeOnFocus = false; commands?.pause() }

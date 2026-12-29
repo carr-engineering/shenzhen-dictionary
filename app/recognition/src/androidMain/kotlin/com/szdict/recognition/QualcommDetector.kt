@@ -24,7 +24,7 @@ internal object QualcommChips {
     /**
      * `Build.SOC_MODEL` -> generation: the chips Qualcomm's compiler names that run 16-bit
      * convolutions (V73 and later). The Play Store delivers the add-on by the same list
-     * (`composeApp/device_targeting_config.xml`; QualcommChipsTest compares them).
+     * (`androidApp/device_targeting_config.xml`; QualcommChipsTest compares them).
      */
     val HEXAGON = mapOf(
         "SM6650" to 73, "SM7550" to 73, "SM7635" to 73, "SM7675" to 73, "SM7750" to 73,

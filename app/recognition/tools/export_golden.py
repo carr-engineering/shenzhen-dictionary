@@ -5,8 +5,8 @@ Run with the reverse-engineering workspace's Python (LiteRT, numpy, Pillow):
   PYTHONPATH=$SRC/web-ocr/research/python python3.12 tools/export_golden.py $SRC
 
 Writes:
-  src/androidInstrumentedTest/assets/testdata/   reference test images and ink drawings (+ reference results)
-  src/androidUnitTest/resources/golden/          raw handwriting network output with the reference decoder's answers
+  src/androidDeviceTest/assets/testdata/   reference test images and ink drawings (+ reference results)
+  src/androidHostTest/resources/golden/          raw handwriting network output with the reference decoder's answers
 """
 import gzip, json, sys
 from pathlib import Path
@@ -16,8 +16,8 @@ from ai_edge_litert.interpreter import Interpreter, OpResolverType
 
 src = Path(sys.argv[1])
 here = Path(__file__).resolve().parent
-data = here.parent / "src/androidInstrumentedTest/assets/testdata"
-golden = here.parent / "src/androidUnitTest/resources/golden"
+data = here.parent / "src/androidDeviceTest/assets/testdata"
+golden = here.parent / "src/androidHostTest/resources/golden"
 data.mkdir(parents=True, exist_ok=True)
 golden.mkdir(parents=True, exist_ok=True)
 

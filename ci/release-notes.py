@@ -32,7 +32,8 @@ GENERIC = "Improvements and fixes."
 # Paths that never change what a store ships.
 NOT_SHIPPED = (".github/", "ci/", "docs/", "store/", "contract/", "pipeline/sources/", "README", "LICENSE",
                ".gitignore", "app/ocr-baseline/", "app/speech/")
-ANDROID_ONLY = ("/androidMain/", "/androidUnitTest/", "/androidInstrumentedTest/", "app/voice/")
+ANDROID_ONLY = ("/androidMain/", "/androidUnitTest/", "/androidInstrumentedTest/",
+                "/androidHostTest/", "/androidDeviceTest/", "app/androidApp/", "app/core-native/", "app/voice/")
 IOS_ONLY = ("/iosMain/", "/iosTest/", "app/iosApp/")
 WEB_ONLY = ("/wasmJsMain/", "/wasmJsTest/", "app/tools/serve-web.mjs", "app/tools/web-precompress.mjs",
             "app/tools/stage-web-fonts.py")

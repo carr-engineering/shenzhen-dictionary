@@ -10,7 +10,7 @@ import androidx.core.view.WindowCompat
  * In place of androidx's `enableEdgeToEdge`, which still calls the bar colour setters Android 15 deprecated, for which
  * Google Play warns. The transparent bars and the display cutout are set in `styles.xml`.
  */
-internal fun Activity.drawEdgeToEdge(dark: Boolean? = null) {
+fun Activity.drawEdgeToEdge(dark: Boolean? = null) {
     WindowCompat.setDecorFitsSystemWindows(window, false)
     // Some systems (HyperOS among them) otherwise draw a translucent scrim behind the three-button bar, in light mode
     // only. The app's content already keeps the bar readable.

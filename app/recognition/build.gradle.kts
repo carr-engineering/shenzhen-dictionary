@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.library")
     id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
 }
 
 val onnxRuntime = "1.24.3"
@@ -16,9 +16,27 @@ val reducedOnnxRuntime = file("libs/onnxruntime-android.aar")
 // androidMain only runs the neural graphs (ONNX Runtime) and loads
 // the bundled model assets.
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.szdict.recognition"
+        compileSdk = 36
+        minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
-        instrumentedTestVariant.sourceSetTree.set(org.jetbrains.kotlin.gradle.plugin.KotlinSourceSetTree.test)
+        optimization {
+            consumerKeepRules.file("consumer-rules.pro")
+            consumerKeepRules.publish = true
+        }
+        // The models are assets; the app stores them uncompressed, to map them straight out of the APK.
+        androidResources {
+            enable = true
+            noCompress += "onnx"
+            // The TensorFlow Lite original of the handwriting graph lies beside the converted one, for
+            // the iOS and Web builds, which still run it; Android ships only the converted one.
+            ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.tflite"
+        }
+        withHostTest {}
+        withDeviceTestBuilder { sourceSetTreeName = "test" }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     // Web: the same pipelines; the graphs run in a worker (wasmJsMain), OCR with ONNX Runtime Web and
@@ -62,7 +80,7 @@ kotlin {
                 implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntime")
             }
         }
-        val androidUnitTest by getting {
+        val androidHostTest by getting {
             dependencies {
                 // The same Java API with desktop libraries: the host tests run the real graphs.
                 implementation("com.microsoft.onnxruntime:onnxruntime:$onnxRuntime")
@@ -71,7 +89,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        val androidInstrumentedTest by getting {
+        val androidDeviceTest by getting {
             dependencies {
                 implementation(kotlin("test"))
                 implementation("androidx.test:runner:1.7.0")
@@ -82,30 +100,8 @@ kotlin {
     }
 }
 
-android {
-    namespace = "com.szdict.recognition"
-    compileSdk = 36
-    defaultConfig {
-        minSdk = 26
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
-        ndk { abiFilters += listOf("arm64-v8a") }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    // Models are memory-mapped straight out of the APK.
-    androidResources {
-        noCompress += listOf("onnx")
-        // The TensorFlow Lite original of the handwriting graph lies beside the converted one, for
-        // the iOS and Web builds, which still run it; Android ships only the converted one.
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.tflite"
-    }
-}
-
 tasks.withType<Test>().configureEach {
-    systemProperty("recognition.goldenDir", file("src/androidUnitTest/resources/golden").absolutePath)
+    systemProperty("recognition.goldenDir", file("src/androidHostTest/resources/golden").absolutePath)
     systemProperty("recognition.modelDir", file("src/androidMain/assets/models").absolutePath)
     // Benchmark run of the OCR pipeline on the host (Ocr2BenchmarkRun).
     for (name in listOf("RECOGNITION_OCR2_IMAGES", "RECOGNITION_OCR2_OUT", "RECOGNITION_OCR2_OPTIONS")) {
@@ -127,8 +123,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>().configureEac
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
     // (The OCR test skips itself without the models of tools/fetch_ocr2_models.sh.)
     environment("SIMCTL_CHILD_RECOGNITION_MODEL_DIR", file("src/androidMain/assets/models").absolutePath)
-    environment("SIMCTL_CHILD_RECOGNITION_GOLDEN_DIR", file("src/androidUnitTest/resources/golden").absolutePath)
-    environment("SIMCTL_CHILD_RECOGNITION_TESTDATA_DIR", file("src/androidInstrumentedTest/assets/testdata").absolutePath)
+    environment("SIMCTL_CHILD_RECOGNITION_GOLDEN_DIR", file("src/androidHostTest/resources/golden").absolutePath)
+    environment("SIMCTL_CHILD_RECOGNITION_TESTDATA_DIR", file("src/androidDeviceTest/assets/testdata").absolutePath)
     // Optional OCR timing run over a directory of images (IosRecognizersTest.ocrTimingsOverADirectory).
     System.getenv("RECOGNITION_BENCH_DIR")?.let { environment("SIMCTL_CHILD_RECOGNITION_BENCH_DIR", it); outputs.upToDateWhen { false } }
 }
@@ -147,7 +143,7 @@ val checkOcr2Models by tasks.registering {
         if (missing.isNotEmpty()) logger.warn("WARNING: OCR models missing ($missing); run ./gradlew :recognition:fetchOcr2Models")
     }
 }
-tasks.named("preBuild") { dependsOn(checkOcr2Models) }
+tasks.matching { it.name == "preAndroidMainBuild" }.configureEach { dependsOn(checkOcr2Models) }
 
 // Restores the model binaries that are too large for git (see tools/fetch_models.sh).
 tasks.register<Exec>("fetchModels") {

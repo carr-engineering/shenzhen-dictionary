@@ -29,10 +29,15 @@ app/tools/fetch-qualcomm.sh          # optional: Qualcomm NPU/GPU add-ons of the
 
 ## Build and test
 
+`composeApp` holds the screens and everything the platforms share, with the Android platform code in its
+`androidMain`. `androidApp` makes the Android app of it: `MainActivity`, the manifest, signing, the `play` and
+`direct` flavours, and the packaging of datasets, voices and add-ons. `iosApp` is its counterpart for iOS.
+The Android Gradle plugin is 9.1 because Kotlin 2.4.0 supports nothing newer; raise Kotlin before it.
+
 ```bash
 cd app
-./gradlew :core:jvmTest :composeApp:testPlayDebugUnitTest :recognition:testDebugUnitTest
-./gradlew :composeApp:assembleDirectDebug   # or assembleDirectRelease (R8, debug-signed); see "Voice model delivery"
+./gradlew :core:jvmTest :composeApp:testAndroidHostTest :recognition:testAndroidHostTest
+./gradlew :androidApp:assembleDirectDebug   # or assembleDirectRelease (R8, debug-signed); see "Voice model delivery"
 ```
 
 - **OCR on Android and iOS.** `recognition/tools/fetch_ocr2_models.sh` restores `det.onnx`,
@@ -44,7 +49,7 @@ cd app
   Web build serves the same models with ONNX Runtime Web. The browser downloads them on first
   use of OCR. Without the models the mobile apps build with a warning and OCR fails
   with an error. `RECOGNITION_OCR2_IMAGES=<dir of png> RECOGNITION_OCR2_OUT=<dir> ./gradlew
-  :recognition:testDebugUnitTest --tests '*Ocr2BenchmarkRun*'` runs the pipeline on the host and
+  :recognition:testAndroidHostTest --tests '*Ocr2BenchmarkRun*'` runs the pipeline on the host and
   writes results that `ocr-baseline/tools/score.py` scores.
 - **Reduced ONNX Runtime.** The mobile apps can link an ONNX Runtime built with only the kernels
   their models use. `uv run recognition/tools/ort_ops_config.py` (from `app/`, on Apple silicon)
@@ -68,7 +73,7 @@ cd app
   - *iPhone and iPad:* ONNX Runtime's Core ML provider, already in the linked framework. Nothing to set up.
   - *Android:* `tools/fetch-qualcomm.sh` restores Qualcomm's libraries (110 MB) into the add-on modules
     `qualcomm/{runtime,npu,compiler,v73,v75,v79,v81}`; with them in place the Play bundle carries seven add-ons,
-    which Google Play installs only on the chips of `composeApp/device_targeting_config.xml`. Without
+    which Google Play installs only on the chips of `androidApp/device_targeting_config.xml`. Without
     them the app builds as before. A new chip needs a line there and in `QualcommChips.HEXAGON`, and a
     new generation its own module.
     V73 phones get the detector compiled ahead, from `tools/compile-qualcomm-detector.sh` on a connected
@@ -77,7 +82,7 @@ cd app
     Qualcomm's compiler instead (`:qualcomm_compiler`) and compile on the phone.
   - The direct APK never contains the add-ons. To try them on a phone, add its set to the installed
     direct APK of the same version: `adb install-multiple -r -p engineering.carr.szdict <runtime, npu and
-    v73 APKs>`, from `./gradlew :composeApp:assembleDirectRelease :qualcomm_runtime:assembleDirectRelease …`.
+    v73 APKs>`, from `./gradlew :androidApp:assembleDirectRelease :qualcomm_runtime:assembleDirectRelease …`.
     Installing the direct APK alone afterwards removes them. `adb logcat -s OcrDetector` shows what the app decided.
   - `ocr-baseline/tools/pack_npu_detector.py` makes the NPU's detector from `det.onnx`.
 - **Rare characters on Android.** Android's system CJK font (AOSP's Noto Sans CJK) has no glyph for
@@ -99,11 +104,11 @@ cd app
   `voicepack/` (`voicepack/src/main/assets/voice-model/`, written by `tools/fetch-voice-model.sh`).
   The app has two flavours. `play` (Google Play: `bundlePlayRelease`) puts it in the bundle as the
   **on-demand** pack `voicepack`: the install leaves it out, and Voice asks the Play Store for it after
-  the user taps `Download model` (`PlayVoiceModelPack` in `src/androidPlay`, Play Asset Delivery; the
+  the user taps `Download model` (`PlayVoiceModelPack` in `androidApp/src/play`, Play Asset Delivery; the
   Play Store downloads it, so the app still declares no `INTERNET` permission). `direct` (the APK of
   the GitHub release: `assembleDirectRelease`) packages the same files as assets. A Play APK built
   with `assemble` has no model, so test the Play flavour from the bundle:
-  `bundletool build-apks --bundle=composeApp/build/outputs/bundle/playDebug/composeApp-play-debug.aab
+  `bundletool build-apks --bundle=androidApp/build/outputs/bundle/playDebug/androidApp-play-debug.aab
   --output=/tmp/szdict.apks --local-testing` then `bundletool install-apks --apks=/tmp/szdict.apks`.
   With `--local-testing` the pack comes from the device's storage instead of the Play Store, so the
   download states can be tried offline; the real Play behaviour (the Wi-Fi hold above 200 MB, Play's
@@ -194,7 +199,7 @@ from the `PrivacyPolicy*.kt` sources).
   `models/` with a `manifest.json` (sizes, SHA-256, files per set); the browser downloads a set on
   first use, verifies it and keeps it in Cache Storage.
   `/?selftest=recognition&base=testdata/&ocr=a.png,b.png&ink=ink-fixtures.txt` runs both on files
-  served under `base` (the module's `androidInstrumentedTest/assets/testdata`) and logs the results.
+  served under `base` (the module's `androidDeviceTest/assets/testdata`) and logs the results.
 
 ## Release and deploy
 
@@ -202,7 +207,7 @@ Every push to `main` runs `.github/workflows/release.yml` (for `dev`, see [Betas
 
 1. **Version.** The next `YYYY.MM.DD-X` for today's UTC date (`REL-001`); `versionCode` is
    `YYYYMMDD × 100 + X` (`REL-002`). Gradle reads `-PappVersionName` / `-PappVersionCode`, and falls back
-   to the literal in `composeApp/build.gradle.kts` for local builds.
+   to `appVersionName` in `gradle.properties` for local builds.
 2. **Inputs that are not in git.**
    - `ci/publish-deps.sh` checks out opencc-kmp at the commit in `ci/deps.lock` and publishes it (bump the
      SHA there after pushing a library change), and draws the word pages' strokes with `app/tools/stage-strokes.sh`.
@@ -487,7 +492,7 @@ a device needs a signing team, and the Associated Domains entitlement for Univer
   (`iosApp/build-kotlin.sh`) runs `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode`, which
   builds the static `ComposeApp` framework and stages the bundle assets. Identity, version and
   linker settings are in `iosApp/Config.xcconfig`; `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`
-  mirror `appVersionName` in `composeApp/build.gradle.kts`.
+  mirror `appVersionName` in `gradle.properties`.
 - **Native libraries.** Kotlin calls TensorFlow Lite and ONNX Runtime through cinterop. The app
   links those static XCFrameworks for handwriting and OCR. Voice uses Apple’s `SpeechAnalyzer`
   through `iosApp/SZDict/SystemSpeech.swift`. Users approve each missing language in Voice.

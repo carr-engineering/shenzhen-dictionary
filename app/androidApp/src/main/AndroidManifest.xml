@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ARCH-104 / ARCH-107: the complete permission allow-list of the direct-APK build. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Legacy photo saving on API 26–28 only (CAM-071, CAM-075); API 29+ saves through MediaStore. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- A book goes on being read with the screen off (MED-104, ARCH-107). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Its controls on the lock screen and in the notification shade; asked for at the first listening (MED-106). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <!-- ARCH-105: nothing a library merges may add a permission. There is no network access in any
+         build (PROD-070, GLB-090); these removals are harmless when no library contributes them.
+         Contributors: onnxruntime (INTERNET, ACCESS_NETWORK_STATE), WorkManager via Glance and Play
+         Asset Delivery (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED). The data-sync
+         foreground-service permission is removed in the direct flavour only
+         (src/androidDirect/AndroidManifest.xml): Play Asset Delivery needs it (ARCH-107). Recheck on every
+         dependency update (ARCH-106). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme">
+        <profileable android:shell="true" />
+        <!-- System libraries through which Qualcomm's add-on reaches the NPU and the GPU (ARCH-201). -->
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <activity
+            android:name="com.szdict.app.MainActivity"
+            android:configChanges="locale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Share targets (SET-054, SET-056): a shared image goes to OCR, shared text to Reading. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Books (TXT-122): shared with the app, or a downloaded file opened with it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Text-selection menu action (SET-056); read-only: no replacement text is returned. -->
+            <intent-filter android:label="@string/process_text_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- App Links (GLB-111): exactly the routes of GLB-110, verified by /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="szdict.com" />
+                <data android:path="/" />
+                <data android:path="/zh" />
+                <data android:path="/yue" />
+                <data android:pathPrefix="/zh/" />
+                <data android:pathPrefix="/yue/" />
+                <data android:pathPrefix="/zh-hans/" />
+                <data android:pathPrefix="/zh-hant/" />
+                <data android:pathPrefix="/yue-hant/" />
+                <data android:pathPrefix="/yue-hans/" />
+                <data android:path="/reading" />
+                <data android:path="/ocr" />
+                <data android:path="/voice" />
+                <data android:path="/settings" />
+                <data android:path="/privacy" />
+            </intent-filter>
+
+            <!-- Launcher shortcuts (SET-050…053). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- MED-104: the voice goes on with the screen off; the media notification belongs to it. -->
+        <service
+            android:name="com.szdict.app.feature.books.BookPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- The one book the user is sharing (TXT-124), read by the app they chose. -->
+        <provider
+            android:name="com.szdict.app.feature.books.SharedBookProvider"
+            android:authorities="${applicationId}.books"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- HSK word-of-the-day widget (SET-060…068). -->
+        <activity
+            android:name="com.szdict.app.integration.widget.HskWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- SET-069: one picker entry per style, Big character first; date and time changes reach the first receiver. -->
+        <receiver
+            android:name="com.szdict.app.integration.widget.HskBigCharacterWidgetReceiver"
+            android:exported="true"
+            android:label="@string/hsk_widget_big_character_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hsk_word_widget_big_character_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.szdict.app.integration.widget.HskMaterialWidgetReceiver"
+            android:exported="true"
+            android:label="@string/hsk_widget_material_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hsk_word_widget_material_info" />
+        </receiver>
+
+        <!-- SET-070: one-tap widgets for the launcher shortcuts. -->
+        <receiver
+            android:name="com.szdict.app.integration.widget.ClipboardWidgetReceiver"
+            android:exported="true"
+            android:label="@string/read_clipboard_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_clipboard_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.szdict.app.integration.widget.CameraWidgetReceiver"
+            android:exported="true"
+            android:label="@string/open_camera_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_camera_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.szdict.app.integration.widget.VoiceWidgetReceiver"
+            android:exported="true"
+            android:label="@string/open_voice_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_voice_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.szdict.app.integration.widget.RandomWordWidgetReceiver"
+            android:exported="true"
+            android:label="@string/random_word_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_random_info" />
+        </receiver>
+    </application>
+</manifest>

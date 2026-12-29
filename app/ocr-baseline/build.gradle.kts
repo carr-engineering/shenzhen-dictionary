@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
 }
 
 // Evaluation harness only: runs Google's ML Kit Chinese text recogniser and this project's own
@@ -23,7 +22,7 @@ android {
     }
     androidResources { noCompress += listOf("tflite") }
     // Optional evaluation-only tracer, built explicitly by tools/build_native_trace.py.
-    sourceSets.getByName("androidTest").jniLibs.srcDir(layout.buildDirectory.dir("generated/nativeTrace"))
+    sourceSets.getByName("androidTest").jniLibs.directories.add("build/generated/nativeTrace")
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -31,7 +30,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     androidTestImplementation(project(":recognition"))
     androidTestImplementation("com.google.mlkit:text-recognition-chinese:16.0.1")
-    androidTestImplementation(kotlin("test"))
+    androidTestImplementation(kotlin("test-junit"))
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

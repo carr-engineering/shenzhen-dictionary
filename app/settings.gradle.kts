@@ -49,7 +49,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "ShenzhenDictionary"
 include(":core")
+// The native file layer of :core on Android (DATA-146).
+include(":core-native")
+// The screens and everything shared; :androidApp and iosApp make the apps of it.
 include(":composeApp")
+include(":androidApp")
 include(":baselineprofile")
 include(":recognition")
 include(":voice")

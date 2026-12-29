@@ -228,7 +228,7 @@ for n, (fname, bold) in enumerate([("hei", False), ("heibold", False), ("song", 
     save("lookalikephoto", n, photo, LOOKALIKES, jpeg=70)
 if "--testdata" in sys.argv:
     import shutil
-    target = Path(__file__).resolve().parent.parent / "src/androidInstrumentedTest/assets/testdata"
+    target = Path(__file__).resolve().parent.parent / "src/androidDeviceTest/assets/testdata"
     for source, name in TESTDATA.items():
         shutil.copyfile(out / source, target / name)
 print("evaluation set written to", out)

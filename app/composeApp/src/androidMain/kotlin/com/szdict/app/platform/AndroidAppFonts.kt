@@ -21,7 +21,7 @@ import com.szdict.app.ui.theme.AppFonts
  *
  * Null when the files were not packaged: the app then uses the Source Sans resources, as before.
  */
-internal object AndroidAppFonts {
+object AndroidAppFonts {
     private val files = mapOf(
         FontWeight.Normal to "regular",
         FontWeight.Medium to "medium",

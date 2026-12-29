@@ -10,7 +10,6 @@ __pycache__/
 # large downloaded sources and generated artefacts
 pipeline/sources/
 pipeline/out/
-app/composeApp/src/androidMain/assets/
 app/local-maven/
 app/web-strokes/
 *.apk
