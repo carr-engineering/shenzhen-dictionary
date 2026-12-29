@@ -723,8 +723,8 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   both datasets, one page per English headword of the English pack (`GLB-116`), and one per
   grammar lesson (`GLB-117`). `/privacy` is `GLB-114`. A headword URL without its reading answers `301` to its word,
   or lists the words written that way (one card each, `noindex`) when several readings share it.
-  `/{mode}/search?q=` is that mode's home page, which runs the search (asking before a download as
-  below). Only routes without any page (`/settings`, `/voice`, `/yue/hsk`) are the app shell; any other
+  `/{mode}/search?q=` is that mode's home page, with the query in its search field and the
+  button that runs it in the web app. Only routes without any page (`/settings`, `/voice`, `/yue/hsk`) are the app shell; any other
   unknown path is the 404 page.
 - **One page, one scroll.** No app bars or menus: everything on a page is reached by scrolling, in the
   order of the app's screen (approved mock, 2026-12-09). A word page has the header (headword in the
@@ -758,23 +758,30 @@ to read, and every feature stays in the app. Architecture: `ARCH-146`.
   natural-key word route of an earlier release answers `301` to the entry's word URL.
 - **Store banner.** On iOS a banner offers the App Store app, on Android the Google Play app; closing it
   is remembered in local storage (no cookie, `GLB-090`). It is never shown in the installed Web app.
-- **Downloading the dictionary.** Search, Reading and OCR need the offline dataset (`ARCH-145`); there
-  is no server mode. The page fetches it on its own only when the connection is not metered: Wi-Fi,
-  Ethernet, or a desktop browser that reports no connection type; never with Save-Data on, on cellular,
-  or on a phone that reports nothing (all of iOS). Otherwise using one of those features asks first,
-  with the download's size (a panel under the search field; a sheet on phones, a dialog on desktop for
-  Reading and OCR); once it runs, the same place shows its progress.
-- **Into the app: the upgrade point is the stored dictionary.** Until the visitor's dictionary for the
-  mode is stored, every page they open is a static page, and the dictionary downloads alongside (on
-  its own where allowed, else when they ask). The page they are reading is never replaced: the app
-  takes over on their next step — the next link they follow (the service worker answers it with the
-  app shell from then on), or at once when that step needs the app (a search, Reading or OCR), which
-  then opens with it done. The "Web app" button (beside the store buttons) opens the app at once, at
-  the page's place, whatever is stored. From then on the visitor stays in the app: returning visitors
-  whose dictionary is stored open straight into it, as do the installed Web app (start URL
-  `/?app=1`) and a reload of a tab where the app is open. The same URL with `?app=1` is the app shell.
-  Search engines and first visits never get the shell. Where the native app is installed, links open
-  it through App Links / Universal Links (`GLB-111`).
+- **Storing the app ahead.** Search, Reading and OCR run in the web app and need the offline dataset
+  (`ARCH-145`); there is no server mode. A page stores the dictionary and the app's code on its own only
+  when the connection is not metered: Wi-Fi, Ethernet, or a desktop browser that reports no connection
+  type; never with Save-Data on, on cellular, or on a phone that reports nothing (all of iOS). A small
+  mark shows its progress, and the page stays as it is when it is done.
+- **Into the app: only when the visitor asks** (decided 2026-12-29). A page never opens the app by
+  itself when a download ends or on a reload. Every link that opens it says "web app" and carries the
+  arrow ↗: "Open web app" in the header and in the card above the footer, "Search “…” in the web app" in
+  the panel under the search field, and the buttons of Reading, OCR, English words and lessons. The size
+  of the first download stands beside them, in bytes of the transfer, until it is stored. The app opens
+  at the page's place (the same URL with `?app=1` is the app shell) and downloads what is missing.
+- **The start page.** While the app opens it shows the logo, the name and a short moving bar. During the
+  first download it shows the progress in MB, the Word of the Day as a card (`/word-of-the-day.json`,
+  written with the pages) and a link back to the page the visitor came from; it stays until the
+  dictionary is open. When the download stops it says so and offers to try again; what was downloaded
+  is kept.
+- **Once they have used it, visitors stay in the app.** A visitor who has opened the app in this browser
+  and whose dictionary for the mode is stored gets the app on every app route, as do the installed Web
+  app (start URL `/?app=1`) and a reload of a tab where the app is open. This does not depend on the
+  service worker alone: when it is missing (its install was cut off, or the browser removed it), the
+  static page itself opens the app before it is shown. An English word page and a grammar lesson stay
+  static until their pack (`packs/english.db`, `packs/grammar.db`) is stored too, so a complete page is
+  never replaced by an empty one. Search engines and first visits never get the shell. Where the native
+  app is installed, links open it through App Links / Universal Links (`GLB-111`).
 - **Privacy.** No third-party requests, cookies, analytics or request logs (`GLB-090`).
 
 `GLB-115` `[MUST]` **Interface language of the static pages** (decided 2026-12-20). The pages of

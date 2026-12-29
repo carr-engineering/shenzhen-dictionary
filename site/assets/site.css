@@ -48,7 +48,7 @@ p { margin: 0; }
 .page { max-width: 880px; margin: 0 auto; padding: 0 16px calc(32px + env(safe-area-inset-bottom)); }
 main { display: flex; flex-direction: column; gap: 28px; }
 .brand-line { padding: 14px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.switches { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 /* 简 Simplified | 繁 Traditional: which script the page is in, and the switch. */
 .script-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--border); }
 .script-switch a, .script-switch button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
@@ -60,12 +60,20 @@ main { display: flex; flex-direction: column; gap: 28px; }
 @media (max-width: 479px) { .script-switch span { display: none; } .script-switch a, .script-switch button { padding: 0 10px; } }
 [data-view=hans] .s-hant, [data-view=hant] .s-hans { display: none; }
 /* Interface language switch (GLB-115): English · 简体中文 · 繁體中文 */
-.lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: var(--panel); }
-.lang-switch a { padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--panel); }
+/* The height of the script switch beside it; fixed, since the Latin and Chinese fonts have different line boxes. */
+.lang-switch a { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 999px; font-size: 13px; line-height: 1; color: var(--muted); white-space: nowrap; }
 .lang-switch a:hover { color: var(--fg); }
 .lang-switch a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--fg); }
 .brand img { width: 32px; height: 32px; }
+/* The name and the button in one line; the switches between them where they fit (a wide screen without the
+   script switch), else in a line of their own. */
+.brand-line .btn { height: 40px; padding: 0 16px; font-size: 15px; }
+.brand-line .brand { margin-right: auto; }
+.brand-line .switches { justify-content: flex-start; }
+.brand-line:has(.script-switch) .switches { order: 1; flex-basis: 100%; }
+@media (max-width: 759px) { .brand-line .switches { order: 1; flex-basis: 100%; } }
 
 /* Store banner: only on iOS or Android, never once dismissed (the head script sets the classes). */
 .banner { display: none; align-items: center; gap: 10px; padding: 10px 12px 10px 6px; background: var(--panel);
@@ -86,8 +94,6 @@ main { display: flex; flex-direction: column; gap: 28px; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { color: var(--on-accent); background: var(--accent-hover); }
 .btn-outline { border-color: var(--accent); color: var(--accent); background: none; }
-.btn-text { border: 0; background: none; color: var(--accent); }
-.btn-block { display: flex; width: 100%; }
 .pill-btn { align-self: flex-start; margin-top: 14px; height: 32px; padding: 0 14px; border: 0; border-radius: 16px;
   background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .icon-btn { width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; }
@@ -208,6 +214,7 @@ a.hsk7:hover { color: var(--h7); }
 .word-row .wc-head { font-size: 22px; grid-row: auto; }
 .word-row .wc-gloss { grid-column: auto; }
 
+.features + .app-card { margin-top: 28px; }
 .app-card { display: flex; gap: 16px; padding: 20px; align-items: flex-start; }
 .app-card img { border-radius: 14px; flex: none; }
 .app-card h2 { font-size: 20px; }
@@ -300,34 +307,14 @@ a.hsk7:hover { color: var(--h7); }
 .hl-pos { font-size: 13px; color: var(--muted); }
 .hl-gloss { color: var(--fg-2); font-size: 15px; min-width: 0; }
 
-/* Search panel and the download prompt */
-.search-panel, .need-app-sheet { color: var(--fg); }
+/* Search panel: results open in the web app */
+.search-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: space-between; gap: 14px; }
 .search-panel[hidden] { display: none; }
-.search-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-.sp-head { display: flex; gap: 14px; align-items: flex-start; }
-.sp-head h3 { font-size: 18px; font-weight: 600; }
-.sp-head p { color: var(--fg-2); font-size: 15px; margin-top: 4px; }
-.size-table { background: var(--bg-soft); border-radius: 12px; padding: 2px 14px; font-size: 15px; }
-.size-table div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.size-table div:last-child { border-bottom: 0; }
-.size-table .total { font-weight: 600; }
-.net-note { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
-.progress-row { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); }
-.progress-row b { color: var(--accent); }
-.progress { height: 6px; border-radius: 3px; background: var(--ghost); overflow: hidden; }
-.progress div { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
-.need-app { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-.need-app[hidden] { display: none; }
-.need-app-scrim { position: absolute; inset: 0; background: var(--scrim); }
-.need-app-sheet { position: relative; width: 100%; background: var(--panel); border-radius: 24px 24px 0 0; padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 12px; animation: up .22s ease-out; }
-.need-app-sheet [data-state] { display: flex; flex-direction: column; gap: 12px; }
-.need-app-sheet [data-state][hidden] { display: none; }
-.need-app-sheet h2 { font-size: 22px; font-weight: 600; }
-.need-app-sheet p { color: var(--fg-2); }
-.sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); align-self: center; }
-.need-head { display: flex; justify-content: space-between; align-items: center; }
-.need-icon { flex: none; width: 52px; height: 52px; border-radius: 26px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.sp-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--fg-2); }
+.sp-text b { font-size: 17px; font-weight: 600; color: var(--fg); }
+.search-panel .btn { max-width: 100%; }
+.search-panel .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
   background: var(--fg); color: var(--bg); padding: 12px 18px; border-radius: 14px; box-shadow: var(--shadow); font-size: 15px; max-width: calc(100% - 32px);
@@ -357,9 +344,6 @@ a.hsk7:hover { color: var(--h7); }
   .related-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ocr-demo { grid-template-columns: 1.1fr 1fr; align-items: start; }
-  .need-app { align-items: center; }
-  .need-app-sheet { width: 480px; border-radius: 22px; padding: 28px; box-shadow: var(--shadow); }
-  .sheet-handle { display: none; }
 }
 @media (max-width: 420px) {
   .word-row { grid-template-columns: 4.5em 1fr; }
@@ -369,7 +353,7 @@ a.hsk7:hover { color: var(--h7); }
 
 /* The app takes over with a crossfade (index.html has the same rule). */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-@media (prefers-reduced-motion: reduce) { .need-app-sheet, .toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
 /* Stroke order before the script has drawn it: the character itself. */
 .play[hidden] { display: none; }

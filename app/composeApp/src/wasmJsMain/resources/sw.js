@@ -19,12 +19,13 @@
 // this build.
 //
 // Static pages (GLB-113): szdict.com answers navigations with indexable HTML pages, which store the
-// dataset ahead of the app and then hand over to it. Once the visitor has the app, they stay in it: a
+// dataset ahead of the app. The app opens when the visitor asks for it, with `?app` (the pages' "web app"
+// buttons, the installed app's start URL). A visitor who has opened it here once (USED_KEY) stays in it: a
 // navigation to an app route gets the app shell when the route's dataset is stored (the store
-// worker's pointer file in OPFS names it), with `?app` (the page's "Web app" button, a page handing
-// over, the installed app's start URL), or offline. Before that it goes to the network, which serves
+// worker's pointer file in OPFS names it), or offline. Before that it goes to the network, which serves
 // the static page (or the shell for the routes without a page, /settings and /voice). Routes outside
-// the route table (/credits) are always the network's.
+// the route table (/credits) are always the network's. Where this worker is missing (its install was cut
+// off, or the browser removed it) the page itself opens the app (HEAD_SCRIPT in site/generate.py).
 //
 // The distribution task replaces the next line with this build's version and shell file list.
 // Left as it is (the development server), the worker caches nothing and only passes requests on.
@@ -40,9 +41,14 @@ const FONT_HOSTS = ['cdn.jsdelivr.net'];
 const START_FILES = ['data/packs/audio/catalog.json'];
 const scope = new URL(self.registration.scope);
 // The routes of the route table (GLB-110), relative to the scope.
-const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|reading|ocr|voice|settings|privacy)\/?$/;
+const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+|reading|ocr|voice|settings|privacy)\/?$/;
 
 const POINTER_FILE = 'szdict-datasets.json';
+/** In KEEP_CACHE once this browser has opened the app; the start page (index.html) writes it too. */
+const USED_KEY = new URL('app-used', scope).href;
+
+const markUsed = async () => (await caches.open(KEEP_CACHE)).put(USED_KEY, new Response('1'));
+const hasUsedApp = async () => !!(await (await caches.open(KEEP_CACHE)).match(USED_KEY));
 
 /** The dataset files the store worker has installed (sqlite-worker.js), or none when OPFS cannot say. */
 async function storedDatasets() {
@@ -56,10 +62,14 @@ async function storedDatasets() {
   }
 }
 
-/** Whether a navigation to an app route opens the app: the page hands over, or its mode's dataset is stored. */
+/** Whether a navigation to an app route opens the app: it is asked for, or the visitor has used it and its data is stored. */
 async function opensApp(url, path) {
   if (url.searchParams.has('app')) return true;
+  if (!await hasUsedApp().catch(() => false)) return false;
   const stored = await storedDatasets();
+  // A page whose content is in a pack stays the page until the pack is stored: the app would open empty.
+  if (path.startsWith('en/') && !stored.has('data/packs/english.db')) return false;
+  if (/^(zh|yue)\/grammar\//.test(path) && !stored.has('data/packs/grammar.db')) return false;
   const mode = path.split(/[/-]/)[0];
   if (mode === 'zh') return stored.has('data/mandarin.db');
   if (mode === 'yue') return stored.has('data/cantonese.db');
@@ -70,6 +80,7 @@ async function opensApp(url, path) {
 async function appOrPage(event, url, path) {
   const shell = new URL('index.html', scope).href;
   if (await opensApp(url, path)) {
+    if (url.searchParams.has('app')) event.waitUntil(markUsed().catch(() => {}));
     // A page starts on this build: no page needs an earlier build's shell any more.
     event.waitUntil(deleteOlderShells().catch(() => {}));
     return fromShell(event.request, shell);
@@ -87,7 +98,10 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(SHELL_CACHE);
     // Revalidated with the server, so a copy the HTTP cache holds from the page load is reused
     // when it is current and never trusted when it is not.
+    // The cache is named after the content, so what an install that was cut off has kept is still good:
+    // the next one fetches only the rest.
     await Promise.all(BUILD.shell.map(async (path) => {
+      if (await cache.match(new URL(path, scope).href)) return;
       const response = await fetch(new Request(path, { cache: 'no-cache' }));
       if (!response.ok) throw new Error('precache failed for ' + path + ': HTTP ' + response.status);
       await cache.put(new URL(path, scope).href, response);
@@ -102,7 +116,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   // The first install starts keeping lazily fetched files for the page that registered it. Older
   // shells stay until a page starts on this build (deleteOlderShells).
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    // An earlier build did not record who had used the app: whoever had its shell is taken to have.
+    if ((await olderShells()).length) await markUsed().catch(() => {});
+    await self.clients.claim();
+  })());
 });
 
 const olderShells = async () => (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX) && name !== SHELL_CACHE);

@@ -31,44 +31,133 @@
     <link rel="preload" href="composeResources/com.szdict.app.resources/font/source_sans_3_semibold.otf" as="fetch" crossorigin>
     <link rel="preload" href="composeResources/com.szdict.app.resources/font/source_sans_3_bold.otf" as="fetch" crossorigin>
     <style>
+        @font-face { font-family: "Source Sans 3"; font-weight: 400; font-display: swap; src: url(composeResources/com.szdict.app.resources/font/source_sans_3_regular.otf) format("opentype"); }
+        @font-face { font-family: "Source Sans 3"; font-weight: 600; font-display: swap; src: url(composeResources/com.szdict.app.resources/font/source_sans_3_semibold.otf) format("opentype"); }
+        @font-face { font-family: "Source Sans 3"; font-weight: 700; font-display: swap; src: url(composeResources/com.szdict.app.resources/font/source_sans_3_bold.otf) format("opentype"); }
         html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #faf7f1; }
         #app { position: absolute; inset: 0; }
+        /* The start page: the app opening, or its first download with the word of the day while it lasts
+           (GLB-113). The app removes it once the dictionary is open (main.kt). */
         #loading {
-            position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 16px; font: 15px system-ui, sans-serif; color: #6b665c; background: #faf7f1;
+            --bg: #faf7f1; --panel: #fffdf8; --fg: #221f1a; --fg-2: #4a453c; --muted: #6d675c; --border: #ddd6c8; --accent: #a53a2b;
+            --on-accent: #fff; --t1: #b3382c; --t2: #8d5e10; --t3: #2e7439; --t4: #2b5f9e; --t5: #7a5a24; --t6: #5a6478; --tn: #6a665f;
+            --h1: #2e7439; --h2: #1d796e; --h3: #2b5f9e; --h4: #5d4d9c; --h5: #9c3f74; --h6: #b3382c; --h7: #7a5a24;
+            position: fixed; inset: 0; z-index: 1; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+            padding: calc(32px + env(safe-area-inset-top)) 28px calc(20px + env(safe-area-inset-bottom));
+            font: 15px/1.5 "Source Sans 3", system-ui, sans-serif; color: var(--fg); background: var(--bg);
         }
-        #loading .name { font-size: 22px; font-weight: 600; color: #2b2925; }
-        #loading .bar { width: 160px; height: 3px; border-radius: 2px; background: #ddd7c9; overflow: hidden; }
-        #loading .bar::after {
-            content: ""; display: block; width: 40%; height: 100%; background: #a53a2b; border-radius: 2px;
-            animation: slide 1.1s ease-in-out infinite;
-        }
+        #loading [hidden] { display: none !important; }
+        #loading .middle { margin: auto 0; width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
+        #loading .title { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 26px; line-height: 1.2; font-weight: 700; }
+        #loading-logo { width: 104px; height: 104px; }
+        #loading .state { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--fg-2); }
+        #loading .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+        #loading .bar div { width: 40%; height: 100%; border-radius: 3px; background: var(--accent); animation: slide 1.1s ease-in-out infinite; }
+        #loading.download .bar { width: 100%; }
+        #loading.download .bar div { width: 0; animation: none; transition: width .3s linear; }
+        #loading.failed .bar { display: none; }
+        #loading .line { display: flex; justify-content: center; width: 100%; }
+        #loading.download .line { justify-content: space-between; }
+        #loading.failed #loading-text { font-size: 17px; font-weight: 600; color: var(--fg); }
+        #loading-size { font-variant-numeric: tabular-nums; }
+        #loading-retry, #loading-back { display: inline-flex; align-items: center; min-height: 44px; font: inherit; font-size: 16px; font-weight: 600; }
+        #loading-retry { padding: 0 24px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 8px; }
+        #loading-back { flex: none; margin-top: 16px; color: var(--accent); text-decoration: none; }
+        #loading-word { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+        #loading-word h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+        #loading-word .card { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: left;
+            border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+        #loading-word .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font-size: 25px; line-height: 1.25; }
+        #loading-word .other { font-size: 17px; color: var(--muted); }
+        #loading-word .reading { line-height: 1.3; }
+        #loading-word .senses { color: var(--fg-2); }
+        #loading-word .senses b { color: var(--fg); }
+        #loading-word .tag { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
+        #loading-word .hsk { align-self: flex-start; margin-top: 4px; padding: 0 8px; border: 1.5px solid; border-radius: 10px; font-size: 12px; line-height: 17px; font-weight: 600; }
         /* The static page crossfades into the app where the browser supports it (GLB-113). */
         @view-transition { navigation: auto; }
         @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
         @media (prefers-color-scheme: dark) {
-            html, body, #loading { background: #17140f; }
-            #loading { color: #a39d90; }
-            #loading .name { color: #ece8df; }
-            #loading .bar { background: #37342f; }
+            html, body { background: #17140f; }
+            #loading {
+                --bg: #17140f; --panel: #1e1a14; --fg: #eae4d8; --fg-2: #cfc7b8; --muted: #a69e8f; --border: #3c362b; --accent: #d87969;
+                --on-accent: #1b0e0b; --t1: #e0685a; --t2: #d99c2e; --t3: #63ac70; --t4: #6f9fd6; --t5: #c49a5a; --t6: #9aa4bc; --tn: #a69e8f;
+                --h1: #63ac70; --h2: #4fb3a6; --h3: #6f9fd6; --h4: #9a8bd8; --h5: #d27aae; --h6: #e0685a; --h7: #c49a5a;
+            }
         }
+        @media (prefers-reduced-motion: reduce) { #loading .bar div { animation-duration: 4s; } }
     </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="loading" role="status">
-    <div class="name" id="loading-name">Shenzhen Dictionary</div>
-    <div class="bar"></div>
-    <div id="loading-text">Loading…</div>
-    <button id="loading-retry" type="button" hidden>Try again</button>
+<div id="loading">
+    <div class="middle">
+        <div class="title"><svg id="loading-logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="50 52 920 920">
+<defs><radialGradient id="g0" gradientUnits="userSpaceOnUse" cx="471.04" cy="337.92" r="839.68"><stop offset="0.0" stop-color="#FDFBF4"/><stop offset="1.0" stop-color="#F4EFE3"/></radialGradient><linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="245.0" y1="-296.5" x2="-245.0" y2="296.5"><stop offset="0.0" stop-color="#D6C9B7"/><stop offset="0.5" stop-color="#D6C9B7"/><stop offset="1.0" stop-color="#AE9C86"/></linearGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="245.0" y1="-296.5" x2="-245.0" y2="296.5"><stop offset="0.0" stop-color="#D6C9B7"/><stop offset="0.5" stop-color="#D6C9B7"/><stop offset="1.0" stop-color="#AE9C86"/></linearGradient></defs>
+
+<g transform="matrix(1.0361 0.0906 -0.0906 1.0361 676.2739 526.5609)">
+<path d="M-191,-296.5L191,-296.5C220.823,-296.5 245,-272.323 245,-242.5L245,242.5C245,272.323 220.823,296.5 191,296.5L-191,296.5C-220.823,296.5 -245,272.323 -245,242.5L-245,-242.5C-245,-272.323 -220.823,-296.5 -191,-296.5Z" fill="#FEFBF3"/>
+<path d="M-191,-296.5L191,-296.5C220.823,-296.5 245,-272.323 245,-242.5L245,242.5C245,272.323 220.823,296.5 191,296.5L-191,296.5C-220.823,296.5 -245,272.323 -245,242.5L-245,-242.5C-245,-272.323 -220.823,-296.5 -191,-296.5ZM-186,-278.5L196,-278.5C213.121,-278.5 227,-264.621 227,-247.5L227,237.5C227,254.621 213.121,268.5 196,268.5L-186,268.5C-203.121,268.5 -217,254.621 -217,237.5L-217,-247.5C-217,-264.621 -203.121,-278.5 -186,-278.5Z" fill="url(#g1)" fill-rule="evenodd"/>
+<path d="M46.576 -173.92V62.568H83.64V-173.92ZM108.896 -192.944V102.912H149.24V-192.944ZM-16.072 -190.976V-77.488C-16.072 -20.416 -19.352 36 -53.136 82.904C-41.656 87.496 -23.944 97.664 -15.088 104.552C19.352 52.4 22.96 -14.184 22.96 -77.16V-190.976ZM-149.24 28.128 -136.448 68.8C-104.632 56.336 -64.616 40.592 -27.88 25.176L-35.424 -10.904L-66.256 0.248V-84.048H-30.176V-122.752H-66.256V-196.552H-105.616V-122.752H-143.336V-84.048H-105.616V14.024C-122.016 19.6 -136.776 24.52 -149.24 28.128Z" fill="#1860A3"/>
+<path d="M-140,162.552L140,162.552C149.389,162.552 157,170.163 157,179.552L157,179.552C157,188.941 149.389,196.552 140,196.552L-140,196.552C-149.389,196.552 -157,188.941 -157,179.552L-157,179.552C-157,170.163 -149.389,162.552 -140,162.552Z" fill="#AEC2D8"/>
+</g>
+<g transform="matrix(1.0227 -0.1895 0.1895 1.0227 369.1428 512)">
+<path d="M-191,-296.5L191,-296.5C220.823,-296.5 245,-272.323 245,-242.5L245,242.5C245,272.323 220.823,296.5 191,296.5L-191,296.5C-220.823,296.5 -245,272.323 -245,242.5L-245,-242.5C-245,-272.323 -220.823,-296.5 -191,-296.5Z" fill="#FEFBF3"/>
+<path d="M-191,-296.5L191,-296.5C220.823,-296.5 245,-272.323 245,-242.5L245,242.5C245,272.323 220.823,296.5 191,296.5L-191,296.5C-220.823,296.5 -245,272.323 -245,242.5L-245,-242.5C-245,-272.323 -220.823,-296.5 -191,-296.5ZM-186,-278.5L196,-278.5C213.121,-278.5 227,-264.621 227,-247.5L227,237.5C227,254.621 213.121,268.5 196,268.5L-186,268.5C-203.121,268.5 -217,254.621 -217,237.5L-217,-247.5C-217,-264.621 -203.121,-278.5 -186,-278.5Z" fill="url(#g2)" fill-rule="evenodd"/>
+<path d="M-57.892 -184.908V-117.668H-23.452V-151.452H107.092V-119.308H143.172V-184.908ZM-3.444 -137.348C-16.564 -114.388 -39.852 -92.084 -63.14 -77.98C-54.94 -71.42 -41.82 -57.972 -35.916 -50.756C-11.316 -68.468 15.58 -97.332 31.98 -125.868ZM49.692 -121.604C71.996 -100.284 98.564 -70.436 110.044 -51.084L140.22 -72.076C127.756 -91.756 99.876 -119.964 77.572 -139.972ZM-141.532 -166.54C-123.492 -157.356 -98.892 -142.924 -87.084 -133.412L-66.748 -166.868C-79.212 -175.724 -104.468 -188.844 -121.524 -196.716ZM-154.324 -77.98C-135.628 -67.812 -109.388 -51.74 -96.924 -40.916L-77.9 -73.716C-91.02 -84.212 -117.916 -98.644 -136.284 -107.5ZM-149.076 76.508 -119.556 104.06C-102.828 72.244 -85.116 34.852 -70.356 0.412L-95.94 -26.484C-112.668 11.236 -133.988 52.236 -149.076 76.508ZM22.14 -73.388V-40.916H-58.22V-5.82H1.476C-17.548 23.372 -46.74 49.284 -78.556 63.716C-70.028 70.932 -58.548 84.38 -52.644 93.564C-23.78 77.492 2.46 52.236 22.14 22.06V104.716H61.828V22.06C79.868 50.268 102.828 75.852 126.772 91.924C133.332 82.084 145.468 68.308 154.324 61.092C127.428 46.66 100.532 21.404 82.82 -5.82H143.5V-40.916H61.828V-73.388Z" fill="#BC3628"/>
+<path d="M-140,162.716L140,162.716C149.389,162.716 157,170.327 157,179.716L157,179.716C157,189.105 149.389,196.716 140,196.716L-140,196.716C-149.389,196.716 -157,189.105 -157,179.716L-157,179.716C-157,170.327 -149.389,162.716 -140,162.716Z" fill="#E3B4AA"/>
+</g>
+</svg><span id="loading-name">Shenzhen Dictionary</span></div>
+        <div class="state" role="status">
+            <div class="bar"><div id="loading-fill"></div></div>
+            <div class="line"><span id="loading-text">Opening</span><span id="loading-size" aria-hidden="true"></span></div>
+            <div id="loading-help" hidden></div>
+            <button id="loading-retry" type="button" hidden>Try again</button>
+        </div>
+        <section id="loading-word" aria-labelledby="loading-word-title" hidden><h2 id="loading-word-title"></h2><div class="card"></div></section>
+    </div>
+    <a id="loading-back" href="/" hidden></a>
 </div>
 <noscript>Shenzhen Dictionary needs JavaScript and WebAssembly.</noscript>
+<script>
+// The app's WebAssembly reaches Skia's through a JavaScript function per call (skiko.mjs). On that way
+// Safari (seen on iOS 27.2) converts numbers wrongly: Skia got zeros for a gradient's matrix, refused it
+// ("Can't wrap nullptr"), and the app stayed white. The start page therefore links the app to Skia's own
+// functions, WebAssembly to WebAssembly; what skiko.mjs adds in JavaScript stays as it is.
+(function () {
+    if (typeof WebAssembly === 'undefined' || !WebAssembly.instantiateStreaming || !WebAssembly.compileStreaming) return;
+    var SKIKO = './skiko.mjs';
+    var native = WebAssembly.instantiateStreaming;
+    WebAssembly.instantiateStreaming = function (source, imports, options) {
+        var skiko = imports && imports[SKIKO];
+        if (!skiko || !skiko.awaitSkiko) return native.call(WebAssembly, source, imports, options);
+        return Promise.all([WebAssembly.compileStreaming(source, options), skiko.awaitSkiko]).then(function (loaded) {
+            if (window.szdictCodeLoaded) window.szdictCodeLoaded();
+            var skia = loaded[1].wasmExports;
+            var linked = {};
+            Object.keys(skiko).forEach(function (name) {
+                linked[name] = skia && typeof skia[name] === 'function' ? skia[name] : skiko[name];
+            });
+            var direct = Object.assign({}, imports);
+            direct[SKIKO] = linked;
+            return WebAssembly.instantiate(loaded[0], direct).then(function (instance) {
+                return { module: loaded[0], instance: instance };
+            });
+        });
+    };
+})();
+</script>
 <script>
 (function () {
     // A static page hands over with `?app` (GLB-113): the app gets the route without it. The tab
     // remembers that the app is open, so reloading it opens the app again rather than the page
     // (the pages' head script); the installed app always opens the app.
     try { sessionStorage.setItem('szdict.inApp', '1'); } catch (e) {}
+    // This browser has used the app: a static page that is served all the same (no service worker)
+    // opens the app when its dictionary is stored (the pages' head script).
+    try { localStorage.setItem('szdict.app', '1'); } catch (e) {}
+    // The same for the service worker, which cannot read local storage (hasUsedApp in sw.js).
+    try { caches.open('szdict-keep-v1').then(function (c) { return c.put('app-used', new Response('1')); }).catch(function () {}); } catch (e) {}
     try {
         var here = new URL(location.href);
         if (here.searchParams.has('app')) {
@@ -90,33 +179,126 @@
         if (name !== 'Shenzhen Dictionary') document.documentElement.lang = name === '深圳词典' ? 'zh-Hans' : 'zh-Hant';
     } catch (e) {}
     var language = document.documentElement.lang;
-    var loadingText = language === 'zh-Hans' ? '正在加载…' : language === 'zh-Hant' ? '正在載入…' : 'Loading…';
-    var downloadText = language === 'zh-Hans' ? '正在下载词典…' :
-        language === 'zh-Hant' ? '正在下載詞典…' : 'Downloading the dictionary…';
-    document.getElementById('loading-text').textContent = loadingText;
+    var column = language === 'zh-Hans' ? 1 : language === 'zh-Hant' ? 2 : 0;
+    var texts = {
+        opening: ['Opening', '正在打开', '正在開啟'],
+        download: ['Downloading the dictionary', '正在下载词典', '正在下載詞典'],
+        size: ['{0} of {1} MB', '{0} / {1} MB', '{0} / {1} MB'],
+        word: ['Word of the Day', '每日一词', '每日一詞'],
+        back: ['Back to the page', '返回页面', '返回頁面'],
+        retry: ['Try again', '重试', '再試一次'],
+        stopped: ['The download stopped', '下载已中断', '下載已中斷'],
+        help: ['Check the connection. What was downloaded is kept.', '请检查网络连接。已下载的部分会保留。', '請檢查網路連線。已下載的部分會保留。'],
+        failed: ['The dictionary could not start.', '无法启动词典。', '無法啟動詞典。'],
+        old: ['Update your browser to open the dictionary.', '请更新浏览器以打开词典。', '請更新瀏覽器以開啟詞典。'],
+        classifier: ['Classifier', '量词', '量詞']
+    };
+    function say(key, a, b) { return texts[key][column].replace('{0}', a).replace('{1}', b); }
+    function part(id) { return document.getElementById('loading' + (id ? '-' + id : '')); }
+    part('text').textContent = say('opening');
     var startFailed = false;
-    function showStartError(unsupported) {
-        var message = document.getElementById('loading-text');
-        var retry = document.getElementById('loading-retry');
-        if (!message || !retry) return;
+    function showStartError(kind) {
+        var page = part();
+        if (!page || startFailed) return;
         startFailed = true;
-        message.textContent = unsupported
-            ? (language === 'zh-Hans' ? '请更新浏览器以打开词典。' : language === 'zh-Hant' ? '請更新瀏覽器以開啟詞典。' : 'Update your browser to open the dictionary.')
-            : (language === 'zh-Hans' ? '无法启动词典。' : language === 'zh-Hant' ? '無法啟動詞典。' : 'The dictionary could not start.');
-        message.previousElementSibling.hidden = true;
-        retry.textContent = language === 'zh-Hans' ? '重试' : language === 'zh-Hant' ? '再試一次' : 'Try again';
+        page.className = 'failed';
+        part('text').textContent = say(kind === 'old' ? 'old' : kind === 'download' ? 'stopped' : 'failed');
+        part('size').textContent = '';
+        part('help').textContent = say('help');
+        part('help').hidden = kind !== 'download';
+        part('word').hidden = true;
+        var retry = part('retry');
+        retry.textContent = say('retry');
         retry.hidden = false;
         retry.onclick = function () { location.reload(); };
+    }
+
+    // The first download: the dictionary, and the app's own code unless the service worker has it. The
+    // dictionary travels compressed while the store reports what it has unpacked, so both are shown as
+    // the bytes of the transfer, which the server names.
+    var CODE_BYTES = 7.6e6;
+    var codeBytes = navigator.serviceWorker && navigator.serviceWorker.controller ? 0 : CODE_BYTES, codeLoaded = false;
+    var latest = null, transfer = 0;
+    window.szdictCodeLoaded = function () { codeLoaded = true; showDownload(); };
+    function showDownload() {
+        if (!latest || startFailed || !part()) return;
+        var share = latest.total ? Math.min(1, latest.loaded / latest.total) : 0;
+        var dictionary = transfer || latest.total || 0, total = dictionary + codeBytes;
+        var loaded = share * dictionary + (codeLoaded ? codeBytes : 0);
+        part('fill').style.width = (total ? 100 * loaded / total : 0) + '%';
+        part('size').textContent = total ? say('size', Math.round(loaded / 1e6), Math.round(total / 1e6)) : '';
+    }
+    function startDownload(file, mode) {
+        part().className = 'download';
+        part('text').textContent = say('download');
+        fetch(file, { method: 'HEAD' }).then(function (r) {
+            transfer = r.ok && Number(r.headers.get('Content-Length')) || 0;
+            showDownload();
+        }).catch(function () {});
+        showWord(mode);
+        // Back to the static page the visitor came from; opened directly, there is none.
+        try {
+            var from = document.referrer && new URL(document.referrer);
+            if (from && from.origin === location.origin) {
+                part('back').href = from.href;
+                part('back').textContent = say('back');
+                part('back').hidden = false;
+            }
+        } catch (e) {}
+    }
+    /** The app's pick for today (word-of-the-day.json, written with the static pages); nothing when it is not there. */
+    function showWord(mode) {
+        fetch('word-of-the-day.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (all) {
+            var day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+            var word = all && all[mode] && all[mode][day];
+            if (!word || startFailed || !part()) return;
+            var card = part('word').querySelector('.card');
+            function add(parent, cls, text, lang) {
+                var node = document.createElement('span');
+                if (cls) node.className = cls;
+                if (text) node.textContent = text;
+                if (lang) node.lang = lang;
+                parent.appendChild(node);
+                return node;
+            }
+            function toned(parent, pieces, gap) {
+                var paired = pieces.length === word.tones.length;
+                pieces.forEach(function (piece, i) {
+                    if (i && gap) parent.appendChild(document.createTextNode(gap));
+                    var node = add(parent, '', piece);
+                    if (paired) node.style.color = 'var(--' + word.tones[i] + ')';
+                });
+            }
+            var script = null;
+            try { script = localStorage.getItem('szdict.setting.script.' + (mode === 'yue' ? 'cantonese' : 'mandarin')); } catch (e) {}
+            var hant = script ? /^trad/i.test(script) : mode === 'yue';
+            var hantLang = mode === 'yue' ? 'zh-Hant-HK' : 'zh-Hant';
+            var head = add(card, 'head');
+            toned(add(head, '', '', hant ? hantLang : 'zh-Hans'), Array.from(hant ? word.trad : word.simp), '');
+            if (word.simp !== word.trad) add(head, 'other', hant ? word.simp : word.trad, hant ? 'zh-Hans' : hantLang);
+            toned(add(card, 'reading'), word.reading.split(' '), ' ');
+            var senses = add(card, 'senses', '', 'en');
+            word.senses.forEach(function (sense, i) {
+                var number = document.createElement('b');
+                number.textContent = (i ? '\u2002' : '') + (i + 1) + '. ';
+                senses.appendChild(number);
+                if (sense[1]) { add(senses, 'tag', say('classifier'), document.documentElement.lang); senses.appendChild(document.createTextNode(' ')); }
+                senses.appendChild(document.createTextNode(sense[0]));
+            });
+            if (word.hsk) add(card, 'hsk', 'HSK ' + (word.hsk === 7 ? '7–9' : word.hsk)).style.color = 'var(--h' + word.hsk + ')';
+            part('word-title').textContent = say('word');
+            part('word').hidden = false;
+        }).catch(function () {});
     }
     function wasmError(error) {
         return typeof WebAssembly === 'undefined' || error instanceof WebAssembly.CompileError ||
             error instanceof WebAssembly.LinkError;
     }
     window.addEventListener('unhandledrejection', function (event) {
-        if (wasmError(event.reason)) showStartError(true);
+        if (wasmError(event.reason)) showStartError('old');
     });
     window.addEventListener('error', function (event) {
-        if (wasmError(event.error)) showStartError(true);
+        if (wasmError(event.error)) showStartError('old');
     });
 
     // The CJK font's first tier is fetched with the page, beside the code and the dataset, and is
@@ -157,15 +339,18 @@
             var dataset = 'data/' + (mode === 'cantonese' || mode === 'yue' ? 'cantonese' : 'mandarin') + '.db';
             worker.addEventListener('error', function () {
                 events.push({ id: -1, data: { evt: 'worker-error' } });
-                showStartError(false);
+                showStartError('start');
             });
             worker.addEventListener('message', function (event) {
                 if (!event.data || event.data.id !== -1) return;
                 events.push(event.data);
                 var update = event.data.data;
-                var message = document.getElementById('loading-text');
-                if (startFailed || !message || update.evt !== 'download' || update.file !== dataset || update.background) return;
-                message.textContent = update.done ? loadingText : downloadText;
+                if (update.evt !== 'download' || update.file !== dataset || update.background || !part()) return;
+                if (update.error) { showStartError('download'); return; }
+                if (!latest && !update.done) startDownload(dataset, dataset === 'data/cantonese.db' ? 'yue' : 'zh');
+                if (!latest && update.done) return;
+                latest = { loaded: update.done ? latest.total : update.loaded, total: update.total || latest && latest.total || 0 };
+                showDownload();
             });
             worker.postMessage({ warm: dataset });
             window.szdictStore = { worker: worker, events: events };
@@ -184,7 +369,7 @@
         startStore();
         var script = document.createElement('script');
         script.src = 'szdict.js';
-        script.onerror = function () { showStartError(false); };
+        script.onerror = function () { showStartError('start'); };
         document.body.appendChild(script);
     }
     var sw;

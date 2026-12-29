@@ -27,6 +27,47 @@ import server
 import ui
 
 
+class AppRouteTest(unittest.TestCase):
+    """GLB-113: every page with an app route opens the app, by the service worker, the page or its button."""
+
+    def test_the_same_pages_open_the_app_everywhere(self):
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "app/composeApp/src/wasmJsMain/resources/sw.js").read_text("utf-8")
+        script = (root / "site/assets/site.js").read_text("utf-8")
+        routes = {
+            "sw.js": re.compile(re.search(r"const APP_ROUTE = /(.+)/;", worker).group(1)),
+            "site.js": re.compile(re.search(r"var HAS_APP_ROUTE = /(.+)/;", script).group(1)),
+            "HEAD_SCRIPT": re.compile(re.search(r"&&/(\^.+?\$)/\.test\(p\)", g.HEAD_SCRIPT).group(1)),
+        }
+        opens = ["/", "/zh", "/yue", "/zh/search", "/zh/hsk", "/zh/hsk/3", "/reading", "/ocr", "/privacy",
+                 "/zh-hans/word/%E6%B0%B4/shui3", "/yue-hant/word/%E6%B0%B4", "/en/word/water",
+                 "/zh/grammar/some-lesson-a1b2c3", "/yue/grammar/some-lesson-a1b2c3"]
+        for name, route in routes.items():
+            for path in opens:
+                with self.subTest(name=name, path=path):
+                    self.assertTrue(route.search(path[1:] if name == "sw.js" else path))
+            with self.subTest(name=name, path="/credits"):
+                self.assertFalse(route.search("credits" if name == "sw.js" else "/credits"))
+
+
+class OpensOnRequestTest(unittest.TestCase):
+    """GLB-113: a page opens the web app only through a link that says so."""
+
+    def test_the_page_script_navigates_only_on_submit(self):
+        script = (Path(g.HERE) / "assets/site.js").read_text("utf-8")
+        moves = re.findall(r".*location\.(?:assign|replace)\(.*", script)
+        self.assertEqual(1, len(moves), moves)
+        self.assertIn('addEventListener("submit"', moves[0])
+
+    def test_links_into_the_app_name_it(self):
+        for key in ("app.web", "en.open", "reading.button", "ocr.button"):
+            with self.subTest(key=key):
+                english, hans, hant = ui.LABELS[key]
+                self.assertIn("web app", english)
+                self.assertIn("网页版", hans)
+                self.assertIn("網頁版", hant)
+
+
 class ReadingSlugTest(unittest.TestCase):
     """The same cases as RoutesTest in app/core: the app and the pages must write the same URLs."""
 

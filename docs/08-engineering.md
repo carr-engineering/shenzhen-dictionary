@@ -812,13 +812,13 @@ new directory adds.
   `Cache-Control: public, max-age=3600` and an ETag of the release. It logs nothing (`GLB-090`).
 - **One URL rule in two places.** The reading slug and word URL of `GLB-110` are written by
   `Routes.word` in `core` and by `generate.py`; `RoutesTest` and `site/test_site.py` hold the same cases.
-- **Handover.** The pages' script (`site/assets/site.js`) drives the app's own workers to store the
-  dataset (the store worker's install request, the recognition worker's model fetch), registers the
-  service worker, and navigates to the same URL with `?app=1` when the visitor's action needs the app
-  and what it needs is stored, or when they tap "Web app". The service worker answers a navigation to
-  an app route with the app shell for `?app`, once the route's dataset is stored (the store worker's
-  pointer file in OPFS), or offline; otherwise with the network's static page. The app shell marks its
-  tab in session storage so a reload reopens the app even before the service worker controls it.
+- **Handover.** The pages' script (`site/assets/site.js`) drives the app's store worker to store the
+  dataset ahead (its install request) and registers the service worker; it never navigates on its own.
+  Links with `?app=1` open the app shell. The shell records that this browser has used the app
+  (`szdict.app` in local storage, `app-used` in the kept cache). From then on the service worker answers
+  an app route with the shell once the route's dataset is stored (the store worker's pointer file in
+  OPFS), and the pages' head script does the same where there is no service worker. The shell also marks
+  its tab in session storage, so a reload reopens the app.
 - **Headword URLs** (`/{mode}-{script}/word/{headword}`) go to the same service, which answers `301`
   to the word or renders the list of words sharing the headword (`render_headword`).
 - **Rejected.** Pre-rendering every word page (about 460,000 files, about 9 GB) for the disk and the

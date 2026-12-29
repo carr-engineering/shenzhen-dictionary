@@ -591,7 +591,7 @@ ICONS = {
     "signal": "M200-160v-240h120v240H200Zm240 0v-440h120v440H440Zm240 0v-640h120v640H680Z",  # signal_cellular_alt
     "chevron": "M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z",  # chevron_right
     "arrow": "M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z",  # arrow_forward
-    "web": "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q83 0 155.5 31.5t127 86q54.5 54.5 86 127T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Zm0-82q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z",  # language
+    "open": "M212-241 172-281 623-732H407v-60h317v317h-60v-216L212-241Z",  # north_east (drawn here)
 }
 
 
@@ -631,28 +631,41 @@ def banners() -> str:
     return ios + one("banner-android", PLAY_URL, "banner.play", "banner.install")
 
 
+# What opening the web app downloads the first time; site.js writes the size, or nothing once it is stored.
+APP_SIZE = '<p class="fine" data-app-size hidden></p>'
+
+
+def open_app(url: str, label: str, cls: str) -> str:
+    """A link that opens the web app at `url`: its label says so, with the arrow that marks every such link (GLB-113)."""
+    return f'<a class="btn {cls}" href="{url}?app=1" data-open-app>{t(label)} {icon("open", 18)}</a>'
+
+
 def app_card() -> str:
     store = f'<a class="btn" href="{APP_STORE_URL}">App Store</a>' if APP_STORE_URL else ""
     return (f'<section class="card app-card" id="get-app" aria-labelledby="app-h">'
             f'<img src="{APP_ICON}" alt="" width="64" height="64">'
             f'<div>{t("app.title", "h2", id="app-h")}{t("app.text", "p")}'
             f'<div class="store-links">{store}<a class="btn" href="{PLAY_URL}">Google Play</a>'
-            f'<a class="btn" href="/?app=1" data-open-app>{icon("web", 18)} {t("app.web")}</a></div></div></section>')
+            f'{open_app("/", "app.web", "btn-primary")}</div>{APP_SIZE}</div></section>')
 
 
-def footer(current: str | None) -> str:
+def footer(current: str | None, get_app: bool = False) -> str:
     links = {"cedict": '<a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict">CC-CEDICT</a>',
              "canto": '<a href="https://cantonese.org">CC-Canto</a>',
              "ecdict": '<a href="https://github.com/skywind3000/ECDICT">ECDICT</a>',
              "tatoeba": '<a href="https://tatoeba.org">Tatoeba</a>',
              "mmah": '<a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a>'}
     credits = f'<a href="/credits">{t("footer.credits_link")}</a>'
-    return (f'{features_block(current)}'
+    return (f'{features_block(current)}{app_card() if get_app else ""}'
             f'<footer class="site-footer"><p>{t("footer.sources", year=str(COPYRIGHT_YEAR), **links)} '
             f'{t("footer.credits", link=credits)}</p></footer>')
 
 
-# Before the first paint: the banner for this device (or none once dismissed, or in the installed app).
+# Before the first paint: the banner for this device (or none once dismissed, or in the installed app), and
+# the way back into the app (GLB-113). The service worker normally opens it; this page is served all the same
+# when there is no worker (its install was cut off, or the browser removed it). A visitor who has used the app
+# here (`szdict.app`) and whose dictionary is stored then goes on to the app; the page stays hidden while the
+# store is asked, at most 0.6 s, and a page once shown is not replaced.
 HEAD_SCRIPT = r"""(function(){var d=document.documentElement,q=location.search,u=navigator.userAgent;
 try{if(localStorage.getItem('szdict.banner')==='closed')d.classList.add('no-banner')}catch(e){}
 var dev=(q.match(/[?&]device=(ios|android)/)||[])[1];
@@ -660,8 +673,15 @@ if(dev==='android'||(!dev&&/Android/.test(u)))d.classList.add('android');
 else if(dev==='ios'||(!dev&&(/iPhone|iPad|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))))d.classList.add('ios');
 var sa=matchMedia('(display-mode: standalone)').matches;if(sa)d.classList.add('no-banner');
 try{var nav=(performance.getEntriesByType('navigation')[0]||{}).type,inApp=sessionStorage.getItem('szdict.inApp');
-if(/^\/(|zh|yue|(zh|yue)\/search|zh\/hsk(\/[1-7])?|reading|ocr|privacy|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+)\/?$/.test(location.pathname)&&(sa||(inApp&&nav==='reload'))){
-var a=new URLSearchParams(q);a.set('app','1');location.replace(location.pathname+'?'+a+location.hash);return}
+var p=location.pathname;if(!/[?&]app(=|&|$)/.test(q)&&/^\/(|zh|yue|(zh|yue)\/search|zh\/hsk(\/[1-7])?|reading|ocr|privacy|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+)\/?$/.test(p)){
+var open=function(){var a=new URLSearchParams(q);a.set('app','1');location.replace(p+'?'+a+location.hash)};
+if(sa||(inApp&&nav==='reload')){open();return}
+if(localStorage.getItem('szdict.app')==='1'&&navigator.storage&&navigator.storage.getDirectory){
+var shown=false,show=function(){shown=true;d.style.visibility=''},timer=setTimeout(show,600);d.style.visibility='hidden';
+navigator.storage.getDirectory().then(function(r){return r.getFileHandle('szdict-datasets.json')}).then(function(h){return h.getFile()}).then(function(f){return f.text()}).then(function(t){
+var s=JSON.parse(t)||{},zh=s['data/mandarin.db'],yue=s['data/cantonese.db'],m=(p.match(/^\/(zh|yue)\b/)||[])[1],
+pack=/^\/en\//.test(p)?s['data/packs/english.db']:/^\/\w+\/grammar\//.test(p)?s['data/packs/grammar.db']:1;
+if(!shown&&pack&&(m==='zh'?zh:m==='yue'?yue:zh||yue)){clearTimeout(timer);open()}else show()}).catch(show)}}
 if(nav!=='back_forward')sessionStorage.removeItem('szdict.inApp')}catch(e){}
 var alt=d.getAttribute('data-alt'),s=d.getAttribute('data-script');
 if(s){try{var w=localStorage.getItem('szdict.setting.script.'+(d.getAttribute('data-mode')==='yue'?'cantonese':'mandarin'))||'';
@@ -739,12 +759,12 @@ def page(path: str, title, description, body: str, *, current: str | None = None
          extra_head: str = "", index: bool = True, mode: str = "zh", canonical: str | None = None,
          canonical_lang: str | None = None, alt_langs: dict[str, str] | None = None,
          script: str | None = None, alt: str | None = None, switch_path: str | None = "",
-         switch: dict[str, str | None] | None = None) -> str:
+         switch: dict[str, str | None] | None = None, get_app: bool = False) -> str:
     """The page frame in the current interface language (ui.language). `canonical` (a path) and
     `canonical_lang` name the canonical URL, by default `path` in this language; `alt_langs` the
     hreflang alternates, by default `path` in each language; `switch_path` the path the language
     switch links to (None: the current URL, for the 404 page); `switch` the Simplified/Traditional
-    switch, each script's URL (None: switch the page in place)."""
+    switch, each script's URL (None: switch the page in place); `get_app` the app card above the footer."""
     lang = ui.current()
     canonical_url = absolute(canonical or path, canonical_lang or lang)
     title_text, titles = _text(title), _text(title, every=True)
@@ -761,11 +781,11 @@ def page(path: str, title, description, body: str, *, current: str | None = None
         links = '<meta name="robots" content="noindex">\n'
     inner = localize_links(f"""{banners()}
 <div class="page">
-<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">{t("brand")}</a><div class="switches">{script_switch(script, switch)}\x00switch\x00</div></header>
+<header class="brand-line"><a href="/" class="brand"><img src="{Assets.url("logo.svg")}" alt="" width="32" height="32">{t("brand")}</a><div class="switches">{script_switch(script, switch)}\x00switch\x00</div>{open_app("/", "app.web", "btn-primary")}</header>
 <main>
 {body}
 </main>
-{footer(current)}
+{footer(current, get_app)}
 </div>""", lang).replace("\x00switch\x00", lang_switch(path if switch_path == "" else switch_path))
     ui._ui().used["_title"] = tuple(titles)
     return f"""<!doctype html>
@@ -825,9 +845,9 @@ def dual_form(e: Entry, lang: str, cls: str = "") -> str:
 
 
 def search_box(mode: Mode, value: str = "") -> str:
-    # Without the script the form opens the app's search route, like any link into the app.
+    # Without the script the form opens this page again with the query (GLB-113).
     attrs = ta(("placeholder", f"search.placeholder.{mode.code}"), ("aria-label", f"search.label.{mode.code}"))
-    return f"""<form class="search" action="/{mode.code}/search" method="get" role="search" data-needs="search">
+    return f"""<form class="search" action="/{mode.code}/search" method="get" role="search" data-search>
 <label class="search-field">{icon("search")}
 <input type="search" name="q" value="{h(value)}"{attrs} autocomplete="off" enterkeyhint="search">
 </label>
@@ -1176,7 +1196,7 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
                     ) if lessons else ""
     examples = examples_html(ds, first, script, lang)
     body = (f'<article class="word">{top}{meanings}{grammar_html}{examples}'
-            f'{parts_section}{strokes_section}<div class="related-grid">{related_html}</div></article>{app_card()}')
+            f'{parts_section}{strokes_section}<div class="related-grid">{related_html}</div></article>')
     all_senses = "; ".join(s["t"] for b in bodies for s in _senses(b)) or first.gloss
     description = f"{head} ({first.display}): {short(all_senses, 140)}"
     title = (f"word.title.{mode.code}", {"head": head, "reading": first.display, "gloss": short(first.gloss, 50)})
@@ -1198,7 +1218,7 @@ def word_page(ds: Dataset, script: str, head: str, slug: str, entries: list[Entr
             alt_url = first.url_in(other)
     switch = {script: url, other_script(script): first.url_in(other_script(script))}
     canonical, canonical_lang, alt_langs = word_languages(ds, script, head, slug, entries)
-    return page(url, title, description, body, extra_head="".join(extra), mode=mode.code, script=script, alt=alt_url,
+    return page(url, title, description, body, get_app=True, extra_head="".join(extra), mode=mode.code, script=script, alt=alt_url,
                 canonical=canonical, canonical_lang=canonical_lang, alt_langs=alt_langs, switch=switch)
 
 
@@ -1377,10 +1397,10 @@ def english_page(en: EnglishDataset, row: EnglishEntry) -> str:
             forms_html = (f'<section class="section en-forms" aria-labelledby="forms-h">{t("en.forms", "h2", id="forms-h")}'
                           f'<p class="forms">{" · ".join(pieces)}</p></section>')
 
-    open_app = (f'<p class="open-app"><a class="btn btn-outline" href="{url}?app=1" data-open-app>{t("en.open")}</a></p>')
+    open_link = f'<p class="open-app">{open_app(url, "en.open", "btn-outline")}</p>'
     top = (f'<header class="word-head"><h1><span class="hw" lang="en">{h(row.word)}</span></h1>'
            f'<div class="reading-row">{audio}{phon}{band}</div>{form_of}</header>')
-    body = f'<article class="word en-word">{top}{meanings}{forms_html}{open_app}</article>{app_card()}'
+    body = f'<article class="word en-word">{top}{meanings}{forms_html}{open_link}</article>'
 
     sep = "、" if ui.current() != ui.DEFAULT else ", "
     summary = sep.join(dict.fromkeys(terms_seen[:4])) or row.word
@@ -1392,7 +1412,7 @@ def english_page(en: EnglishDataset, row: EnglishEntry) -> str:
           "inDefinedTermSet": {"@type": "DefinedTermSet", "name": "Shenzhen Dictionary · English–Chinese",
                                "url": f"{SITE}/"}}
     extra = f'<script type="application/ld+json">{script_json(ld)}</script>'
-    return page(url, ("en.title", {"word": row.word, "terms": summary}), description, body, extra_head=extra, mode="")
+    return page(url, ("en.title", {"word": row.word, "terms": summary}), description, body, get_app=True, extra_head=extra, mode="")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1639,14 +1659,14 @@ def lesson_page(ds: Dataset, grammar: GrammarDataset, lesson: Lesson) -> str:
         section("lesson.points", f'<div class="card g-card">{folded(point_rows, POINTS_SHOWN, "lesson.more_points")}</div>' if point_rows else "", len(points)),
         section("lesson.related", lesson_rows(related, swap=True, mode=ds.mode.code) if related else "", len(related)),
         section("lesson.source", f'<p class="note" lang="en">{runs_html(body.get("src", []), ds)}</p>' if body.get("src") else ""),
-        f'<p class="open-app"><a class="btn btn-outline" href="{url}?app=1" data-open-app>{t("en.open")}</a></p>'))
+        f'<p class="open-app">{open_app(url, "en.open", "btn-outline")}</p>'))
     title = run_text(lesson.title)
     summary = short(next((run_text(b["r"]) for b in body.get("x", []) if b["b"] == "p"), title), 155)
     ld = {"@context": "https://schema.org", "@type": "LearningResource", "name": title, "description": summary,
           "learningResourceType": "Lesson", "inLanguage": "en", "teaches": "Chinese grammar", "isAccessibleForFree": True,
           "educationalLevel": [hsk_level_label(l) for l in lesson.levels], "url": absolute(lesson.url)}
     return page(url, ("lesson.title", {"title": title}), summary,
-                f'<article class="lesson hsk-tint{level}">{article}</article>{app_card()}',
+                f'<article class="lesson hsk-tint{level}">{article}</article>', get_app=True,
                 extra_head=f'<script type="application/ld+json">{script_json(ld)}</script>', current="hsk", mode=ds.mode.code,
                 canonical=lesson.url, alt_langs=alternates(lesson.url))
 
@@ -1664,6 +1684,19 @@ def wotd_card(ds: Dataset, e: Entry) -> str:
     return (f'<a class="card wotd" href="{e.url}"><span class="wotd-head">{dual_form(e, ds.mode.lang)}</span>'
             f'<span class="wotd-reading">{toned_reading(e.display, e.tones)}</span>'
             f'<ol class="senses">{senses}</ol></a>')
+
+
+def daily_words(ds: Dataset, today: date) -> dict[str, dict]:
+    """The picks of the days around the build, for the app's start page while it downloads (index.html)."""
+    out = {}
+    for offset in range(-1, WOTD_DAYS - 1):
+        day = epoch_day(today) + offset
+        if e := ds.word_of_the_day(day):
+            out[str(day)] = {
+                "simp": e.simp, "trad": e.trad, "reading": e.display, "tones": e.tones,
+                "senses": [[s["t"], int("measure_word" in s.get("tags", []))] for s in _senses(ds.body(e))[:3]],
+                "hsk": min((item["l"] for item in e.hsk), default=0)}
+    return out
 
 
 def home_page(ds: Dataset, today: date, hsk_counts: dict[int, int]) -> str:
@@ -1693,9 +1726,9 @@ def home_page(ds: Dataset, today: date, hsk_counts: dict[int, int]) -> str:
     body = (f'<section class="hero">{t("home.h1", "h1")}'
             f'{t("home.lede", "p", cls="lede")}{switch}{search_box(mode)}'
             f'{t(f"home.hint.{mode.code}", "p", cls="hint")}</section>'
-            f'{wotd_html}{popular_html}{hsk_html}{app_card()}')
+            f'{wotd_html}{popular_html}{hsk_html}')
     path = "/" if mode.code == "zh" else "/yue"
-    return page(path, (f"home.title.{mode.code}", {}), ("home.description", {}), body, mode=mode.code,
+    return page(path, (f"home.title.{mode.code}", {}), ("home.description", {}), body, get_app=True, mode=mode.code,
                 script=ds.default_script, switch={"hans": None, "hant": None})
 
 
@@ -1716,9 +1749,9 @@ def reading_page(ds: Dataset) -> str:
 {t("reading.h1", "h1")}
 {t("reading.lede", "p", cls="lede")}</section>
 <section class="card tool" aria-labelledby="tool-h">{t("reading.tool", "h2", id="tool-h", cls="sr-only")}
-<textarea rows="5"{ta(("placeholder", "reading.placeholder"), ("aria-label", "reading.input"))} data-needs-input="reading"></textarea>
-<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="reading">{icon("reading", 18)} {t("reading.button")}</button>
-{t("reading.offline", cls="fine")}</div></section>
+<textarea rows="5"{ta(("placeholder", "reading.placeholder"), ("aria-label", "reading.input"))}></textarea>
+<div class="tool-actions">{open_app("/reading", "reading.button", "btn-primary")}
+{APP_SIZE}</div></section>
 <section class="section">{t("demo.title", "h2")}
 <div class="card reading-demo" lang="zh-Hans">{"".join(ruby)}</div>
 <div class="word-rows">{demo_words}</div></section>
@@ -1737,8 +1770,8 @@ def ocr_page(ds: Dataset) -> str:
     body = f"""<section class="hero feature-hero"><span class="feature-icon big">{icon("ocr", 32)}</span>
 {t("ocr.h1", "h1")}
 {t("ocr.lede", "p", cls="lede")}
-<div class="tool-actions"><button class="btn btn-primary" type="button" data-needs="ocr">{icon("ocr", 18)} {t("ocr.camera")}</button>
-<button class="btn btn-outline" type="button" data-needs="ocr">{t("ocr.photo")}</button></div></section>
+<div class="tool-actions">{open_app("/ocr", "ocr.button", "btn-primary")}
+{APP_SIZE}</div></section>
 <section class="section">{t("demo.title", "h2")}
 <div class="ocr-demo">
 <div class="photo" aria-hidden="true">
@@ -2173,6 +2206,9 @@ def main() -> None:
         with ui.language(lang):
             write(root, "/404", not_found_page())
     (out / "zh" / "hsk" / "words.json").write_text(hsk_search_data(zh), encoding="utf-8")
+
+    (out / "word-of-the-day.json").write_text(json.dumps(
+        {ds.mode.code: daily_words(ds, today) for ds in (zh, yue)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     lists = [("main", main_urls, today.isoformat())]
     for ds in (zh, yue):

@@ -110,7 +110,6 @@ fun main() {
         if (!latinFontReady()) return@ComposeViewport
         WithCjkFont(session, initialMode) { fontReady ->
             if (fontReady) {
-                LaunchedEffect(Unit) { document.getElementById("loading")?.remove() }
                 Box(Modifier.fillMaxSize()) {
                     App(session)
                     DatasetDownloadState(session, datasets, initialMode)
@@ -123,7 +122,11 @@ fun main() {
     if (selfTest) scope.launch { SelfTest.run(session) }
 }
 
-/** First-visit download of a mode's dataset (ARCH-004): a progress card over the shell, or the failure with a reload. */
+/**
+ * First-visit download of a mode's dataset (ARCH-004). The start page (index.html) shows the one the visit begins
+ * with, its failure included, and stays until that dataset is open; a mode opened later gets a progress card over
+ * the shell, or the failure with a reload.
+ */
 @Composable
 private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, initialMode: DictMode?) {
     val linkedMode = when (session.destination) {
@@ -136,7 +139,13 @@ private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, ini
             ?: linkedMode ?: session.mode
     val progress = datasets.progress(activeMode)
     val failed = datasets.failed(activeMode)
-    if (progress == null && !failed && !datasets.initialOpenPending) return
+    val opening = progress != null || failed || datasets.initialOpenPending
+    LaunchedEffect(opening, failed) {
+        val start = document.getElementById("loading") ?: return@LaunchedEffect
+        // A failure the start page has not heard of (the app started its own worker) is shown by the card below.
+        if (!opening || (failed && start.className != "failed")) start.remove()
+    }
+    if (!opening) return
     val settings by session.settings.collectAsState()
     val strings = AppStrings(settings.uiLanguage.resolve(session.env.systemLocaleTag()))
     DictionaryTheme(settings.themeMode, session.routeMode()) { WithTextSize(settings.textSize) {

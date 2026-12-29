@@ -130,47 +130,15 @@
     noHsk: ["No HSK word matches “{0}”.", "没有与“{0}”匹配的 HSK 词语。", "沒有與「{0}」相符的 HSK 詞語。"],
     noneMatch: ["No words match.", "没有匹配的词语。", "沒有相符的詞語。"],
     ofWords: ["{0} of {1} words", "{0} / {1} 个词语", "{0} / {1} 個詞語"],
-    dictZh: ["Mandarin dictionary", "普通话词典", "普通話詞典"],
-    dictYue: ["Cantonese dictionary", "粤语词典", "粵語詞典"],
-    segmentation: ["Word segmentation", "分词模型", "分詞模型"],
-    theApp: ["The app", "应用", "應用程式"],
-    recognition: ["Text recognition", "文字识别", "文字辨識"],
-    total: ["Total", "合计", "合計"],
     chip: ["Downloading the dictionary · {0}%", "正在下载词典 · {0}%", "正在下載詞典 · {0}%"],
-    toast: ["Dictionary downloaded: search, Reading and OCR work offline now.", "词典已下载：搜索、阅读和 OCR 现在可离线使用。",
-      "詞典已下載：搜尋、閱讀和 OCR 現在可離線使用。"],
-    mbOf: ["{0} of {1} MB", "{0} / {1} MB", "{0} / {1} MB"],
-    downloading: ["Downloading", "正在下载", "正在下載"],
-    downloadingDict: ["Downloading the dictionary", "正在下载词典", "正在下載詞典"],
-    search: ["Search", "搜索", "搜尋"], reading: ["Reading", "阅读", "閱讀"], ocr: ["OCR", "OCR", "OCR"],
-    searchText: ["Download it once and search, Reading and OCR work offline from then on. Your search runs as soon as it’s ready.",
-      "只需下载一次，搜索、阅读和 OCR 此后均可离线使用。下载完成后立即为你搜索。",
-      "只需下載一次，搜尋、閱讀和 OCR 此後均可離線使用。下載完成後立即為你搜尋。"],
-    readingText: ["Download it once and Reading, search and OCR work offline from then on. Nothing you paste is uploaded.",
-      "只需下载一次，阅读、搜索和 OCR 此后均可离线使用。你粘贴的内容不会上传。",
-      "只需下載一次，閱讀、搜尋和 OCR 此後均可離線使用。你貼上的內容不會上傳。"],
-    ocrText: ["Text is read right here on your device, then every word is looked up in the dictionary. Images are never uploaded.",
-      "文字在你的设备上识别，然后逐词在词典中查询。图片绝不会上传。",
-      "文字在你的裝置上辨識，然後逐詞在詞典中查詢。圖片絕不會上傳。"],
-    mobile: ["You seem to be on mobile data.", "你似乎正在使用移动数据。", "你似乎正在使用行動數據。"],
-    notNow: ["Not now", "暂不", "暫不"],
-    keepBrowsing: ["Keep browsing", "继续浏览", "繼續瀏覽"],
-    tryAgain: ["Try again", "重试", "重試"],
-    close: ["Close", "关闭", "關閉"],
-    opensWhenReady: ["{0} opens when the dictionary is ready", "词典就绪后将打开{0}", "詞典就緒後將開啟{0}"],
-    stopped: ["The download stopped", "下载已中断", "下載已中斷"],
-    needs: ["{0} needs the offline dictionary", "{0}需要离线词典", "{0}需要離線詞典"],
-    downloadMb: ["Download {0} MB", "下载 {0} MB", "下載 {0} MB"],
-    once: ["This happens once. {0} opens by itself when it’s done.", "只需一次。完成后会自动打开{0}。", "只需一次。完成後會自動開啟{0}。"],
-    checkConnection: ["Check the connection and try again. What was already downloaded is kept.",
-      "请检查网络连接后重试。已下载的部分会保留。", "請檢查網路連線後重試。已下載的部分會保留。"],
-    resultsSoon: ["Results for “{0}” open as soon as it’s ready.", "就绪后立即显示“{0}”的结果。", "就緒後立即顯示「{0}」的結果。"],
-    searchSoon: ["Search opens as soon as it’s ready.", "就绪后立即打开搜索。", "就緒後立即開啟搜尋。"],
-    keepReading: [" You can keep reading meanwhile.", "你可以先继续阅读。", "你可以先繼續閱讀。"],
-    stoppedLong: ["The download stopped. Check the connection and try again; what was downloaded is kept.",
-      "下载已中断。请检查网络连接后重试；已下载的部分会保留。", "下載已中斷。請檢查網路連線後重試；已下載的部分會保留。"],
-    searchNeeds: ["Search needs the offline dictionary", "搜索需要离线词典", "搜尋需要離線詞典"],
-    getApp: ["Get the app instead", "改为获取应用", "改為取得應用程式"],
+    toast: ["Dictionary downloaded: the web app opens at once now, also offline.", "词典已下载：网页版现在可立即打开，也可离线使用。", "詞典已下載：網頁版現在可立即開啟，也可離線使用。"],
+    inApp: ["Results open in the web app", "结果在网页版中显示", "結果在網頁版中顯示"],
+    firstTime: ["{0} MB the first time. After that it opens at once, also offline.", "首次需下载 {0} MB，此后可立即打开，也可离线使用。", "首次需下載 {0} MB，此後可立即開啟，也可離線使用。"],
+    downloads: ["The web app downloads {0} MB the first time.", "网页版首次使用需下载 {0} MB。", "網頁版首次使用需下載 {0} MB。"],
+    ready: ["The web app is ready on this device", "网页版已可在此设备上使用", "網頁版已可在此裝置上使用"],
+    nothingLeft: ["Nothing left to download. Works offline.", "无需再下载，可离线使用。", "無需再下載，可離線使用。"],
+    searchFor: ["Search “{0}” in the web app", "在网页版中搜索“{0}”", "在網頁版中搜尋「{0}」"],
+    openSearch: ["Open search in the web app", "在网页版中打开搜索", "在網頁版中開啟搜尋"],
   };
   function L(key) {
     var row = S[key], text = row[UI.index()] || row[0];
@@ -181,6 +149,7 @@
 
   // Material Symbols (outlined, 24 px; Apache License 2.0), as in generate.py.
   var ICONS = {
+    open: "M212-241 172-281 623-732H407v-60h317v317h-60v-216L212-241Z",
     download: "M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z",
     search: "M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",
     reading: "M560-564v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-600q-38 0-73 9.5T560-564Zm0 220v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-380q-38 0-73 9t-67 27Zm0-110v-68q33-14 67.5-21t72.5-7q26 0 51 4t49 10v64q-24-9-48.5-13.5T700-490q-38 0-73 9.5T560-454ZM260-320q47 0 91.5 10.5T440-278v-394q-41-24-87-36t-93-12q-36 0-71.5 7T120-692v396q35-12 69.5-18t70.5-6Zm260 42q44-21 88.5-31.5T700-320q36 0 70.5 6t69.5 18v-396q-33-14-68.5-21t-71.5-7q-47 0-93 12t-87 36v394Zm-40 118q-48-38-104-59t-116-21q-42 0-82.5 11T100-198q-21 11-40.5-1T40-234v-482q0-11 5.5-21T62-752q46-24 96-36t102-12q58 0 113.5 15T480-740q51-30 106.5-45T700-800q52 0 102 12t96 36q11 5 16.5 15t5.5 21v482q0 23-19.5 35t-40.5 1q-37-20-77.5-31T700-240q-60 0-116 21t-104 59ZM280-494Z",
@@ -586,151 +555,61 @@
     });
   })();
 
-  // ---- The offline dictionary: what is stored, downloading it, and handing over to the app.
+  // ---- The web app's dictionary: what is stored, and storing it ahead of the app (GLB-113).
   var Store = (function () {
-    var DATASET = { zh: "data/mandarin.db", yue: "data/cantonese.db" };
-    var MODEL = { zh: "data/mandarin-lm.db", yue: "data/cantonese-lm.db" };
-    var APP_MB = 7; // the app itself (code and fonts), precached by the service worker
-    var sizes = null, ocrBytes = 0, stored = {}, progress = {}, worker = null, ocrWorker = null;
-    var phase = "checking", ocrPhase = "idle", failed = null, listeners = [];
+    var DATASET = MODE === "yue" ? "data/cantonese.db" : "data/mandarin.db";
+    var APP_BYTES = 7.6e6; // the app itself (code and fonts), kept by the service worker
+    var stored = false, transfer = 0, share = 0, worker = null;
+    var phase = "checking", listeners = [];
     var canStore = !!(window.Worker && navigator.storage && navigator.storage.getDirectory);
-
-    function files(feature) {
-      var list = [DATASET[MODE]];
-      if (feature === "reading" || feature === "ocr") list.push(MODEL[MODE]);
-      return list;
-    }
     function emit() { listeners.forEach(function (f) { f(); }); }
-
-    var manifests = Promise.all([
-      fetch("/data/manifest.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return null; }),
-      fetch("/models/manifest.json").then(function (r) { return r.json(); }).catch(function () { return null; }),
-    ]).then(function (m) {
-      sizes = {};
-      if (m[0] && m[0].files) Object.keys(m[0].files).forEach(function (k) { sizes["data/" + k] = m[0].files[k].size; });
-      if (m[1] && m[1].sets && m[1].files) {
-        (m[1].sets.ocr2 || []).forEach(function (f) { ocrBytes += (m[1].files[f] || {}).size || 0; });
-      }
-    });
 
     // The installed files, from the store worker's pointer file (written only after verification).
     var checked = (canStore ? navigator.storage.getDirectory().then(function (root) {
       return root.getFileHandle("szdict-datasets.json");
     }).then(function (h) { return h.getFile(); }).then(function (f) { return f.text(); }).then(function (t) {
-      var p = JSON.parse(t) || {};
-      Object.keys(p).forEach(function (k) { if (p[k]) stored[k] = true; });
+      stored = !!(JSON.parse(t) || {})[DATASET];
     }).catch(function () {}) : Promise.resolve()).then(function () {
-      phase = has(files("search")) ? "ready" : "idle";
-      emit();
-    });
+      phase = stored ? "ready" : "idle";
+      // The size of the transfer: the server sends the dictionary compressed.
+      return stored ? null : fetch("/" + DATASET, { method: "HEAD" }).then(function (r) {
+        transfer = r.ok && Number(r.headers.get("Content-Length")) || 0;
+      }).catch(function () {});
+    }).then(emit);
 
-    function has(list) { return list.every(function (f) { return stored[f]; }); }
-
-    function mb(bytes) { return Math.max(1, Math.round(bytes / 1e6)); }
-    function need(feature) {
-      var rows = [];
-      files(feature).forEach(function (f) {
-        if (stored[f]) return;
-        var label = f === DATASET[MODE] ? L(MODE === "yue" ? "dictYue" : "dictZh") : L("segmentation");
-        rows.push([label, (sizes && sizes[f]) || 0]);
-      });
-      if (rows.length && navigator.serviceWorker && !navigator.serviceWorker.controller) rows.push([L("theApp"), APP_MB * 1e6]);
-      if (feature === "ocr" && ocrPhase !== "done") rows.push([L("recognition"), ocrBytes]);
-      var total = rows.reduce(function (a, r) { return a + r[1]; }, 0);
-      return { rows: rows.map(function (r) { return [r[0], mb(r[1])]; }), total: mb(total) };
-    }
-
-    function ensureWorker() {
-      if (worker) return worker;
-      worker = new Worker("/sqlite-worker.js", { type: "module" });
-      worker.onmessage = function (event) {
-        var m = event.data && event.data.id === -1 ? event.data.data : null;
-        if (!m) return;
-        if (m.evt === "download" && !m.background) {
-          progress[m.file] = { loaded: m.loaded, total: m.total || (sizes && sizes[m.file]) || 0 };
-          if (m.error) failed = m.error;
-          emit();
-        } else if (m.evt === "installed") {
-          if (m.error) failed = m.error;
-          else if (m.persistent) stored[m.file] = true;
-          else canStore = false;
-          progress[m.file] = progress[m.file] || { loaded: 1, total: 1 };
-          progress[m.file].done = true;
-          settle();
-        }
-      };
-      // The store's files can be open in one worker only: let the app's worker have them at once.
-      addEventListener("pagehide", function () { if (worker) { worker.terminate(); worker = null; } });
-      return worker;
-    }
-
-    var wanted = {};
-    function start(feature) {
-      feature = feature || "search";
-      if (!canStore) { settle(); return; }
-      var list = files(feature).filter(function (f) { return !stored[f] && !wanted[f]; });
-      // The app itself, so it opens at once (the service worker precaches its shell when installed).
+    /** Stores the dictionary, and the app itself through the service worker, so the app opens at once. */
+    function start() {
+      if (!canStore || phase !== "idle") return;
       if (navigator.serviceWorker && !navigator.serviceWorker.controller) {
         navigator.serviceWorker.register("/sw.js").catch(function () {});
       }
-      if (list.length) {
-        failed = null;
-        phase = "downloading";
-        list.forEach(function (f) { wanted[f] = true; progress[f] = { loaded: 0, total: (sizes && sizes[f]) || 0 }; });
-        ensureWorker().postMessage({ install: list });
-      }
-      if (feature === "ocr" && ocrPhase === "idle") fetchOcr();
-      emit();
-    }
-
-    function fetchOcr() {
-      ocrPhase = "downloading";
-      progress.ocr = { loaded: 0, total: ocrBytes };
-      ocrWorker = new Worker("/recognition-worker.js");
-      ocrWorker.onmessage = function (event) {
-        var m = event.data || {};
-        if (m.progress && m.loaded >= 0) progress.ocr = { loaded: m.loaded, total: m.total || ocrBytes };
-        if (m.done || m.error) {
-          ocrPhase = m.error ? "idle" : "done";
-          if (m.error) failed = String(m.error);
-          ocrWorker.terminate();
-          ocrWorker = null;
-          settle();
+      phase = "downloading";
+      worker = new Worker("/sqlite-worker.js", { type: "module" });
+      worker.onmessage = function (event) {
+        var m = event.data && event.data.id === -1 ? event.data.data : null;
+        if (!m || m.file !== DATASET) return;
+        if (m.evt === "download" && !m.background) share = m.total ? Math.min(1, m.loaded / m.total) : 0;
+        else if (m.evt === "installed") {
+          stored = !m.error && !!m.persistent;
+          phase = stored ? "ready" : "failed";
         }
         emit();
       };
-      ocrWorker.postMessage({ id: 1, op: "fetch", kind: "ocr2" });
-    }
-
-    function settle() {
-      var busy = Object.keys(wanted).some(function (f) { return !stored[f] && !(progress[f] && progress[f].done); }) ||
-        ocrPhase === "downloading";
-      if (!busy) phase = has(files("search")) || !canStore ? "ready" : (failed ? "failed" : "idle");
+      // The store's files can be open in one worker only: let the app's worker have them at once.
+      addEventListener("pagehide", function () { if (worker) { worker.terminate(); worker = null; } });
+      worker.postMessage({ install: [DATASET] });
       emit();
     }
 
-    function percent(feature) {
-      var keys = files(feature).filter(function (f) { return wanted[f] || stored[f]; });
-      if (feature === "ocr") keys.push("ocr");
-      var loaded = 0, total = 0;
-      keys.forEach(function (k) {
-        var p = progress[k];
-        var size = k === "ocr" ? ocrBytes : (sizes && sizes[k]) || 0;
-        total += p && p.total ? p.total : size;
-        loaded += stored[k] || (k === "ocr" && ocrPhase === "done") ? (p && p.total ? p.total : size) : (p ? p.loaded : 0);
-      });
-      return { loaded: loaded, total: total, p: total ? Math.min(1, loaded / total) : 0 };
-    }
-
-    function readyFor(feature) {
-      if (!canStore) return true; // the app downloads by itself
-      return has(files(feature)) && (feature !== "ocr" || ocrPhase === "done");
-    }
-
     return {
-      ready: checked, manifests: manifests, start: start, need: need, percent: percent, readyFor: readyFor,
-      on: function (f) { listeners.push(f); }, get phase() { return phase; }, get failed() { return failed; },
-      get canStore() { return canStore; }, mb: mb,
+      ready: checked, start: start, on: function (f) { listeners.push(f); },
+      get phase() { return phase; }, get stored() { return stored; }, get canStore() { return canStore; },
+      get percent() { return Math.round(share * 100); },
+      /** What opening the app still downloads, in MB; 0 when that is not known. */
+      get megabytes() {
+        var app = navigator.serviceWorker && navigator.serviceWorker.controller ? 0 : APP_BYTES;
+        return transfer ? Math.max(1, Math.round((transfer + app) / 1e6)) : 0;
+      },
     };
   })();
 
@@ -752,39 +631,17 @@
   }
   var auto = mayAutoDownload();
 
-  // ---- The handover: open the app at the place the visitor asked for.
-  var pending = null; // { feature, url }
-  function appUrl(path, params) {
-    var query = new URLSearchParams(params || {});
-    query.set("app", "1");
-    return path + "?" + query.toString();
-  }
-  function handOver(intent) {
-    pending = intent;
-    if (Store.readyFor(intent.feature)) { location.assign(intent.url); return true; }
-    Store.start(intent.feature);
-    return false;
-  }
-  Store.on(function () {
-    if (pending && Store.readyFor(pending.feature)) {
-      var url = pending.url;
-      pending = null;
-      location.assign(url);
-    }
-  });
-
   // Small progress chip while the dictionary downloads on its own, so the page can be read meanwhile.
   var chipEl = null;
   function chip() {
-    var busy = Store.phase === "downloading" && !pending && !$(".need-app:not([hidden])") &&
-      !$(".search-panel:not([hidden]) .progress");
+    var busy = Store.phase === "downloading";
     if (!busy) { if (chipEl) { chipEl.remove(); chipEl = null; } return; }
     if (!chipEl) {
       chipEl = el("div", "dl-chip");
       chipEl.setAttribute("role", "status");
       document.body.appendChild(chipEl);
     }
-    var pct = Math.round(Store.percent("search").p * 100);
+    var pct = Store.percent;
     chipEl.innerHTML = '<span class="ring" style="--p:' + pct + '"></span>' + esc(L("chip", pct));
   }
   Store.on(chip);
@@ -792,7 +649,7 @@
 
   var toastShown = false;
   Store.on(function () {
-    if (Store.phase === "ready" && Store.canStore && wasDownloading && !toastShown && !pending) {
+    if (Store.phase === "ready" && Store.canStore && wasDownloading && !toastShown) {
       toastShown = true;
       var t = el("div", "toast", esc(L("toast")));
       t.setAttribute("role", "status");
@@ -803,176 +660,46 @@
   var wasDownloading = false;
   Store.on(function () { if (Store.phase === "downloading") wasDownloading = true; });
 
-  function progressHtml(feature, title) {
-    var pr = Store.percent(feature), pct = Math.round(pr.p * 100);
-    return '<div class="progress-row"><span class="pr-title">' + esc(title) + "</span><b>" + pct + "%</b></div>" +
-      '<div class="progress"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="progress-row"><span>' + L("mbOf", Store.mb(pr.loaded), Store.mb(pr.total)) + "</span></div>";
-  }
-
-  var FEATURES = {
-    search: { name: "search", icon: "search", url: function (q) { return appUrl("/" + MODE + "/search", q ? { q: q } : null); },
-      text: "searchText" },
-    reading: { name: "reading", icon: "reading", url: function () { return appUrl("/reading"); }, text: "readingText" },
-    ocr: { name: "ocr", icon: "ocr", url: function () { return appUrl("/ocr"); }, text: "ocrText" },
-  };
-
-  // Reading and OCR: a sheet on phones, a dialog on wide screens.
-  var sheet = null, sheetFeature = null;
-  function buildSheet() {
-    sheet = el("div", "need-app");
-    sheet.hidden = true;
-    sheet.innerHTML =
-      '<div class="need-app-scrim" data-close></div>' +
-      '<div class="need-app-sheet" role="dialog" aria-modal="true" aria-labelledby="need-title">' +
-      '<span class="sheet-handle"></span>' +
-      '<div class="need-head"><span class="need-icon" data-icon></span>' +
-      '<button class="icon-btn" type="button" data-close data-s-label="close">' + icon("close") + "</button></div>" +
-      '<h2 id="need-title" data-title></h2>' +
-      '<div data-state="idle"><p data-text></p><div class="size-table" data-sizes></div>' +
-      '<p class="net-note" data-net>' + icon("signal", 18) + '<span data-s="mobile"></span></p>' +
-      '<button class="btn btn-primary btn-block" type="button" data-download></button>' +
-      '<button class="btn btn-text btn-block" type="button" data-close data-s="notNow"></button></div>' +
-      '<div data-state="downloading"><p data-wait></p><div data-progress></div>' +
-      '<button class="btn btn-outline btn-block" type="button" data-close data-s="keepBrowsing"></button></div>' +
-      '<div data-state="failed"><p data-error></p><button class="btn btn-primary btn-block" type="button" data-retry data-s="tryAgain"></button></div>' +
-      "</div>";
-    document.body.appendChild(sheet);
-    $$("[data-close]", sheet).forEach(function (b) { b.addEventListener("click", closeSheet); });
-    $("[data-download]", sheet).addEventListener("click", function () { handOver({ feature: sheetFeature, url: FEATURES[sheetFeature].url() }); });
-    $("[data-retry]", sheet).addEventListener("click", function () { handOver({ feature: sheetFeature, url: FEATURES[sheetFeature].url() }); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
-    Store.on(renderSheet);
-    UI.on(renderSheet);
-  }
-  function closeSheet() {
-    sheet.hidden = true;
-    // The download goes on; the app opens only when the visitor asks again.
-    if (pending && pending.feature === sheetFeature) pending = null;
-    sheetFeature = null;
-    chip();
-  }
-  function openSheet(feature) {
-    if (!sheet) buildSheet();
-    sheetFeature = feature;
-    var f = FEATURES[feature];
-    $("[data-icon]", sheet).innerHTML = icon(f.icon, 26);
-    $("[data-net]", sheet).hidden = auto;
-    sheet.hidden = false;
-    renderSheet();
-    var focus = $("[data-state]:not([hidden]) button", sheet);
-    if (focus) focus.focus();
-  }
-  function renderSheet() {
-    if (!sheet || sheet.hidden || !sheetFeature) return;
-    var f = FEATURES[sheetFeature], downloading = !!pending && pending.feature === sheetFeature, name = L(f.name);
-    var state = Store.failed && !downloading ? "failed" : downloading ? "downloading" : "idle";
-    $$("[data-s]", sheet).forEach(function (x) { x.textContent = L(x.getAttribute("data-s")); });
-    $$("[data-s-label]", sheet).forEach(function (x) { x.setAttribute("aria-label", L(x.getAttribute("data-s-label"))); });
-    $("[data-text]", sheet).textContent = L(f.text);
-    $("[data-title]", sheet).textContent = state === "downloading" ? L("opensWhenReady", name)
-      : state === "failed" ? L("stopped") : L("needs", name);
-    $$("[data-state]", sheet).forEach(function (x) { x.hidden = x.getAttribute("data-state") !== state; });
-    if (state === "idle") {
-      var n = Store.need(sheetFeature);
-      $("[data-sizes]", sheet).innerHTML = n.rows.map(function (r) {
-        return "<div><span>" + esc(r[0]) + "</span><span>" + r[1] + " MB</span></div>";
-      }).join("") + (n.rows.length > 1 ? '<div class="total"><span>' + esc(L("total")) + "</span><span>" + n.total + " MB</span></div>" : "");
-      $("[data-download]", sheet).textContent = L("downloadMb", n.total);
-    } else if (state === "downloading") {
-      $("[data-wait]", sheet).textContent = L("once", name);
-      $("[data-progress]", sheet).innerHTML = progressHtml(sheetFeature, L("downloading"));
-    } else {
-      $("[data-error]", sheet).textContent = L("checkConnection");
-    }
-  }
-  $$("button[data-needs]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var feature = b.getAttribute("data-needs");
-      if (Store.readyFor(feature)) { location.assign(FEATURES[feature].url()); return; }
-      if (Store.phase === "downloading" || auto) handOver({ feature: feature, url: FEATURES[feature].url() });
-      openSheet(feature);
+  // The first download beside the buttons that open the app; nothing once it is stored.
+  function appSize() {
+    var mb = Store.megabytes;
+    $$("[data-app-size]").forEach(function (p) {
+      p.hidden = Store.stored || !mb;
+      p.textContent = p.hidden ? "" : L("downloads", mb);
     });
-  });
-  $$("textarea[data-needs-input]").forEach(function (t) {
-    t.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $('button[data-needs="' + t.getAttribute("data-needs-input") + '"]').click();
-    });
-  });
+  }
+  Store.on(appSize);
+  UI.on(appSize);
 
-  // Search: an inline panel under the field that keeps what was typed; the search runs in the app.
-  $$("form[data-needs=search]").forEach(function (form) {
+  // Search runs in the web app: a panel under the field says so, and its button opens the app with what is
+  // typed. The page never opens the app by itself (GLB-113).
+  $$("form[data-search]").forEach(function (form) {
     var panel = $("[data-search-panel]", form), input = $("input", form), shown = false;
+    function url() {
+      var query = new URLSearchParams(), q = input.value.trim();
+      if (q) query.set("q", q);
+      query.set("app", "1");
+      return "/" + MODE + "/search?" + query;
+    }
+    panel.innerHTML = '<div class="sp-text"><b></b><span></span></div><a class="btn btn-primary"><span></span> ' + icon("open", 18) + "</a>";
     function render() {
       if (!shown) return;
-      var typed = input.value.trim(), downloading = !!pending && pending.feature === "search";
-      if (Store.phase === "checking") return;
-      if (downloading || (Store.phase === "downloading" && !Store.readyFor("search"))) {
-        panel.innerHTML = progressHtml("search", L("downloadingDict")) +
-          "<p class=\"sp-note\">" + esc((typed ? L("resultsSoon", typed) : L("searchSoon")) + L("keepReading")) + "</p>";
-      } else if (Store.failed) {
-        panel.innerHTML = "<p>" + esc(L("stoppedLong")) + "</p>" +
-          '<button class="btn btn-primary btn-block" type="button" data-dl>' + esc(L("tryAgain")) + "</button>";
-      } else {
-        var n = Store.need("search");
-        panel.innerHTML =
-          '<div class="sp-head"><span class="need-icon">' + icon("download", 24) + "</span><div>" +
-          "<h3>" + esc(L("searchNeeds")) + "</h3><p>" + esc(L("searchText")) + "</p></div></div>" +
-          '<div class="size-table">' + n.rows.map(function (r) { return "<div><span>" + esc(r[0]) + "</span><span>" + r[1] + " MB</span></div>"; }).join("") + "</div>" +
-          (auto ? "" : '<p class="net-note">' + icon("signal", 18) + "<span>" + esc(L("mobile")) + "</span></p>") +
-          '<button class="btn btn-primary btn-block" type="button" data-dl>' + esc(L("downloadMb", n.total)) + "</button>" +
-          '<a class="btn btn-text btn-block" href="#get-app" data-get-app>' + esc(L("getApp")) + "</a>";
-      }
+      var q = input.value.trim(), mb = Store.megabytes, link = $("a", panel);
+      $(".sp-text b", panel).textContent = L(Store.stored ? "ready" : "inApp");
+      $(".sp-text span", panel).textContent = Store.stored ? L("nothingLeft") : mb ? L("firstTime", mb) : "";
+      $("span", link).textContent = q ? L("searchFor", q) : L("openSearch");
+      link.href = url();
       panel.hidden = false;
     }
-    function go() {
-      var q = input.value.trim();
-      return handOver({ feature: "search", url: FEATURES.search.url(q) });
-    }
+    function show() { shown = true; render(); }
     UI.on(render);
-    Store.on(function () {
-      // Keep the URL in step with what is typed, so the app opens on the latest query.
-      if (pending && pending.feature === "search") pending.url = FEATURES.search.url(input.value.trim());
-      render();
-    });
-    function show() {
-      if (Store.readyFor("search")) return; // typing happens here; Enter opens the app
-      shown = true;
-      if (Store.phase === "downloading" || auto) go();
-      render();
-    }
+    Store.on(render);
     input.addEventListener("focus", show);
-    input.addEventListener("input", function () {
-      if (pending && pending.feature === "search") pending.url = FEATURES.search.url(input.value.trim());
-      render();
-    });
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      if (Store.readyFor("search")) { location.assign(FEATURES.search.url(input.value.trim())); return; }
-      shown = true;
-      go();
-      render();
-    });
-    // /zh/search?q= serves this page (the app opens only on request): the query is the visitor's
-    // search, so it is run as if typed here. The panel asks before a download where it would ask anyway.
+    input.addEventListener("input", show);
+    form.addEventListener("submit", function (e) { e.preventDefault(); location.assign(url()); });
+    // /zh/search?q= serves this page: the query waits in the field, with the panel open.
     var asked = /\/search\/?$/.test(location.pathname) && new URLSearchParams(location.search).get("q");
-    if (asked && form === $("form.search")) {
-      input.value = asked;
-      Promise.all([Store.ready, Store.manifests]).then(function () {
-        if (Store.readyFor("search")) { location.replace(FEATURES.search.url(asked)); return; }
-        shown = true;
-        if (Store.phase === "downloading" || auto) go();
-        render();
-      });
-    }
-    panel.addEventListener("click", function (e) {
-      if (e.target.closest("[data-dl]")) { go(); render(); input.focus(); }
-      if (e.target.closest("[data-get-app]")) {
-        e.preventDefault();
-        var card = $(".app-card");
-        if (card) card.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-      }
-    });
+    if (asked && form === $("form.search")) { input.value = asked; show(); }
   });
 
   // The Simplified/Traditional switch is the visitor's script setting, shared with the app
@@ -993,22 +720,21 @@
     });
   });
 
-  // "Web app": opens the app here when this page has an app route (GLB-110), else at the start.
+  // "Open web app": opens the app here when this page has an app route (GLB-110), else where the link says.
   var HAS_APP_ROUTE = /^\/(|zh|yue|(zh|yue)\/search|zh\/hsk(\/[1-7])?|reading|ocr|privacy|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+)\/?$/;
   $$("a[data-open-app]").forEach(function (a) {
     if (HAS_APP_ROUTE.test(location.pathname)) a.href = location.pathname + "?app=1";
   });
 
-  // Start on its own when allowed, once the page has settled.
-  Promise.all([Store.ready, Store.manifests]).then(function () {
+  // Store the app ahead when the connection allows it, once the page has settled.
+  Store.ready.then(function () {
     // The dictionary is stored but no service worker controls the site (cleared, or a failed update):
-    // install it again, so the visitor's next step opens the app (GLB-113).
-    if (Store.readyFor("search") && navigator.serviceWorker && !navigator.serviceWorker.controller) {
+    // install it again, so the app opens at once.
+    if (Store.stored && navigator.serviceWorker && !navigator.serviceWorker.controller) {
       navigator.serviceWorker.register("/sw.js").catch(function () {});
     }
-    chip();
     if (auto && Store.phase === "idle" && Store.canStore) {
-      (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { setTimeout(function () { Store.start("search"); }, 800); });
+      (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { setTimeout(Store.start, 800); });
     }
   });
 })();
