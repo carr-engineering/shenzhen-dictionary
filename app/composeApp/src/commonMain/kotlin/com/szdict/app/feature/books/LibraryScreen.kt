@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -46,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +57,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +71,7 @@ import com.szdict.app.feature.settings.ChoiceChip
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.focusReturnsHere
+import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 
 private enum class LibrarySort(val label: String) { READ("Last read"), ADDED("Added"), TITLE("Title") }
@@ -105,36 +109,40 @@ fun LibraryScreen(session: AppSession, onBack: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
             val wide = maxWidth >= 600.dp
             val side = if (wide) maxOf(24.dp, (maxWidth - 1080.dp) / 2) else 16.dp
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                val closeSearch = { searching = false; query = "" }
-                BackHandler(enabled = searching) { closeSearch() }
+            val density = LocalDensity.current
+            // The height it will have, until it is measured: the list must not move after its first frame.
+            val expected = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp.growingWithText(28.dp)
+            var bar by remember { mutableIntStateOf(with(density) { expected.roundToPx() }) }
+            LazyVerticalGrid(
+                if (wide) GridCells.Adaptive(150.dp) else GridCells.Fixed(1), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = side, top = with(density) { bar.toDp() }, end = side, bottom = bottom + 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 4.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LibrarySort.entries.forEach { option -> ChoiceChip(strings.text(option.label), selected = option == sort, onClick = { sort = option }) }
+                        }
+                        LibraryNotes(library, Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        if (books.isEmpty() && query.isNotBlank()) Text(strings.text("No book with this name"), Modifier.padding(vertical = 24.dp), color = palette.muted)
+                    }
+                }
+                items(books, key = { it.file }) { book ->
+                    val (title, author) = names[book.file] ?: (book.title to book.author)
+                    if (wide) BookTile(session, library, book, title, author) { sheetFor = book.file }
+                    else BookRow(session, library, book, title, author) { sheetFor = book.file }
+                }
+            }
+            val closeSearch = { searching = false; query = "" }
+            BackHandler(enabled = searching) { closeSearch() }
+            PageBar(Modifier.align(Alignment.TopCenter), { bar = it }, space = 0.dp) {
                 TitleOrSearch(
                     strings.text("Library"), strings.text("Search your books"), searching, query, { query = it }, onSearch = { searching = true },
                     onBack = { if (searching) closeSearch() else onBack() }, modifier = Modifier.fillMaxWidth().padding(horizontal = side - 12.dp),
                 )
-                LazyVerticalGrid(
-                    if (wide) GridCells.Adaptive(150.dp) else GridCells.Fixed(1), Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(start = side, end = side, bottom = bottom + 96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 4.dp),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column {
-                            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LibrarySort.entries.forEach { option -> ChoiceChip(strings.text(option.label), selected = option == sort, onClick = { sort = option }) }
-                            }
-                            LibraryNotes(library, Modifier.padding(top = 4.dp, bottom = 8.dp))
-                            if (books.isEmpty() && query.isNotBlank()) Text(strings.text("No book with this name"), Modifier.padding(vertical = 24.dp), color = palette.muted)
-                        }
-                    }
-                    items(books, key = { it.file }) { book ->
-                        val (title, author) = names[book.file] ?: (book.title to book.author)
-                        if (wide) BookTile(session, library, book, title, author) { sheetFor = book.file }
-                        else BookRow(session, library, book, title, author) { sheetFor = book.file }
-                    }
-                }
             }
             ExtendedFloatingActionButton(
-                onClick = { adding = true }, containerColor = palette.accent, contentColor = palette.onAccent,
+                onClick = { adding = true }, shape = CircleShape, containerColor = palette.accent, contentColor = palette.onAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = side, bottom = bottom + 20.dp).focusReturnsHere(adding),
                 icon = { Icon(Icons.Rounded.Add, strings.text("Add a book")) }, text = { Text(strings.text("Add a book")) },
             )

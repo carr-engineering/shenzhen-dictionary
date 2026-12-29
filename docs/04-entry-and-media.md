@@ -38,9 +38,12 @@ completes, so an exiting detail never degrades into an empty placeholder mid-ani
   the detail's app bar and clears the entire stack.
 
 `ENT-016` `[MUST]` Route transitions:
-- forward: incoming slides in from the trailing edge with alpha 0.72 to 1.0; outgoing shifts 12% in
-  the opposite direction and fades to 0.88 — about 220 ms;
-- back: mirrored;
+- forward: incoming slides in from the trailing edge over the outgoing page, which shifts 12% in
+  the opposite direction — about 220 ms;
+- back: mirrored: the closing page slides away on top and uncovers the page beneath. Sliding pages are
+  solid, with a shadow at the edge (user decision 2026-12-29);
+- every page that fills the screen slides over the bottom bar, which stays in place beneath it: nothing else grows,
+  shrinks or moves while a page slides, or the page would seem to move at a slant (user decision 2026-12-29);
 - when the single-pane detail itself is closing, the pane transition owns the motion and the route
   adds only a small 8% slide;
 - content-state change within a route (Loading to Ready/Error) is a cross-fade (180 ms in / 120 ms
@@ -48,7 +51,9 @@ completes, so an exiting detail never degrades into an empty placeholder mid-ani
 
 `ENT-017` `[MUST]` Loading and error states keep the app bar with a working back (and close, when
 two-pane) affordance. The loading state is a skeleton (`ENT-018`), the error state is a centred
-message from `GLB-034`.
+message from `GLB-034`. The strokes, lessons and examples of a word are read with it and waited for up to 60 ms, so that
+the page is laid out once; what takes longer appears in its place later. An opened word page starts to slide in when
+this is read, or after 100 ms at most, so that its longest frame comes before the movement and not in it.
 
 `ENT-018` `[MUST]` The loading skeleton approximates the real header: a 126x42 dp block (headword), a
 152x18 dp block (reading), a row of three equal 30 dp blocks (tabs), then three text bars at 92%, 78%

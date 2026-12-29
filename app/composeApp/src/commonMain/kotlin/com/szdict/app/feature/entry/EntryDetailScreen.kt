@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import kotlinx.coroutines.withTimeoutOrNull
+import engineering.carr.strokes.data.StrokeOrderProvider
+import engineering.carr.strokes.core.StrokeOrder
 import com.szdict.app.ui.kit.moveToPage
 import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.ui.graphics.Color
@@ -141,6 +144,7 @@ fun EntryDetailScreen(
         mutableStateOf<EntryLoad>(cache.derived?.detail?.let { EntryLoad.Ready(it) } ?: EntryLoad.Loading)
     }
     var refreshing by remember(route.key) { mutableStateOf(false) }
+    val provider = rememberStrokeProvider()
 
     // Latest-only: a new key cancels the running read, so a stale result never lands (ENT-092).
     LaunchedEffect(route.key, route.entryId, route.mode, script) {
@@ -153,9 +157,11 @@ fun EntryDetailScreen(
         // Previous content stays while re-fetching; the bar shows only for slow refreshes (GLB-033).
         val bar = if (shown != null) launch { delay(150); refreshing = true } else null
         load = try {
-            val detail = session.dictionary(route.mode).entryOverview(route.entryId, script)
-            cache.derivedFor(detail)
-            EntryLoad.Ready(detail)
+            cache.firstRead?.join()   // begun before the page was shown
+            EntryLoad.Ready(
+                cache.derived?.detail?.takeIf { it.script == script && it.mode == route.mode }
+                    ?: cache.read(session, route, script, provider),
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: DictException) {
@@ -221,7 +227,71 @@ fun EntryDetailScreen(
     }
 }
 
+/** All forms of the characters of a headword whose strokes its page shows. */
+private fun strokeKeysOf(detail: EntryDetail): List<String> = detail.characters.flatMap { contextualForms(it, detail.card) }.distinct()
+
+private suspend fun EntryRouteCache.loadStrokes(provider: StrokeOrderProvider, keys: List<String>): Map<String, StrokeOrder> {
+    val loaded = loadStrokeOrders(provider, keys)
+    strokes = loaded
+    strokesFor = keys
+    return loaded
+}
+
+/**
+ * Reads the entry of [route]. The strokes (they decide on a tab), lessons and examples come with the definitions if
+ * they are quick: the page is laid out once. What takes longer follows in its section.
+ */
+private suspend fun EntryRouteCache.read(
+    session: AppSession,
+    route: DetailRoute.Entry,
+    script: Script,
+    provider: StrokeOrderProvider,
+): EntryDetail {
+    val dictionary = session.dictionary(route.mode)
+    val detail = dictionary.entryOverview(route.entryId, script)
+    val derived = derivedFor(detail)
+    withTimeoutOrNull(EXTRAS_WAIT_MS) {
+        launch { derived.loadGrammar(dictionary) }
+        launch { derived.loadExamples(dictionary) }
+        launch { loadStrokes(provider, strokeKeysOf(detail)) }
+    }
+    return detail
+}
+
+/**
+ * [routes], but a word page that is opened joins them when its entry has been read, or after [OPEN_WAIT_MS]: laying it
+ * out is the longest frame, and belongs before the slide, not in it (ENT-017).
+ */
+@Composable
+internal fun routesOnceRead(session: AppSession, routes: List<DetailRoute>): List<DetailRoute> {
+    val scope = rememberCoroutineScope()
+    val provider = rememberStrokeProvider()
+    var shown by remember { mutableStateOf(routes) }
+    val opened = (routes.lastOrNull() as? DetailRoute.Entry)?.takeIf { top -> shown.none { it.key == top.key } }
+    val waits = opened != null && opened.generation == session.dataGeneration.toLong() && !EntryRouteCache.isLoaded(opened.key)
+    LaunchedEffect(routes) {
+        if (opened != null && waits) {
+            val cache = EntryRouteCache.of(opened.key)
+            val read = scope.launch {
+                try {
+                    cache.read(session, opened, session.settings.value.script(opened.mode), provider)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The page reads it again and shows the error.
+                }
+            }
+            cache.firstRead = read
+            withTimeoutOrNull(OPEN_WAIT_MS) { read.join() }
+        }
+        shown = routes
+    }
+    return if (waits) shown else routes
+}
+
+private const val OPEN_WAIT_MS = 100L
 private const val SKELETON_DELAY_MS = 150L
+private const val EXTRAS_WAIT_MS = 60L
 
 /** What the app bar of a route offers: back only where there is something to go back to, close in two-pane. */
 internal class EntryFrameState(val twoPane: Boolean, val showBack: Boolean, val onBack: () -> Unit, val onClose: () -> Unit)
@@ -379,19 +449,14 @@ private fun EntryReady(
     val provider = rememberStrokeProvider()
     // Align all forms of a merged headword by Unicode scalar. Additional Unihan forms load
     // when a card comes into view, so opening a definition never waits on decomposition data.
-    val strokeKeys = remember(detail.characters, detail.card) {
-        detail.characters.flatMap { contextualForms(it, detail.card) }.distinct()
-    }
+    val strokeKeys = remember(detail.characters, detail.card) { strokeKeysOf(detail) }
     var strokes by remember(route.key, strokeKeys) { mutableStateOf(cache.strokes.takeIf { cache.strokesFor == strokeKeys }) }
     LaunchedEffect(strokeKeys) {
         if (cache.strokesFor == strokeKeys && cache.strokes != null) {
             strokes = cache.strokes
             return@LaunchedEffect
         }
-        val loaded = loadStrokeOrders(provider, strokeKeys)
-        cache.strokes = loaded
-        cache.strokesFor = strokeKeys
-        strokes = loaded
+        strokes = cache.loadStrokes(provider, strokeKeys)
     }
     val strokeCards = remember(strokes, detail.characters) {
         detail.characters.filter { it in strokes.orEmpty() }

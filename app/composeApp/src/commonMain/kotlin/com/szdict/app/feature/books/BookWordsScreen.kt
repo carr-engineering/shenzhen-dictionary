@@ -141,10 +141,10 @@ private fun placeName(strings: AppStrings, study: BookStudy, chapter: Int?) = if
  * colour of the page, so it is seen only while something is behind it.
  */
 @Composable
-private fun PageBar(modifier: Modifier, onHeight: (Int) -> Unit, content: @Composable () -> Unit) {
+internal fun PageBar(modifier: Modifier, onHeight: (Int) -> Unit, space: Dp = 8.dp, content: @Composable () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Surface(modifier.fillMaxWidth().onSizeChanged { onHeight(it.height) }, color = palette.bg.copy(alpha = 0.88f)) {
-        Column(Modifier.statusBarsPadding().padding(top = 8.dp, bottom = 8.dp)) { content() }
+        Column(Modifier.statusBarsPadding().padding(vertical = space)) { content() }
     }
 }
 
@@ -227,7 +227,8 @@ private fun Numbers(study: BookStudy, numbers: StudyNumbers, onList: (() -> Unit
     val kinds = if (characters) numbers.characterKinds else numbers.words.size
     val once = if (characters) numbers.charactersOnce else numbers.wordsOnce
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), palette.panel, border = BorderStroke(1.dp, palette.border)) {
-        Column(Modifier.padding(16.dp)) {
+        // The switch at the end has room of its own above and below it.
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.text("By HSK level"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg)
                 Hint(strings.text(if (characters) "{0} different characters" else "{0} different words", grouped(if (leaveOut) kinds - once else kinds)))

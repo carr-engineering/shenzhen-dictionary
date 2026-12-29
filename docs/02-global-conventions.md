@@ -442,9 +442,12 @@ gap. Borders, dividers, and system insets use their own measurements.
 follows the resolved theme. On Android the system's navigation-bar contrast is switched off
 (`isNavigationBarContrastEnforced = false`), so no translucent scrim is drawn behind the
 three-button bar, which some systems otherwise add in light mode only.
+The app sets this up itself (`drawEdgeToEdge`), without the bar colour setters that Android 15 deprecated and Google Play
+warns about.
 
 `GLB-071` `[MUST]` Content scrolls **beneath** the status bar; a top-aligned vertical gradient scrim
-from `bg` to transparent (status-bar height + 12 dp) keeps it legible. No opaque top strip.
+from `bg` to transparent (status-bar height + 12 dp) keeps it legible. No opaque top strip. Over an open
+book `bg` is that of the chosen page colour (`SET-040`). Every page has a scrim of its own, which slides with it.
 
 `GLB-072` `[MUST]` Lists apply top content padding equal to the status-bar inset plus the height of
 any floating header, and bottom padding equal to the bottom safe inset plus 16–24 dp, so first and
@@ -458,7 +461,8 @@ primary navigation hides while it is visible (`HW-001`…).
 `GLB-074` `[MUST]` Floating headers (search control, HSK level selector, camera result header) are
 translucent (~88% `bg`) with a bottom-only gradient shadow that fades in only when the content behind
 them can scroll up. The camera result header (`CAM-061`), the entry page's chip rows and a grammar
-lesson's app bar (`ENT-160`) are translucent without a shadow.
+lesson's app bar (`ENT-160`) are translucent without a shadow. So is the top of the word sheet and of the
+floating word window (`TXT-040`), in `panel`: the word list scrolls beneath it (user decision 2026-12-29).
 
 `GLB-076` `[MUST]` An entry's loading skeleton appears only when loading takes longer than 150 ms;
 an entry ready sooner appears at once, without a cross-fade. Fades between screens (destination

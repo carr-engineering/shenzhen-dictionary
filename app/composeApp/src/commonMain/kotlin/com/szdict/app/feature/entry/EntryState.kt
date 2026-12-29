@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import kotlinx.coroutines.Job
+import kotlin.coroutines.cancellation.CancellationException
+import com.szdict.core.api.Dictionary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -55,6 +58,25 @@ internal class EntryDerived(val detail: EntryDetail) {
     var grammar by mutableStateOf<List<GrammarLessonRef>?>(null)
     var examples by mutableStateOf<List<Example>?>(null)
     val passages = HashMap<String, AnalysedPassage>()
+
+    /** The lessons about this word (ENT-127); a failure is silent, like their absence (ENT-108). */
+    suspend fun loadGrammar(dictionary: Dictionary) {
+        if (grammar == null && detail.grammarKeys.isNotEmpty()) grammar = orNone { dictionary.grammarOf(detail) }
+    }
+
+    /** The first examples (MED-040); absence is silent (GLB-035, ENT-108). */
+    suspend fun loadExamples(dictionary: Dictionary) {
+        if (examples == null) examples = orNone { dictionary.examples(detail.id, detail.script).items }
+    }
+
+    private suspend fun <T> orNone(load: suspend () -> List<T>): List<T> = try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+
     var related by mutableStateOf<List<RelatedSection>?>(null)
         private set
 
@@ -72,6 +94,9 @@ internal class EntryDerived(val detail: EntryDetail) {
  */
 internal class EntryRouteCache private constructor() {
     var derived: EntryDerived? = null
+
+    /** The read begun when the route was opened, before its page is shown. */
+    var firstRead: Job? = null
     var strokes: Map<String, StrokeOrder>? = null
     var strokesFor: List<String> = emptyList()
 

@@ -3,11 +3,9 @@ package com.szdict.app.integration.widget
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +70,7 @@ import com.szdict.app.ui.kit.HskBadge
 import com.szdict.app.ui.theme.DictionaryTheme
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.ui.theme.LocalPlatformFontFamily
+import com.szdict.app.drawEdgeToEdge
 import com.szdict.core.api.DailyPick
 import com.szdict.core.api.Script
 import com.szdict.core.api.Settings
@@ -87,9 +86,7 @@ class HskWidgetConfigureActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
-        // GLB-070: no translucent scrim behind the three-button navigation bar.
-        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        drawEdgeToEdge()
         super.onCreate(savedInstanceState)
         setResult(Activity.RESULT_CANCELED)
         val glanceId = runCatching { GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId) }.getOrNull()

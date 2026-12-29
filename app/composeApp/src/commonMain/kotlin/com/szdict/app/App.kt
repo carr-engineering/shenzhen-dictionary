@@ -1,5 +1,13 @@
 package com.szdict.app
 
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.IntState
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import com.szdict.app.feature.entry.routesOnceRead
 import androidx.compose.ui.platform.LocalDensity
 import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.layoutWidth
@@ -15,6 +23,7 @@ import com.szdict.app.ui.kit.moveTo
 import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.kit.systemReducesMotion
 import com.szdict.app.ui.kit.LocalReduceMotion
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.DisposableEffect
@@ -251,7 +260,21 @@ private fun AppContent(session: AppSession) {
                 if (!session.handwritingVisible) handwritingHeight = 0.dp
                 val imeVisible = imeVisible()
                 val fullScreenRoute = topRoute != null && (!twoPane || topRoute.isWord != true)
-                val showBottomBar = compact && !imeVisible && !session.handwritingVisible && !fullScreenRoute && !wordSheetOpen
+                // ENT-016: a page slides in over the bar, which stays as it was until the page covers it. Were it to leave
+                // or come at that time, whatever slides would also grow or shrink, and seem to move at a slant.
+                val barWanted = !imeVisible && !session.handwritingVisible && !wordSheetOpen
+                val barBefore = remember { booleanArrayOf(barWanted) }
+                if (!fullScreenRoute) barBefore[0] = barWanted
+                var barCovered by remember { mutableStateOf(false) }
+                LaunchedEffect(fullScreenRoute) {
+                    barCovered = false
+                    if (fullScreenRoute) {
+                        delay(BarCoveredMillis)
+                        barCovered = true   // back where it belongs when the page is closed
+                    }
+                }
+                val showBottomBar = barBefore[0] || (fullScreenRoute && barCovered)
+                val barHeight = remember { mutableIntStateOf(0) }
 
                 // A route that covers the destination takes the focus away from it: no caret handle,
                 // keyboard or handwriting sheet of a covered field survives or comes back (GLB-059).
@@ -291,8 +314,20 @@ private fun AppContent(session: AppSession) {
                     session.wordSheet?.previous?.let { session.openWordSheet(it) } ?: session.closeWordSheet()
                 }
 
-                Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                UnderPages(barHeight, bar = {
+                    // Never beside the rail: when the width leaves the compact class the bar is gone in
+                    // that frame instead of animating out next to it.
+                    if (compact) {
+                        AnimatedVisibility(
+                            showBottomBar,
+                            if (fullScreenRoute) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier,
+                            enter = fadeIn() + expandVertically(), exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            AppBottomBar(destinations, session.destination, selectDestination)
+                        }
+                    }
+                }) {
+                    Row(Modifier.fillMaxSize()) {
                         // An open book has the whole window, also under a word opened from it (TXT-130).
                         val railShown = navigation != NavigationStyle.BOTTOM_BAR && !bookOpen
                         val still = LocalReduceMotion.current
@@ -340,7 +375,7 @@ private fun AppContent(session: AppSession) {
                                 SideEffect { if (active) last[0] = current }
                                 DestinationContent(
                                     session, destination, layout, active, windowWidth, windowHeight,
-                                    destinationStates, routeStates,
+                                    destinationStates, routeStates, barHeight,
                                 )
                             }
                             // "Switch to keyboard" in the handwriting sheet: the platform input session restarts
@@ -364,13 +399,6 @@ private fun AppContent(session: AppSession) {
                             ) {
                                 HandwritingSheet(session, portrait = maxHeight > maxWidth, onVisibleHeight = { handwritingHeight = it })
                             }
-                        }
-                    }
-                    // Never beside the rail: when the width leaves the compact class the bar is gone in
-                    // that frame instead of animating out next to it.
-                    if (compact) {
-                        AnimatedVisibility(showBottomBar) {
-                            AppBottomBar(destinations, session.destination, selectDestination)
                         }
                     }
                 }
@@ -444,6 +472,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
     windowHeight: Dp,
     destinationStates: SaveableStateHolder,
     routeStates: SaveableStateHolder,
+    barHeight: IntState,
 ) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
@@ -471,10 +500,10 @@ private fun BoxWithConstraintsScope.DestinationContent(
         }
     }
 
-    Box(Modifier.fillMaxSize().then(outgoing)) {
+    Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             Row(
-                Modifier.fillMaxSize().then(if (fullScreenRoute) hidden else Modifier)
+                Modifier.fillMaxSize().above(barHeight).then(outgoing).then(if (fullScreenRoute) hidden else Modifier)
                     .drawWithContent { if (!(fullScreenRoute && coveringRoutes > 0)) drawContent() },
             ) {
                 Spacer(Modifier.width(if (twoPane) panes.start else 0.dp))
@@ -502,6 +531,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
                 }
             }
         }
+        StatusBarScrim(Modifier.align(Alignment.TopCenter))
         // The host stays in the same composition across a resize and while the last entry fades out.
         val lastTop = remember { arrayOfNulls<DetailRoute>(1) }
         if (topRoute != null) lastTop[0] = topRoute
@@ -511,24 +541,47 @@ private fun BoxWithConstraintsScope.DestinationContent(
             DetailHost(
                 session, layout.routes, routeStates, twoPane, onCover = { coveringRoutes += it },
                 (if (sidePane) Modifier.align(Alignment.TopStart).offset(x = panes.detailStart).width(panes.detail).fillMaxHeight()
-                else Modifier.fillMaxSize()),
+                else Modifier.fillMaxSize()).then(if (topRoute != null) outgoing else Modifier),
             )
         }
-        StatusBarScrim(Modifier.align(Alignment.TopCenter))
+        val settings by session.settings.collectAsState()
+        // What lies over an open book has the colours of its page (SET-040).
+        val bookPage = settings.bookPage.takeIf { topRoute is DetailRoute.Book }
         layout.wordSheet?.let { request ->
-            val settings by session.settings.collectAsState()
-            BookPageTheme(settings.bookPage.takeIf { topRoute is DetailRoute.Book }) {
+            BookPageTheme(bookPage) {
                 WordSheet(
                     session = session,
                     request = request,
                     maxHeight = sheetMaxHeight,
                     onVisibleHeight = { wordSheetHeight = it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter).then(outgoing),
                 )
             }
         }
     }
 }
+
+/** The bottom [bar] with everything else over it: [height] tells what should end above it ([above]); pages cover it. */
+@Composable
+private fun UnderPages(height: MutableIntState, bar: @Composable () -> Unit, pages: @Composable () -> Unit) {
+    Layout(listOf(bar, pages), Modifier.fillMaxSize()) { (bars, contents), constraints ->
+        val shown = bars.map { it.measure(constraints.copy(minHeight = 0)) }
+        height.intValue = shown.maxOfOrNull { it.height } ?: 0
+        val over = contents.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            shown.forEach { it.place(0, constraints.maxHeight - it.height) }
+            over.forEach { it.place(0, 0) }
+        }
+    }
+}
+
+private fun Modifier.above(bar: IntState) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.offset(vertical = -bar.intValue))
+    layout(placeable.width, placeable.height + bar.intValue) { placeable.place(0, 0) }
+}
+
+/** After this a page has covered the bar, also one that waited for its entry (ENT-017). */
+private const val BarCoveredMillis = 500L
 
 /**
  * Hosts the detail stack: the top route, over the whole screen in single-pane and for the
@@ -537,13 +590,14 @@ private fun BoxWithConstraintsScope.DestinationContent(
 @Composable
 private fun DetailHost(
     session: AppSession,
-    routes: List<DetailRoute>,
+    openRoutes: List<DetailRoute>,
     stateHolder: SaveableStateHolder,
     twoPane: Boolean,
     onCover: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalDictionaryPalette.current
+    val routes = routesOnceRead(session, openRoutes)
     val shown: DetailRoute? = routes.lastOrNull()
     val previous = remember { arrayOf(routes) }
     val motion = remember { arrayOf(RouteMotion.FORWARD) }
@@ -556,27 +610,29 @@ private fun DetailHost(
         targetState = shown,
         contentKey = { it?.key ?: 0L },
         transitionSpec = {
+            // The page higher on the stack is on top, also while it leaves: without the index the page that comes
+            // back would be drawn over it. Sliding pages are solid, or their texts would mix.
             // GLB-085: a cross-fade in place of every slide.
             when (if (reduceMotion) RouteMotion.FADE else motion[0]) {
                 // ENT-016: forward slides in from the trailing edge; back mirrors.
                 RouteMotion.FORWARD ->
-                    (slideInHorizontally(tween(220)) { it } + fadeIn(tween(220), initialAlpha = 0.72f)) togetherWith
-                        (slideOutHorizontally(tween(220)) { -it / 8 } + fadeOut(tween(220), targetAlpha = 0.88f))
+                    slideInHorizontally(tween(220)) { it } togetherWith slideOutHorizontally(tween(220)) { -it / 8 }
                 RouteMotion.BACK ->
-                    (slideInHorizontally(tween(220)) { -it / 8 } + fadeIn(tween(220), initialAlpha = 0.88f)) togetherWith
-                        (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220), targetAlpha = 0.72f))
+                    slideInHorizontally(tween(220)) { -it / 8 } togetherWith slideOutHorizontally(tween(220)) { it }
                 // A selection in the list, or closing it: the side pane changes quietly in place.
                 RouteMotion.FADE -> fadeIn(tween(200)) togetherWith fadeOut(tween(200))
-            }
+            }.apply { targetContentZIndex = routes.size.toFloat() }
+                // The host has the size it is given. Animating it moved a leaving page up while the bottom bar came back.
+                .using(null)
         },
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
     ) { route ->
         when (route) {
             // Same size as a route, so the host never animates its size; touches pass through it.
             null -> Box(Modifier.fillMaxSize())
             else -> stateHolder.SaveableStateProvider("route-${route.key}") {
-                // A route covers the screen only while it is settled and opaque: not while it arrives or
-                // leaves, when the route transitions fade it and what lies beneath shows through.
+                // A route covers the screen only while it is settled: not while it arrives or leaves,
+                // when what lies beneath can be seen beside it, or through it where it fades.
                 val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
                 DisposableEffect(settled) {
                     if (settled) onCover(1)
@@ -584,7 +640,13 @@ private fun DetailHost(
                 }
                 // The route is opaque to touches too: nothing reaches the screen it covers. Over the
                 // whole of a wide window it keeps the readable width, centred (GLB-067).
-                Box(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }, contentAlignment = Alignment.TopCenter) {
+                val sliding = !settled && !reduceMotion && motion[0] != RouteMotion.FADE
+                Box(
+                    // Its edge has a shadow while it slides: two pages of the same colour would run into each other.
+                    Modifier.fillMaxSize().graphicsLayer { shadowElevation = if (sliding) 12.dp.toPx() else 0f }
+                        .background(palette.bg).pointerInput(Unit) { },
+                    contentAlignment = Alignment.TopCenter,
+                ) {
                     Box(if (route.fillsWindow) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
                         val onBack = { session.popRoute(route.key); Unit }
                         when (route) {
@@ -600,6 +662,10 @@ private fun DetailHost(
                             is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
                         }
                     }
+                    // Each page brings its own and takes it along when it slides: one for all would have the colour of
+                    // an open book over the page beside it, and the app's over a book that leaves.
+                    val settings by session.settings.collectAsState()
+                    BookPageTheme(settings.bookPage.takeIf { route is DetailRoute.Book }) { StatusBarScrim() }
                 }
             }
         }

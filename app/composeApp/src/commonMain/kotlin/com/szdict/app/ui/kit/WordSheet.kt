@@ -1,5 +1,14 @@
 package com.szdict.app.ui.kit
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -222,9 +231,10 @@ fun WordSheet(
         border = BorderStroke(1.dp, palette.border),
         shadowElevation = 6.dp,
     ) {
-        Column(dragModifier) {
+        UnderTranslucentHeader(dragModifier, fill = !asDialog) { headerHeight ->
             Column(
-                Modifier.fillMaxWidth(),
+                // The rows beneath show through but are not touched through it.
+                Modifier.fillMaxWidth().background(palette.panel.copy(alpha = CHIP_BAR_ALPHA)).pointerInput(Unit) {},
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (!asDialog) {
@@ -313,10 +323,10 @@ fun WordSheet(
                 readings = TermReadings(session, request.mode),
             )
             val sentence = remember(request.passage, request.offset, request.sentence) { request.sentence?.invoke(request.offset) }
-            val scrollModifier = if (asDialog) Modifier else Modifier.weight(1f).nestedScroll(listConnection).scrollsApartFromSheet()
+            val scrollModifier = if (asDialog) Modifier else Modifier.nestedScroll(listConnection).scrollsApartFromSheet()
             LazyColumn(
                 Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                contentPadding = headerHeight,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
@@ -375,6 +385,34 @@ fun WordSheet(
                     Spacer(Modifier.height(bottomInset + 12.dp))
                 }
             }
+        }
+    }
+}
+
+/**
+ * A header over a list that scrolls beneath it (GLB-074): [content] holds the two, in this order, and the list takes the
+ * padding it is given, whose top is the header's height. The header is measured first, so the list is right from its
+ * first frame. With [fill] the list has all the height there is, else both are as high as the list needs.
+ */
+@Composable
+private fun UnderTranslucentHeader(modifier: Modifier, fill: Boolean, content: @Composable (PaddingValues) -> Unit) {
+    val height = remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val padding = remember(density) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 12.dp
+            override fun calculateRightPadding(layoutDirection: LayoutDirection) = 12.dp
+            override fun calculateTopPadding() = with(density) { height.intValue.toDp() }
+            override fun calculateBottomPadding() = 0.dp
+        }
+    }
+    Layout({ content(padding) }, modifier.clipToBounds()) { measurables, constraints ->
+        val header = measurables[0].measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        height.intValue = header.height
+        val list = measurables[1].measure(if (fill) constraints.copy(minHeight = constraints.maxHeight) else constraints.copy(minHeight = 0))
+        layout(constraints.constrainWidth(maxOf(header.width, list.width)), constraints.constrainHeight(maxOf(header.height, list.height))) {
+            list.place(0, 0)
+            header.place(0, 0, zIndex = 1f)
         }
     }
 }

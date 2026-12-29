@@ -483,7 +483,8 @@ covers on wide windows. The three dots of a book open a sheet (a dialog on wide 
 `Edit details`, `Share the file` and `Delete book`; deleting asks first and says what is lost.
 The magnifier travels from the right to the left and turns into the back arrow when the search opens, and back
 when it closes (a fade with reduced motion). A book's words by HSK level unfold once they are counted. Sheets run
-behind the navigation bar, and what scrolls out at their top fades.
+behind the navigation bar, and what scrolls out at their top fades. The books scroll beneath a translucent title bar
+(as in `TXT-140`), and `Add a book` is a pill (user decisions 2026-12-29).
 
 `TXT-125` `[MUST]` **Where books are kept.** On Android and iOS the user picks a folder with the first book, or
 keeps the books inside the app. In a folder of their own the user can see, copy and delete the files, and after

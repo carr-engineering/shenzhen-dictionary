@@ -62,7 +62,6 @@ import com.szdict.core.api.MemberSection
 import com.szdict.core.api.Script
 import com.szdict.core.api.Sense
 import com.szdict.core.api.SourceBlock
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * DICT tab content in ENT-040 order: senses and notes, Grammar, Examples, then the Parts section ([parts],
@@ -244,16 +243,7 @@ private fun SenseList(senses: List<Sense>, actions: EntryActions) {
 /** The lessons about this word (ENT-127), under its definitions; nothing for a word without any. */
 @Composable
 private fun GrammarSection(derived: EntryDerived, actions: EntryActions, modifier: Modifier = Modifier) {
-    LaunchedEffect(derived) {
-        if (derived.grammar != null || derived.detail.grammarKeys.isEmpty()) return@LaunchedEffect
-        derived.grammar = try {
-            actions.session.dictionary(actions.route.mode).grammarOf(derived.detail)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    LaunchedEffect(derived) { derived.loadGrammar(actions.session.dictionary(actions.route.mode)) }
     val lessons = derived.grammar.orEmpty()
     if (lessons.isEmpty()) return
     var showAll by rememberSaveable { mutableStateOf(false) }
@@ -273,17 +263,8 @@ private fun GrammarSection(derived: EntryDerived, actions: EntryActions, modifie
 @Composable
 private fun ExamplesSection(detail: EntryDetail, derived: EntryDerived, actions: EntryActions, modifier: Modifier = Modifier) {
     val strings = appStrings()
-    // Read after the entry has rendered; absence is silent (GLB-035, ENT-108).
-    LaunchedEffect(derived) {
-        if (derived.examples != null) return@LaunchedEffect
-        derived.examples = try {
-            actions.session.dictionary(actions.route.mode).examples(detail.id, detail.script).items
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
+    // Usually here already, with the entry (ENT-017).
+    LaunchedEffect(derived) { derived.loadExamples(actions.session.dictionary(actions.route.mode)) }
     val examples = derived.examples.orEmpty()
     if (examples.isEmpty()) return
     // MED-045: remembered per (headword, example count) while the route lives.
