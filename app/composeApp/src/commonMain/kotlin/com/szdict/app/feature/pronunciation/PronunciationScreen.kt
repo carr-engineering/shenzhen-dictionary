@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import com.szdict.app.DetailRoute
 import com.szdict.app.ui.kit.LocalReduceMotion
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -227,7 +228,7 @@ private fun Chart(session: AppSession, data: PronunciationData, selected: String
         val drag = rememberScrollable2DState { delta ->
             val x = across.dispatchRawDelta(-delta.x)
             val y = down.dispatchRawDelta(-delta.y)
-            androidx.compose.ui.geometry.Offset(-x, -y)
+            usedUp(delta, androidx.compose.ui.geometry.Offset(-x, -y))
         }
         Column(
             Modifier.padding(bottom = covered).scrollable2D(drag).semantics {
@@ -265,6 +266,17 @@ private fun Chart(session: AppSession, data: PronunciationData, selected: String
             }
         }
     }
+}
+
+/**
+ * What a drag or a fling of the chart by [delta] is told it has [moved]. A fling in two directions ends at once when it cannot use all
+ * it is given, so a swipe down that drifts a little sideways at the edge of the table would stop dead. Here it goes on as long as one
+ * direction that matters still moves.
+ */
+internal fun usedUp(delta: androidx.compose.ui.geometry.Offset, moved: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset {
+    val least = delta.getDistance() * .2f
+    fun goesOn(asked: Float, done: Float) = abs(asked) > least && abs(asked - done) <= .5f
+    return if (goesOn(delta.x, moved.x) || goesOn(delta.y, moved.y)) delta else moved
 }
 
 /** A consonant or a vowel at the edge of the chart; [on] for those of the open syllable. A line closes it on the [right] or at the [bottom]. */

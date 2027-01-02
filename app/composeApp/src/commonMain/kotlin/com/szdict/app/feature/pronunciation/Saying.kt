@@ -234,13 +234,17 @@ private fun SayTimeline(say: Saying, clock: SayClock, at: Int, take: PracticeTak
                 val speed = VelocityTracker()
                 val px = lay.px.toPx()
                 detectHorizontalDragGestures(
-                    onDragStart = { roll[0]?.cancel(); speed.resetTracking(); now.hush() },
+                    onDragStart = { roll[0]?.cancel(); clock.held = true; speed.resetTracking(); now.hush() },
+                    onDragCancel = { clock.held = false },
                     onDragEnd = {
-                        if (!lay.fits && !clock.still) {
+                        if (lay.fits || clock.still) clock.held = false
+                        else {
                             val v = speed.calculateVelocity().x
                             roll[0] = scope.launch {
                                 var before = 0f
-                                AnimationState(0f, v).animateDecay(exponentialDecay(1.43f)) { if (clock.running) cancelAnimation() else { put(clock.ms - (value - before) / px); before = value } }
+                                try {
+                                    AnimationState(0f, v).animateDecay(exponentialDecay(1.43f)) { if (clock.running) cancelAnimation() else { put(clock.ms - (value - before) / px); before = value } }
+                                } finally { clock.held = false }
                             }
                         }
                     },

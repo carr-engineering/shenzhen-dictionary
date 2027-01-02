@@ -107,6 +107,9 @@ internal class SayClock(track: SayTrack, ms: Float) {
     private var turn by mutableFloatStateOf(1f)
     var jumps: Int by mutableIntStateOf(0)
         private set
+    /** A finger moves it, or it still rolls on from one. */
+    var held = false
+
     /** For a reader who wants no motion. */
     var still = false
 
@@ -196,5 +199,5 @@ internal fun SayClockEffect(clock: SayClock, holder: PracticeHolder, where: Long
         }
     }
     // A finger that let go within this syllable leaves the line where it is.
-    LaunchedEffect(track, rest, clip == null) { if (clip == null && clock.track === track && track.plan.indexAt(clock.ms) != rest) clock.move(track.rest(rest)) }
+    LaunchedEffect(track, rest, clip == null) { if (clip == null && !clock.held && clock.track === track && track.plan.indexAt(clock.ms) != rest) clock.move(track.rest(rest)) }
 }

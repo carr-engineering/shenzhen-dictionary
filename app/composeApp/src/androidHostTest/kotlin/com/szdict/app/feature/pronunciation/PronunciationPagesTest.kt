@@ -129,6 +129,17 @@ class PronunciationPagesTest {
         System.getenv("MOUTH_CHECK")?.let { File(it).writeText(out.toString()) }
     }
 
+    /** A swipe down the chart keeps its speed when it drifts sideways at the edge of the table, and ends where nothing moves any more. */
+    @Test
+    fun aSwipeDriftingAtTheEdgeGoesOn() {
+        val down = androidx.compose.ui.geometry.Offset(6f, -40f)
+        assertEquals(down, usedUp(down, down.copy(x = 0f)))
+        val slanted = androidx.compose.ui.geometry.Offset(20f, -30f)
+        assertEquals(slanted, usedUp(slanted, slanted.copy(y = 0f)))
+        assertEquals(androidx.compose.ui.geometry.Offset(6f, 0f), usedUp(down, down.copy(y = 0f)))
+        assertEquals(androidx.compose.ui.geometry.Offset.Zero, usedUp(down, androidx.compose.ui.geometry.Offset.Zero))
+    }
+
     @Test
     fun theChartLeadsToSoundsThatCanBeHeard() {
         assertTrue(data.order.size > 380, "${data.order.size}")
