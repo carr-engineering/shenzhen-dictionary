@@ -946,7 +946,7 @@ changes when the local date changes while the screen is visible.
 destination, `Settings` (`SET-005`). Each has an icon in the accent colour and its name, beside
 each other or, in a narrow card, one above the other; in very large text there is one card per row. A tap opens the page over Search; back returns to this
 empty state. Because the last query is restored on launch (`SRCH-140`), the cards are reached by clearing
-the query. Cards for saved words, the search history and flashcards are planned here (technical brief of 2027-01-02, not yet approved).
+the query. `Saved` (`LIST-004`, where the user's words are kept) and `History` (`HIST-006`) are cards here too.
 
 ### 7.7 No-result state
 
@@ -1014,10 +1014,7 @@ when the app stops) and restored on next launch, then executed immediately.
 `SRCH-142` `[MUST]` If the user edits the field before persisted settings have loaded, the user's
 input wins — a late settings emission must not overwrite typing.
 
-`SRCH-143` `[MUST]` There is **no** search history list in v1. The single restored query is the whole
-history feature (decided: `Q-013`). Reason: the early iterations store no user-curated data — no
-history list, favourites, saved words or notes — so the app carries no responsibility for keeping
-user data safe; such features come after the core app is consolidated (`PROD-030`).
+`SRCH-143` `[MUST]` Past searches are kept and listed on the `History` page (`HIST-001`…`HIST-006`).
 
 ---
 

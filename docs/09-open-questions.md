@@ -41,7 +41,7 @@ meaningful; their full discussion is in the git history of this file.
 | Item | Decision | Applied in |
 |------|----------|-----------|
 | `Q-012` No-result copy | Keep current behaviour: each page shows its own `No matches`; no offer-to-switch message | `SRCH-114` |
-| `Q-013` Search history | Only the single restored query. Early iterations store **no user-curated data** (no history, favourites, saved words, notes), so the app carries no responsibility for keeping user data safe; data features come once the app is consolidated | `SRCH-143`, `PROD-030` |
+| `Q-013` Search history | Since 2027-01-02 the app keeps a search history, saved words, known words and flashcards; before, it kept the restored query only | [10 — Learning](10-learning.md), `SRCH-143` |
 | `Q-020` Note labels | Data-driven label table (en / zh-Hans / zh-Hant) for structural conventions (classifier, see, see also, variant / old / erhua / contracted variant, abbreviation, also pronounced, Taiwan pronunciation, also written, used in, surname, radical) plus about 60 allow-listed domain / register tags; catalogue from a full pass over CC-CEDICT and CC-Canto | `DATA-060`, `PIPE-079`, `ENT-057`, `ENT-058` |
 | `Q-030` Cantonese HSK | HSK shown in both modes, joined to the Cantonese dataset, ordered by Jyutping | `HSK-002`, `HSK-090`…, `DATA-187` |
 | `Q-031` HSK syllabus reading | Not shown anywhere (it would add inconsistency) | `HSK-054` removed |
@@ -105,7 +105,7 @@ meaningful; their full discussion is in the git history of this file.
 | Voice | No "Open in Reading" action; the transcript is already tappable | `VOICE-*` |
 | Cantonese example sentences | Tatoeba Cantonese (`yue`) sentences, short subset, with English through Tatoeba links | `MED-048`, `DATA-188` |
 | Normalisation | Matching key uses NFKC; dataset keys use the same form | `SRCH-010`, `DATA-071` |
-| Navigation | Since 2027-01-02: Search · OCR · Subtitles · Reading (Web: Search · OCR · Reading · Settings); HSK with all grammar, Radicals, Pronunciation and Settings are cards on the empty Search screen | `PROD-050`, `SRCH-115`, `SRCH-116`, `GLB-127` |
+| Navigation | Since 2027-01-02: Search · OCR · Subtitles · Reading · Flashcards (Web: Search · OCR · Reading · Settings); HSK with all grammar, Radicals, Pronunciation and Settings are cards on the empty Search screen | `PROD-050`, `SRCH-115`, `SRCH-116`, `GLB-127` |
 | Pronunciation visibility | One global toggle; hidden readings keep their space; tone colours unaffected | `GLB-120`…`GLB-122` |
 | Handwriting | Bottom-sheet pad on Search and Reading, all platforms; ML Kit Digital Ink model bundled on mobile, lazily loaded on Web | `HW-*`, `ARCH-093` |
 | Voice | Mobile-only destination; bilingual Mandarin–English Streaming Paraformer | `VOICE-*`, `ARCH-094`, `ARCH-095` |

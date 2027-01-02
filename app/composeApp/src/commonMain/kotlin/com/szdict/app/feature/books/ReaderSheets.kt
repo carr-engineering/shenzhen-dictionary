@@ -399,7 +399,7 @@ internal fun PronunciationSettings(
                 )
                 Unfolding(shown.takeIf { it.onlyUnknown }) { s ->
                     SettingToggle(
-                        strings.text("Also for words made of characters from my HSK level"), s.byCharacters,
+                        strings.text("Not for words made of characters from my HSK level"), s.byCharacters,
                         strings.text("Words outside HSK, such as 一个, go without when you know all their characters"), onCharacters,
                     )
                 }

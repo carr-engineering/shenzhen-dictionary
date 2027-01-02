@@ -84,6 +84,9 @@ the height is too small for every letter, some are left undrawn but stay reachab
 
 ---
 
+`HSK-106` `[MUST]` **Known.** Above the words of a level stand `{0} words known` on the left and `{0} in total` on the right; what counts as known is
+`KNOW-001`. The level itself is not repeated there.
+
 ### 3. Grid and cards
 
 `HSK-020` `[MUST]` A staggered (masonry) vertical grid with as many columns as fit, one to four: each at least 270 dp wide, 8 dp
@@ -463,8 +466,13 @@ that belongs to it. A new setting goes into the section of its subject, never be
 | | Stroke order speed | segmented | `Slow` / `Normal` / `Fast` — default Normal (`SET-024`) |
 | Sentences and texts | Example | live sentence | `SET-037` |
 | | Show pronunciation | switch | default on (`SET-017`) |
-| | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
+| | Only for words I don't know | switch | default on (`SET-030`) |
+| | Not for words made of characters from my HSK level | switch | default on (`SET-030`) |
 | | Reading boundaries | switch | default on |
+| Words you know | Your HSK level | segmented | `None` / 1 … 6 / 7–9 — default None (`SET-047`) |
+| | Known from reading after | segmented | 5 / 10 / 20 times / never — default 10 (`KNOW-010`) |
+| Search history | Keep search history, Delete all | | `HIST-003` |
+| Your data | Export, Import, Delete everything | | `USER-010` — Android/iOS only |
 | Reading aloud | Speed, pauses, voices | | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
 | Camera and subtitles | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
 | | Start listening when Subtitles opens | switch | where Subtitles is available; the section is named after what it has |
@@ -506,8 +514,13 @@ every platform, including Web.
 | `text_size` | enum | `default` | `default` / `large` / `larger` / `very_large` / `largest` (`SET-027`) |
 | `tone_colors` | bool | `true` | `GLB-066`; applies to Reading passages, OCR text and the Voice transcript, including converted text (`TXT-081`…) |
 | `show_pronunciation` | bool | `true` | global reading visibility (`SET-017`, `GLB-120`) |
-| `pronunciation_above` | int | `0` | 0–7 (`SET-030`) |
-| `book_show_pronunciation`, `book_pronunciation_above`, `book_show_boundaries` | as the app's | blank | blank follows the app (`SET-039`) |
+| `hsk_level` | int | `0` | 0–7 (`SET-047`); with the three below kept in the user's database too (`USER-003`) |
+| `points_to_know` | int | `10` | 5 / 10 / 20, 0 for never (`KNOW-010`) |
+| `keep_history` | bool | `true` | `HIST-003` |
+| `default_word_list`, `default_sentence_list` | id | `0` | where the star saves to; 0 is the list everybody has (`LIST-002`) |
+| `pronunciation_only_unknown` | bool | `true` | `SET-030`; an older `pronunciation_above` becomes the HSK level |
+| `pronunciation_by_characters` | bool | `true` | `SET-030` |
+| `book_show_pronunciation`, `book_pronunciation_only_unknown`, `book_pronunciation_by_characters`, `book_show_boundaries` | as the app's | blank | blank follows the app (`SET-039`) |
 | `book_page` | enum | `paper` | `paper` / `white` / `sepia` / `green` / `custom` (`SET-040`) |
 | `book_page_color` | `hue,strength,contrast` | blank | the custom page colour (`SET-045`); blank until one was chosen |
 | `practice_results` | text | blank | how practised sounds and syllables went (`SET-046`) |
@@ -553,13 +566,15 @@ pronunciation` switch in Settings and the inline toggle buttons (Search, Reading
 header, HSK — `HSK-015`) all read and write this one key; a change from any of them is reflected
 immediately in all the others.
 
-`SET-030` `[MUST]` `pronunciation_above` hides the reading of words up to an HSK level in every passage:
-Search sentences, OCR text, Reading, books and Voice. Word cards and entries always show theirs. A word of
-the syllabus has its own level; any other word has the level of its hardest character; a word with a
-character outside the syllabus always shows its reading. Tone colours stay on the words that show a
-reading, so that an easy word looks like plain text. Hiding the readings keeps the level: it is the same when they are shown again.
+`SET-030` `[MUST]` **Only for words I don't know** (on at first) hides the reading of words the user knows (`KNOW-001`) in every passage:
+Search sentences, OCR text, Reading, books and Subtitles. Word cards and entries always show theirs. Under it,
+**Not for words made of characters from my HSK level** (on at first) also hides the reading of words outside HSK whose
+hardest character is within the user's level, unless something else says that they are not known. Tone colours stay on the words that show a
+reading, so that an easy word looks like plain text. Hiding all readings keeps both switches as they are.
 
-`SET-039` `[MUST]` **Books have their own passage settings.** `Show pronunciation`, its HSK level, `Reading boundaries` and `Tone coloring` are in the
+`SET-047` `[MUST]` **Your HSK level** counts every word up to it as known (`KNOW-004`). It is set in Settings only.
+
+`SET-039` `[MUST]` **Books have their own passage settings.** `Show pronunciation`, its two switches (`SET-030`), `Reading boundaries` and `Tone coloring` are in the
 reader's three dots too (`TXT-134`). Each follows the app's setting until it is changed in a book; from then on that one is separate, for
 every book, and neither side changes the other (user decision 2026-12-29).
 
@@ -1031,4 +1046,4 @@ About & Attribution block (`SET-004`); it opens as a pushed route over Settings 
 - camera and microphone are used only on the device for OCR and Voice, and nothing captured is stored
   except photos the user chooses to save (`CAM-080`);
 - shared text and images (share targets, `SET-054`…) are processed on the device only;
-- the app stores no user-curated data (`PROD-030`).
+- the user's own data (`USER-001`): what it is, that it may be in the device's backup, and how to export and delete it.

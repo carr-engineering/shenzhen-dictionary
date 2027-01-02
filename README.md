@@ -21,6 +21,7 @@ application from them **without reading the reference app's code**.
 | 06 | [HSK and Settings](docs/06-hsk-and-settings.md) | HSK browser, settings, persistence, privacy policy, shortcuts, widget, share targets |
 | 07 | [Data](docs/07-data.md) | **Exact shape of the processed dataset** and the in-repo pipeline that builds it |
 | 08 | [Engineering](docs/08-engineering.md) | Architecture (non-binding where marked), performance budgets, release and repository practice |
+| 10 | [Learning](docs/10-learning.md) | Search history, saved words, known words, flashcards, and how that data is kept |
 | 09 | [Open Questions](docs/09-open-questions.md) | **Decisions taken and items still needing human review** |
 
 ## Requirement conventions

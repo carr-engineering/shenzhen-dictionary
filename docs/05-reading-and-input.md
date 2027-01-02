@@ -597,6 +597,14 @@ colour opens its words, whole book (user decision 2026-12-29: a line, no cards).
 shows when it opens: words above the level of `TXT-140` that the book uses more than once. The number is kept with the book in `library.json`. Books that were
 never counted are counted while the app is open after a visit to the library, one at a time and once each; until then, and for a book without such words, the line says `Words to study`.
 
+`TXT-148` `[MUST]` **What the user knows.** The words of a book or chapter begin with `You know {0}% of the words in this chapter` and the numbers of known,
+learning and new words; learning has points or a flashcard but is not known yet (`KNOW-001`). The list shows new and learning words at first, each with its tick
+and, when learning, `Read 4 times, 6 to go`. The choice of an HSK level is gone; the export takes the words that the list shows.
+
+`TXT-150` `[MUST]` **Sections.** A text without chapters that is longer than one section is cut when it is imported: 1,000, 2,000 (chosen at first) or 5,000
+characters, or the whole text, with the number of sections below. Cuts are between paragraphs, or between sentences where a paragraph is too long. The book's
+details can change the length; the place and the points stay.
+
 `TXT-147` `[MUST]` **Flashcards card.** At the bottom of the numbers, under everything else, a card in the accent colour says `Flashcards for this book` (or chapter)
 with the number of words, beside three little cards with words from the list; it opens the export (user decision 2026-12-30). The button to the list stays as it is.
 Without words to study there is no card.

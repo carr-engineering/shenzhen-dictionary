@@ -52,18 +52,16 @@ never produce results from a stale request. See `GLB-040`.
 `PROD-016` `[SHOULD]` **Explain provenance.** Every bundled dataset and model is credited in-app with
 its licence and source link (`SET-040`). This is done at a specific section, data source credits should only be included in the UI if that improves the user experience/provides important context.
 
-`PROD-017` `[MUST]` **No user data is kept.** In the first iterations the app stores no user-curated
-data — no history list, favourites, saved words or notes (`PROD-030`). Only preferences and the single
-restored search query are persisted (`PROD-060`, `SRCH-143`). Reason: the app takes on no
-responsibility for keeping user data safe while the core product is consolidated; data-storage
-features may be added in a later iteration.
+`PROD-017` `[MUST]` **The user's data stays on the device.** Since 2027-01-02 the app keeps a search history, saved words and
+sentences, known words and flashcards ([10 — Learning](10-learning.md)). They are safe against updates, crashes and a lost
+phone (`USER-002`, `USER-004`, `USER-006`), can be exported and deleted (`USER-010`), and go to no server of the developer.
 
 `PROD-018` `[MUST]` **One published privacy policy.** A single privacy policy is reachable at the
 `/privacy` route (`GLB-110`) — in the app, which bundles its text so it works offline (in every UI
 language), and at szdict.com/privacy with the same content. It is opened from Settings and the
 attribution area and describes, without legal boilerplate in the spec: no accounts, no telemetry, the
-network behaviour of `PROD-071`, what is stored on the device (preferences, the last query, cached
-dataset and models), on-device-only camera and microphone use, and share intents (`SET-090`).
+network behaviour of `PROD-071`, what is stored on the device (preferences, the last query, the
+user's data of `USER-001`, cached dataset and models), on-device-only camera and microphone use, and share intents (`SET-090`).
 
 ## 3. Supported platforms
 
@@ -109,9 +107,8 @@ versions of Chrome/Edge/Safari/Firefox.
 `PROD-030` `[MUST]` Explicit non-goals for v1:
 - desktop-native apps (`PROD-024`);
 - accounts and cloud sync;
-- **user-curated data** in the early iterations: no search history list, favourites, saved or
-  starred words, or notes (`PROD-017`; the single restored query of `SRCH-143` is not a history);
-- spaced repetition and flashcards (they need user-data storage beyond `PROD-017`);
+- notes on words;
+- on the Web: saved words, marks and flashcards ([10 — Learning](10-learning.md));
 - a system-wide input method (handwriting is an in-app input method only);
 - **pronunciation scoring**, completely: no scoring feature and no placeholder interface, port or
   stub for one;
@@ -188,13 +185,13 @@ dictionary entries (`ENT-126`, `SRCH-079`, `DATA-190`).
 ## 6. Navigation model
 
 `PROD-050` `[MUST]` A **flat primary navigation**, in this order:
-- Android and iOS — four destinations: `Search`, `OCR`, `Subtitles` (the transcript of speech, `VOICE-001`), `Reading`;
+- Android and iOS — five destinations: `Search`, `OCR`, `Subtitles` (the transcript of speech, `VOICE-001`), `Reading`, `Flashcards` (`CARD-001`);
 - Web — four destinations: `Search`, `OCR`, `Reading`, `Settings` (`PROD-022`).
 
 Compact widths (< 600 dp / < 600 px) use a bottom navigation bar; medium and expanded widths use a
 navigation rail on the leading edge. Both animate the destination icons when the selection changes.
 
-**HSK, Radicals and Pronunciation are pages**, opened from their cards on the empty Search screen (`SRCH-116`; user decision
+**HSK, Radicals, Pronunciation, Saved and History are pages**, opened from their cards on the empty Search screen (`SRCH-116`; user decision
 2027-01-02). **Settings is not a destination** on Android and iOS either; it has a card there too (`SET-005`); as a full-screen route it hides the compact bottom bar while open. On Web, Settings is a top-level destination of the navigation.
 
 `PROD-051` `[MUST]` The same destinations are shown in both dictionary modes; HSK and Radicals are present in
