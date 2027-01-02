@@ -143,6 +143,9 @@ class BookStudy private constructor(private val session: AppSession, private val
         else ({ w -> knowledge.stateOf(own[w.text]?.firstOrNull() ?: w.own?.let { -1 }, w.own) })
     }
 
+    /** The entry that stands for [word] in the dictionary of the mode, the likeliest where there are several; null without one. */
+    fun entryOf(word: StudyWord): Int? = if (session.mode == DictMode.MANDARIN) word.entryIds.firstOrNull() else cantonese[word.text]?.firstOrNull()
+
     private var counter: BookCounter? = null
     private var counted: BookWords? = null
 

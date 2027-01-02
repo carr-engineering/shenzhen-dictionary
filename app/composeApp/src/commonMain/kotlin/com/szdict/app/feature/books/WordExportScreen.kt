@@ -79,8 +79,18 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val numbers = study.numbers
     val keeps = session.desk.keepsLearning
     val inApp = keeps && choice.inApp
-    // A list takes what the dictionary has.
-    val words = remember(numbers, study.showing, study.uses, inApp) { numbers?.let(study::listed)?.let { all -> if (inApp) all.filter { it.entryIds.isNotEmpty() } else all } }
+    val desk = session.desk.lists
+    var into by rememberSaveable { mutableStateOf(listOfNotNull(desk.standard(false)?.id)) }
+    val lists = if (inApp) desk.all.filter { it.takes(false) } else emptyList()
+    val chosenLists = lists.filter { it.id in into }
+    val all = remember(numbers, study.showing, study.uses) { numbers?.let(study::listed) }
+    val items = session.desk.data.items
+    // A list takes what the dictionary has and what it does not hold yet, so that saving again brings the next words.
+    val words = remember(all, inApp, chosenLists.map { it.id }, items, study.complete) {
+        if (!inApp) return@remember all
+        val ids = chosenLists.map { it.id }
+        all?.filter { w -> study.entryOf(w)?.let { ids.isEmpty() || !desk.listsWith(session.mode, listOf(it)).containsAll(ids) } == true }
+    }
     // The words of the first card, and all of them where the alphabet decides, have to be looked up.
     val ordered by produceState<List<StudyWord>?>(null, study, words, choice.order, study.complete) {
         val all = words ?: return@produceState
@@ -105,10 +115,6 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     var chosenAmount by rememberSaveable { mutableIntStateOf(0) }
     val wanted = if (chosenAmount > 0) chosenAmount else if (inApp) amounts[0] else Int.MAX_VALUE
     val at = amounts.indexOf(wanted).takeIf { it >= 0 } ?: amounts.lastIndex
-    val desk = session.desk.lists
-    var into by rememberSaveable { mutableStateOf(listOfNotNull(desk.standard(false)?.id)) }
-    val lists = if (inApp) desk.all.filter { it.takes(false) } else emptyList()
-    val chosenLists = lists.filter { it.id in into }
     var busy by remember { mutableStateOf(false) }
     // Not a local function handed on by name: Compose would keep the first one, and with it the choice made then.
     val export: (List<StudyWord>) -> Unit = { all ->
@@ -124,6 +130,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
         }
     }
 
+    fun names(of: List<SavedList>) = of.joinToString(if (strings.lang == UiLang.EN) ", " else "、") { listName(it, strings) }
     val keep: (List<StudyWord>, List<SavedList>) -> Unit = { all, where ->
         busy = true
         session.scope.launch {
@@ -133,12 +140,11 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
                 // In Cantonese a spelling may have several readings: the likeliest one is saved.
                 val marked = chosen.mapNotNull { study.known[it.key]?.readings?.firstOrNull()?.marked }
                 val fresh = marked.count { m -> !desk.listsWith(m.mode, m.entries).containsAll(where.map { it.id }) }
-                val names = where.joinToString(if (strings.lang == UiLang.EN) ", " else "、") { listName(it, strings) }
-                if (fresh == 0) session.showNotice("These words are in {0} already", listOf(names))
+                if (fresh == 0) session.showNotice("These words are in {0} already", listOf(names(where)))
                 else {
                     val found = marked.groupBy { it.mode }.flatMap { (mode, of) -> session.desk.words(mode, of.flatMap { it.entries }.distinct()) }
                     val undo = where.map { desk.add(found, it.id) }
-                    session.showNotice(if (fresh == 1) "1 word saved in {1}" else "{0} words saved in {1}", listOf(grouped(fresh), names), "Undo", onAction = { undo.asReversed().forEach { it() } })
+                    session.showNotice(if (fresh == 1) "1 word saved in {1}" else "{0} words saved in {1}", listOf(grouped(fresh), names(where)), "Undo", onAction = { undo.asReversed().forEach { it() } })
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { session.showNotice("The words could not be saved") } finally { busy = false }
         }
@@ -167,6 +173,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
                         listName(l, strings), if (l.feedsFlashcards) strings.text("Its words become flashcards") else null, l.id in into, Role.Checkbox,
                     ) { on -> into = if (on) into + l.id else into - l.id }
                     NewListRow { name -> into = into + desk.create(name).id }
+                    if (!all.isNullOrEmpty() && count == 0 && study.complete) Hint(strings.text("These words are in {0} already", names(chosenLists)), Modifier.padding(top = 12.dp))
                 } else if (list != null) Preview(study, list, choice, names, Modifier.padding(top = 14.dp, bottom = 8.dp))
                 if (!inApp) when (choice.format) {
                     WordFormat.PLECO -> Unit

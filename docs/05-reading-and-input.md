@@ -594,7 +594,7 @@ chapter, each with its number of words to study, and marks where the user is.
 
 `TXT-144` `[MUST]` **Save words** has a page of its own, opened with `Save` from the list and from the card of `TXT-147` (user decision 2026-12-30: "Build your card").
 Its first choice is `In app` (user decision 2027-01-02): the words go into one or more lists, `My words` at first, or a new one; lists that feed the flashcards say
-so. It begins with the first 100 words, leaves out what the dictionary does not have, and can be undone. Where nothing is kept (Web) the choice is not there.
+so. It begins with the first 100 words, leaves out what the dictionary does not have and what the chosen lists hold already, so that the next time brings the next words, and can be undone. Where nothing is kept (Web) the choice is not there.
 The other choices are for Anki, Pleco, Quizlet or Excel, and the page shows the first card, front and back, or the first lines of the table as they will come out.
 - *Anki and Quizlet:* character, pronunciation, meaning and HSK level each go on the front, on the back or nowhere; at first character and pronunciation
   on the front, the meaning on the back. A card needs something on both sides.
