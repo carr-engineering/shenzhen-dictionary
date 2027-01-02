@@ -57,7 +57,7 @@ internal expect val popupsKeepThePage: Boolean
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WithTooltip(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun WithTooltip(label: String, modifier: Modifier = Modifier, longPress: Boolean = false, content: @Composable () -> Unit) {
     val host = LocalTooltipHost.current
     if (host != null) {
         Box(modifier.showsTooltip(host, label)) { content() }
@@ -71,6 +71,8 @@ fun WithTooltip(label: String, modifier: Modifier = Modifier, content: @Composab
             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
             tooltip = { PlainTooltip { sized() } },
             state = rememberTooltipState(),
+            // A control that does something else on a long press shows no label then.
+            enableUserInput = !longPress,
             content = content,
         )
     }

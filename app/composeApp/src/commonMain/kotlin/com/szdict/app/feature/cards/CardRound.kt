@@ -121,6 +121,9 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         private set
     var fixed: Set<Fix> by mutableStateOf(emptySet())
         private set
+    /** Of those, what was left out. */
+    var skipped: Set<Fix> by mutableStateOf(emptySet())
+        private set
     val fixes: List<Fix> get() {
         val s = settings
         return listOfNotNull(Fix.PICK.takeIf { s.pick && step != CardStep.NEW && others.isNotEmpty() }, Fix.WRITE.takeIf { s.write }, Fix.SAY.takeIf { s.say && !mute && session.practiceAvailable(mode) })
@@ -134,7 +137,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     private fun enter() {
         loading?.cancel()
         near = null; typed = ""; sound = ""; soundTries = 0; given = ""; givenMeaning = null; toneNote = emptyList(); turned = false
-        fix = null; fixed = emptySet(); answer = null; before = null; mayBeKnown = false; detail = null; example = null; others = emptyList(); words = emptyList()
+        fix = null; fixed = emptySet(); skipped = emptySet(); answer = null; before = null; mayBeKnown = false; detail = null; example = null; others = emptyList(); words = emptyList()
         val card = card
         emptyBoxes()
         step = when {
@@ -204,6 +207,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         val text = if (way == AnswerWay.TYPED) typed.filter { !it.isWhitespace() } else boxes.joinToString("")
         val n = card.headword.length
         when {
+            way == AnswerWay.TYPED && text.isNotEmpty() && text.none(::isHanzi) -> near = Near("Type the characters, not the pinyin")
             text.none(::isHanzi) -> near = Near(if (way == AnswerWay.TYPED) "Type the word first" else "Write the word first")
             way == AnswerWay.WRITTEN && boxes.any { it.isEmpty() } -> near = if (n == 2) Near("It has two characters") else Near("It has {0} characters", n.toString())
             isSpelling(text, card) -> knew()
@@ -300,7 +304,11 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         val next = if (step == CardStep.MISS || step == CardStep.NEW) fixes.firstOrNull { it !in fixed } else null
         if (next != null) fix = next else next()
     }
-    fun skip() { if (fix == Fix.SAY) mute = true; goOn() }
+    fun skip() {
+        if (fix == Fix.SAY) mute = true
+        fix?.let { skipped = skipped + it }
+        goOn()
+    }
 
     private fun next() {
         // The answer is still on its way to the store.

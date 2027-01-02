@@ -231,7 +231,7 @@ internal fun Word(round: CardRound, card: EntryCard, sound: Boolean = true, mean
     val playing by com.szdict.app.ui.kit.LocalSession.current.playing.collectAsState()
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         TonedHanziText(card.headword, card.reading, tones && card.toneColourable, if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayMedium, color = palette.fg, modifier = Modifier)
-        if (sound) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (sound) Row(Modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             TonedReadingText(card.reading, tones, MaterialTheme.typography.titleLarge, color = palette.accent, maxLines = 2, overflow = TextOverflow.Ellipsis)
             PlayButton(card.canPlayPronunciation, playing == card.id, { if (playing == card.id) round.close() else round.play() })
         }
@@ -347,7 +347,7 @@ private fun ColumnScope.AfterPage(session: AppSession, where: Long, round: CardR
     val next = fixes.firstOrNull { it !in round.fixed && it != fix }
     val goText = when (next) { Fix.PICK -> "Pick it from four"; Fix.WRITE -> "Write it"; Fix.SAY -> "Say it"; null -> "Next" }
     TwoParts(if (fix == null) Places.BELOW else places, low, {
-        if (fixes.isNotEmpty()) Steps(round, fixes, ready)
+        if (fixes.size > 1) Steps(round, fixes, ready)
         when (fix) {
             null -> {
                 if (round.step == CardStep.NEW) Text(strings.text("New word"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.accent, textAlign = TextAlign.Center)
@@ -384,7 +384,7 @@ private fun Steps(round: CardRound, fixes: List<Fix>, ready: Boolean) {
     val palette = LocalDictionaryPalette.current
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         fixes.forEachIndexed { i, f ->
-            val done = f in round.fixed || (f == round.fix && ready)
+            val done = (f in round.fixed && f !in round.skipped) || (f == round.fix && ready)
             val now = f == round.fix
             val ink = if (done) palette.right else if (now) palette.accent else palette.muted
             Row(

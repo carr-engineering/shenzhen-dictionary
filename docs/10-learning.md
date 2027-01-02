@@ -80,7 +80,7 @@ user's own mark; the flashcards; the HSK level or reading, one of which is enoug
 `KNOW-002` `[MUST]` Every word card and word page has a tick that shows the result. A tap sets the user's own mark to the opposite.
 
 `KNOW-003` `[MUST]` A long press on the tick says why and offers `Let the app decide`, which removes the mark. The flashcards say `known` once a word is
-expected to last 21 days, and `not known` when the last answer was wrong.
+expected to last 21 days, and `not known` when the last answer was wrong. A card taken out of the flashcards no longer says `not known`.
 
 `KNOW-004` `[MUST]` Only the HSK level is stored, never a row for each word of it. Lowering it therefore leaves every other source as it was.
 

@@ -1,6 +1,7 @@
 package com.szdict.app.feature.cards
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -147,7 +148,7 @@ fun CardSettingsScreen(session: AppSession, route: DetailRoute.CardSettings, onB
                     if (session.practiceAvailable()) SettingToggle(strings.text("Say it"), s.say, strings.text("Without seeing it. The app listens")) { on -> set { it.copy(say = on) } }
                     if (more) {
                         pick("The card returns", null, s.returnsLast, listOf(Choice(false, "Two cards later"), Choice(true, "At the end"))) { o, v -> o.copy(returnsLast = v) }
-                        pick("A word that keeps failing", "Put aside, so that you can look at it in peace", s.aside, listOf(Choice(0, "Stays in"), Choice(5, "Aside after 5 misses"), Choice(8, "Aside after 8 misses"))) { o, v -> o.copy(aside = v) }
+                        pick("A word that keeps failing", "Put aside in “Words in this deck”", s.aside, listOf(Choice(0, "Stays in"), Choice(5, "Aside after 5 misses"), Choice(8, "Aside after 8 misses"))) { o, v -> o.copy(aside = v) }
                     }
                 }
                 SettingsSection(strings.text("New words and repeats")) {
@@ -213,7 +214,7 @@ private fun ValueRow(title: String, value: String, note: String?, menu: Boolean 
             Text(title, style = MaterialTheme.typography.bodyLarge, color = palette.fg)
             if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = palette.muted)
         }
-        if (value.isNotEmpty()) Text(value, Modifier.weight(.7f, fill = false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.accent, textAlign = TextAlign.End)
+        if (value.isNotEmpty()) Text(value, Modifier.widthIn(max = 170.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.accent, textAlign = TextAlign.End)
         if (menu) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = palette.muted)
     }
 }

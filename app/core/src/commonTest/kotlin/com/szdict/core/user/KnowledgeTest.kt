@@ -1,5 +1,6 @@
 package com.szdict.core.user
 
+import com.szdict.core.api.DictMode
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,6 +39,17 @@ class KnowledgeTest {
         assertEquals(true, Knowledge.of(m.copy(stability = 21.0)))
         assertEquals(false, Knowledge.of(m.copy(stability = 50.0, lastWrong = true)))
         assertEquals(null, Knowledge.of(null))
+    }
+
+    @Test
+    fun aRemovedCardNoLongerSaysThatAWordIsMissing() {
+        val word = UserWord(WordKey(DictMode.MANDARIN, "k"), "的", "的", "de")
+        fun verdict(wrong: Boolean, place: CardPlace) = Knowledge.from(
+            UserData(cards = listOf(Flashcard(word, 1, Memory(30.0, 5.0, 10, 0, lastWrong = wrong), place))), 2, 10, mapOf("k" to 7), { true },
+        ).verdict(7, 1)
+        assertEquals(Verdict(false, KnownBy.FLASHCARDS), verdict(true, CardPlace.IN_REVIEW))
+        assertEquals(Verdict(true, KnownBy.LEVEL), verdict(true, CardPlace.REMOVED))
+        assertEquals(Verdict(true, KnownBy.FLASHCARDS), verdict(false, CardPlace.REMOVED))
     }
 
     private fun run(grades: List<Grade>): Pair<List<Int>, Memory> {

@@ -553,7 +553,7 @@ section it is in. (User decision 2026-12-27.)
 read), for Chinese books. It shows the numbers of `TXT-141` and the list of `TXT-142`: two pages below 840 dp, two panes from
 there, with the chapter button at the right edge of the first pane and `Export` at the right edge of the second. What
 scrolls goes from edge to edge under a bar of the page's colour that lets it show through, without a line or shadow.
-The app does not know which words the user knows, so a word to study is one above a chosen HSK level, 3 to begin with or the level books show readings above (`SET-039`). A book with a single chapter has no chapter
+A word to study is one the user does not know (`TXT-148`). A book with a single chapter has no chapter
 choice: the whole book is the same thing.
 
 `TXT-141` `[MUST]` **Numbers.** Length in words and characters; average sentence; different words and characters, and how

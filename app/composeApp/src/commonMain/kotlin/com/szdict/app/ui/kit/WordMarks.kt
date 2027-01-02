@@ -89,7 +89,7 @@ internal fun KnownTick(session: AppSession, word: Marked, size: Int = 44) {
     val strings = appStrings()
     val known = session.desk.knowledge(word.mode).verdict(word.words, word.level).known
     val label = strings.text(if (known) "Known" else "Mark as known")
-    WithTooltip(label) {
+    WithTooltip(label, longPress = true) {
         Box(
             Modifier.size(size.dp).clip(CircleShape)
                 .combinedClickable(
@@ -119,7 +119,7 @@ internal fun SaveStar(session: AppSession, what: Saving, size: Int = 44) {
     val strings = appStrings()
     val saved = session.desk.lists.listsWith(what).isNotEmpty()
     val label = strings.text(if (saved) "Saved" else if (what.sentence != null) "Save sentence" else "Save word")
-    WithTooltip(label) {
+    WithTooltip(label, longPress = true) {
         Box(
             Modifier.size(size.dp).clip(CircleShape)
                 .combinedClickable(
@@ -165,8 +165,11 @@ private fun ListChoiceSheet(session: AppSession, what: Saving, onDismiss: () -> 
                 val on = list.id in within
                 ListRow(listName(list, strings), if (list.id == standard?.id) strings.text("The star saves here") else null, on, Role.Checkbox) { desk.put(what, list.id, it) }
             }
-            NewListRow { name -> desk.put(what, desk.create(name).id, true) }
-            Button({ close { } }, Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp), colors = ButtonDefaults.buttonColors(palette.accent, palette.onAccent)) { Text(strings.text("Done")) }
+            // "Done" makes the list whose name was typed, as "Create" does.
+            var typed by remember { mutableStateOf("") }
+            fun make(name: String) { typed = ""; desk.put(what, desk.create(name).id, true) }
+            NewListRow({ typed = it }, ::make)
+            Button({ typed.trim().takeIf { it.isNotEmpty() }?.let(::make); close { } }, Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp), colors = ButtonDefaults.buttonColors(palette.accent, palette.onAccent)) { Text(strings.text("Done")) }
         }
     }
 }
@@ -188,7 +191,7 @@ internal fun ListRow(name: String, note: String?, on: Boolean, role: Role, onCha
 
 /** "New list", which turns into the field for its name. */
 @Composable
-internal fun NewListRow(onCreate: (String) -> Unit) {
+internal fun NewListRow(onText: (String) -> Unit = {}, onCreate: (String) -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     var naming by remember { mutableStateOf(false) }
@@ -197,12 +200,12 @@ internal fun NewListRow(onCreate: (String) -> Unit) {
             Icon(Icons.Rounded.Add, null, tint = palette.accent)
             Text(strings.text("New list"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.accent)
         }
-    } else NameField("", strings.text("Create")) { name -> if (name != null) onCreate(name); naming = false }
+    } else NameField("", strings.text("Create"), onText) { name -> if (name != null) onCreate(name); naming = false }
 }
 
 /** A name to type; [onDone] gets null when nothing was typed. */
 @Composable
-internal fun NameField(name: String, action: String, onDone: (String?) -> Unit) {
+internal fun NameField(name: String, action: String, onText: (String) -> Unit = {}, onDone: (String?) -> Unit) {
     val palette = LocalDictionaryPalette.current
     var text by remember { mutableStateOf(name) }
     val focus = remember { FocusRequester() }
@@ -210,7 +213,7 @@ internal fun NameField(name: String, action: String, onDone: (String?) -> Unit) 
     fun done() = onDone(text.trim().takeIf { it.isNotEmpty() })
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         OutlinedTextField(
-            text, { text = it.take(60) }, Modifier.weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(appStrings().text("Name of the list")) },
+            text, { text = it.take(60); onText(text) }, Modifier.weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(appStrings().text("Name of the list")) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions { done() },
         )
         TextButton(::done) { Text(action, color = palette.accent, fontWeight = FontWeight.SemiBold) }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -127,7 +128,7 @@ private fun <T> WayTabs(tabs: List<Tab<T>>, at: T, onPick: (T) -> Unit) {
 }
 
 @Composable
-private fun AnswerCard(content: @Composable () -> Unit) {
+private fun AnswerCard(content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalDictionaryPalette.current
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) { Column { content() } }
 }
@@ -237,7 +238,7 @@ private fun Writing(session: AppSession, round: CardRound, tabs: List<Tab<Answer
     }
     AnswerCard {
         WayTabs(tabs, AnswerWay.WRITTEN, round::chooseWay)
-        Box(Modifier.fillMaxWidth().padding(8.dp), Alignment.Center) {
+        Box(Modifier.padding(8.dp).align(Alignment.CenterHorizontally), Alignment.Center) {
             WritingPad(ink, portrait = true, Modifier.height(if (low) 150.dp else 232.dp).widthIn(max = if (low) 240.dp else 320.dp).fillMaxWidth(), fill = true)
             if (ink.strokes.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
                 val undo = strings.text("Undo stroke")

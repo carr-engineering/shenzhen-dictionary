@@ -74,7 +74,8 @@ class Knowledge(
             val cards = HashMap<Int, Boolean>()
             val started = HashSet<Int>()
             for (c in data.cards) if (c.memory != null && inDictionary(c.word.key)) ids[c.word.key.key]?.let { id ->
-                of(c.memory)?.let { cards[id] = it }
+                // A card the user took out no longer says that a word is missing: they may have found it too easy.
+                of(c.memory)?.let { if (it || c.place != CardPlace.REMOVED) cards[id] = it }
                 started += id
             }
             val points = HashMap<Int, Int>()
