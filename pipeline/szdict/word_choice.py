@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MODEL = Path(__file__).resolve().parents[1] / "word_choice" / "model" / "c.bin"
-TEMPERATURE = 1.1  # fitted on 12,258 held-out words: what the model calls 99% is right 99.6% of the time
+TEMPERATURE = 1.3  # fitted on held-out rows with corrected labels: between 1.15 (ordinary sentences) and 1.5 (hard ones)
 DDL = "CREATE TABLE word_choice(name TEXT PRIMARY KEY, data BLOB NOT NULL) WITHOUT ROWID"
 
 # The lists below belong to the model: they are what its training rows were made with (word_choice/labels/options.py).

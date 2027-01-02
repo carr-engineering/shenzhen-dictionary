@@ -102,6 +102,13 @@ internal val DataSourceCredits: List<Credit> = listOf(
         listOf(CreditLink("落花生", "https://zh.wikisource.org/wiki/落花生_(許地山)"), CreditLink("一件小事", "https://zh.wikisource.org/wiki/一件小事"), CreditLink("呼蘭河傳", "https://zh.wikisource.org/wiki/呼蘭河傳")),
     ),
     Credit(
+        "Wikimedia projects, Project Gutenberg, Tatoeba and g2pM", "Texts that the app's model for choosing the right word in a sentence learned from", "CC BY-SA 4.0; CC BY 2.0 FR (Tatoeba); Apache-2.0 (g2pM); public domain (Project Gutenberg)",
+        listOf(
+            CreditLink("Wikimedia", "https://www.wikimedia.org"), CreditLink("Project Gutenberg", "https://www.gutenberg.org"),
+            CreditLink("Tatoeba", "https://tatoeba.org"), CreditLink("g2pM", "https://github.com/kakaobrain/g2pM"),
+        ),
+    ),
+    Credit(
         "OpenCC", "Simplified and Traditional Chinese conversion data", "Apache-2.0",
         listOf(CreditLink("OpenCC", "https://github.com/BYVoid/OpenCC")),
         match = listOf("opencc"),

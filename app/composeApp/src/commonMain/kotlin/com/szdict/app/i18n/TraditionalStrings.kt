@@ -768,6 +768,8 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Mandarin grammar lessons (adapted; every lesson names its source)" to "普通話語法課程（經改編；每課註明來源）",
     "Mandarin grammar lessons adapted from MIT OpenCourseWare, Everflow Mandarin, Wikipedia and linguistics journals; every lesson names its source and licence" to "改編自 MIT OpenCourseWare、Everflow Mandarin、維基百科和語言學期刊的普通話語法課程；每課註明來源和授權",
     "Simplified and Traditional Chinese conversion data" to "簡繁轉換資料",
+    "Texts that the app's model for choosing the right word in a sentence learned from" to "應用程式用來選出句中正確詞語的模型所學習的文本",
+    "CC BY-SA 4.0; CC BY 2.0 FR (Tatoeba); Apache-2.0 (g2pM); public domain (Project Gutenberg)" to "CC BY-SA 4.0；CC BY 2.0 FR（Tatoeba）；Apache-2.0（g2pM）；公有領域（Project Gutenberg）",
     "Recorded syllable and word pronunciations" to "音節和詞語的真人錄音",
     "Stroke outlines, stroke order and medians" to "筆畫輪廓、筆順和中線",
     "Alternative character decompositions" to "部分漢字的另一種拆分方式",

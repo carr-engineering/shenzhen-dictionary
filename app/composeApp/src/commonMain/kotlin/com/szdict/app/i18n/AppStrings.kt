@@ -798,6 +798,8 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Mandarin grammar lessons (adapted; every lesson names its source)" to "普通话语法课程（经改编；每课注明来源）",
     "Mandarin grammar lessons adapted from MIT OpenCourseWare, Everflow Mandarin, Wikipedia and linguistics journals; every lesson names its source and licence" to "改编自 MIT OpenCourseWare、Everflow Mandarin、维基百科和语言学期刊的普通话语法课程；每课注明来源和许可",
     "Simplified and Traditional Chinese conversion data" to "简繁转换数据",
+    "Texts that the app's model for choosing the right word in a sentence learned from" to "应用中用来选出句中正确词语的模型所学习的文本",
+    "CC BY-SA 4.0; CC BY 2.0 FR (Tatoeba); Apache-2.0 (g2pM); public domain (Project Gutenberg)" to "CC BY-SA 4.0；CC BY 2.0 FR（Tatoeba）；Apache-2.0（g2pM）；公有领域（Project Gutenberg）",
     "Recorded syllable and word pronunciations" to "音节和词语的真人录音",
     "Stroke outlines, stroke order and medians" to "笔画轮廓、笔顺和中线",
     "Alternative character decompositions" to "部分汉字的另一种拆分方式",

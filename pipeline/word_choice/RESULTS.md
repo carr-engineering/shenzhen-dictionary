@@ -208,3 +208,12 @@ the same reading of all characters, each word with a choice looks at the sentenc
 - **The app's calculation** gives the entries of the original PyTorch model for 48,473 words in 2,853 sentences (`WordChoiceTest`). In the first 1,500 of them 298 words
   get a `?`, 530 before. It takes about 2.8 ms per 100 characters on the Mac's JVM, 2.5 before.
 - `scorer_c.py` and `export_app.py` know the design of g1 only; the test sentences came from the original model.
+
+## 2 January 2027, evening: n16 replaces n12 in the app
+
+Same design and size, trained on the labels of package 10 as well. Measurements by `shenzhen-word-choice` (`export/n16/README.md` there). Held-out rows, scored again with corrected
+labels: 72 errors on the small set and 2,205 on the large one, n12 61 and 2,245: a likely small gain, not a proven one. On the test texts, looked at once, against the model the app
+had before n12: ordinary pasted text 3 errors instead of 13, hard pasted text 60 instead of 80, hard readings 113 instead of 139, books of the 1920s to 1940s 91 instead of 144.
+
+- **How sure it is:** its scores are divided by 1.3. 90 to 99%: 97.9% right in ordinary sentences, 94.0% in hard ones; 99% or more: 99.8% and 99.5%. n12 was too sure of itself in hard sentences.
+- **To credit** besides the texts above: Wikiquote, Wikiversity (CC BY-SA), Tatoeba (CC BY 2.0 FR), the CPP rows of g2pM (Apache-2.0).
