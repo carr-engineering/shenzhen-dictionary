@@ -85,7 +85,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val chosenLists = lists.filter { it.id in into }
     val all = remember(numbers, study.showing, study.uses) { numbers?.let(study::listed) }
     val items = session.desk.data.items
-    // A list takes what the dictionary has and what it does not hold yet, so that saving again brings the next words.
+    // A list takes what the dictionary has and what it does not hold yet.
     val words = remember(all, inApp, chosenLists.map { it.id }, items, study.complete) {
         if (!inApp) return@remember all
         val ids = chosenLists.map { it.id }
@@ -109,19 +109,14 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
 
     val count = words?.size ?: 0
     // What is copied goes through the clipboard, which does not take a whole novel.
-    val most = if (inApp || choice.format.file) count else minOf(count, WordExport.MOST_COPIED)
-    val amounts = listOf(100, 300).filter { it < most } + most
-    // All of them for a file. A novel has thousands of words, and nobody learns those at once: the app begins with a hundred.
-    var chosenAmount by rememberSaveable { mutableIntStateOf(0) }
-    val wanted = if (chosenAmount > 0) chosenAmount else if (inApp) amounts[0] else Int.MAX_VALUE
-    val at = amounts.indexOf(wanted).takeIf { it >= 0 } ?: amounts.lastIndex
+    val amount = if (inApp || choice.format.file) count else minOf(count, WordExport.MOST_COPIED)
     var busy by remember { mutableStateOf(false) }
     // Not a local function handed on by name: Compose would keep the first one, and with it the choice made then.
     val export: (List<StudyWord>) -> Unit = { all ->
         busy = true
         session.scope.launch {
             try {
-                val chosen = all.take(amounts[at])
+                val chosen = all.take(amount)
                 study.lookUp(chosen)
                 val made = study.written(choice, chosen, title, names)
                 if (choice.format.file) library.shareMade(choice.format.fileName(title, choice.csv), made)
@@ -135,7 +130,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
         busy = true
         session.scope.launch {
             try {
-                val chosen = all.take(amounts[at])
+                val chosen = all.take(amount)
                 study.lookUp(chosen)
                 // In Cantonese a spelling may have several readings: the likeliest one is saved.
                 val marked = chosen.mapNotNull { study.known[it.key]?.readings?.firstOrNull()?.marked }
@@ -194,12 +189,12 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
                 // Pleco reads numbers only and shows accents; Jyutping has numbers anyway.
                 if (!inApp && choice.format != WordFormat.PLECO && !cantonese) Choice(fields[1], listOf("xǐ huan", "xi3 huan5"), if (choice.numbers) 1 else 0) { choose(choice.copy(numbers = it == 1)) }
                 Choice(strings.text("Order"), listOf(strings.text("In book"), strings.text("Most used"), "HSK", "A–Z"), choice.order.ordinal) { choose(choice.copy(order = WordOrder.entries[it])) }
-                if (amounts.size > 1) Choice(strings.text("How many"), amounts.map { if (it == count) strings.text("All {0}", grouped(it)) else grouped(it) }, at) { chosenAmount = if (it == amounts.lastIndex) Int.MAX_VALUE else amounts[it] }
+                if (amount < count) Hint(strings.text("Quizlet gets the first {0} words, as many as can be copied at once.", grouped(amount)), Modifier.padding(top = 12.dp))
             }
             Box(Modifier.padding(horizontal = 16.dp).padding(bottom = navigationBottom() + 12.dp)) {
                 val list = ordered
                 WideButton(
-                    strings.text(if (amounts[at] == 1 && (inApp || choice.format.file)) "Save 1 word" else if (inApp || choice.format.file) "Save {0} words" else "Copy {0} words", grouped(amounts[at])),
+                    strings.text(if (amount == 1 && (inApp || choice.format.file)) "Save 1 word" else if (inApp || choice.format.file) "Save {0} words" else "Copy {0} words", grouped(amount)),
                     enabled = !busy && list != null && list.isNotEmpty() && study.complete && if (inApp) chosenLists.isNotEmpty() else choice.complete,
                 ) { if (list != null) { if (inApp) keep(list, chosenLists) else export(list) } }
             }

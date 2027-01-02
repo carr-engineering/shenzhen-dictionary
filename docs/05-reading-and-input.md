@@ -594,7 +594,7 @@ chapter, each with its number of words to study, and marks where the user is.
 
 `TXT-144` `[MUST]` **Save words** has a page of its own, opened with `Save` from the list and from the card of `TXT-147` (user decision 2026-12-30: "Build your card").
 Its first choice is `In app` (user decision 2027-01-02): the words go into one or more lists, `My words` at first, or a new one; lists that feed the flashcards say
-so. It begins with the first 100 words, leaves out what the dictionary does not have and what the chosen lists hold already, so that the next time brings the next words, and can be undone. Where nothing is kept (Web) the choice is not there.
+so. It takes every word of the list (user decision 2027-01-02: no `How many`; `Used at least` and the other choices of the list set the number), leaves out what the dictionary does not have and what the chosen lists hold already, and can be undone. Where nothing is kept (Web) the choice is not there.
 The other choices are for Anki, Pleco, Quizlet or Excel, and the page shows the first card, front and back, or the first lines of the table as they will come out.
 - *Anki and Quizlet:* character, pronunciation, meaning and HSK level each go on the front, on the back or nowhere; at first character and pronunciation
   on the front, the meaning on the back. A card needs something on both sides.
@@ -602,11 +602,11 @@ The other choices are for Anki, Pleco, Quizlet or Excel, and the page shows the 
 - *Pleco:* one line per reading with numbered pinyin, the only kind its import reads; Pleco makes the cards itself.
 - *Pinyin* with accents (at first) or tone numbers. Not asked for Pleco, nor for Jyutping, which has numbers anyway.
 - *Order:* as the words first come up in the book (at first, so that they are learned just before they are read), most used, by HSK level, or alphabetical
-  by syllable and tone. *How many:* the first 100, 300 or all of them in that order.
+  by syllable and tone.
 
-All choices but the number are kept (`word_export`). A word with several readings brings all of them, each before its own meaning, unless the card leaves the
+All choices are kept (`word_export`). A word with several readings brings all of them, each before its own meaning, unless the card leaves the
 pronunciation out or asks for it. An Anki deck (`.apkg`) opens with nothing to set; a word exported again with the same layout updates its card and keeps its
-progress, another layout is a note type of its own. Quizlet has no import of files: its lines are copied, 1,000 at most. Files go to the system's
+progress, another layout is a note type of its own. Quizlet has no import of files: its lines are copied, 1,000 at most, and the page says so when there are more. Files go to the system's
 share sheet, on Web to the downloads.
 
 `TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read or chosen first. The page shows what there is after every chapter:
