@@ -31,6 +31,9 @@ import kotlinx.coroutines.launch
 /** Where a card stands: asked, its sound asked, right, missed, shown because it is new, or nothing left. */
 enum class CardStep { ASK, SOUND, RIGHT, MISS, NEW, END }
 
+/** What helps with a word that is said wrong again and again (CARD-015). */
+enum class SayTip { NONE, TONES, SOUND }
+
 /** What is practised after a mistake, in this order (CARD-013). */
 enum class Fix { PICK, WRITE, SAY }
 
@@ -73,6 +76,11 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     var box by mutableStateOf(0)
     var sound by mutableStateOf("")
     private var soundTries = 0
+    /** Tries to say this word that were not right, and the last of them, which a page that is drawn again does not count twice. */
+    private var wrongSaid by mutableStateOf(0)
+    private var lastWrong: Any? = null
+    val tip: SayTip get() = when { wrongSaid >= TRIES_UNTIL_SOUND -> SayTip.SOUND; wrongSaid >= TRIES_UNTIL_TONES -> SayTip.TONES; else -> SayTip.NONE }
+    fun saidWrong(take: Any) { if (take !== lastWrong) { lastWrong = take; wrongSaid++ } }
     /** What was answered instead, and what that means. */
     var given by mutableStateOf("")
         private set
@@ -136,7 +144,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
 
     private fun enter() {
         loading?.cancel()
-        near = null; typed = ""; sound = ""; soundTries = 0; given = ""; givenMeaning = null; toneNote = emptyList(); turned = false
+        near = null; typed = ""; sound = ""; soundTries = 0; wrongSaid = 0; given = ""; givenMeaning = null; toneNote = emptyList(); turned = false
         fix = null; fixed = emptySet(); skipped = emptySet(); answer = null; before = null; mayBeKnown = false; detail = null; example = null; others = emptyList(); words = emptyList()
         val card = card
         emptyBoxes()
@@ -209,7 +217,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         when {
             way == AnswerWay.TYPED && text.isNotEmpty() && text.none(::isHanzi) -> near = Near("Type the characters, not the pinyin")
             text.none(::isHanzi) -> near = Near(if (way == AnswerWay.TYPED) "Type the word first" else "Write the word first")
-            way == AnswerWay.WRITTEN && boxes.any { it.isEmpty() } -> near = if (n == 2) Near("It has two characters") else Near("It has {0} characters", n.toString())
+            way == AnswerWay.WRITTEN && tellsLength && boxes.any { it.isEmpty() } -> near = if (n == 2) Near("It has two characters") else Near("It has {0} characters", n.toString())
             isSpelling(text, card) -> knew()
             else -> session.scope.launch {
                 // A word that means the same gets a hint; anything else is a mistake.
@@ -233,8 +241,20 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
 
     /** A box for each character; letters and marks, as in T恤, are there already. */
     private fun emptyBoxes() {
-        boxes = card?.headword.orEmpty().map { if (isHanzi(it)) "" else it.toString() }
+        boxes = if (tellsLength) card?.headword.orEmpty().map { if (isHanzi(it)) "" else it.toString() } else listOf("")
         box = boxes.indexOfFirst { it.isEmpty() }.coerceAtLeast(0)
+    }
+
+    /** Whether the user may know how many characters the word has. Always where the app gives a part of it, as in T恤. */
+    val tellsLength: Boolean get() = settings.length || card?.headword?.any { !isHanzi(it) } == true
+
+    /** [text] in the [at]th box. Where the length stays untold, there is always one more box after the last character. */
+    fun put(at: Int, text: String) {
+        val now = boxes.mapIndexed { i, c -> if (i == at) text else c }
+        if (tellsLength) { boxes = now; return }
+        val core = now.dropLastWhile { it.isEmpty() }
+        boxes = if (core.size < MOST_BOXES) core + "" else core
+        box = box.coerceAtMost(boxes.lastIndex)
     }
     private fun isHanzi(c: Char) = c in '\u3400'..'\u9fff' || c in '\uf900'..'\ufaff' || c.isSurrogate() || c == '〇'
 
@@ -261,8 +281,8 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     /** "Show it": the word counts, but it comes back tomorrow. */
     fun showSound() = right(Grade.HARD)
 
-    /** The word was said, and the app heard it right. */
-    fun said() { if (step == CardStep.ASK || step == CardStep.SOUND) right(Grade.GOOD) }
+    /** The word was said, and the app heard it right. Where the app had to say it first, it comes back tomorrow. */
+    fun said() { if (step == CardStep.ASK || step == CardStep.SOUND) right(if (tip == SayTip.SOUND) Grade.HARD else Grade.GOOD) }
 
     fun right(grade: Grade) {
         near = null
@@ -302,6 +322,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     /** The next thing to practise, or the next card. */
     fun goOn() {
         fix?.let { fixed = fixed + it }
+        wrongSaid = 0
         val next = if (step == CardStep.MISS || step == CardStep.NEW) fixes.firstOrNull { it !in fixed } else null
         if (next != null) fix = next else next()
     }
@@ -352,6 +373,9 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     fun close() { loading?.cancel(); session.stopPlayback() }
 
     companion object {
+        const val TRIES_UNTIL_TONES = 3
+        const val TRIES_UNTIL_SOUND = 5
+        private const val MOST_BOXES = 8
         /** Words with the same first meaning, written alike: "to help" and "help (someone)". */
         internal fun meansTheSame(a: EntryCard, b: EntryCard): Boolean {
             fun parts(card: EntryCard) = card.definitions.take(2).flatMap { it.split(';', '/') }.map { it.lowercase().replace(Regex("\\([^)]*\\)"), "").trim().removePrefix("to ").removePrefix("a ").trim() }.filter { it.length > 1 }.toSet()

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -105,6 +106,7 @@ import com.szdict.app.ui.theme.BlendingTheme
 import com.szdict.app.ui.theme.BookPageTheme
 import com.szdict.app.ui.theme.LocalAppearanceFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.app.user.ReadingDesk
 import com.szdict.core.api.BOOK_TEXT_SIZES
 import com.szdict.core.api.BookLook
 import com.szdict.core.api.BookPage
@@ -479,13 +481,23 @@ private fun ChapterPage(
 private fun FinishButton(session: AppSession, reader: BookReader, chapter: ShownChapter, section: Boolean) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
-    val done = session.desk.reading.finishedToday(reader, chapter.index)
+    val read = session.desk.reading.readOf(reader, chapter.index)
+    val done = strings.text(if (section) "Section completed" else "Chapter completed")
+    // Read on another day: that it is done, and the way to count it once more.
+    if (read == ReadingDesk.Read.BEFORE) Row(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Check, null, tint = palette.accent)
+        Text(done, style = MaterialTheme.typography.titleMedium, color = palette.fg)
+    }
+    // Done today it is a state and no longer a call to act; a tap shows the words again.
+    val quiet = read == ReadingDesk.Read.TODAY
     Button(
         onClick = { reader.player.pause(); session.desk.reading.finish(reader, chapter.index) }, Modifier.padding(bottom = 16.dp).widthIn(max = 420.dp).heightIn(min = 56.dp),
-        enabled = !session.desk.reading.busy, colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
+        enabled = !session.desk.reading.busy,
+        colors = ButtonDefaults.buttonColors(containerColor = if (quiet) Color.Transparent else palette.accent, contentColor = if (quiet) palette.accent else palette.onAccent),
+        border = if (quiet) BorderStroke(1.dp, palette.accent) else null,
     ) {
-        Icon(Icons.Rounded.Check, null, Modifier.padding(end = 10.dp))
-        Text(strings.text(if (done) "Finished today" else if (section) "Finish section" else "Finish chapter"), style = MaterialTheme.typography.titleMedium)
+        Icon(if (read == ReadingDesk.Read.BEFORE) Icons.Rounded.Replay else Icons.Rounded.Check, null, Modifier.padding(end = 10.dp))
+        Text(if (quiet) done else strings.text(if (read == ReadingDesk.Read.BEFORE) "Mark as reread" else if (section) "Mark section as complete" else "Mark chapter as complete"), style = MaterialTheme.typography.titleMedium)
     }
 }
 

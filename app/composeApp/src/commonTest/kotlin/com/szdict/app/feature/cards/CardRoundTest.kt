@@ -316,4 +316,46 @@ class CardRoundTest {
         assertEquals(listOf(4, 20), cells(perDay, day, Span.MONTHS).map { it.cards })
         assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 1, 8, 16, 26).map { shade(it, Span.DAYS) })
     }
+
+    /** CARD-015: the tones after three tries, the sound after five, and then the word comes back tomorrow. */
+    @Test
+    fun tipsComeWithTheTriesToSayAWord() = runTest {
+        with(Fixture(this)) {
+            val r = begin()
+            val first = Any()
+            repeat(3) { r.saidWrong(first) }
+            assertEquals(SayTip.NONE, r.tip)
+            repeat(2) { r.saidWrong(Any()) }
+            assertEquals(SayTip.TONES, r.tip)
+            repeat(2) { r.saidWrong(Any()) }
+            assertEquals(SayTip.SOUND, r.tip)
+            r.said(); runCurrent()
+            assertEquals(Grade.HARD, store.answers.single().grade)
+            r.on()
+            assertEquals(SayTip.NONE, r.tip)
+            repeat(3) { r.saidWrong(Any()) }
+            r.said(); runCurrent()
+            assertEquals(Grade.GOOD, store.answers.last().grade)
+        }
+    }
+
+    /** CARD-016: with the length untold, the boxes do not give it away, and too few characters are an answer. */
+    @Test
+    fun theBoxesKeepTheLengthToThemselves() = runTest {
+        with(Fixture(this)) {
+            val r = begin()
+            r.chooseWay(AnswerWay.WRITTEN)
+            assertEquals(r.card!!.headword.length, r.boxes.size)
+            cards.set(MAIN_DECK) { it.copy(length = false) }
+            r.answer(); r.on()
+            assertEquals(listOf(""), r.boxes)
+            r.put(0, "水")
+            assertEquals(listOf("水", ""), r.boxes)
+            r.box = 1
+            r.put(1, "果"); assertEquals(listOf("水", "果", ""), r.boxes)
+            r.put(1, ""); assertEquals(listOf("水", ""), r.boxes)
+            r.put(0, ""); assertEquals(listOf(""), r.boxes)
+            assertEquals(0, r.box)
+        }
+    }
 }

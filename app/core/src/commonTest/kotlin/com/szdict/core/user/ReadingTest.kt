@@ -26,6 +26,9 @@ class ReadingTest {
         assertEquals(listOf(1000..1999), data.unread("b", mode, 0, 2000, 10))
         assertEquals(listOf(2500..2999, 4000..4499), data.unread("b", mode, 2500, 4500, 10))
         assertEquals(listOf(0..999), data.unread("b", mode, 0, 1000, 11))
+        // On any day: read before, and so to be marked as reread.
+        assertEquals(emptyList(), data.unread("b", mode, 0, 2000, null))
+        assertEquals(listOf(2000..2999), data.unread("b", mode, 0, 3500, null))
         assertEquals(listOf(0..999), data.unread("other", mode, 0, 1000, 10))
     }
 

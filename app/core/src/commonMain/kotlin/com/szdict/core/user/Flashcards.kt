@@ -37,6 +37,8 @@ data class DeckSettings(
     val then: ThenAlso = ThenAlso.PINYIN,
     val tones: Boolean = false,
     val play: Boolean = true,
+    /** Says how many characters the word has, whichever way it is answered. */
+    val length: Boolean = true,
     /** What is practised after a mistake. */
     val pick: Boolean = false,
     val write: Boolean = true,

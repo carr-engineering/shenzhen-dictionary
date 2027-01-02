@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,16 @@ private val CantoneseLines = listOf(floatArrayOf(5f, 5f), floatArrayOf(2f, 5f), 
 private val MandarinLines = listOf(
     floatArrayOf(4.6f, 4.6f), floatArrayOf(2.2f, 2.5f, 3f, 3.8f, 4.9f), floatArrayOf(2.6f, 1.7f, 1.15f, 1f, 1.3f, 2.2f, 3.6f), floatArrayOf(5f, 4.6f, 3.7f, 2.4f, 1f),
 )
+
+/** The shape of a [tone] of Mandarin in small; the neutral one is a dot. */
+@Composable
+internal fun ToneShape(tone: Int, modifier: Modifier = Modifier) {
+    val name = appStrings().toneName(tone)
+    val ink = toneInk(tone)
+    Box(modifier.size(30.dp, 22.dp).semantics { contentDescription = name }, Alignment.Center) {
+        if (tone in 1..4) ToneCurve(MandarinLines[tone - 1], ink, Modifier.size(30.dp, 22.dp), 2.6.dp) else Box(Modifier.size(7.dp).background(ink, CircleShape))
+    }
+}
 
 /**
  * The keys under the field for the reading (CARD-012): each tone by its shape. In Mandarin a key puts the mark on the syllable before

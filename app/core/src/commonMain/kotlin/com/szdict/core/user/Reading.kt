@@ -12,10 +12,10 @@ fun met(knownBefore: Boolean, knownAfter: Boolean, pointsBefore: Int): Met = whe
     else -> Met.NEW
 }
 
-/** The parts of [start] until [end] of [text] that were not finished yet on [day]: a text counts once a day (KNOW-011), however it is divided. */
-fun UserData.unread(text: String, mode: DictMode, start: Int, end: Int, day: Int): List<IntRange> {
+/** The parts of [start] until [end] of [text] that were not finished yet on [day], or on no day at all where it is null: a text counts once a day (KNOW-011), however it is divided. */
+fun UserData.unread(text: String, mode: DictMode, start: Int, end: Int, day: Int?): List<IntRange> {
     var left = listOf(start until end)
-    for (f in finished) if (f.text == text && f.mode == mode && f.day == day) {
+    for (f in finished) if (f.text == text && f.mode == mode && (day == null || f.day == day)) {
         left = left.flatMap { r -> listOf(r.first..minOf(r.last, f.start - 1), maxOf(r.first, f.end)..r.last) }.filter { !it.isEmpty() }
     }
     return left

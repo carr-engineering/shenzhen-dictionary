@@ -93,11 +93,12 @@ mere variant do not count. For the HSK level the card is one word. A tap marks, 
 `KNOW-006` `[MUST]` Readings above texts are for words the user does not know (`SET-030`). Words outside HSK count by their hardest character unless the
 second switch says otherwise; this changes the readings only, not the tick.
 
-`KNOW-010` `[MUST]` **Reading.** `Finish chapter` at the end of a chapter gives each different word in it one point. Scrolling to the end gives none, nor does
+`KNOW-010` `[MUST]` **Reading.** `Mark chapter as complete` at the end of a chapter gives each different word in it one point. Scrolling to the end gives none, nor does
 opening a word. Ten points make a word known; Settings offer 5, 10, 20 and never. Names, words missing from the dictionary and words whose
 reading is not certain get none.
 
-`KNOW-011` `[MUST]` The same text counts once a day, however it is divided.
+`KNOW-011` `[MUST]` The same text counts once a day, however it is divided. On that day the button says `Chapter completed` and shows the words again; from
+the next day on it says `Mark as reread`, under `Chapter completed`.
 
 `KNOW-012` `[MUST]` After it comes a summary with `New words`, `Seen again` (`Read 4 times, 6 to go`), `Now known` and `Already known`, `Add all to a list` for each
 group, undo, and the next chapter.
@@ -143,8 +144,12 @@ four can be added. Every step can be skipped.
 
 `CARD-014` `[MUST]` `I was right` turns a mistake into a right answer.
 
-`CARD-015` `[MUST]` Saying a word wrong is never a mistake: the app says what was off without naming the tone, and the next try counts. A single
-character is not judged alone; after a mistake it is said in a common word.
+`CARD-015` `[MUST]` Saying a word wrong is never a mistake: the app says what was off without naming the tone, and the next try counts. After three
+tries that were not right it shows the shape of each tone, after five also the pinyin and the recording; a word said only then comes back the next
+day. A single character is not judged alone; after a mistake it is said in a common word.
+
+`CARD-016` `[MUST]` Every way to answer says how many characters the word has, or none does: `Show the number of characters`, on by default. Off, the
+handwriting page starts with one box and adds the next. Words with letters in them, as T恤, always show their boxes.
 
 `CARD-020` `[MUST]` **Dates** come from FSRS-6 with its published parameters, in whole days: right 2, 11 and 46 days, for a word remembered at 90 %. Settings
 offer 80 and 95 % as `Less often` and `More often`.

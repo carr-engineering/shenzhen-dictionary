@@ -69,7 +69,7 @@ fun ChapterDoneScreen(session: AppSession, onBack: () -> Unit) {
     var whole by remember { mutableStateOf(emptySet<Met>()) }
     var adding by remember { mutableStateOf<List<MetWord>?>(null) }
     RouteScaffold(
-        strings.text(if (section) "Section finished" else "Chapter finished"), onBack,
+        strings.text(if (section) "Section completed" else "Chapter completed"), onBack,
         action = if (done.undo == null) null else {
             { TextButton({ desk.reading.undo(); onBack() }) { Text(strings.text("Undo"), color = palette.accent, fontWeight = FontWeight.SemiBold) } }
         },
@@ -80,7 +80,7 @@ fun ChapterDoneScreen(session: AppSession, onBack: () -> Unit) {
                     Column(Modifier.padding(bottom = 4.dp)) {
                         Text(chapterName(strings, title, done.chapter), style = MaterialTheme.typography.titleMedium, color = palette.fg)
                         if (done.undo == null) Text(
-                            strings.text("You have finished this text today. Its words count again tomorrow."), Modifier.padding(top = 8.dp),
+                            strings.text("You completed this text today. From tomorrow you can mark it as reread, and its words count again."), Modifier.padding(top = 8.dp),
                             style = MaterialTheme.typography.bodyMedium, color = palette.muted,
                         )
                     }

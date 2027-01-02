@@ -138,6 +138,7 @@ fun CardSettingsScreen(session: AppSession, route: DetailRoute.CardSettings, onB
                         Choice(ThenAlso.SAY, "Say the word", "The app listens to sounds and tones").takeIf { session.practiceAvailable() },
                         Choice(ThenAlso.NOTHING, "Nothing", "The characters are enough").takeIf { s.front != CardFront.CHARACTERS },
                     )) { o, v -> o.copy(then = v) }
+                    if (s.front != CardFront.CHARACTERS) SettingToggle(strings.text("Show the number of characters"), s.length, strings.text("Helps to tell words with the same meaning apart")) { on -> set { it.copy(length = on) } }
                     if (more) {
                         SettingToggle(strings.text("Tones must be right"), s.tones, strings.text("Off: a wrong tone gives a note and still counts")) { on -> set { it.copy(tones = on) } }
                         SettingToggle(strings.text("Hear the word after the answer"), s.play) { on -> set { it.copy(play = on) } }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -43,11 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,7 @@ import com.szdict.core.api.InsideWord
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.PassageSettings
 import com.szdict.core.user.Knowledge
+import kotlin.math.roundToInt
 
 /**
  * Display preferences every card and passage needs (GLB-066, GLB-120). Provided once by the app
@@ -245,29 +247,64 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
             Text(it.text(strings.lang), style = MaterialTheme.typography.labelSmall, color = palette.muted, modifier = Modifier.padding(bottom = 4.dp))
         }
         val definitions = card.mandarinRow?.definitions ?: card.definitions
-        NumberedDefinitions(definitions, maxDefinitionLines, tags = if (card.mandarinRow == null) card.definitionTags else emptyList())
-        if (definitions.isEmpty() && card.notes.isNotEmpty()) {
-            Text(
-                card.notes.joinToString(" • ") { "${it.label.text(strings.lang)} ${it.text}".trim() },
-                style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxDefinitionLines, overflow = TextOverflow.Ellipsis,
-            )
-        }
         val marks = LocalSession.current.desk.keepsLearning
-        if (marks || card.hskCharacterLevel != null || card.hskLevels.isNotEmpty()) {
-            // The marks bring room of their own; they stand under the sound button, in the card's corner.
-            if (!marks) Spacer(Modifier.height(8.dp))
-            Row(
-                if (marks) Modifier.fillMaxWidth().offset(x = 8.dp, y = if (compact) 4.dp else 8.dp).padding(top = 0.dp) else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HskBadge(
-                    levels = card.hskLevels,
-                    compact = compact,
-                    characterLevel = card.hskCharacterLevel,
-                    modifier = if (marks) Modifier.offset(x = (-8).dp) else Modifier,
+        val badge = card.hskCharacterLevel != null || card.hskLevels.isNotEmpty()
+        // Read while the card is measured, so it is no state.
+        val lines = remember { arrayOfNulls<TextLayoutResult>(1) }
+        val text: @Composable () -> Unit = {
+            NumberedDefinitions(definitions, maxDefinitionLines, tags = if (card.mandarinRow == null) card.definitionTags else emptyList(), onLines = { lines[0] = it })
+            if (definitions.isEmpty() && card.notes.isNotEmpty()) {
+                Text(
+                    card.notes.joinToString(" • ") { "${it.label.text(strings.lang)} ${it.text}".trim() },
+                    style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxDefinitionLines, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { lines[0] = it },
                 )
-                if (marks) { Spacer(Modifier.weight(1f)); CardMarks(card) }
             }
+        }
+        if (!marks) {
+            text()
+            if (badge) { Spacer(Modifier.height(8.dp)); HskBadge(card.hskLevels, compact = compact, characterLevel = card.hskCharacterLevel) }
+        } else TextAndMarks(
+            lines = { lines[0] }, compact = compact, text = { Column { text() } },
+            badge = if (badge) ({ HskBadge(card.hskLevels, compact = compact, characterLevel = card.hskCharacterLevel) }) else null,
+        ) { CardMarks(card) }
+    }
+}
+
+/**
+ * The text of a card with its tick and star in the corner (ENT-070). Without a [badge] they stand beside the last line where that
+ * leaves them room, so the card needs no row for them. Their 44 dp to touch are more than what is drawn and may lie over the text and the
+ * padding of the card, which shows as less empty space.
+ */
+@Composable
+private fun TextAndMarks(lines: () -> TextLayoutResult?, compact: Boolean, text: @Composable () -> Unit, badge: (@Composable () -> Unit)?, marks: @Composable () -> Unit) {
+    val level: @Composable () -> Unit = { badge?.invoke() }
+    Layout(contents = listOf(text, level, marks)) { (texts, badges, mark), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = texts.first().measure(loose)
+        val tag = badges.firstOrNull()?.measure(loose)
+        val corner = mark.first().measure(loose)
+        val out = 8.dp.roundToPx()
+        // How far the marks reach into the padding below.
+        val below = (if (compact) 4.dp else 8.dp).roundToPx()
+        val left = width - corner.width + out
+        val read = lines()
+        val beside = if (badge != null || read == null || body.height == 0) null else {
+            val last = read.lineCount - 1
+            if (read.hasVisualOverflow || read.getLineRight(last) > left) null else {
+                val middle = (read.getLineTop(last) + read.getLineBottom(last)) / 2
+                // A longer line above: what is drawn of the marks, 27 dp high, stays under it.
+                val above = if (last > 0 && read.getLineRight(last - 1) > left) read.getLineBottom(last - 1) + 13.5.dp.toPx() else 0f
+                (maxOf(middle, above) - corner.height / 2f).roundToInt()
+            }
+        }
+        val top = beside ?: (body.height - 2.dp.roundToPx())
+        val height = maxOf(body.height, top + corner.height - below)
+        layout(width, height) {
+            body.place(0, 0)
+            tag?.place(0, top + (corner.height - tag.height) / 2)
+            corner.place(left, top)
         }
     }
 }
@@ -285,6 +322,7 @@ fun NumberedDefinitions(
     maxLines: Int,
     modifier: Modifier = Modifier,
     tags: List<List<com.szdict.core.api.Label>> = emptyList(),
+    onLines: (TextLayoutResult) -> Unit = {},
 ) {
     if (definitions.isEmpty()) return
     val palette = LocalDictionaryPalette.current
@@ -333,6 +371,7 @@ fun NumberedDefinitions(
             text, style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
             inlineContent = inline,
             onTextLayout = { layout ->
+                onLines(layout)
                 val newHidden = if (layout.hasVisualOverflow && layout.lineCount > 0) {
                     val visibleEnd = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
                     starts.count { it >= visibleEnd }

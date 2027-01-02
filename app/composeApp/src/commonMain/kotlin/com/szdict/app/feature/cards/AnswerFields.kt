@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -86,11 +87,14 @@ import com.szdict.app.feature.pronunciation.ProblemText
 import com.szdict.app.feature.pronunciation.PronunciationData
 import com.szdict.app.feature.pronunciation.finding
 import com.szdict.app.feature.pronunciation.first
+import com.szdict.app.feature.pronunciation.marked
 import com.szdict.app.feature.pronunciation.practiceText
 import com.szdict.app.feature.pronunciation.rememberPronunciationData
+import com.szdict.app.feature.pronunciation.toneNumber
 import com.szdict.app.feature.pronunciation.wordToSay
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.PlayButton
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -149,6 +153,10 @@ private fun NearLine(round: CardRound, hint: String = "") {
     )
 }
 
+/** How many characters the word has; empty where the settings keep it to themselves. */
+internal fun lengthOf(round: CardRound, card: EntryCard, strings: AppStrings): String =
+    if (!round.tellsLength) "" else if (card.headword.length == 1) strings.text("1 character") else strings.text("{0} characters", card.headword.length)
+
 /** Writing, typing or saying the word. */
 @Composable
 internal fun WordAnswer(session: AppSession, where: Long, round: CardRound, card: EntryCard, low: Boolean) {
@@ -159,10 +167,10 @@ internal fun WordAnswer(session: AppSession, where: Long, round: CardRound, card
     else {
         AnswerCard {
             WayTabs(tabs, way, round::chooseWay)
-            if (way == AnswerWay.TYPED) TypeField(round.typed, { round.typed = it; round.near = null }, if (card.headword.length == 1) strings.text("1 character") else strings.text("{0} characters", card.headword.length), chinese = true, onDone = round::check)
+            if (way == AnswerWay.TYPED) TypeField(round.typed, { round.typed = it; round.near = null }, strings.text("Type the word"), chinese = true, onDone = round::check)
             else SayWord(session, where, round, card, low, alone = false, onRight = round::said)
         }
-        NearLine(round)
+        NearLine(round, lengthOf(round, card, strings))
     }
     TwoButtons(strings.text(if (round.isFirst) "It’s new to me" else "I don’t know"), round::unsure, strings.text("Check"), enabled = way != AnswerWay.SAID, onRight = round::check)
 }
@@ -199,19 +207,19 @@ private fun Writing(session: AppSession, round: CardRound, tabs: List<Tab<Answer
     val palette = LocalDictionaryPalette.current
     val ink = remember { HandwritingState(session, HandwritingPlatform.of(session.env), observeSession = false) }
     DisposableEffect(ink) { ink.prepare(); onDispose { ink.close() } }
-    fun put(text: String) { round.boxes = round.boxes.mapIndexed { i, c -> if (i == round.box) text else c }; round.near = null }
+    fun put(text: String) { round.put(round.box, text); round.near = null }
     fun goTo(box: Int) { round.box = box; ink.clear() }
     val candidates = ink.candidates
     // The best reading stands in the box at once; a tap on another one puts that there.
     LaunchedEffect(candidates) { candidates.firstOrNull()?.let(::put) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        val side = if (low) 44.dp else if (round.boxes.size > 5) 46.dp else 54.dp
+        val side = if (low) 44.dp else if (round.boxes.size > 5) 46.dp else 54.dp // Narrower where there are too many for the row.
         round.boxes.forEachIndexed { i, c ->
             val on = i == round.box
             val name = strings.text("Character {0}", i + 1) + if (c.isEmpty()) "" else ": $c"
             Box(
-                Modifier.size(side).clip(RoundedCornerShape(10.dp)).background(palette.panel).border(if (on) 2.dp else 1.dp, if (on) palette.accent else palette.border, RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button) { goTo(i); round.boxes = round.boxes.mapIndexed { k, old -> if (k == i) "" else old } }.semantics { contentDescription = name },
+                Modifier.weight(1f, fill = false).widthIn(max = side).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(palette.panel).border(if (on) 2.dp else 1.dp, if (on) palette.accent else palette.border, RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { goTo(i); round.put(i, "") }.semantics { contentDescription = name },
                 Alignment.Center,
             ) { Text(c, style = if (low) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, color = palette.fg) }
         }
@@ -269,7 +277,7 @@ internal fun SoundAnswer(session: AppSession, where: Long, round: CardRound, car
 
 /**
  * Saying the word (CARD-015). A try that is not right is no mistake: it says what was off, without giving the answer away, and
- * the next try counts. [alone]: after a mistake, where a single character is said in a common word.
+ * the next try counts. After three tries the boxes show the tones, after five also the pinyin, with the recording to hear. [alone]: after a mistake, where a single character is said in a common word.
  */
 @Composable
 internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: EntryCard, low: Boolean, alone: Boolean, onRight: () -> Unit) {
@@ -287,11 +295,18 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
     val problem = holder.problemAt(where)?.takeIf { phase == PracticePhase.IDLE }
     val clear = take != null && take.result.finished && take.result.first() == null
     val done by rememberUpdatedState(onRight)
-    LaunchedEffect(take) { if (clear) done() }
+    LaunchedEffect(take) { if (clear) done() else if (take != null) round.saidWrong(take) }
+    val tip = round.tip
+    val playing by session.playing.collectAsState()
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(if (low) 8.dp else 14.dp), Alignment.CenterHorizontally) {
         word.second?.let { Text(strings.text("Say it in the word {0}", word.first.text), style = MaterialTheme.typography.bodyLarge, color = palette.fg) }
-        Row(Modifier, Arrangement.spacedBy(8.dp)) {
-            word.first.spoken.forEachIndexed { i, _ ->
+        if (tip != SayTip.NONE) Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Text(strings.text(if (tip == SayTip.TONES) "A tip: these are the tones" else "This is how it sounds"), style = MaterialTheme.typography.bodyLarge, color = palette.fg)
+            if (tip == SayTip.SOUND) { val on = playing == PracticeHolder.ExampleKey(word.first); PlayButton(true, on, { if (on) session.stopPlayback() else holder.playExample(word.first) }) }
+        }
+        // Before the first try the boxes would tell how many characters there are.
+        if (round.tellsLength || alone || take != null || tip != SayTip.NONE) Row(Modifier, Arrangement.spacedBy(8.dp)) {
+            word.first.spoken.forEachIndexed { i, piece ->
                 val v = take?.result?.syllables?.getOrNull(i)
                 val off = v != null && (v.missing || v.state == SoundState.WRONG)
                 val ink = if (v == null) palette.muted else if (off) palette.accent else palette.right
@@ -299,7 +314,11 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
                     Modifier.clip(RoundedCornerShape(12.dp)).background(if (off) palette.accentSoft else palette.bgSoft).widthIn(min = 72.dp).padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = ink)
+                    if (tip == SayTip.NONE) Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = ink)
+                    else Row(Modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                        if (tip == SayTip.SOUND) Text(marked(word.first.written.getOrNull(i) ?: piece.readings.first()), style = MaterialTheme.typography.titleMedium, color = palette.fg)
+                        ToneShape(piece.readings.first().toneNumber)
+                    }
                     Text(
                         strings.text(
                             when {
@@ -339,7 +358,7 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
 /** What is said for [card]: the word, or for a single character a word that has it, which is then named. */
 private fun PronunciationData.sayable(card: EntryCard, session: AppSession): Pair<PracticeText, String?>? = wordToSay(card, session.settings.value.script(card.dictionaryMode))?.let { it.text to it.meaning }
 
-/** What to do differently, in words that do not name the tone or the sound that is asked for. */
+/** What to do differently, in words that do not name the tone or the sound that is asked for: the tips do that later. */
 private fun PronunciationData.hint(take: PracticeTake, strings: AppStrings): String {
     val at = take.result.first() ?: return strings.text("Say it all in one go, a little slower.")
     val which = strings.text("Syllable {0}", at + 1)

@@ -46,7 +46,12 @@ class ReadingDesk(private val session: AppSession, private val desk: UserDesk) {
         return FinishedChapter(reader.book.mark, session.mode, content.starts[index], content.starts[index + 1], today())
     }
 
-    fun finishedToday(reader: BookReader, index: Int): Boolean = chapterOf(reader, index)?.left()?.isEmpty() == true
+    /** Whether a chapter was read to its end: [BEFORE] today it may be marked as reread; [TODAY] it has counted already. */
+    enum class Read { NOT, BEFORE, TODAY }
+    fun readOf(reader: BookReader, index: Int): Read {
+        val c = chapterOf(reader, index) ?: return Read.NOT
+        return if (c.left().isEmpty()) Read.TODAY else if (desk.data.unread(c.text, c.mode, c.start, c.end, null).isEmpty()) Read.BEFORE else Read.NOT
+    }
 
     /** Counts the words of the chapter and shows them. */
     fun finish(reader: BookReader, index: Int) {

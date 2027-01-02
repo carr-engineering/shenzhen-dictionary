@@ -276,6 +276,8 @@ private fun ColumnScope.TurnPage(round: CardRound, card: EntryCard, low: Boolean
         Tagline(round)
         if (round.turned) { Word(round, card, meanings = true); ExampleLine(round) } else Front(round, card)
     }) {
+        val length = if (round.turned || round.settings.front == CardFront.CHARACTERS) "" else lengthOf(round, card, strings)
+        if (length.isNotEmpty()) Text(length, Modifier.fillMaxWidth().padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = LocalDictionaryPalette.current.muted, textAlign = TextAlign.Center)
         if (!round.turned) WideButton(strings.text("Turn the card"), true) { round.turned = true; if (round.settings.play) round.play() }
         else TwoButtons(strings.text("Not yet"), { round.missed(); }, strings.text("I knew it")) { round.right(Grade.GOOD) }
     }
