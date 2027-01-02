@@ -24,5 +24,5 @@ internal fun PronunciationData.wordToSay(card: EntryCard, script: Script): WordT
 
 /** VOICE-120: the tab of the word page to say its word in; the microphone stands at the foot of the page: [SayDock]. */
 @Composable
-internal fun SpeakTab(say: Saying, meaning: String?, low: Boolean, room: Dp, modifier: Modifier = Modifier) =
-    SayBody(say, if (low) 190.dp else 228.dp, if (low) 80.dp else 128.dp, LocalDictionaryPalette.current.bg, modifier, meaning, low, room = room)
+internal fun SpeakTab(say: Saying, meaning: String?, room: Dp, modifier: Modifier = Modifier) =
+    SayBody(say, 228.dp, 128.dp, LocalDictionaryPalette.current.bg, modifier, meaning, room = room)

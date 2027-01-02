@@ -21,6 +21,9 @@ import com.szdict.app.feature.pronunciation.PracticeBarHeight
 import com.szdict.app.feature.pronunciation.PronunciationData
 import com.szdict.app.feature.pronunciation.SayDock
 import com.szdict.app.feature.pronunciation.Saying
+import com.szdict.app.feature.pronunciation.LocalPracticeStage
+import com.szdict.app.feature.pronunciation.OnPracticeStage
+import com.szdict.app.feature.pronunciation.SayStage
 import com.szdict.app.feature.pronunciation.SpeakTab
 import com.szdict.app.feature.pronunciation.practiceAvailable
 import com.szdict.app.feature.pronunciation.rememberPronunciationData
@@ -92,6 +95,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -454,6 +458,7 @@ internal class EntryActions(
     val sheetOwner: String get() = "entry-${route.key}"
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun EntryReady(
     session: AppSession,
@@ -632,6 +637,8 @@ private fun EntryReady(
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { pageWidthPx = it.width },
+                        // Here a swipe is for the timeline, wherever it begins: the tabs are tapped (VOICE-120).
+                        userScrollEnabled = tabs.getOrNull(pagerState.settledPage) != EntryTab.SPEAK,
                         key = { tabKey(tabs, it) },
                         verticalAlignment = Alignment.Top,
                     ) { page ->
@@ -647,7 +654,18 @@ private fun EntryReady(
                                     )
                                 }
                             }
-                            EntryTab.SPEAK -> if (say != null) SpeakPage(speakList, headerState, say, word?.meaning ?: detail.card.definitions.take(3).joinToString("; "))
+                            EntryTab.SPEAK -> if (say != null) {
+                                val meaning = word?.meaning ?: detail.card.definitions.take(3).joinToString("; ")
+                                if (LocalPracticeStage.current?.wanted != true) SpeakPage(speakList, headerState, say, meaning)
+                                else if (pagerState.settledPage == page) {
+                                    val close: () -> Unit = {
+                                        savedTab = EntryTab.DICT.name
+                                        scope.launch { pagerState.scrollToPage(pageForTab(tabs, EntryTab.DICT)) }
+                                    }
+                                    BackHandler(onBack = close)
+                                    OnPracticeStage { SayStage(say, meaning, close) }
+                                }
+                            }
                             EntryTab.WORDS -> TabPage(wordsList, headerState) { wordsTabItems(derived, actions, strings, wordsList) }
                             null -> Box(Modifier.fillMaxSize())
                         }
@@ -679,9 +697,8 @@ private fun SpeakPage(state: LazyListState, header: CollapsingHeaderState, say: 
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + LocalSheetInset.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The header is folded away here, so the whole pager is in view.
-        val low = maxHeight - bottom < 420.dp
         val room = maxHeight - bottom - PracticeBarHeight
-        TabPage(state, header, PracticeBarHeight) { item(key = "speak") { SpeakTab(say, meaning, low, room) } }
+        TabPage(state, header, PracticeBarHeight) { item(key = "speak") { SpeakTab(say, meaning, room) } }
         // The pager reaches below the window by what of the header is in view.
         Box(
             Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, (header.collapsePx - header.headerHeightPx).roundToInt()) }

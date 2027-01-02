@@ -1,5 +1,6 @@
 package com.szdict.app.feature.pronunciation
 
+import androidx.compose.ui.unit.dp
 import com.szdict.app.i18n.AppStrings
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.DictMode
@@ -25,6 +26,15 @@ class PronunciationPagesTest {
 
     private fun spoken(word: String, pinyin: String) = data.practiceText(word, pinyin.split(' ')).spoken.map { it.readings }
     private fun usual(word: String, pinyin: String) = spoken(word, pinyin).joinToString(" ") { it.first() }
+
+    /** VOICE-122: phones held sideways, and neither upright phones, nor tablets, nor a small window. */
+    @Test
+    fun practiceFillsTheWindowOfAPhoneHeldSideways() {
+        assertTrue(needsPracticeStage(956.dp, 440.dp) && needsPracticeStage(667.dp, 375.dp))
+        for ((width, height) in listOf(440.dp to 956.dp, 1366.dp to 1024.dp, 1024.dp to 1366.dp, 480.dp to 400.dp)) {
+            assertTrue(!needsPracticeStage(width, height), "$width x $height")
+        }
+    }
 
     @Test
     fun everySyllableHasAMovingMouth() {

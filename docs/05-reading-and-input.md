@@ -1845,8 +1845,8 @@ detail route (`GLB-125`), opened from its card on the first page (`SRCH-116`).
 of the groups `a o e`, `i`, `u` and `ü` at a time, or the whole table from 1100 dp. A practised cell has the state of its last
 reading as a colour **and** a mark. A syllable the app has no recording of (`lu` and `nu`, whose recordings were withdrawn) has no
 cell. A tap plays the syllable and opens **the sound**: below 720 dp in a panel
-over the chart, as high as what it shows, whose upper edge drags it down to close it, and which Back closes; from 720 dp, or from
-560 dp in a window below 480 dp high, beside the chart. The chosen cell stays in view, and
+over the chart, as high as what it shows, whose upper edge drags it down to close it, and which Back closes; from 720 dp beside
+the chart; on a phone held sideways over the whole window (`VOICE-122`). The chosen cell stays in view, and
 another one changes the sound. The sound is the layout of `VOICE-105` with a common word for the open tone, and under the mouth its
 tones in a plain row, the open one underlined; a tap opens a tone and says it. A syllable without a common word can only be listened to.
 Below it, on the same page, stand how to say each part and up to two characters (a tap opens the word sheet).
@@ -1864,11 +1864,17 @@ syllables and draws its line. Under it stands a word for each pair of tones, whi
 of the app's own.
 
 `VOICE-120` `[MUST]` The word page has a tab `SPEAK` (`ENT-030`) with the layout of `VOICE-105`. It is about one word of two characters or more:
-the word of the page, and for a single character a common word that has the character; without one there is no tab.
+the word of the page, and for a single character a common word that has the character; without one there is no tab. On this tab a swipe
+belongs to the timeline and never turns to the next tab: the tabs are tapped.
 
 `VOICE-121` `[MUST]` The actions of a sentence (`MED-020`, `TXT-136`) have `Practise saying it` where the sentence has 1 to 40 Hanzi. It opens
 the practice sheet, the same for search, OCR, reading, own sentences and pairs of tones, and records at once; a pair of tones is
 played first. Opened from the word sheet, Back returns to that.
+
+`VOICE-122` `[MUST]` **On a phone held sideways** (below 480 dp high, at least 560 dp wide and wider than high) practice fills the whole window:
+the mouth with its syllable, what to work on and the microphone on the left; the timeline with its scores, play and the speeds on the
+right, where only this side scrolls. It is the same for the tab `SPEAK`, the sound of the chart and the practice sheet. Its close button
+and Back lead to the tab `DICT`, the chart, or what the sheet lay over. Turning the phone keeps the word, the open sound and the place on the line.
 
 ### 2. Recording and scoring
 

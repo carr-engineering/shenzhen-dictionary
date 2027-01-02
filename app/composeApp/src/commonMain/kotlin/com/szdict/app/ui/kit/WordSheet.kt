@@ -112,7 +112,6 @@ fun WordSheet(
     val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }.let { if (request.practice != null) maxOf(it, minOf(maxPx, with(density) { 742.dp.toPx() })) else it }
     val height = remember { Animatable(0f) }
     val reduceMotion = LocalReduceMotion.current
-    val lowWindow = maxHeight < 480.dp
     if (!asDialog) {
         // The available height changes on every frame of the bottom bar's exit. Clamp to it
         // without restarting the sheet's opening animation when the peek height is unchanged.
@@ -352,7 +351,7 @@ fun WordSheet(
             ) {
                 request.practice?.let { practice -> item(key = "practice") { 
                     val room = if (edge) minOf(maxHeight, 742.dp) - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() - PracticeBarHeight else Dp.Infinity
-                    PracticeSheet(session, practice, low = lowWindow, top = if (edge) 22.dp else 12.dp, room = room)
+                    PracticeSheet(session, practice, top = if (edge) 22.dp else 12.dp, room = room)
                 } }
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
                 if (request.term != null) {

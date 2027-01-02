@@ -68,11 +68,11 @@ internal fun PronunciationData.soundWord(syllable: String, script: Script): Soun
 /**
  * VOICE-112: the open sound in a common word: the mouth, its tones to choose from, and the rest of [SayBody]; below it how to say each
  * part. It is one page that scrolls, with the microphone always in view. [head] is what drags the panel it may stand in, [handle] lies
- * on top of it. [low]: for a window that is not high.
+ * on top of it.
  */
 @Composable
 internal fun SoundPane(
-    session: AppSession, data: PronunciationData, where: Long, syllable: String, onPick: (String) -> Unit, picture: Dp, low: Boolean,
+    session: AppSession, data: PronunciationData, where: Long, syllable: String, onPick: (String) -> Unit, picture: Dp,
     modifier: Modifier = Modifier, head: Modifier = Modifier, handle: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalDictionaryPalette.current
@@ -85,19 +85,35 @@ internal fun SoundPane(
         BoxWithConstraints(Modifier.weight(1f)) {
             val room = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                SayBody(say, if (low) 150.dp else picture, if (low) 72.dp else 106.dp, palette.panel, meaning = word.meaning ?: strings.text("No common word has this syllable. Listen and say it along."), top = if (handle != null) 22.dp else 12.dp, room = room, choice = 46.dp) {
+                SayBody(say, picture, 106.dp, palette.panel, meaning = word.meaning ?: strings.text("No common word has this syllable. Listen and say it along."), top = if (handle != null) 22.dp else 12.dp, room = room, choice = 46.dp) {
                     ToneRow(data, syllable, onPick)
                 }
-                Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
-                    HowTo(data, syllable)
-                    Characters(session, data, syllable)
-                }
+                About(session, data, syllable)
             }
             if (handle != null) Box(head) { handle() }
         }
         SayDock(say, Modifier.navigationBarsPadding().align(Alignment.CenterHorizontally))
     }
 }
+
+/** The same over the whole window, for a phone held sideways (VOICE-122). */
+@Composable
+internal fun SoundStage(session: AppSession, data: PronunciationData, where: Long, syllable: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+    val settings by session.settings.collectAsState()
+    val script = settings.script(DictMode.MANDARIN)
+    val word = remember(data, syllable, script) { data.soundWord(syllable, script) }
+    SayStage(
+        rememberSaying(session, data, where, word.text, listen = word.meaning == null, start = word.index),
+        word.meaning ?: appStrings().text("No common word has this syllable. Listen and say it along."), onClose, above = { ToneRow(data, syllable, onPick) },
+    ) { About(session, data, syllable) }
+}
+
+@Composable
+private fun About(session: AppSession, data: PronunciationData, syllable: String) =
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 20.dp), Arrangement.spacedBy(14.dp)) {
+        HowTo(data, syllable)
+        Characters(session, data, syllable)
+    }
 
 /** The tones of the open syllable in a plain row, the open one underlined; a tap says it. */
 @Composable

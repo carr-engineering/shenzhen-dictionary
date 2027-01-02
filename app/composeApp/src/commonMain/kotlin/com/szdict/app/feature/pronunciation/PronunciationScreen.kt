@@ -98,15 +98,15 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val panel = remember { SoundPanelState() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The sound stands beside the chart, or in a panel over it.
-        val low = maxHeight < 480.dp
-        val wide = maxWidth >= if (low) 560.dp else 720.dp
-        val beside = if (maxWidth >= 1100.dp) 448.dp else if (low) (maxWidth * .5f).coerceIn(300.dp, 384.dp) else 384.dp
+        // The sound stands beside the chart, or in a panel over it, or over the whole of a window that is low.
+        val onStage = LocalPracticeStage.current?.wanted == true
+        val wide = !onStage && maxWidth >= 720.dp
+        val beside = if (maxWidth >= 1100.dp) 448.dp else 384.dp
         val picture = 214.dp
         val open = !wide && picked != null
         val close: () -> Unit = {
             if (session.playing.value is PracticeHolder.SoundKey) session.stopPlayback()
-            scope.launch { panel.height.animateTo(0f, tween(220)); picked = null }
+            if (onStage) picked = null else scope.launch { panel.height.animateTo(0f, tween(220)); picked = null }
         }
         // A tap on the chart or on a tone says the syllable too, and the mouth of the pane says it along.
         val pick: (String) -> Unit = { syllable ->
@@ -121,7 +121,7 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
                     Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
                     val syllable = picked ?: FIRST
                     SoundPane(
-                        session, data, route.key, syllable, pick, picture, low,
+                        session, data, route.key, syllable, pick, picture,
                         Modifier.width(beside).fillMaxHeight().background(palette.panel),
                     )
                 } else BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -129,8 +129,9 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
                     val high = minOf(maxHeight - 10.dp, 760.dp)
                     Chart(session, data, picked?.toneless.takeIf { open }, pick, 0.dp, Modifier.fillMaxSize())
                     picked?.let { syllable ->
+                        if (onStage) { OnPracticeStage { SoundStage(session, data, route.key, syllable, pick, close) }; return@let }
                         SoundPanel(panel, high, close, Modifier.align(Alignment.BottomCenter)) { drag, handle ->
-                            SoundPane(session, data, route.key, syllable, pick, picture, low, Modifier.fillMaxSize(), drag, handle)
+                            SoundPane(session, data, route.key, syllable, pick, picture, Modifier.fillMaxSize(), drag, handle)
                         }
                     }
                 }

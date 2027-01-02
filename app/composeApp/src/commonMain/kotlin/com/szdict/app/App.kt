@@ -19,6 +19,9 @@ import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.layoutWidth
 import com.szdict.app.ui.kit.TextSizeAtMost
 import com.szdict.app.ui.kit.WithTextSize
+import com.szdict.app.feature.pronunciation.LocalPracticeStage
+import com.szdict.app.feature.pronunciation.PracticeStage
+import com.szdict.app.feature.pronunciation.needsPracticeStage
 import com.szdict.app.ui.kit.LocalNoticePlace
 import com.szdict.app.ui.kit.LocalPageLayers
 import com.szdict.app.ui.kit.NoticePlace
@@ -126,10 +129,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -223,6 +229,7 @@ private fun AppContent(session: AppSession) {
     val tooltips = remember { if (popupsKeepThePage) null else TooltipHostState() }
     val layers = remember { if (popupsKeepThePage) null else PageLayers() }
     val noticePlace = remember { NoticePlace() }
+    val stage = remember { PracticeStage() }
     DictionaryTheme(settings.themeMode, visibleMode) {
         WithTextSize(settings.textSize) { CompositionLocalProvider(
             LocalStrings provides strings, LocalDisplayPrefs provides prefs, LocalSession provides session, LocalWordHover provides hover,
@@ -230,6 +237,7 @@ private fun AppContent(session: AppSession) {
             LocalTooltipHost provides tooltips,
             LocalPageLayers provides layers,
             LocalNoticePlace provides noticePlace,
+            LocalPracticeStage provides stage,
         ) { PageLayerHost(layers, tooltips) {
             val palette = LocalDictionaryPalette.current
             val lastPress = remember { arrayOfNulls<Offset>(1) }
@@ -258,8 +266,12 @@ private fun AppContent(session: AppSession) {
                 val navigation = navigationStyle(windowWidth)
                 val compact = navigation == NavigationStyle.BOTTOM_BAR
                 val floatingWordChoices = fitsTwoPanes(windowWidth)
-                val floatingRequest = session.wordSheet?.takeIf { floatingWordChoices }
-                val bottomSheet = session.wordSheet?.takeUnless { floatingWordChoices }
+                // VOICE-122: what is practised has the whole of a window that is low.
+                val onStage = needsPracticeStage(maxWidth, maxHeight)
+                SideEffect { stage.wanted = onStage }
+                val staged = session.wordSheet?.takeIf { onStage && it.practice != null }
+                val floatingRequest = session.wordSheet?.takeIf { floatingWordChoices && staged == null }
+                val bottomSheet = session.wordSheet?.takeUnless { floatingWordChoices || staged != null }
                 val wordSheetOpen = bottomSheet != null
                 val topRoute = session.routes.lastOrNull()
                 // Whether the window can hold a side pane here; it is shown only while there is something to put in it.
@@ -327,8 +339,8 @@ private fun AppContent(session: AppSession) {
                 }
                 // The word sheet takes the bottom of the screen: an open keyboard or handwriting sheet
                 // would cover it, so the field gives them up when a word is tapped.
-                LaunchedEffect(wordSheetOpen) {
-                    if (wordSheetOpen) {
+                LaunchedEffect(wordSheetOpen, staged != null) {
+                    if (wordSheetOpen || staged != null) {
                         focusManager.clearFocus(force = true)
                         softKeyboard?.hide()
                         session.handwritingVisible = false
@@ -346,7 +358,8 @@ private fun AppContent(session: AppSession) {
                     session.wordSheet?.previous?.let { session.openWordSheet(it) } ?: session.closeWordSheet()
                 }
 
-                UnderPages(barHeight, bar = {
+                val covered = staged != null || stage.shown != null
+                UnderPages(barHeight, if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier, bar = {
                     // Never beside the rail: when the width leaves the compact class the bar is gone in
                     // that frame instead of animating out next to it.
                     if (compact) {
@@ -435,6 +448,17 @@ private fun AppContent(session: AppSession) {
                                 HandwritingSheet(session, portrait = maxHeight > maxWidth, onVisibleHeight = { handwritingHeight = it })
                             }
                         }
+                    }
+                }
+                // Over the pages, and under the choices for a word opened from it.
+                val closeStaged = { session.wordSheet?.previous?.let { session.openWordSheet(it) } ?: session.closeWordSheet() }
+                AnimatedContent(covered, Modifier.fillMaxSize(), { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) }, label = "practice") { open ->
+                    if (open) {
+                        // What it shows stays while it fades.
+                        val last = remember { arrayOfNulls<@Composable () -> Unit>(1) }
+                        val now: (@Composable () -> Unit)? = staged?.let { request -> { com.szdict.app.feature.pronunciation.PracticeSheetStage(session, request.practice!!, closeStaged) } } ?: stage.shown
+                        if (now != null) last[0] = now
+                        last[0]?.invoke()
                     }
                 }
                 // A word tapped in a book opens in the book's colours (SET-040).
@@ -601,6 +625,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         val lastSide = remember { arrayOfNulls<DetailRoute>(1) }
         if (sideRoute != null) lastSide[0] = sideRoute
         val hostRoute = sideRoute ?: lastSide[0]
+        val homes = remember { PageHomes() }
         val sideBySide = twoPane || lists != null
         val sidePane = sideBySide && (hostRoute == null || hostRoute.isWord || (lists != null && hostRoute.isList))
         // Above the list page when it was opened from it; under it while it only stays beneath (it leaves first).
@@ -619,7 +644,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
             val sideOpen = if (lists?.beside != null) listOpen else destinationOpen
             val dividerWidth = with(LocalDensity.current) { PaneDivider.roundToPx() }
             DetailHost(
-                session, routes, lists?.list, sideRoute, routeStates, sideBySide, edges = if (sidePane) PaddingValues() else pageEdges,
+                session, routes, lists?.list, sideRoute, routeStates, homes, sideBySide, edges = if (sidePane) PaddingValues() else pageEdges,
                 onCover = { if (!sidePane) coveringRoutes += it },
                 (if (sidePane) Modifier.align(Alignment.TopStart)
                     .offset { IntOffset(listSpan(panes, contentPx, sideOpen.value).end + dividerWidth, 0) }
@@ -628,7 +653,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
                     .then(if (cover != null) hidden else Modifier).then(if (sideRoute != null) outgoing else Modifier),
             )
             DetailHost(
-                session, routes, null, cover, routeStates, false, edges = pageEdges, onCover = { coveringRoutes += it },
+                session, routes, null, cover, routeStates, homes, false, edges = pageEdges, onCover = { coveringRoutes += it },
                 Modifier.fillMaxSize().zIndex(PageLayer.COVER).then(if (cover != null) outgoing else Modifier),
             )
         }
@@ -651,8 +676,8 @@ private fun BoxWithConstraintsScope.DestinationContent(
 
 /** The bottom [bar] with everything else over it: [height] tells what should end above it ([above]); pages cover it. */
 @Composable
-private fun UnderPages(height: MutableIntState, bar: @Composable () -> Unit, pages: @Composable () -> Unit) {
-    Layout(listOf(bar, pages), Modifier.fillMaxSize()) { (bars, contents), constraints ->
+private fun UnderPages(height: MutableIntState, modifier: Modifier, bar: @Composable () -> Unit, pages: @Composable () -> Unit) {
+    Layout(listOf(bar, pages), modifier.fillMaxSize()) { (bars, contents), constraints ->
         val shown = bars.map { it.measure(constraints.copy(minHeight = 0)) }
         height.intValue = shown.maxOfOrNull { it.height } ?: 0
         val over = contents.map { it.measure(constraints) }
@@ -849,6 +874,21 @@ private fun ListPage(session: AppSession, route: DetailRoute, besideList: Boolea
 }
 
 /**
+ * Which host each page is in. A page belongs to one host at a time: in two, even for one frame, its saved state would be there twice,
+ * which ends the app, and the second would not have its scroll position and choices (GLB-050).
+ */
+@Stable
+private class PageHomes {
+    private val homes = mutableStateMapOf<Long, Any>()
+    private val wanted = mutableStateMapOf<Any, Long>()
+    fun want(host: Any, page: Long?) { if (page == null) wanted.remove(host) else if (wanted[host] != page) wanted[host] = page }
+    fun wantedElsewhere(page: Long, host: Any): Boolean = wanted.any { it.value == page && it.key !== host }
+    fun free(page: Long, host: Any): Boolean = homes[page].let { it == null || it === host }
+    fun enter(page: Long, host: Any) { homes[page] = host }
+    fun leave(page: Long, host: Any) { if (homes[page] === host) homes.remove(page) }
+}
+
+/**
  * Hosts the detail stack: the top route, over the whole screen in single-pane and for the
  * Settings-family routes, over the side pane for entries in two-pane (the caller sizes it). What a page shows
  * keeps clear of the [edges] at its sides, a camera column for one; its colour goes on under them.
@@ -862,6 +902,7 @@ private fun DetailHost(
     /** The page this host shows. */
     shown: DetailRoute?,
     stateHolder: SaveableStateHolder,
+    homes: PageHomes,
     twoPane: Boolean,
     edges: PaddingValues,
     onCover: (Int) -> Unit,
@@ -898,6 +939,9 @@ private fun DetailHost(
     listKeyBefore[0] = list?.key
     val reduceMotion = LocalReduceMotion.current
     val (across, edgeToEdge) = pageEdge(edges)
+    val host = remember { Any() }
+    SideEffect { homes.want(host, shown?.key) }
+    DisposableEffect(host) { onDispose { homes.want(host, null) } }
     AnimatedContent(
         targetState = shown,
         contentKey = { it?.key ?: 0L },
@@ -914,32 +958,40 @@ private fun DetailHost(
         when (route) {
             // Same size as a route, so the host never animates its size; touches pass through it.
             null -> Box(Modifier.fillMaxSize())
-            else -> stateHolder.SaveableStateProvider("route-${route.key}") {
-                // Nothing reaches the screen it covers. Over the whole of a wide window it keeps the readable width, centred (GLB-067).
-                val settings by session.settings.collectAsState()
-                val look = session.bookLook(settings).takeIf { route is DetailRoute.Book }
-                PageFrame(edgeToEdge, slides = !reduceMotion && motion[0].slides, onCover, look) {
-                    Box(if (route.fillsWindow) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
-                        val onBack = { session.popRoute(route.key); Unit }
-                        when (route) {
-                            is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
-                            is DetailRoute.English -> com.szdict.app.feature.english.EnglishEntryScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
-                            is DetailRoute.Lesson -> com.szdict.app.feature.grammar.LessonScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
-                            is DetailRoute.SettingsRoute -> SettingsScreen(session, onBack)
-                            is DetailRoute.Privacy -> PrivacyScreen(session, onBack)
-                            is DetailRoute.Attribution -> AttributionScreen(session, onBack)
-                            is DetailRoute.Library -> LibraryScreen(session, onBack)
-                            is DetailRoute.Book -> ReaderScreen(session, route.file, onBack)
-                            is DetailRoute.BookWords ->
-                                if (route.page == WordsPage.DONE) com.szdict.app.feature.books.ChapterDoneScreen(session, onBack)
-                                else if (route.page == WordsPage.EXPORT) com.szdict.app.feature.books.WordExportScreen(session, route.file, onBack)
-                                else com.szdict.app.feature.books.WordsScreen(session, route.file, list = route.page == WordsPage.LIST, onBack)
-                            is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
-                            is DetailRoute.Pronunciation -> com.szdict.app.feature.pronunciation.PronunciationScreen(session, route, onBack)
-                            is DetailRoute.Cards -> com.szdict.app.feature.cards.RoundScreen(session, route, onBack)
-                            is DetailRoute.CardSettings -> com.szdict.app.feature.cards.CardSettingsScreen(session, route, onBack)
-                            is DetailRoute.DeckWords -> com.szdict.app.feature.cards.DeckWordsScreen(session, route, onBack)
-                            is DetailRoute.Hsk, is DetailRoute.Radicals, is DetailRoute.RadicalCharacters, is DetailRoute.History, is DetailRoute.Saved, is DetailRoute.SavedListPage -> ListPage(session, route, besideList = twoPane, onBack)
+            // Turning the phone hands a page to the other host: this one lets go of it at once, and that one waits until it has.
+            else -> if (route.key != shown?.key && homes.wantedElsewhere(route.key, host) || !homes.free(route.key, host)) Box(Modifier.fillMaxSize())
+            else stateHolder.SaveableStateProvider("route-${route.key}") {
+                DisposableEffect(route.key) { homes.enter(route.key, host); onDispose { homes.leave(route.key, host) } }
+                // What a page saves is filed under the place of its calls in the composition, which differs between the hosts; in a
+                // movable content that place begins at the content itself, so either host finds what the other saved.
+                val page = remember { movableContentOf<@Composable () -> Unit> { it() } }
+                page {
+                    // Nothing reaches the screen it covers. Over the whole of a wide window it keeps the readable width, centred (GLB-067).
+                    val settings by session.settings.collectAsState()
+                    val look = session.bookLook(settings).takeIf { route is DetailRoute.Book }
+                    PageFrame(edgeToEdge, slides = !reduceMotion && motion[0].slides, onCover, look) {
+                        Box(if (route.fillsWindow) Modifier.fillMaxSize() else Modifier.widthIn(max = ReadablePaneWidth).fillMaxSize()) {
+                            val onBack = { session.popRoute(route.key); Unit }
+                            when (route) {
+                                is DetailRoute.Entry -> EntryDetailScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
+                                is DetailRoute.English -> com.szdict.app.feature.english.EnglishEntryScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
+                                is DetailRoute.Lesson -> com.szdict.app.feature.grammar.LessonScreen(session, route, twoPane, onBack, onClose = session::closeDetail)
+                                is DetailRoute.SettingsRoute -> SettingsScreen(session, onBack)
+                                is DetailRoute.Privacy -> PrivacyScreen(session, onBack)
+                                is DetailRoute.Attribution -> AttributionScreen(session, onBack)
+                                is DetailRoute.Library -> LibraryScreen(session, onBack)
+                                is DetailRoute.Book -> ReaderScreen(session, route.file, onBack)
+                                is DetailRoute.BookWords ->
+                                    if (route.page == WordsPage.DONE) com.szdict.app.feature.books.ChapterDoneScreen(session, onBack)
+                                    else if (route.page == WordsPage.EXPORT) com.szdict.app.feature.books.WordExportScreen(session, route.file, onBack)
+                                    else com.szdict.app.feature.books.WordsScreen(session, route.file, list = route.page == WordsPage.LIST, onBack)
+                                is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
+                                is DetailRoute.Pronunciation -> com.szdict.app.feature.pronunciation.PronunciationScreen(session, route, onBack)
+                                is DetailRoute.Cards -> com.szdict.app.feature.cards.RoundScreen(session, route, onBack)
+                                is DetailRoute.CardSettings -> com.szdict.app.feature.cards.CardSettingsScreen(session, route, onBack)
+                                is DetailRoute.DeckWords -> com.szdict.app.feature.cards.DeckWordsScreen(session, route, onBack)
+                                is DetailRoute.Hsk, is DetailRoute.Radicals, is DetailRoute.RadicalCharacters, is DetailRoute.History, is DetailRoute.Saved, is DetailRoute.SavedListPage -> ListPage(session, route, besideList = twoPane, onBack)
+                            }
                         }
                     }
                 }

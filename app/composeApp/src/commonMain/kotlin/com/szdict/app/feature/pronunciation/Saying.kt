@@ -14,8 +14,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,15 +28,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
@@ -73,6 +83,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -148,25 +159,19 @@ internal fun rememberSaying(session: AppSession, data: PronunciationData, where:
 
 /**
  * The one layout (VOICE-105): the mouth, [above] what can be chosen, the tones with the scores under them, what plays it, and what to
- * change. [meaning] stands there before the first try. [ground]: the page behind it. [low]: the mouth stands beside the rest. [top]: room
- * over the syllable in the picture. [room]: what is in view over the microphone; the picture is lower where the rest needs it.
+ * change. [meaning] stands there before the first try. [ground]: the page behind it. [top]: room over the syllable in the picture.
+ * [room]: what is in view over the microphone; the picture is lower where the rest needs it. A window that is low has [SayStage].
  */
 @Composable
 internal fun SayBody(
-    say: Saying, picture: Dp, graph: Dp, ground: Color, modifier: Modifier = Modifier, meaning: String? = null, low: Boolean = false, top: Dp = 12.dp, room: Dp = Dp.Infinity, choice: Dp = 0.dp, above: @Composable () -> Unit = {},
+    say: Saying, picture: Dp, graph: Dp, ground: Color, modifier: Modifier = Modifier, meaning: String? = null, top: Dp = 12.dp, room: Dp = Dp.Infinity, choice: Dp = 0.dp, above: @Composable () -> Unit = {},
 ) {
-    DisposableEffect(say) { onDispose { say.holder.hidden(say.where) } }
-    val clock = remember { SayClock(say.track, say.track.rest(say.pick)) }
-    SayClockEffect(clock, say.holder, say.where, say.track, say.pick)
-    // What is heard, else what is talked about.
-    val at by remember(say) { derivedStateOf { if (clock.running && clock.track === say.track) clock.track.plan.indexAt(clock.ms) else say.pick } }
+    val clock = rememberSayClock(say)
+    val at by rememberAt(say, clock)
     val take = say.take
     val rest = with(LocalDensity.current) { graph + 125.sp.toDp() + 18.dp + 58.dp + 62.sp.toDp() + 28.dp } + choice + if (say.text.spoken.size > 5) 44.dp else 0.dp
-    val high = if (low || room == Dp.Infinity) picture else (room - rest).coerceIn(150.dp, picture)
-    if (low) Row(modifier.fillMaxWidth()) {
-        SayPicture(say, clock, at, top, Modifier.weight(.42f).height(picture))
-        Column(Modifier.weight(.58f)) { above(); SayTimeline(say, clock, at, take, graph, ground); SayPlayer(say, take); SayTip(say, take, meaning) }
-    } else Column(modifier.fillMaxWidth()) {
+    val high = if (room == Dp.Infinity) picture else (room - rest).coerceIn(150.dp, picture)
+    Column(modifier.fillMaxWidth()) {
         SayPicture(say, clock, at, top, Modifier.fillMaxWidth().height(high))
         above()
         SayTimeline(say, clock, at, take, graph, ground)
@@ -175,14 +180,71 @@ internal fun SayBody(
     }
 }
 
+@Composable
+private fun rememberSayClock(say: Saying): SayClock {
+    DisposableEffect(say) { onDispose { say.holder.hidden(say.where) } }
+    val clock = remember { SayClock(say.track, say.track.rest(say.pick)) }
+    SayClockEffect(clock, say.holder, say.where, say.track, say.pick)
+    return clock
+}
+
+/** The syllable that is heard, else the one that is talked about. */
+@Composable
+private fun rememberAt(say: Saying, clock: SayClock) =
+    remember(say) { derivedStateOf { if (clock.running && clock.track === say.track) clock.track.plan.indexAt(clock.ms) else say.pick } }
+
+/**
+ * VOICE-122: the same for a phone held sideways, over the whole window ([PracticeStage]): left the mouth, what to change and the
+ * microphone, all in view; right [above], the tones with the scores and what plays them, and under it [below], which scrolls.
+ */
+@Composable
+internal fun SayStage(say: Saying, meaning: String?, onClose: () -> Unit, above: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
+    val palette = LocalDictionaryPalette.current
+    val clock = rememberSayClock(say)
+    val at by rememberAt(say, clock)
+    val take = say.take
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }) {
+        val start = insets.calculateStartPadding(direction)
+        val side = start + ((maxWidth - start - insets.calculateEndPadding(direction)) * .41f).coerceAtMost(420.dp)
+        val room = maxHeight - insets.calculateTopPadding() - insets.calculateBottomPadding()
+        val tips = room * .4f
+        Row(Modifier.fillMaxSize().padding(bottom = insets.calculateBottomPadding())) {
+            Column(Modifier.width(side).fillMaxHeight()) {
+                // The picture reaches the edges of the window.
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    SayPicture(say, clock, at, 0.dp, Modifier.fillMaxSize(), PaddingValues(start = start + 16.dp, bottom = 6.dp), atFoot = true)
+                    val close = appStrings().text("Close")
+                    Box(Modifier.padding(start = start + 4.dp, top = insets.calculateTopPadding() + 4.dp)) {
+                        com.szdict.app.ui.kit.WithTooltip(close) { IconButton(onClose) { Icon(Icons.Rounded.Close, close, tint = palette.fg) } }
+                    }
+                }
+                Box(Modifier.padding(start = start).heightIn(max = tips).verticalScroll(rememberScrollState())) { SayTip(say, take, meaning, narrow = true) }
+                SayDock(say, Modifier.padding(start = start))
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = insets.calculateTopPadding(), end = insets.calculateEndPadding(direction)),
+            ) {
+                // The tones have what the rest leaves; of [below] the beginning can be seen.
+                val rest = with(LocalDensity.current) { 125.sp.toDp() } + 18.dp + 62.dp + (if (above != null) 46.dp else 0.dp) + (if (below != null) 30.dp else 0.dp) + if (say.text.spoken.size > 5) 46.dp else 0.dp
+                above?.invoke()
+                SayTimeline(say, clock, at, take, (room - rest).coerceIn(72.dp, 150.dp), palette.bg)
+                SayPlayer(say, take)
+                below?.invoke()
+            }
+        }
+    }
+}
+
 /** The mouth, never cut off, with the syllable it is saying. */
 @Composable
-private fun SayPicture(say: Saying, clock: SayClock, at: Int, top: Dp, modifier: Modifier) {
+private fun SayPicture(say: Saying, clock: SayClock, at: Int, top: Dp, modifier: Modifier, margin: PaddingValues = PaddingValues(start = 16.dp, top = top), atFoot: Boolean = false) {
     val syllable = marked(say.track.syllables[at])
     val label = appStrings().text("The mouth from the side while you say {0}", syllable)
     Box(modifier) {
         MouthView(clock.moment, Modifier.fillMaxSize().semantics { contentDescription = label })
-        Text(syllable, Modifier.padding(start = 16.dp, top = top).clearAndSetSemantics { }, color = LocalDictionaryPalette.current.fg, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(syllable, Modifier.align(if (atFoot) Alignment.BottomStart else Alignment.TopStart).padding(margin).clearAndSetSemantics { }, color = LocalDictionaryPalette.current.fg, fontSize = if (atFoot) 30.sp else 38.sp, lineHeight = if (atFoot) 36.sp else 42.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -216,7 +278,6 @@ private fun SayTimeline(say: Saying, clock: SayClock, at: Int, take: PracticeTak
     val labels = listOf(SoundPart.INITIAL, SoundPart.FINAL, SoundPart.TONE).map { strings.text(partName(it)) }
     val labelStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, color = palette.muted)
     val left = remember(labels, labelStyle, density) { with(density) { labels.maxOf { measurer.measure(it, labelStyle, maxLines = 1).size.width }.toDp() } } + 32.dp
-    Legend(take != null, toneInk(track.syllables[at].toneNumber))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth
         val lay = remember(track, width, left, density) { with(density) { Lay(track, left, width - 16.dp, width * .45f, 30.sp.toDp(), 44.sp.toDp()) } }
@@ -227,11 +288,8 @@ private fun SayTimeline(say: Saying, clock: SayClock, at: Int, take: PracticeTak
             clock.move(ms.coerceIn(track.plan.from, track.plan.till), finger = true)
             track.plan.indexAt(clock.ms).let { if (it != now.pick) now.ask(it) }
         }
-        Column {
-        Box(
-            Modifier.fillMaxWidth().height(graph + words + row * 3).clipToBounds().drawBehind {
-                for (level in 1..5 step 2) toneY(level.toFloat(), graph.toPx()).let { drawLine(palette.border, Offset(0f, it), Offset(size.width, it), 1.dp.toPx()) }
-            }.pointerInput(track, lay) {
+        Column(
+            Modifier.fillMaxWidth().pointerInput(track, lay) {
                 val speed = VelocityTracker()
                 val px = lay.px.toPx()
                 detectHorizontalDragGestures(
@@ -254,6 +312,12 @@ private fun SayTimeline(say: Saying, clock: SayClock, at: Int, take: PracticeTak
                     speed.addPosition(change.uptimeMillis, change.position)
                     if (lay.fits) put((change.position.x - lay.x(0f).toPx()) / px) else put(clock.ms - by / px)
                 }
+            },
+        ) {
+        Legend(take != null, toneInk(track.syllables[at].toneNumber))
+        Box(
+            Modifier.fillMaxWidth().height(graph + words + row * 3).clipToBounds().drawBehind {
+                for (level in 1..5 step 2) toneY(level.toFloat(), graph.toPx()).let { drawLine(palette.border, Offset(0f, it), Offset(size.width, it), 1.dp.toPx()) }
             },
         ) {
             // Only the picture of it moves: what it shows is laid out once.
@@ -456,7 +520,7 @@ private fun ScoreRing(result: PronunciationResult) {
 
 /** What to know: first what it means, then, in the same place, how it went: one thing at a time (VOICE-104). */
 @Composable
-private fun SayTip(say: Saying, take: PracticeTake?, meaning: String?) {
+private fun SayTip(say: Saying, take: PracticeTake?, meaning: String?, narrow: Boolean = false) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val problem = say.problem
@@ -472,14 +536,22 @@ private fun SayTip(say: Saying, take: PracticeTake?, meaning: String?) {
                 val about = say.asked ?: take.result.first()
                 val advice = remember(take, about, strings.lang) { say.data.advice(take, about, strings) }
                 val state = about?.let { take.result.syllables[it].state } ?: SoundState.RIGHT
-                Column(Modifier.weight(1f)) {
-                    Text(advice.title, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = if (state == SoundState.MISSING) palette.fg else palette.ink(state))
-                    advice.text?.let { Text(it, fontSize = 15.sp, lineHeight = 20.sp) }
-                }
+                val title: @Composable () -> Unit = { Text(advice.title, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = if (state == SoundState.MISSING) palette.fg else palette.ink(state)) }
+                val text: @Composable () -> Unit = { advice.text?.let { Text(it, fontSize = 15.sp, lineHeight = 20.sp) } }
                 val playing by say.session.playing.collectAsState()
                 val i = say.pick
-                Small(Icons.Rounded.Hearing, strings.text("Hear this syllable"), (playing as? PracticeHolder.SoundKey)?.let { it.where == say.where && it.index == i } == true) { say.hear(i) }
-                if (!take.result.syllables[i].missing) Small(Icons.Rounded.Person, strings.text("Hear how you said this syllable"), playing == PracticeHolder.VoiceKey(take, i)) { say.hearOwn(i) }
+                val sounds: @Composable () -> Unit = {
+                    Small(Icons.Rounded.Hearing, strings.text("Hear this syllable"), (playing as? PracticeHolder.SoundKey)?.let { it.where == say.where && it.index == i } == true) { say.hear(i) }
+                    if (!take.result.syllables[i].missing) Small(Icons.Rounded.Person, strings.text("Hear how you said this syllable"), playing == PracticeHolder.VoiceKey(take, i)) { say.hearOwn(i) }
+                }
+                // The advice has the whole width where that is small.
+                if (narrow) Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { title() }; sounds() }
+                    Box(Modifier.padding(end = 12.dp)) { text() }
+                } else {
+                    Column(Modifier.weight(1f)) { title(); text() }
+                    sounds()
+                }
             }
             meaning != null -> Text(meaning, fontSize = 16.sp, lineHeight = 22.sp, color = palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
@@ -529,16 +601,35 @@ internal fun SayDock(say: Saying, modifier: Modifier = Modifier, onRecord: () ->
 
 /** VOICE-121: a sentence or a word in the word sheet. The microphone stands at the foot of the sheet: [PracticeSheetBar]. */
 @Composable
-internal fun PracticeSheet(session: AppSession, request: PracticeRequest, modifier: Modifier = Modifier, low: Boolean = false, top: Dp = 22.dp, room: Dp = Dp.Infinity) {
+internal fun PracticeSheet(session: AppSession, request: PracticeRequest, modifier: Modifier = Modifier, top: Dp = 22.dp, room: Dp = Dp.Infinity) {
     val palette = LocalDictionaryPalette.current
     val data = rememberPronunciationData()
     val text = rememberPracticeText(session, data, request)
     if (data == null || text == null) { Box(modifier.height(120.dp)); return }
     if (text.spoken.isEmpty()) { Text(appStrings().text("There is nothing to say here in Mandarin."), modifier.padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp), color = palette.muted); return }
+    SayBody(rememberSheetSaying(session, data, text, request), 214.dp, 106.dp, palette.panel, modifier, request.meaning, top, room)
+}
+
+@Composable
+private fun rememberSheetSaying(session: AppSession, data: PronunciationData, text: PracticeText, request: PracticeRequest): Saying {
     val say = rememberSaying(session, data, PracticeHolder.SHEET, text)
     // A microphone anywhere else has been tapped already: this sheet records as it opens.
     LaunchedEffect(say) { if (say.holder.recordNext === request) { say.holder.recordNext = null; say.holder.start(say.where, text) } }
-    SayBody(say, if (low) 190.dp else 214.dp, if (low) 72.dp else 106.dp, palette.panel, modifier, request.meaning, low, top, room)
+    return say
+}
+
+/** The same over the whole window, for a phone held sideways (VOICE-122). */
+@Composable
+internal fun PracticeSheetStage(session: AppSession, request: PracticeRequest, onClose: () -> Unit) {
+    val data = rememberPronunciationData()
+    val text = rememberPracticeText(session, data, request)
+    if (data != null && text != null && text.spoken.isNotEmpty()) { SayStage(rememberSheetSaying(session, data, text, request), request.meaning, onClose); return }
+    val palette = LocalDictionaryPalette.current
+    Row(Modifier.fillMaxSize().background(palette.bg).pointerInput(Unit) { }.safeDrawingPadding().padding(4.dp), Arrangement.spacedBy(12.dp)) {
+        val close = appStrings().text("Close")
+        com.szdict.app.ui.kit.WithTooltip(close) { IconButton(onClose) { Icon(Icons.Rounded.Close, close, tint = palette.fg) } }
+        if (text != null) Text(appStrings().text("There is nothing to say here in Mandarin."), Modifier.padding(top = 12.dp), color = palette.muted)
+    }
 }
 
 /** How much room the microphone takes at the foot of a page. */
