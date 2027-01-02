@@ -1,0 +1,695 @@
+{
+"sim": {
+"大人": {
+"same": [
+"成体"
+],
+"near": {
+"成年": "adult"
+}
+},
+"中心": {
+"same": [
+"中枢",
+"中心点"
+],
+"near": {
+"心里": "heart",
+"心脏": "heart",
+"内心": "heart",
+"中央": "center",
+"心灵": "heart",
+"核心": "core",
+"拳头": "core",
+"正中": "center",
+"心胸": "heart",
+"心肠": "heart",
+"心眼": "heart",
+"主干": "core"
+}
+},
+"生气": {
+"same": [
+"发怒",
+"上火"
+],
+"near": {
+"生意": "vitality",
+"精神": "vitality",
+"活力": "vitality",
+"发火": "to get angry",
+"起火": "to get angry",
+"气死": "to be furious",
+"人气": "liveliness",
+"生命力": "vitality",
+"生机": "vitality",
+"大发雷霆": "to be furious",
+"元气": "vitality",
+"朝气": "vitality"
+}
+},
+"方便": {
+"same": [
+"便宜",
+"便当",
+"便利"
+],
+"near": {
+"合适": "suitable",
+"适当": "suitable",
+"恰当": "suitable",
+"对劲": "suitable",
+"促成": "to facilitate",
+"适宜": "suitable",
+"得当": "suitable",
+"疏通": "to facilitate",
+"合用": "suitable",
+"得法": "suitable",
+"合意": "suitable"
+}
+},
+"安静": {
+"same": [
+"悄悄",
+"寂静",
+"清静",
+"静音",
+"幽静",
+"静寂"
+],
+"near": {
+"冷静": "calm",
+"和平": "peaceful",
+"平静": "calm",
+"镇定": "calm",
+"安定": "calm",
+"安宁": "calm",
+"镇静": "calm",
+"消停": "peaceful",
+"安稳": "calm",
+"安顿": "peaceful",
+"坦然": "calm",
+"清净": "peaceful"
+}
+},
+"缘分": {
+"same": [],
+"near": {}
+},
+"犹豫": {
+"same": [
+"迟疑",
+"踌躇"
+],
+"near": {
+"徘徊": "to hesitate",
+"彷徨": "to hesitate"
+}
+},
+"靠谱": {
+"same": [
+"可靠",
+"靠得住",
+"稳当"
+],
+"near": {
+"可能": "probable",
+"明白": "reasonable",
+"确实": "reliable",
+"合理": "reasonable",
+"正当": "reasonable",
+"信得过": "reliable",
+"有理": "reasonable",
+"适中": "reasonable",
+"征信": "reliable",
+"扎扎实实": "reliable",
+"有可能": "probable",
+"牢靠": "reliable"
+}
+},
+"习惯": {
+"same": [],
+"near": {
+"惯例": "usual practice",
+"嗜好": "habit",
+"习俗": "custom",
+"例行公事": "usual practice",
+"自定义": "custom",
+"习气": "custom",
+"礼俗": "custom"
+}
+},
+"附近": {
+"same": [
+"就近",
+"近处"
+],
+"near": {
+"左右": "nearby",
+"社区": "neighborhood",
+"街区": "neighborhood",
+"小区": "neighborhood",
+"周遭": "nearby",
+"街坊": "neighborhood",
+"邻里": "neighborhood",
+"邻近": "neighboring",
+"里弄": "neighborhood",
+"居民区": "neighborhood"
+}
+},
+"热闹": {
+"same": [
+"活泼"
+],
+"near": {
+"兴奋": "excitement",
+"活跃": "lively",
+"忙碌": "bustling",
+"机灵": "lively",
+"繁忙": "bustling",
+"火爆": "lively",
+"生动": "lively",
+"欢快": "lively",
+"繁华": "bustling",
+"鲜活": "lively",
+"活蹦乱跳": "lively",
+"轻快": "lively"
+}
+},
+"舒服": {
+"same": [
+"舒坦",
+"舒舒服服",
+"受用",
+"舒心",
+"自在",
+"写意"
+],
+"near": {
+"服帖": "comfortable"
+}
+},
+"火车": {
+"same": [],
+"near": {}
+},
+"地铁": {
+"same": [],
+"near": {
+"捷运": "subway"
+}
+},
+"机场": {
+"same": [
+"飞机场"
+],
+"near": {
+"航空港": "airfield"
+}
+},
+"护照": {
+"same": [],
+"near": {}
+},
+"酒店": {
+"same": [],
+"near": {
+"餐厅": "restaurant",
+"旅馆": "hotel",
+"餐馆": "restaurant",
+"饭店": "restaurant",
+"宾馆": "hotel",
+"酒馆": "wine shop",
+"客栈": "hotel",
+"饭馆": "restaurant",
+"酒楼": "restaurant",
+"旅社": "hotel",
+"酒家": "restaurant",
+"馆子": "restaurant"
+}
+},
+"行李": {
+"same": [],
+"near": {
+"行装": "luggage",
+"行囊": "luggage"
+}
+},
+"菜单": {
+"same": [],
+"near": {
+"小册子": "menu"
+}
+},
+"米饭": {
+"same": [],
+"near": {}
+},
+"辣": {
+"same": [],
+"near": {
+"燃烧": "to burn",
+"烧焦": "to burn",
+"焚烧": "to burn",
+"灼烧": "to burn",
+"刺激性": "pungent",
+"刺鼻": "pungent",
+"浓香": "pungent",
+"泼辣": "pungent",
+"烧灼": "to burn"
+}
+},
+"买单": {
+"same": [],
+"near": {
+"结账": "to pay the bill"
+}
+},
+"服务员": {
+"same": [
+"侍应",
+"小二"
+],
+"near": {
+"伙计": "waiter",
+"左右": "attendant",
+"跟班": "attendant",
+"侍者": "attendant",
+"随从": "attendant",
+"执事": "attendant",
+"侍从": "attendant",
+"从者": "attendant"
+}
+},
+"筷子": {
+"same": [],
+"near": {}
+}
+},
+"gloss": {
+"成体": "adult",
+"成年": "to grow to adulthood",
+"中枢": "center; hub",
+"中心点": "center",
+"正中": "middle",
+"中央": "central",
+"内心": "heart; innermost being",
+"心灵": "bright",
+"心眼": "heart",
+"心里": "chest",
+"心胸": "heart",
+"心肠": "heart",
+"心脏": "heart",
+"拳头": "fist",
+"主干": "trunk",
+"核心": "core; nucleus",
+"发怒": "to get angry",
+"上火": "to get angry",
+"发火": "to catch fire",
+"起火": "to catch fire",
+"气死": "to infuriate",
+"大发雷霆": "to be furious",
+"活力": "energy",
+"朝气": "vitality",
+"元气": "vigor; strength; vitality",
+"精神": "vigor; vitality",
+"生意": "life force",
+"生命力": "vitality",
+"生机": "opportunity to live; hope of success",
+"人气": "popularity",
+"便宜": "convenient",
+"便当": "convenient",
+"便利": "convenient",
+"合适": "suitable; fitting; appropriate",
+"得法": "(doing sth) in the right way",
+"得当": "appropriate",
+"恰当": "appropriate",
+"合意": "to suit one's taste",
+"对劲": "suitable; to one's liking",
+"适宜": "suitable",
+"适当": "suitable; appropriate",
+"合用": "to share",
+"疏通": "to unblock",
+"促成": "to facilitate; to help bring about",
+"静音": "quiet",
+"静寂": "quiet",
+"寂静": "quiet",
+"悄悄": "quiet; making little or no noise",
+"清静": "quiet",
+"幽静": "quiet",
+"冷静": "calm; cool-headed; dispassionate",
+"清净": "peaceful",
+"安宁": "peaceful",
+"消停": "to calm down",
+"和平": "peace",
+"安顿": "to find a place for",
+"安定": "stable; calm; settled",
+"平静": "calm; tranquil; serene",
+"镇定": "calm",
+"安稳": "steady; stable; sedate; calm; (of sleep) sound; (of a transition) smooth",
+"镇静": "calm",
+"坦然": "calm",
+"迟疑": "to hesitate",
+"踌躇": "to hesitate",
+"徘徊": "to pace back and forth",
+"彷徨": "to pace back and forth, not knowing which way to turn; to hesitate; to waver",
+"稳当": "reliable",
+"可靠": "reliable",
+"靠得住": "reliable; trustworthy",
+"征信": "to examine the reliability",
+"扎扎实实": "firm",
+"牢靠": "firm and solid",
+"信得过": "trustworthy",
+"确实": "indeed",
+"明白": "clear; obvious; unequivocal",
+"适中": "moderate",
+"有理": "reasonable",
+"合理": "rational; reasonable; sensible; fair",
+"正当": "honest",
+"有可能": "possible",
+"可能": "might (happen)",
+"嗜好": "hobby; indulgence; habit; addiction",
+"习俗": "custom",
+"习气": "custom; practice (usu. a regrettable one)",
+"礼俗": "etiquette",
+"自定义": "custom",
+"惯例": "convention",
+"例行公事": "routine business",
+"近处": "nearby",
+"就近": "nearby",
+"周遭": "surrounding",
+"左右": "left and right",
+"邻近": "neighboring",
+"街坊": "neighborhood",
+"居民区": "residential area",
+"邻里": "neighbor",
+"里弄": "lanes and alleys",
+"小区": "housing estate; community; neighborhood",
+"街区": "block; neighborhood",
+"社区": "community",
+"活泼": "lively",
+"轻快": "light and quick",
+"火爆": "fiery (temper)",
+"生动": "(of descriptions, writing etc) vivid; lively",
+"鲜活": "vivid; lively",
+"机灵": "alert; quick-witted; lively",
+"活蹦乱跳": "to leap and frisk about (idiom); lively",
+"活跃": "active",
+"欢快": "cheerful and lighthearted",
+"繁忙": "busy",
+"忙碌": "busy; bustling",
+"繁华": "flourishing",
+"兴奋": "excited",
+"舒舒服服": "comfortable",
+"写意": "comfortable",
+"自在": "comfortable; at ease",
+"受用": "comfortable",
+"舒坦": "comfortable",
+"舒心": "comfortable",
+"服帖": "docile",
+"捷运": "(Tw) mass rapid transit (MRT)",
+"飞机场": "airport",
+"航空港": "airfield",
+"酒馆": "tavern",
+"宾馆": "guesthouse",
+"客栈": "tavern",
+"饭店": "restaurant",
+"旅馆": "hotel",
+"旅社": "hotel",
+"酒家": "restaurant",
+"餐馆": "restaurant",
+"饭馆": "restaurant",
+"馆子": "restaurant",
+"餐厅": "dining hall",
+"酒楼": "restaurant",
+"行装": "clothes and other items packed for traveling",
+"行囊": "traveling bag",
+"小册子": "booklet",
+"泼辣": "shrewish",
+"刺鼻": "to assail the nostrils",
+"浓香": "strong fragrance",
+"刺激性": "thrilling",
+"烧焦": "to burn",
+"燃烧": "to ignite",
+"焚烧": "to burn",
+"烧灼": "to burn; to scorch",
+"灼烧": "to burn; to scorch",
+"结账": "to settle accounts; to pay the bill",
+"小二": "waiter",
+"侍应": "waiter",
+"伙计": "partner",
+"侍者": "attendant",
+"从者": "(literary) follower; attendant",
+"跟班": "attendant",
+"侍从": "to serve (an important personage)",
+"随从": "to accompany",
+"执事": "to perform one's job"
+},
+"stats": {
+"hsk": 10806,
+"same": 4900,
+"near": 8052
+},
+"common": [
+[
+"一个",
+"a; an; one"
+],
+[
+"不是",
+"no"
+],
+[
+"不会",
+"improbable"
+],
+[
+"不能",
+"cannot"
+],
+[
+"真的",
+"really; truly; indeed"
+],
+[
+"还有",
+"there still remain(s); there is (or are) still"
+],
+[
+"看到",
+"to see"
+],
+[
+"看看",
+"to take a look at"
+],
+[
+"找到",
+"to find"
+],
+[
+"不想",
+"unexpectedly; to one's surprise"
+],
+[
+"想要",
+"to want to"
+],
+[
+"一点",
+"a bit; a little bit"
+],
+[
+"有人",
+"someone"
+],
+[
+"一次",
+"first"
+],
+[
+"这种",
+"this kind of"
+],
+[
+"是不是",
+"is or is not (used to form yes-no questions)"
+],
+[
+"快点",
+"to do sth more quickly"
+],
+[
+"没错",
+"that's right"
+],
+[
+"等等",
+"et cetera"
+],
+[
+"有点",
+"a little"
+],
+[
+"干什么",
+"what are you doing?"
+],
+[
+"今晚",
+"tonight"
+],
+[
+"他妈的",
+"(taboo curse) damn it!"
+],
+[
+"回家",
+"to return home"
+],
+[
+"听到",
+"to hear"
+],
+[
+"干嘛",
+"what are you doing?"
+],
+[
+"女孩",
+"girl; lass"
+],
+[
+"看起来",
+"seemingly; apparently; looks as if; appears to be; gives the impression that; seems on the face of it to be"
+],
+[
+"该死",
+"Damn it!"
+],
+[
+"不到",
+"not to arrive"
+],
+[
+"伙计",
+"partner"
+],
+[
+"见到",
+"to see"
+],
+[
+"有没有",
+"(before a noun) Do (you, they etc) have ...?"
+],
+[
+"没什么",
+"it doesn't matter; it's nothing; never mind"
+],
+[
+"还好",
+"not bad; pretty good"
+],
+[
+"长官",
+"senior official"
+],
+[
+"混蛋",
+"scoundrel"
+],
+[
+"每个",
+"each; every"
+],
+[
+"怎么回事",
+"what's the matter?"
+],
+[
+"黑体",
+"sans-serif typeface (for Chinese characters)"
+],
+[
+"人们",
+"people"
+],
+[
+"不好",
+"no good"
+],
+[
+"就要",
+"will"
+],
+[
+"一种",
+"one kind of; one type of"
+],
+[
+"不了",
+"no thanks (used to politely but informally decline)"
+],
+[
+"回到",
+"to return to"
+],
+[
+"几个",
+"a few"
+],
+[
+"太好了",
+"very good"
+],
+[
+"身上",
+"on the body"
+],
+[
+"那种",
+"that kind of"
+],
+[
+"谈谈",
+"to discuss; to have a chat"
+],
+[
+"闭嘴",
+"Shut up!"
+],
+[
+"做到",
+"to accomplish"
+],
+[
+"第一次",
+"the first time; for the first time"
+],
+[
+"活着",
+"alive"
+],
+[
+"多久",
+"(of time) how long?"
+],
+[
+"不再",
+"no more; no longer"
+],
+[
+"所有人",
+"everyone"
+],
+[
+"抓住",
+"to grab hold of; to capture"
+],
+[
+"昨晚",
+"yesterday evening"
+]
+]
+}
