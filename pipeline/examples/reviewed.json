@@ -1,0 +1,466 @@
+{
+ "words": {
+  "吃": "2027-01-02",
+  "茶": "2027-01-02",
+  "不客气": "2027-01-02",
+  "叫": "2027-01-02",
+  "哪里": "2027-01-02",
+  "想": "2027-01-02",
+  "两": "2027-01-02",
+  "很": "2027-01-02",
+  "了": "2027-01-02",
+  "东西": "2027-01-02",
+  "请": "2027-01-02",
+  "会": "2027-01-02",
+  "家": "2027-01-02",
+  "先生": "2027-01-02",
+  "便宜": "2027-01-02"
+ },
+ "sentences": {
+  "rkt3ar": [
+   "“ 你 吃 了 吗 ？” “ 吃 了 ， 你 呢 ？”",
+   "ni3 chi1 le5 ma5 chi1 le5 ni3 ne5",
+   "\"Have you eaten?\" \"Yes, and you?\""
+  ],
+  "5d45ys": [
+   "没 什么 菜 ， 多 吃 点儿 ！",
+   "mei2 shen2me5 cai4 duo1 chi1 dian3r5",
+   "It's only a simple meal, but do have some more!"
+  ],
+  "3ym7pz": [
+   "医生 说 你 要 吃 药 。",
+   "yi1sheng1 shuo1 ni3 yao4 chi1 yao4",
+   "The doctor says you need to take medicine."
+  ],
+  "gitr6c": [
+   "今天 不 做饭 ， 我们 吃 食堂 。",
+   "jin1tian1 bu4 zuo4fan4 wo3men5 chi1 shi2tang2",
+   "No cooking today. We're eating at the canteen."
+  ],
+  "emhb0h": [
+   "下棋 的 时候 ， 他 吃 了 我 的 马 。",
+   "xia4qi2 de5 shi2hou5 ta1 chi1 le5 wo3 de5 ma3",
+   "In our chess game, he captured my horse."
+  ],
+  "9u3w4k": [
+   "茄子 很 吃 油 。",
+   "qie2zi5 hen3 chi1 you2",
+   "Aubergines absorb a lot of oil."
+  ],
+  "lzyomv": [
+   "有的 纸 很 吃 墨 。",
+   "you3de5 zhi3 hen3 chi1 mo4",
+   "Some paper absorbs a lot of ink."
+  ],
+  "fnbi49": [
+   "看见 他 在 我 家 ， 我 吃 了 一 惊 。",
+   "kan4jian4 ta1 zai4 wo3 jia1 wo3 chi1 le5 yi1 jing1",
+   "I got a shock when I saw him in my home."
+  ],
+  "i81n4h": [
+   "来 ， 请 坐 ， 喝 茶 ！",
+   "lai2 qing3 zuo4 he1 cha2",
+   "Come in, sit down, have some tea!"
+  ],
+  "osvwg8": [
+   "我 晚上 不 喝 茶 ， 喝 了 睡 不 好 。",
+   "wo3 wan3shang5 bu4 he1 cha2 he1 le5 shui4 bu4 hao3",
+   "I don't drink tea in the evening. If I do, I sleep badly."
+  ],
+  "f8jsn8": [
+   "山 上 种 了 很 多 茶 。",
+   "shan1 shang4 zhong4 le5 hen3 duo1 cha2",
+   "They've planted a lot of tea on the mountain."
+  ],
+  "cd9xmk": [
+   "“ 谢谢 你 ！” “ 不客气 ！”",
+   "xie4xie5 ni3 bu4ke4qi5",
+   "\"Thank you!\" \"You're welcome!\""
+  ],
+  "2w18ft": [
+   "“ 谢谢 你 来 看 我 ！” “ 不客气 。”",
+   "xie4xie5 ni3 lai2 kan4 wo3 bu4ke4qi5",
+   "\"Thank you for coming to see me!\" \"Don't mention it.\""
+  ],
+  "acnv7r": [
+   "他 说话 很 不客气 。",
+   "ta1 shuo1hua4 hen3 bu4ke4qi5",
+   "The way he talks is very impolite."
+  ],
+  "b6gz3k": [
+   "那个 人 对 我 很 不客气 。",
+   "na4ge5 ren2 dui4 wo3 hen3 bu4ke4qi5",
+   "That person was very rude to me."
+  ],
+  "b04dde": [
+   "说 句 不客气 的 话 ， 你 做 的 菜 不 好吃 。",
+   "shuo1 ju4 bu4ke4qi5 de5 hua4 ni3 zuo4 de5 cai4 bu4 hao3chi1",
+   "To be blunt, your cooking isn't good."
+  ],
+  "x5l7pj": [
+   "谁 在 外边 叫 ？",
+   "shei2 zai4 wai4bian5 jiao4",
+   "Who's shouting outside?"
+  ],
+  "9s8f08": [
+   "狗 叫 了 一 个 晚上 ， 我 没 睡 好 。",
+   "gou3 jiao4 le5 yi1 ge4 wan3shang5 wo3 mei2 shui4 hao3",
+   "The dog barked all night and I didn't sleep well."
+  ],
+  "sfrf1a": [
+   "妈妈 叫 大家 吃 饭 ， 没有 人 来 。",
+   "ma1ma5 jiao4 da4jia1 chi1 fan4 mei2you3 ren2 lai2",
+   "Mum calls everyone to dinner. Nobody comes."
+  ],
+  "vel4nq": [
+   "我们 都 叫 她 王 老师 。",
+   "wo3men5 dou1 jiao4 ta1 wang2 lao3shi1",
+   "We all call her Teacher Wang."
+  ],
+  "6hur8j": [
+   "下雨 了 ， 我们 叫 个 出租车 吧 。",
+   "xia4yu3 le5 wo3men5 jiao4 ge4 chu1zu1che1 ba5",
+   "It's raining. Let's order a taxi."
+  ],
+  "l9kf3h": [
+   "医生 叫 我 多 休息 。",
+   "yi1sheng1 jiao4 wo3 duo1 xiu1xi5",
+   "The doctor ordered me to get more rest."
+  ],
+  "frw2j8": [
+   "我 叫 他 来 ， 他 说 他 很 忙 。",
+   "wo3 jiao4 ta1 lai2 ta1 shuo1 ta1 hen3 mang2",
+   "I asked him to come, but he said he was busy."
+  ],
+  "5rcnc3": [
+   "你 叫 什么 名字 ？",
+   "ni3 jiao4 shen2me5 ming2zi5",
+   "What's your name?"
+  ],
+  "md609u": [
+   "我 的 猫 叫 米饭 ， 狗 叫 包子 。",
+   "wo3 de5 mao1 jiao4 mi3fan4 gou3 jiao4 bao1zi5",
+   "My cat is called Rice and my dog is called Baozi."
+  ],
+  "w10v1j": [
+   "有 一 种 冷 ， 叫 妈妈 觉得 你 冷 。",
+   "you3 yi1 zhong3 leng3 jiao4 ma1ma5 jue2de5 ni3 leng3",
+   "There's a kind of cold called \"your mum thinks you're cold\"."
+  ],
+  "3y110d": [
+   "包子 都 叫 弟弟 给 吃 了 ！",
+   "bao1zi5 dou1 jiao4 di4di5 gei3 chi1 le5",
+   "All the baozi got eaten by my little brother!"
+  ],
+  "3hgfqi": [
+   "你 是 哪里 人 ？",
+   "ni3 shi4 na3li3 ren2",
+   "Where are you from?"
+  ],
+  "hxfadr": [
+   "“ 我 手机 在 哪里 ？” “ 在 你 手 里 ！”",
+   "wo3 shou3ji1 zai4 na3li3 zai4 ni3 shou3 li3",
+   "\"Where's my phone?\" \"In your hand!\""
+  ],
+  "zluywg": [
+   "我 好像 在 哪里 见 过 你 。",
+   "wo3 hao3xiang4 zai4 na3li3 jian4 guo5 ni3",
+   "I think I've met you somewhere before."
+  ],
+  "hhcuj7": [
+   "今天 我 哪里 都 不 想 去 。",
+   "jin1tian1 wo3 na3li3 dou1 bu4 xiang3 qu4",
+   "I don't want to go anywhere today."
+  ],
+  "jknin2": [
+   "你 去 哪里 ， 我 就 去 哪里 。",
+   "ni3 qu4 na3li3 wo3 jiu4 qu4 na3li3",
+   "Wherever you go, I'll go."
+  ],
+  "p6554o": [
+   "“ 你 去 哪里 了 ？” “ 哪里 都 没 去 。”",
+   "ni3 qu4 na3li3 le5 na3li3 dou1 mei2 qu4",
+   "\"Where did you go?\" \"Nowhere.\""
+  ],
+  "syxg8t": [
+   "“ 你 中文 真 好 ！” “ 哪里 ， 哪里 ！”",
+   "ni3 zhong1wen2 zhen1 hao3 na3li3 na3li3",
+   "\"Your Chinese is really good!\" \"Oh, not at all!\""
+  ],
+  "kfuc8p": [
+   "“ 你 去 不 去 ？” “ 我 想 一下 。”",
+   "ni3 qu4 bu4 qu4 wo3 xiang3 yi1xia4",
+   "\"Are you going?\" \"Let me think about it.\""
+  ],
+  "5mh3u3": [
+   "我 给 狗 想 了 一 个 好 名字 。",
+   "wo3 gei3 gou3 xiang3 le5 yi1 ge4 hao3 ming2zi5",
+   "I've come up with a good name for the dog."
+  ],
+  "gxemkp": [
+   "我 想 他 今天 不 会 来 了 。",
+   "wo3 xiang3 ta1 jin1tian1 bu4 hui4 lai2 le5",
+   "I don't think he's coming today."
+  ],
+  "q9u0sq": [
+   "我 想 喝 水 。",
+   "wo3 xiang3 he1 shui3",
+   "I'd like to drink some water."
+  ],
+  "dmg3ee": [
+   "“ 你 想 吃 什么 ？” “ 都 可以 。”",
+   "ni3 xiang3 chi1 shen2me5 dou1 ke3yi3",
+   "\"What do you want to eat?\" \"Anything's fine.\""
+  ],
+  "ic2xzp": [
+   "我 想 你 了 。",
+   "wo3 xiang3 ni3 le5",
+   "I miss you."
+  ],
+  "7uxii3": [
+   "我 想 家 ， 也 想 妈妈 做 的 菜 。",
+   "wo3 xiang3 jia1 ye3 xiang3 ma1ma5 zuo4 de5 cai4",
+   "I miss home, and I miss my mum's cooking."
+  ],
+  "fyqo6f": [
+   "我 买 了 两 本 书 ， 第 二 本 很 好看 。",
+   "wo3 mai3 le5 liang3 ben3 shu1 di4 er4 ben3 hen3 hao3kan4",
+   "I bought two books. The second one is really good."
+  ],
+  "leuyxp": [
+   "我们 两 点 上课 ， 他 两 点 半 才 来 。",
+   "wo3men5 liang3 dian3 shang4ke4 ta1 liang3 dian3 ban4 cai2 lai2",
+   "Class starts at two. He doesn't turn up until half past."
+  ],
+  "v3jlbw": [
+   "两 个 都 好看 ， 我 都 想 买 。",
+   "liang3 ge4 dou1 hao3kan4 wo3 dou1 xiang3 mai3",
+   "They're both nice. I want to buy both."
+  ],
+  "ylfxuu": [
+   "这个 很 好吃 ， 你 也 吃 两 口 吧 。",
+   "zhe4ge5 hen3 hao3chi1 ni3 ye3 chi1 liang3 kou3 ba5",
+   "This is delicious. Have some too."
+  ],
+  "mzbdj4": [
+   "大家 好 ， 我 就 说 两 句 。",
+   "da4jia1 hao3 wo3 jiu4 shuo1 liang3 ju4",
+   "Hello, everyone. I'll just say a few words."
+  ],
+  "y7169v": [
+   "我 要 二 两 饺子 。",
+   "wo3 yao4 er4 liang3 jiao3zi5",
+   "I'll have two liang (taels) of dumplings."
+  ],
+  "0yqggt": [
+   "我 很 喜欢 你 做 的 菜 。",
+   "wo3 hen3 xi3huan5 ni3 zuo4 de5 cai4",
+   "I really like your cooking."
+  ],
+  "mhxjwr": [
+   "他 很 有 钱 ， 也 很 忙 。",
+   "ta1 hen3 you3 qian2 ye3 hen3 mang2",
+   "He's very rich, and very busy."
+  ],
+  "n8hiz1": [
+   "今天 很 冷 。",
+   "jin1tian1 hen3 leng3",
+   "It's cold today."
+  ],
+  "ift8iy": [
+   "昨天 很 热 ， 今天 不 热 。",
+   "zuo2tian1 hen3 re4 jin1tian1 bu4 re4",
+   "It was hot yesterday. It isn't today."
+  ],
+  "yps17h": [
+   "我 买 了 三 个 苹果 ， 吃 了 两 个 。",
+   "wo3 mai3 le5 san1 ge4 ping2guo3 chi1 le5 liang3 ge4",
+   "I bought three apples and ate two."
+  ],
+  "thke8t": [
+   "明天 下 了 课 ， 我 去 找 你 。",
+   "ming2tian1 xia4 le5 ke4 wo3 qu4 zhao3 ni3",
+   "I'll come and find you after class tomorrow."
+  ],
+  "zl2160": [
+   "下雨 了 ！",
+   "xia4yu3 le5",
+   "It's raining!"
+  ],
+  "w5wepv": [
+   "孩子 大 了 ， 衣服 小 了 。",
+   "hai2zi5 da4 le5 yi1fu5 xiao3 le5",
+   "The child has grown, and the clothes are too small now."
+  ],
+  "lqsxf2": [
+   "谢谢 ， 我 不 喝 了 。",
+   "xie4xie5 wo3 bu4 he1 le5",
+   "No more for me, thank you."
+  ],
+  "qgihlq": [
+   "太 贵 了 ！ 便宜 点儿 吧 。",
+   "tai4 gui4 le5 pian2yi5 dian3r5 ba5",
+   "That's too expensive! Make it a bit cheaper."
+  ],
+  "j1i0is": [
+   "太 好 了 ！ 明天 不 上班 ！",
+   "tai4 hao3 le5 ming2tian1 bu4 shang4ban1",
+   "Great! No work tomorrow!"
+  ],
+  "x2bklx": [
+   "妈妈 去 超市 买 东西 了 。",
+   "ma1ma5 qu4 chao1shi4 mai3 dong1xi5 le5",
+   "Mum has gone to the supermarket to buy a few things."
+  ],
+  "tdd8vu": [
+   "这 是 什么 东西 ？ 真 好吃 ！",
+   "zhe4 shi4 shen2me5 dong1xi5 zhen1 hao3chi1",
+   "What is this thing? It's delicious!"
+  ],
+  "eh9t39": [
+   "这些 都 是 谁 的 东西 ？",
+   "zhe4xie1 dou1 shi4 shei2 de5 dong1xi5",
+   "Whose stuff is all this?"
+  ],
+  "151w4n": [
+   "“ 我 没 买 东西 。” “ 那 这 是 什么 ？”",
+   "wo3 mei2 mai3 dong1xi5 na4 zhe4 shi4 shen2me5",
+   "\"I didn't buy anything.\" \"Then what's this stuff?\""
+  ],
+  "ifkjaw": [
+   "弟弟 这个 小 东西 ， 晚上 不 睡觉 ！",
+   "di4di5 zhe4ge5 xiao3 dong1xi5 wan3shang5 bu4 shui4jiao4",
+   "My baby brother, the little rascal, won't sleep at night!"
+  ],
+  "e0upkv": [
+   "我 请 老师 看 我 写 的 字 。",
+   "wo3 qing3 lao3shi1 kan4 wo3 xie3 de5 zi4",
+   "I asked the teacher to look at the characters I wrote."
+  ],
+  "ss8kv0": [
+   "我 请 了 十 个 朋友 来 我 家 。",
+   "wo3 qing3 le5 shi2 ge4 peng2you5 lai2 wo3 jia1",
+   "I invited ten friends to my home."
+  ],
+  "2iohth": [
+   "请 再 说 一 次 。",
+   "qing3 zai4 shuo1 yi1 ci4",
+   "Please say that again."
+  ],
+  "toj7n8": [
+   "今天 我 请 你 吃 饭 ！",
+   "jin1tian1 wo3 qing3 ni3 chi1 fan4",
+   "I'm treating you to dinner today!"
+  ],
+  "ftd2uy": [
+   "“ 今天 我 请 。” “ 不 ， 我 请 ！”",
+   "jin1tian1 wo3 qing3 bu4 wo3 qing3",
+   "\"It's my treat today.\" \"No, let me pay!\""
+  ],
+  "wuw00r": [
+   "请 大家 不要 说话 。",
+   "qing3 da4jia1 bu4yao4 shuo1hua4",
+   "Everyone is requested not to talk."
+  ],
+  "md2kpf": [
+   "我 会 说 中文 ， 不 会 写 。",
+   "wo3 hui4 shuo1 zhong1wen2 bu4 hui4 xie3",
+   "I can speak Chinese, but I can't write it."
+  ],
+  "84x51r": [
+   "明天 会 下雨 吗 ？",
+   "ming2tian1 hui4 xia4yu3 ma5",
+   "Is it likely to rain tomorrow?"
+  ],
+  "4bpwo2": [
+   "爸爸 去 会 朋友 了 。",
+   "ba4ba5 qu4 hui4 peng2you5 le5",
+   "Dad has gone to meet some friends."
+  ],
+  "rnnl53": [
+   "下午 有 个 会 ， 我 不 想 去 。",
+   "xia4wu3 you3 ge4 hui4 wo3 bu4 xiang3 qu4",
+   "There's a meeting this afternoon. I don't want to go."
+  ],
+  "mewlln": [
+   "我们 学校 有 个 读书 会 。",
+   "wo3men5 xue2xiao4 you3 ge4 du2shu1 hui4",
+   "Our school has a reading group."
+  ],
+  "swbgo7": [
+   "等 一 会 ， 我 在 打电话 。",
+   "deng3 yi1 hui4 wo3 zai4 da3dian4hua4",
+   "Wait a moment, I'm on the phone."
+  ],
+  "fpqsl9": [
+   "你 到 家 了 吗 ？",
+   "ni3 dao4 jia1 le5 ma5",
+   "Are you home yet?"
+  ],
+  "q00qu6": [
+   "我 家 有 五 口 人 。",
+   "wo3 jia1 you3 wu3 kou3 ren2",
+   "There are five people in my family."
+  ],
+  "fgebdx": [
+   "家 父 身体 很 好 ， 谢谢 您 。",
+   "jia1 fu4 shen1ti3 hen3 hao3 xie4xie5 nin2",
+   "My father is in good health, thank you."
+  ],
+  "6v74kv": [
+   "这 家 饭店 的 菜 很 好吃 。",
+   "zhe4 jia1 fan4dian4 de5 cai4 hen3 hao3chi1",
+   "The food at this restaurant is delicious."
+  ],
+  "b4w7kt": [
+   "他 喜欢 读 儒 家 的 书 。",
+   "ta1 xi3huan5 du2 ru2 jia1 de5 shu1",
+   "He likes reading the books of the Confucian school."
+  ],
+  "7igvbv": [
+   "她 妈妈 是 音乐 家 。",
+   "ta1 ma1ma5 shi4 yin1yue4 jia1",
+   "Her mother is a musician."
+  ],
+  "yj4fzk": [
+   "先生 教 我们 写 字 。",
+   "xian1sheng5 jiao1 wo3men5 xie3 zi4",
+   "The teacher is teaching us to write characters."
+  ],
+  "dnf6fs": [
+   "王 先生 ， 您 请 坐 。",
+   "wang2 xian1sheng5 nin2 qing3 zuo4",
+   "Mr Wang, please take a seat."
+  ],
+  "tvy2x8": [
+   "这 是 我 先生 。",
+   "zhe4 shi4 wo3 xian1sheng5",
+   "This is my husband."
+  ],
+  "k6bnth": [
+   "我 病 了 ， 想 去 看 先生 。",
+   "wo3 bing4 le5 xiang3 qu4 kan4 xian1sheng5",
+   "I'm ill. I want to see the doctor."
+  ],
+  "55tzk3": [
+   "苹果 很 便宜 ， 我 买 了 十 个 。",
+   "ping2guo3 hen3 pian2yi5 wo3 mai3 le5 shi2 ge4",
+   "The apples were cheap, so I bought ten."
+  ],
+  "xhvrfu": [
+   "便宜 没 好 货 ， 好 货 不 便宜 。",
+   "pian2yi5 mei2 hao3 huo4 hao3 huo4 bu4 pian2yi5",
+   "Cheap things are never good, and good things are never cheap."
+  ],
+  "6gu5r3": [
+   "他 爱 占 小 便宜 。",
+   "ta1 ai4 zhan4 xiao3 pian2yi5",
+   "He's always after some petty advantage."
+  ],
+  "3iow0l": [
+   "这 次 便宜 你 了 ！",
+   "zhe4 ci4 pian2yi5 ni3 le5",
+   "I'm letting you off lightly this time!"
+  ]
+ }
+}

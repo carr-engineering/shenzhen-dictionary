@@ -1,0 +1,863 @@
+- word: 吃
+  reading: chi1
+  meanings:
+  - cedict: to eat; to consume
+    sentences:
+    - id: rkt3ar
+      zh: “ 你 吃 了 吗 ？” “ 吃 了 ， 你 呢 ？”
+      py: ni3 chi1 le5 ma5 chi1 le5 ni3 ne5
+      en: '"Have you eaten?" "Yes, and you?"'
+      note: Between neighbours and colleagues around mealtimes, this is often just a friendly hello, not an invitation. Say 吃了 or 还没呢, and ask back.
+    - id: 5d45ys
+      zh: 没 什么 菜 ， 多 吃 点儿 ！
+      py: mei2 shen2me5 cai4 duo1 chi1 dian3r5
+      en: It's only a simple meal, but do have some more!
+      note: Literally "there's hardly any food", often said beside a table full of dishes. You will hear 多吃点儿 a lot when you eat at someone's home.
+    - id: 3ym7pz
+      zh: 医生 说 你 要 吃 药 。
+      py: yi1sheng1 shuo1 ni3 yao4 chi1 yao4
+      en: The doctor says you need to take medicine.
+      note: In Chinese you "eat" medicine, pills too. Only liquid medicine can also be "drunk" (喝药).
+      extra:
+        药:
+          en: medicine
+          pos: 名
+    - id: hak1s6
+      zh: 我们 今天 在 饭店 吃 饭 。
+      py: wo3men5 jin1tian1 zai4 fan4dian4 chi1 fan4
+      en: We're eating at a restaurant today.
+      note: The normal pattern for a place, next to 吃食堂.
+  - cedict: to eat at (a cafeteria etc)
+    sentences:
+    - id: gitr6c
+      zh: 今天 不 做饭 ， 我们 吃 食堂 。
+      py: jin1tian1 bu4 zuo4fan4 wo3men5 chi1 shi2tang2
+      en: No cooking today. We're eating at the canteen.
+      note: Nobody eats the building. 吃食堂 is a fixed phrase; for most other places say 在…吃, as in 在饭店吃饭.
+      extra:
+        食堂:
+          en: canteen
+          pos: 名
+  - cedict: to eradicate; to destroy
+    sentences:
+    - id: emhb0h
+      zh: 下棋 的 时候 ， 他 吃 了 我 的 马 。
+      py: xia4qi2 de5 shi2hou5 ta1 chi1 le5 wo3 de5 ma3
+      en: In our chess game, he captured my horse.
+      note: In Chinese chess (象棋) one of the pieces is the horse. Taking a piece off the board is "eating" it.
+      extra:
+        下棋:
+          en: to play chess
+        马:
+          en: horse
+          pos: 名
+    - id: qjjzwi
+      zh: 大 公司 吃 掉 了 小 公司 。
+      py: da4 gong1si1 chi1 diao4 le5 xiao3 gong1si1
+      en: The big company swallowed up the small one.
+      extra:
+        掉:
+          en: (away, off)
+          pos: 动
+      note: Business is the other common area. 吃掉 is also said of enemy troops.
+  - cedict: to absorb
+    sentences:
+    - id: 9u3w4k
+      zh: 茄子 很 吃 油 。
+      py: qie2zi5 hen3 chi1 you2
+      en: Aubergines absorb a lot of oil.
+      extra:
+        茄子:
+          en: aubergine
+        油:
+          en: oil
+          pos: 名
+      note: You will hear this in the kitchen.
+    - id: lzyomv
+      zh: 有的 纸 很 吃 墨 。
+      py: you3de5 zhi3 hen3 chi1 mo4
+      en: Some paper absorbs a lot of ink.
+      extra:
+        纸:
+          en: paper
+          pos: 名
+        墨:
+          en: ink
+          pos: 名
+      note: Useful to know when you choose paper for brush writing.
+  - cedict: to suffer (shock, injury, defeat etc)
+    sentences:
+    - id: fnbi49
+      zh: 看见 他 在 我 家 ， 我 吃 了 一 惊 。
+      py: kan4jian4 ta1 zai4 wo3 jia1 wo3 chi1 le5 yi1 jing1
+      en: I got a shock when I saw him in my home.
+      extra:
+        惊:
+          en: shock; fright
+      note: 'This 吃 goes with only a few words, mostly unpleasant: 吃惊 (be shocked or surprised), 吃苦 (have a hard time), 吃亏 (lose out).'
+    - id: spy3zb
+      zh: 他 小时候 吃 了 很 多 苦 。
+      py: ta1 xiao3shi2hou5 chi1 le5 hen3 duo1 ku3
+      en: He suffered a lot as a child.
+      extra:
+        小时候:
+          en: childhood
+          pos: 名
+        苦:
+          en: bitter; hardship
+          pos: 形
+
+- word: 茶
+  reading: cha2
+  note: Most languages took their word for tea from Chinese. Russian chai and Portuguese chá go back to cha, the form in most of China; English tea goes back to te, as it is said in the Min dialects of the Fujian coast.
+  meanings:
+  - cedict: tea
+    sentences:
+    - id: i81n4h
+      zh: 来 ， 请 坐 ， 喝 茶 ！
+      py: lai2 qing3 zuo4 he1 cha2
+      en: Come in, sit down, have some tea!
+      note: Guests are often handed hot tea without being asked. You need not finish it; an empty cup gets filled again.
+    - id: osvwg8
+      zh: 我 晚上 不 喝 红 茶 ， 喝 了 睡 不 好 。
+      py: wo3 wan3shang5 bu4 he1 hong2 cha2 he1 le5 shui4 bu4 hao3
+      en: I don't drink black tea in the evening. If I do, I sleep badly.
+      note: What English calls black tea is 红茶, "red tea", in Chinese.
+      extra:
+        红:
+          en: red
+          pos: 形
+    - id: urxpjx
+      zh: 你 喝 红 茶 还是 绿 茶 ？
+      py: ni3 he1 hong2 cha2 hai2shi5 lü4 cha2
+      en: Would you like black tea or green tea?
+      extra:
+        红:
+          en: red
+          pos: 形
+        绿:
+          en: green
+        还是:
+          en: or
+          pos: 连
+      note: Chinese names black tea by the colour of the drink, red.
+      max_hard: 3
+  - cedict: tea plant
+    sentences:
+    - id: f8jsn8
+      zh: 山 上 种 了 很 多 茶 。
+      py: shan1 shang4 zhong4 le5 hen3 duo1 cha2
+      en: They've planted a lot of tea on the mountain.
+      note: 种 is zhòng here, "to plant". For a single bush say 茶树.
+      extra:
+        山:
+          en: mountain
+          pos: 名
+        种:
+          en: to plant; to grow
+          pos: 动
+
+- word: 不客气
+  reading: bu4 ke4 qi5
+  meanings:
+  - cedict: you're welcome
+    sentences:
+    - id: cd9xmk
+      zh: “ 谢谢 你 ！” “ 不客气 ！”
+      py: xie4xie5 ni3 bu4ke4qi5
+      en: '"Thank you!" "You''re welcome!"'
+      note: It answers thanks, not an apology. When somebody says 对不起, answer 没关系.
+  - cedict: don't mention it
+    sentences:
+    - id: 2w18ft
+      zh: “ 谢谢 你 来 看 我 ！” “ 不客气 。”
+      py: xie4xie5 ni3 lai2 kan4 wo3 bu4ke4qi5
+      en: '"Thank you for coming to see me!" "Don''t mention it."'
+      note: The same reply as "you're welcome". Chinese makes no difference between the two.
+  - cedict: impolite
+    sentences:
+    - id: acnv7r
+      zh: 他 说话 很 不客气 。
+      py: ta1 shuo1hua4 hen3 bu4ke4qi5
+      en: The way he talks is very impolite.
+      note: With a person in front and 很, it describes someone. Alone, as a reply, it is "you're welcome".
+  - cedict: rude
+    sentences:
+    - id: b6gz3k
+      zh: 那个 人 对 我 很 不客气 。
+      py: na4ge5 ren2 dui4 wo3 hen3 bu4ke4qi5
+      en: That person was very rude to me.
+      note: 对 + person says who was treated rudely.
+  - cedict: blunt
+    sentences:
+    - id: b04dde
+      zh: 说 句 不客气 的 话 ， 你 做 的 菜 不 好吃 。
+      py: shuo1 ju4 bu4ke4qi5 de5 hua4 ni3 zuo4 de5 cai4 bu4 hao3chi1
+      en: To be blunt, your cooking isn't good.
+      note: 说句不客气的话 warns that something hard to hear is coming. Use it with care.
+      extra:
+        句:
+          en: (for sentences)
+          pos: 量
+        话:
+          en: words
+
+- word: 叫
+  reading: jiao4
+  meanings:
+  - cedict: to shout
+    sentences:
+    - id: x5l7pj
+      zh: 谁 在 外边 叫 ？
+      py: shei2 zai4 wai4bian5 jiao4
+      en: Who's shouting outside?
+    - id: 9s8f08
+      zh: 狗 叫 了 一 个 晚上 ， 我 没 睡 好 。
+      py: gou3 jiao4 le5 yi1 ge4 wan3shang5 wo3 mei2 shui4 hao3
+      en: The dog barked all night and I didn't sleep well.
+      note: 叫 is also the sound animals make. Dogs, cats and birds all 叫.
+  - cedict: to call
+    sentences:
+    - id: sfrf1a
+      zh: 妈妈 叫 大家 吃 饭 ， 没有 人 来 。
+      py: ma1ma5 jiao4 da4jia1 chi1 fan4 mei2you3 ren2 lai2
+      en: Mum calls everyone to dinner. Nobody comes.
+      note: When you are called, answer 来了！ ("Coming!"), even before you have got up.
+    - id: vel4nq
+      zh: 我们 都 叫 她 王 老师 。
+      py: wo3men5 dou1 jiao4 ta1 wang2 lao3shi1
+      en: We all call her Teacher Wang.
+      names:
+      - 王
+      note: Surname first, then the title. 王老师 is also what you say to their face, where English has Mr or Ms Wang. It works for some jobs, such as 医生, but not for all.
+  - cedict: to order
+    sentences:
+    - id: 6hur8j
+      zh: 下雨 了 ， 我们 叫 个 出租车 吧 。
+      py: xia4yu3 le5 wo3men5 jiao4 ge4 chu1zu1che1 ba5
+      en: It's raining. Let's order a taxi.
+      note: 叫 is for what comes to you, such as a car or a takeaway. For dishes in a restaurant, 点 is the usual word.
+    - id: l9kf3h
+      zh: 医生 叫 我 多 休息 。
+      py: yi1sheng1 jiao4 wo3 duo1 xiu1xi5
+      en: The doctor ordered me to get more rest.
+      note: 叫 + person + what to do. From a doctor, a boss or a parent it is close to an order.
+  - cedict: to ask
+    sentences:
+    - id: frw2j8
+      zh: 我 叫 他 来 ， 他 说 他 很 忙 。
+      py: wo3 jiao4 ta1 lai2 ta1 shuo1 ta1 hen3 mang2
+      en: I asked him to come, but he said he was busy.
+      note: 叫 + person + what to do. It is direct, fine with friends and family; with others use 请.
+  - cedict: to be called
+    sentences:
+    - id: 5rcnc3
+      zh: 你 叫 什么 名字 ？
+      py: ni3 jiao4 shen2me5 ming2zi5
+      en: What's your name?
+      note: Fine with people your age and children. To be polite, ask 您贵姓？, which asks for the surname.
+    - id: md609u
+      zh: 我 的 猫 叫 米饭 ， 狗 叫 包子 。
+      py: wo3 de5 mao1 jiao4 mi3fan4 gou3 jiao4 bao1zi5
+      en: My cat is called Rice and my dog is called Baozi.
+      note: Many people give pets food names. No 是 is needed; 叫 already means "is called".
+    - id: w10v1j
+      zh: 有 一 种 冷 ， 叫 妈妈 觉得 你 冷 。
+      py: you3 yi1 zhong3 leng3 jiao4 ma1ma5 jue2de5 ni3 leng3
+      en: There's a kind of cold called "Mum thinks you're cold".
+      note: A well-known joke in China. Say it while putting on the extra sweater.
+      extra:
+        种:
+          en: kind; sort
+          pos: 量
+  - cedict: by (indicates agent in the passive mood)
+    syllabus:
+      level: 4
+      pos: 介
+    sentences:
+    - id: 3y110d
+      zh: 包子 都 叫 弟弟 给 吃 了 ！
+      py: bao1zi5 dou1 jiao4 di4di5 gei3 chi1 le5
+      en: All the baozi got eaten by my little brother!
+      note: Spoken, and mostly for bad luck. 叫 must be followed by who did it; 被 need not be, and is safer in writing.
+
+- word: 哪里
+  reading: na3 li3
+  note: '哪里 and 哪儿 mean the same. 哪儿 is the everyday word in Beijing and the north; 哪里 is usual in the south and in writing. In speech the first syllable of 哪里 rises, náli. Before a verb it can also mean "how could I…?": 我哪里有时间！'
+  meanings:
+  - cedict: where?
+    sentences:
+    - id: 3hgfqi
+      zh: 你 是 哪里 人 ？
+      py: ni3 shi4 na3li3 ren2
+      en: Where are you from?
+      note: Answer with place + 人, as in 我是北京人. Chinese people ask each other this too, and mean the home town.
+    - id: hxfadr
+      zh: “ 我 手机 在 哪里 ？” “ 在 你 手 里 ！”
+      py: wo3 shou3ji1 zai4 na3li3 zai4 ni3 shou3 li3
+      en: '"Where''s my phone?" "In your hand!"'
+      note: 'The question word stays where the answer goes: 手机在哪里, 手机在这里. To ask where there is one, start with it: 哪里有超市？'
+      extra:
+        手:
+          en: hand
+          pos: 名
+    - id: v9mf6o
+      zh: 请问 ， 哪里 有 超市 ？
+      py: qing3wen4 na3li3 you3 chao1shi4
+      en: Excuse me, where can I find a supermarket?
+      note: To ask where there is one, 哪里 comes first. 超市在哪里 asks about one you both know of.
+  - cedict: somewhere
+    sentences:
+    - id: zluywg
+      zh: 我 好像 在 哪里 见 过 你 。
+      py: wo3 hao3xiang4 zai4 na3li3 jian4 guo5 ni3
+      en: I think I've met you somewhere before.
+      note: A chat-up line with a pedigree. In the novel Dream of the Red Chamber, Baoyu says much the same when he first meets Daiyu.
+      extra:
+        好像:
+          en: to seem
+          pos: 动
+        过:
+          en: (past experience)
+          pos: 助
+  - cedict: anywhere
+    sentences:
+    - id: hhcuj7
+      zh: 今天 我 哪里 都 不 想 去 。
+      py: jin1tian1 wo3 na3li3 dou1 bu4 xiang3 qu4
+      en: I don't want to go anywhere today.
+      note: 哪里 + 都 + 不 is "not anywhere". 哪里 moves to the front, before the verb.
+  - cedict: wherever
+    sentences:
+    - id: jknin2
+      zh: 你 去 哪里 ， 我 就 去 哪里 。
+      py: ni3 qu4 na3li3 wo3 jiu4 qu4 na3li3
+      en: Wherever you go, I'll go.
+      note: Say the question word twice and it becomes "wherever". 谁, 什么 and 怎么 do the same.
+      extra:
+        就:
+          en: then
+          pos: 副
+  - cedict: nowhere (negative answer to question)
+    sentences:
+    - id: p6554o
+      zh: “ 你 去 哪里 了 ？” “ 哪里 都 没 去 。”
+      py: ni3 qu4 na3li3 le5 na3li3 dou1 mei2 qu4
+      en: '"Where did you go?" "Nowhere."'
+      note: 哪里 + 都 + 没 is "nowhere" for what did not happen; with 不 it is about plans and habits.
+  - cedict: humble expression denying compliment
+    sentences:
+    - id: syxg8t
+      zh: “ 你 中文 真 好 ！” “ 哪里 ， 哪里 ！”
+      py: ni3 zhong1wen2 zhen1 hao3 na3li3 na3li3
+      en: '"Your Chinese is really good!" "Oh, not at all!"'
+      note: Polite and a little old-fashioned. Younger people often say 没有没有, or just 谢谢.
+
+- word: 想
+  reading: xiang3
+  meanings:
+  - cedict: to think (about)
+    sentences:
+    - id: kfuc8p
+      zh: “ 你 去 不 去 ？” “ 我 想 一下 。”
+      py: ni3 qu4 bu4 qu4 wo3 xiang3 yi1xia4
+      en: '"Are you going?" "Let me think about it."'
+      note: 一下 keeps it light. As in English, it can also be a gentle no.
+  - cedict: to think of; to devise
+    sentences:
+    - id: 5mh3u3
+      zh: 我 给 狗 想 了 一 个 好 名字 。
+      py: wo3 gei3 gou3 xiang3 le5 yi1 ge4 hao3 ming2zi5
+      en: I've come up with a good name for the dog.
+  - cedict: to think (that); to believe (that)
+    sentences:
+    - id: gxemkp
+      zh: 我 想 他 今天 不 会 来 了 。
+      py: wo3 xiang3 ta1 jin1tian1 bu4 hui4 lai2 le5
+      en: I don't think he's coming today.
+      note: Put 不 in the second part. 我不想他来 means "I don't want him to come".
+  - cedict: to desire; to want (to)
+    sentences:
+    - id: q9u0sq
+      zh: 我 想 喝 水 。
+      py: wo3 xiang3 he1 shui3
+      en: I'd like to drink some water.
+      note: 想 is a wish; 要 is firmer, "I'm going to" or "give me". 我要 is normal when you order, but 想 is softer in other requests.
+    - id: dmg3ee
+      zh: “ 你 想 吃 什么 ？” “ 都 可以 。”
+      py: ni3 xiang3 chi1 shen2me5 dou1 ke3yi3
+      en: '"What do you want to eat?" "Anything''s fine."'
+      note: 都可以 sounds easy-going. It rarely ends the discussion.
+    - id: a89jtv
+      zh: 我 不 想 他 来 。
+      py: wo3 bu4 xiang3 ta1 lai2
+      en: I don't want him to come.
+      note: Compare 我想他今天不会来了, "I don't think he's coming".
+  - cedict: to miss (feel wistful about the absence of)
+    sentences:
+    - id: ic2xzp
+      zh: 我 想 你 了 。
+      py: wo3 xiang3 ni3 le5
+      en: I miss you.
+      note: 想 + a person is "miss"; 想 + a verb is "want to". 我想你 never means "I want you".
+    - id: 7uxii3
+      zh: 我 想 家 ， 也 想 妈妈 做 的 菜 。
+      py: wo3 xiang3 jia1 ye3 xiang3 ma1ma5 zuo4 de5 cai4
+      en: I miss home, and I miss my mum's cooking.
+
+- word: 两
+  reading: liang3
+  meanings:
+  - cedict: two
+    sentences:
+    - id: fyqo6f
+      zh: 我 买 了 两 本 书 ， 第 二 本 很 好看 。
+      py: wo3 mai3 le5 liang3 ben3 shu1 di4 er4 ben3 hen3 hao3kan4
+      en: I bought two books. The second one is really good.
+      note: 两 counts things, before a measure word. 二 is the number itself, as in counting, 第二 and phone numbers.
+    - id: leuyxp
+      zh: 我们 两 点 上课 ， 他 两 点 半 才 来 。
+      py: wo3men5 liang3 dian3 shang4ke4 ta1 liang3 dian3 ban4 cai2 lai2
+      en: Class starts at two. He doesn't turn up until half past.
+      note: Two o'clock is 两点, never 二点. But 2:02 is 两点零二分, and twelve is 十二点.
+      extra:
+        才:
+          en: not until; only then
+          pos: 副
+    - id: m6onah
+      zh: 现在 两 点 零 二 分 。
+      py: xian4zai4 liang3 dian3 ling2 er4 fen1
+      en: It's 2:02 now.
+      note: 两 for the hour, 二 for the minutes.
+  - cedict: both
+    sentences:
+    - id: v3jlbw
+      zh: 两 个 都 好看 ， 我 都 想 买 。
+      py: liang3 ge4 dou1 hao3kan4 wo3 dou1 xiang3 mai3
+      en: They're both nice. I want to buy both.
+      note: '"Both" is 两 + measure word + 都. Leave out 都 and it is only "two".'
+  - cedict: some
+    sentences:
+    - id: ylfxuu
+      zh: 这个 很 好吃 ， 你 也 吃 两 口 吧 。
+      py: zhe4ge5 hen3 hao3chi1 ni3 ye3 chi1 liang3 kou3 ba5
+      en: This is delicious. Have some too.
+      note: Literally "eat two mouthfuls", but nobody counts. Here 两 is a small, loose amount.
+  - cedict: a few
+    sentences:
+    - id: mzbdj4
+      zh: 大家 好 ， 我 就 说 两 句 。
+      py: da4jia1 hao3 wo3 jiu4 shuo1 liang3 ju4
+      en: Hello, everyone. I'll just say a few words.
+      note: Many speeches begin like this, long ones too. 两 is loose here, like "a couple of".
+      extra:
+        就:
+          en: just; only
+          pos: 副
+        句:
+          en: (for sentences)
+          pos: 量
+  - cedict: tael, unit of weight equal to 50 grams (modern) or 1⁄16 of a catty 斤 (old)
+    syllabus:
+      level: 4
+      pos: 量
+    sentences:
+    - id: y7169v
+      zh: 我 要 二 两 饺子 。
+      py: wo3 yao4 er4 liang3 jiao3zi5
+      en: I'll have two liang (taels) of dumplings.
+      note: 'Before the unit 两, "two" is always 二: 二两, never 两两. Some restaurants sell dumplings by the 两. It usually means the weight of the dry flour, so one 两 is about six dumplings, not 50 grams of them.'
+
+- word: 很
+  reading: hen3
+  meanings:
+  - cedict: very; quite
+    sentences:
+    - id: 0yqggt
+      zh: 我 很 喜欢 你 做 的 菜 。
+      py: wo3 hen3 xi3huan5 ni3 zuo4 de5 cai4
+      en: I really like your cooking.
+      note: Before verbs of feeling, such as 喜欢, 爱 and 想, 很 keeps its full meaning.
+    - id: mhxjwr
+      zh: 他 很 有 钱 ， 也 很 忙 。
+      py: ta1 hen3 you3 qian2 ye3 hen3 mang2
+      en: He's very rich, and very busy.
+      note: 很有 + noun makes a description. 很有钱 is "rich", 很有名 is "famous".
+  - cedict: (also, often used before an adjective without intensifying its meaning, i.e. as a meaningless syntactic element)
+    sentences:
+    - id: n8hiz1
+      zh: 今天 很 冷 。
+      py: jin1tian1 hen3 leng3
+      en: It's cold today.
+      note: Don't say 今天是冷. 很 stands where English has "is", and unstressed it hardly means "very".
+    - id: ift8iy
+      zh: 昨天 很 热 ， 今天 不 热 。
+      py: zuo2tian1 hen3 re4 jin1tian1 bu4 re4
+      en: It was hot yesterday. It isn't today.
+      note: 'To say "not hot", drop 很 and use 不: 不热.'
+
+- word: 了
+  reading: le5
+  note: 了 is not a past tense. It marks that something is done, or that something is now different, and both can be in the future.
+  meanings:
+  - cedict: (completed action marker)
+    sentences:
+    - id: yps17h
+      zh: 我 买 了 三 个 苹果 ， 吃 了 两 个 。
+      py: wo3 mai3 le5 san1 ge4 ping2guo3 chi1 le5 liang3 ge4
+      en: I bought three apples and ate two.
+      note: '了 follows the verb when the amount is given. With 没 it goes away: 我没吃.'
+    - id: thke8t
+      zh: 明天 下 了 课 ， 我 去 找 你 。
+      py: ming2tian1 xia4 le5 ke4 wo3 qu4 zhao3 ni3
+      en: I'll come and find you after class tomorrow.
+      note: Tomorrow, and still 了. It only says that class is over first.
+    - id: j2ahxj
+      zh: “ 你 看 了 吗 ？” “ 我 没 看 。”
+      py: ni3 kan4 le5 ma5 wo3 mei2 kan4
+      en: '"Did you watch it?" "No, I didn''t."'
+      note: With 没 there is no 了.
+  - cedict: (modal particle indicating change of state, situation now)
+    sentences:
+    - id: zl2160
+      zh: 下雨 了 ！
+      py: xia4yu3 le5
+      en: It's raining!
+      note: It wasn't a moment ago. That is what 了 adds.
+    - id: w5wepv
+      zh: 孩子 大 了 ， 衣服 小 了 。
+      py: hai2zi5 da4 le5 yi1fu5 xiao3 le5
+      en: The child has grown, and the clothes are too small now.
+      note: With 了 an adjective becomes a change. 大 is "big", 大了 is "has got big".
+    - id: lqsxf2
+      zh: 谢谢 ， 我 不 喝 了 。
+      py: xie4xie5 wo3 bu4 he1 le5
+      en: No more for me, thank you.
+      note: 不…了 is "not any more". Handy when somebody keeps filling your cup.
+  - cedict: (modal particle intensifying preceding clause)
+    sentences:
+    - id: qgihlq
+      zh: 太 贵 了 ！ 便宜 点儿 吧 。
+      py: tai4 gui4 le5 pian2yi5 dian3r5 ba5
+      en: That's too expensive! Make it a bit cheaper.
+      note: For markets and small stalls, with a smile. Supermarkets and shops with price tags don't bargain.
+    - id: j1i0is
+      zh: 太 好 了 ！ 明天 不 上班 ！
+      py: tai4 hao3 le5 ming2tian1 bu4 shang4ban1
+      en: Great! No work tomorrow!
+      note: 太…了 is not always a complaint. With good things it is delight.
+
+- word: 东西
+  reading: dong1 xi5
+  note: The characters are "east" and "west". A popular story says that people in Tang-dynasty Chang'an went shopping in the East and West Markets, but that origin is not proven. Said with a full first tone on 西 (dōngxī), it does mean "east and west".
+  meanings:
+  - cedict: thing
+    sentences:
+    - id: x2bklx
+      zh: 妈妈 去 超市 买 东西 了 。
+      py: ma1ma5 qu4 chao1shi4 mai3 dong1xi5 le5
+      en: Mum has gone to the supermarket to buy a few things.
+      note: 买东西, "buy things", is the everyday way to say "go shopping".
+    - id: tdd8vu
+      zh: 这 是 什么 东西 ？ 真 好吃 ！
+      py: zhe4 shi4 shen2me5 dong1xi5 zhen1 hao3chi1
+      en: What is this thing? It's delicious!
+      note: For things only. Asked about a person, 什么东西 is an insult.
+  - cedict: stuff
+    sentences:
+    - id: eh9t39
+      zh: 这些 都 是 谁 的 东西 ？
+      py: zhe4xie1 dou1 shi4 shei2 de5 dong1xi5
+      en: Whose stuff is all this?
+      note: 东西 covers any mix of things you can't or won't name one by one.
+    - id: 151w4n
+      zh: “ 我 没 买 东西 。” “ 那 这 是 什么 ？”
+      py: wo3 mei2 mai3 dong1xi5 na4 zhe4 shi4 shen2me5
+      en: '"I didn''t buy anything." "Then what''s this stuff?"'
+  - cedict: person
+    sentences:
+    - id: ifkjaw
+      zh: 弟弟 这个 小 东西 ， 晚上 不 睡觉 ！
+      py: di4di5 zhe4ge5 xiao3 dong1xi5 wan3shang5 bu4 shui4jiao4
+      en: My baby brother, the little rascal, won't sleep at night!
+      note: 小东西 is fond, for a small child or a pet. Without 小 be careful, because 他不是东西 is a strong insult.
+    - id: 7w5ml7
+      zh: 他 真 不 是 东西 ！
+      py: ta1 zhen1 bu4 shi4 dong1xi5
+      en: He's a real scumbag!
+      note: A strong insult.
+    - id: 4xi941
+      zh: 你 是 什么 东西 ！
+      py: ni3 shi4 shen2me5 dong1xi5
+      en: Who the hell do you think you are?
+      note: An insult, though 这是什么东西 about a thing is harmless.
+
+- word: 请
+  reading: qing3
+  meanings:
+  - cedict: to ask
+    sentences:
+    - id: e0upkv
+      zh: 我 请 老师 看 我 写 的 字 。
+      py: wo3 qing3 lao3shi1 kan4 wo3 xie3 de5 zi4
+      en: I asked the teacher to look at the characters I wrote.
+      note: 请 is for asking somebody to do something. To ask a question, use 问.
+  - cedict: to invite
+    sentences:
+    - id: ss8kv0
+      zh: 我 请 了 十 个 朋友 来 我 家 。
+      py: wo3 qing3 le5 shi2 ge4 peng2you5 lai2 wo3 jia1
+      en: I invited ten friends to my home.
+    - id: bbxdq1
+      zh: 他 问 我 为什么 没 请 他 。
+      py: ta1 wen4 wo3 wei4shen2me5 mei2 qing3 ta1
+      en: He asked me why I hadn't invited him.
+      extra:
+        为什么:
+          en: why
+      note: 'Shows both: 问 is to ask a question, 请 is to invite.'
+  - cedict: please (do sth)
+    sentences:
+    - id: 2iohth
+      zh: 请 再 说 一 次 。
+      py: qing3 zai4 shuo1 yi1 ci4
+      en: Please say that again.
+      note: Put 请 before what you want done. English can end with "please"; this sentence cannot end with 请.
+      extra:
+        次:
+          en: time; occasion
+          pos: 量
+  - cedict: to treat (to a meal etc)
+    sentences:
+    - id: toj7n8
+      zh: 今天 我 请 你 吃 饭 ！
+      py: jin1tian1 wo3 qing3 ni3 chi1 fan4
+      en: I'm treating you to dinner today!
+      note: Whoever says this pays. Next time it is your turn to offer.
+    - id: ftd2uy
+      zh: “ 今天 我 请 。” “ 不 ， 我 请 ！”
+      py: jin1tian1 wo3 qing3 bu4 wo3 qing3
+      en: '"It''s my treat today." "No, let me pay!"'
+      note: Friends and relatives often argue over who may pay. Offering once more is part of being polite.
+  - cedict: to request
+    sentences:
+    - id: wuw00r
+      zh: 请 大家 不要 说话 。
+      py: qing3 da4jia1 bu4yao4 shuo1hua4
+      en: Everyone is requested not to talk.
+      note: What a teacher or an announcement says. Written signs are often shorter, with 请勿 for "please do not".
+
+- word: 会
+  reading: hui4
+  meanings:
+  - cedict: can; to have the skill; to know how to
+    sentences:
+    - id: md2kpf
+      zh: 我 会 说 中文 ， 不 会 写 。
+      py: wo3 hui4 shuo1 zhong1wen2 bu4 hui4 xie3
+      en: I can speak Chinese, but I can't write it.
+      note: '会 is for what you have learned. When time, health or circumstances decide, use 能: 我今天不能来.'
+    - id: xogon2
+      zh: 我 会 开车 ， 今天 不 能 开 。
+      py: wo3 hui4 kai1che1 jin1tian1 bu4 neng2 kai1
+      en: I know how to drive, but I can't drive today.
+      note: 会 is the skill, 能 is whether circumstances allow it.
+  - cedict: to be likely to; to be sure to
+    sentences:
+    - id: 84x51r
+      zh: 明天 会 下雨 吗 ？
+      py: ming2tian1 hui4 xia4yu3 ma5
+      en: Is it likely to rain tomorrow?
+      note: 会 marks what you expect to happen. Answer 会 or 不会.
+  - cedict: to meet; to get together
+    sentences:
+    - id: 4bpwo2
+      zh: 爸爸 去 会 朋友 了 。
+      py: ba4ba5 qu4 hui4 peng2you5 le5
+      en: Dad has gone to meet some friends.
+      note: '会 takes few objects in this meaning: 会朋友, or 会客 (receive visitors). The everyday word is 见.'
+  - cedict: meeting; gathering
+    syllabus:
+      level: 3
+      pos: 名
+    sentences:
+    - id: rnnl53
+      zh: 下午 有 个 会 ， 我 不 想 去 。
+      py: xia4wu3 you3 ge4 hui4 wo3 bu4 xiang3 qu4
+      en: There's a meeting this afternoon. I don't want to go.
+      note: To have a meeting is 开会.
+  - cedict: union; group; association
+    syllabus:
+      level: 3
+      pos: 名
+    sentences:
+    - id: mewlln
+      zh: 我们 学校 有 个 读书 会 。
+      py: wo3men5 xue2xiao4 you3 ge4 du2shu1 hui4
+      en: Our school has a reading group.
+      note: 会 ends the names of many groups, such as 学生会, a student union.
+  - cedict: a moment
+    sentences:
+    - id: swbgo7
+      zh: 等 一 会 ， 我 在 打电话 。
+      py: deng3 yi1 hui4 wo3 zai4 da3dian4hua4
+      en: Wait a moment, I'm on the phone.
+      note: Mostly said and written 一会儿. Many people say it with a third tone, yìhuǐr.
+      extra:
+        等:
+          en: to wait
+          pos: 动
+
+- word: 家
+  reading: jia1
+  meanings:
+  - cedict: home
+    sentences:
+    - id: fpqsl9
+      zh: 你 到 家 了 吗 ？
+      py: ni3 dao4 jia1 le5 ma5
+      en: Are you home yet?
+      note: Friends often send this after an evening out. Answer 到家了, or they may worry.
+  - cedict: family
+    sentences:
+    - id: q00qu6
+      zh: 我 家 有 五 口 人 。
+      py: wo3 jia1 you3 wu3 kou3 ren2
+      en: There are five people in my family.
+      note: 口, "mouth", is the measure word for family members.
+  - cedict: my (sister, uncle etc)
+    sentences:
+    - id: fgebdx
+      zh: 家 父 身体 很 好 ， 谢谢 您 。
+      py: jia1 fu4 shen1ti3 hen3 hao3 xie4xie5 nin2
+      en: My father is in good health, thank you.
+      extra:
+        父:
+          en: father
+        身体:
+          en: body; health
+          pos: 名
+      note: Very formal, and old-fashioned in speech. Use 家 only for your own older relatives, as in 家父 and 家母, never for the other person's. Everyday words are 我爸 and 我妈.
+  - cedict: for families or businesses
+    sentences:
+    - id: 6v74kv
+      zh: 这 家 饭店 的 菜 很 好吃 。
+      py: zhe4 jia1 fan4dian4 de5 cai4 hen3 hao3chi1
+      en: The food at this restaurant is delicious.
+      note: Shops, restaurants, companies and hospitals are all counted with 家.
+  - cedict: refers to the philosophical schools of pre-Han China
+    sentences:
+    - id: b4w7kt
+      zh: 他 喜欢 读 儒 家 的 书 。
+      py: ta1 xi3huan5 du2 ru2 jia1 de5 shu1
+      en: He likes reading the books of the Confucian school.
+      extra:
+        儒:
+          en: Confucian
+      note: The same 家 is in 道家 (Daoists) and 法家 (Legalists).
+  - cedict: noun suffix for a specialist in some activity, such as a musician or revolutionary, corresponding to English -ist, -er, -ary or -ian
+    syllabus:
+      level: 3
+      pos: 后缀
+    sentences:
+    - id: 7igvbv
+      zh: 她 妈妈 是 音乐 家 。
+      py: ta1 ma1ma5 shi4 yin1yue4 jia1
+      en: Her mother is a musician.
+      note: 家 suggests some standing in the field, so many people avoid it when they talk about themselves.
+
+- word: 先生
+  reading: xian1 sheng5
+  meanings:
+  - cedict: teacher
+    sentences:
+    - id: yj4fzk
+      zh: 先生 教 我们 写 字 。
+      py: xian1sheng5 jiao1 wo3men5 xie3 zi4
+      en: The teacher is teaching us to write characters.
+      note: You will meet this in old stories and films. Today say 老师. 先生 is still a title of respect for a few eminent scholars, some of them women.
+      extra:
+        教:
+          en: to teach
+          pos: 动
+    - id: t3yggc
+      zh: 以前 ， 学生 叫 老师 “ 先生 ” 。
+      py: yi3qian2 xue2sheng5 jiao4 lao3shi1 xian1sheng5
+      en: In the past, students called their teachers "xiansheng".
+      extra:
+        以前:
+          en: before; in the past
+          pos: 名
+      note: Says that this meaning is dated.
+  - cedict: gentleman; sir; mister (Mr.)
+    sentences:
+    - id: dnf6fs
+      zh: 王 先生 ， 您 请 坐 。
+      py: wang2 xian1sheng5 nin2 qing3 zuo4
+      en: Mr Wang, please take a seat.
+      note: The surname comes first. Without a name, 先生 is "sir".
+      names:
+      - 王
+    - id: 7sprfq
+      zh: 先生 ， 您 喝 点儿 什么 ？
+      py: xian1sheng5 nin2 he1 dian3r5 shen2me5
+      en: What would you like to drink, sir?
+  - cedict: husband
+    sentences:
+    - id: tvy2x8
+      zh: 这 是 我 先生 。
+      py: zhe4 shi4 wo3 xian1sheng5
+      en: This is my husband.
+      note: Polite, for introductions. 老公 is the informal word.
+  - cedict: doctor
+    sentences:
+    - id: k6bnth
+      zh: 我 奶奶 叫 医生 “ 先生 ” 。
+      py: wo3 nai3nai5 jiao4 yi1sheng1 xian1sheng5
+      en: My grandmother calls the doctor "xiansheng".
+      extra:
+        奶奶:
+          en: grandmother (father's side)
+          pos: 名
+      note: Old-fashioned in Mandarin, but still used in some southern dialects, such as Hakka and Min. In Mandarin today say 看医生.
+
+- word: 便宜
+  reading: pian2 yi5
+  meanings:
+  - cedict: cheap; inexpensive
+    sentences:
+    - id: 55tzk3
+      zh: 苹果 很 便宜 ， 我 买 了 十 个 。
+      py: ping2guo3 hen3 pian2yi5 wo3 mai3 le5 shi2 ge4
+      en: The apples were cheap, so I bought ten.
+      note: '便宜 is about the price. Unlike English "cheap", it does not by itself mean badly made. Note the reading: 便 is pián here, but biàn in 方便.'
+    - id: xhvrfu
+      zh: 便宜 没 好 货 ， 好 货 不 便宜 。
+      py: pian2yi5 mei2 hao3 huo4 hao3 huo4 bu4 pian2yi5
+      en: Cheap things are never good, and good things are never cheap.
+      extra:
+        货:
+          en: goods
+      note: A common saying. Sellers like it more than buyers do.
+  - cedict: a petty advantage
+    sentences:
+    - id: 6gu5r3
+      zh: 他 爱 占 小 便宜 。
+      py: ta1 ai4 zhan4 xiao3 pian2yi5
+      en: He's always after some petty advantage.
+      extra:
+        占:
+          en: to take
+          pos: 动
+      note: 占便宜 is to gain at the cost of others, such as never paying for the tea.
+  - cedict: to let sb off lightly
+    sentences:
+    - id: 3iow0l
+      zh: 这 次 便宜 你 了 ！
+      py: zhe4 ci4 pian2yi5 ni3 le5
+      en: I'm letting you off lightly this time!
+      extra:
+        次:
+          en: time; occasion
+          pos: 量
+      note: Said when somebody deserved worse. Among friends it is often a joke.
