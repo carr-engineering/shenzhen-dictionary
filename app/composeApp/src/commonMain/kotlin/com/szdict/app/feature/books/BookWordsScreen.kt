@@ -405,7 +405,7 @@ private fun WordsPane(
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
             BackAndTitle(if (words == null) "" else strings.text("{0} words", grouped(words.size)), onBack) {
-                ActionPill(strings.text("Export"), enabled = !words.isNullOrEmpty() && study.complete, onExport)
+                ActionPill(strings.text("Save"), enabled = !words.isNullOrEmpty() && study.complete, onExport)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Beside the numbers the chapter is chosen there.

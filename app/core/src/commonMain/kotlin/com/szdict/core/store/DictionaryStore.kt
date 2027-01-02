@@ -813,6 +813,15 @@ internal class DictionaryStore private constructor(
         if ("hsk_row" in tables) c.query("$hskMemberships SELECT entry_id, MIN(level) FROM memberships GROUP BY entry_id", {}) {
             if (!it.isNull(0)) out[it.getLong(0).toInt()] = it.getLong(1).toInt()
         }
+        // 裏 is 裡 in another spelling, and 里 a word of its own that HSK writes the same: their cards have the level too.
+        if ("hsk_row" in tables) c.query(
+            "SELECT e.id, json_extract(v.value, '$.l') FROM entry e, json_each(e.hsk_via) v WHERE e.hsk_via <> '' " +
+                "UNION ALL SELECT a.value, h.level FROM hsk_row h, json_each(h.also_entry_ids) a WHERE h.also_entry_ids <> '[]'", {},
+        ) {
+            val id = it.getLong(0).toInt()
+            val level = it.getLong(1).toInt()
+            out[id] = minOf(level, out[id] ?: level)
+        }
         out
     }
 

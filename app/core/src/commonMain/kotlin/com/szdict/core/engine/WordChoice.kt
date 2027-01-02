@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Proposal C of pipeline/word_choice: for each word of the finished cut that has several dictionary entries, a small
  * network gives every entry a probability from the whole sentence. Pure Kotlin, no I/O. Not safe to construct on the
- * main thread (it unpacks 1.4 MB); [choose] is safe from several threads at once.
+ * main thread (it unpacks 1.6 MB); [choose] is safe from several threads at once.
  *
  * All positions are code points of one sentence, as in Segmenter.
  */
@@ -40,6 +40,12 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
 
     private class Block(val dilation: Int, val conv: Array<FloatArray>, val convBias: FloatArray, val mix: Linear, val scale: FloatArray, val shift: FloatArray)
 
+    /** One more look at the whole sentence from the point of view of a word, then a small layer of its own. */
+    private class Round(
+        val query: Linear, val key: Linear, val out: Linear, val distance: FloatArray, val scale1: FloatArray, val shift1: FloatArray,
+        val wide: Linear, val narrow: Linear, val scale2: FloatArray, val shift2: FloatArray,
+    )
+
     private val d: Int
     private val kernel: Int
     private val heads: Int
@@ -58,11 +64,11 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
     private val data = model
     private val place: FloatArray
     private val blocks: List<Block>
-    private val query: Linear
-    private val key: Linear
-    private val distance: FloatArray
-    private val hidden: Linear
+    private val start: Linear
+    private val rounds: List<Round>
     private val output: Linear
+    /** How many numbers stand for an entry. */
+    private val e: Int
     private val entryBias: FloatArray
     private val flagScore: FloatArray
 
@@ -72,7 +78,9 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
         val header = Json.parseToJsonElement(model.decodeToString(8, 8 + headerLength)).jsonObject
         val cfg = header.getValue("cfg").jsonObject
         fun cfg(name: String) = cfg.getValue(name).jsonPrimitive.int
-        d = cfg("d"); kernel = cfg("k"); heads = cfg("heads")
+        d = cfg("d"); kernel = cfg("k"); heads = cfg("heads"); e = cfg("dk")
+        require(cfg("v") == 2 && cfg("cd") == d && cfg("wide") == 0 && cfg.getValue("units").jsonArray.isEmpty()) { "a word-choice model of another design" }
+        val dilation = cfg.getValue("dil").jsonArray.map { it.jsonPrimitive.int }
         header.getValue("chars").jsonPrimitive.content.cpArray().forEachIndexed { i, c -> charRow[c] = i + 2 }
 
         class Tensor(val rows: Int, val cols: Int, val values: FloatArray, val scale: FloatArray, val at: Int)
@@ -101,14 +109,21 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
             return Linear(w.cols, w.rows, Array(w.cols) { c -> FloatArray(w.rows) { w.values[it * w.cols + c] } }, t("$name.bias").values)
         }
         t("e.weight").let { charBytes = it.at; charScale = it.scale }
-        t("E.weight").let { entryBytes = it.at; entryScale = it.scale; require(it.cols == d) }
+        t("E.weight").let { entryBytes = it.at; entryScale = it.scale; require(it.cols == e) }
         place = t("t.weight").values
         blocks = List(cfg("layers")) { i ->
             val w = t("B.$i.dw.weight").values
-            Block(DILATION[i], Array(kernel) { q -> FloatArray(d) { w[it * kernel + q] } }, t("B.$i.dw.bias").values, linear("B.$i.pw"), t("B.$i.n.weight").values, t("B.$i.n.bias").values)
+            Block(dilation[i], Array(kernel) { q -> FloatArray(d) { w[it * kernel + q] } }, t("B.$i.dw.bias").values, linear("B.$i.pw"), t("B.$i.n.weight").values, t("B.$i.n.bias").values)
         }
-        query = linear("q"); key = linear("kk"); hidden = linear("o"); output = linear("o2")
-        distance = t("rp.weight").values; entryBias = t("b.weight").values; flagScore = t("fl").values
+        start = linear("i"); output = linear("o2")
+        rounds = List(cfg("rounds")) { i ->
+            fun t(name: String) = tensors.getValue("R.$i.$name").values
+            Round(
+                linear("R.$i.q"), linear("R.$i.k"), linear("R.$i.o"), t("rp.weight"), t("n1.weight"), t("n1.bias"),
+                linear("R.$i.f1"), linear("R.$i.f2"), t("n2.weight"), t("n2.bias"),
+            )
+        }
+        entryBias = t("b.weight").values; flagScore = t("fl").values
 
         val table = Json.parseToJsonElement(tableJson).jsonObject
         require(table.getValue("format").jsonPrimitive.int == 1)
@@ -141,6 +156,7 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
         if (!any) return asked.map { null }
         val trad = sentence.count { it in traditional }
         val simp = sentence.count { it in simplified }
+        // 他在家里 may be either: 里 is then the everyday word, not the name that a Traditional text would mean by it.
 
         // Every character: its vector plus where it stands in its word.
         val places = IntArray(n) { NOT_HANZI }
@@ -156,7 +172,7 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
             for (j in 0 until d) h[i * d + j] = data[from + j] * s + place[places[i] * d + j]
         }
         for (b in blocks) h = apply(b, h, n)
-        val keys = Array(n) { key.apply(h, it * d) }
+        val keys = rounds.map { r -> Array(n) { r.key.apply(h, it * d) } }
 
         return pieces.mapIndexed { i, p ->
             asked[i]?.let { choices ->
@@ -164,16 +180,16 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
                 val y = wordVector(h, keys, n, p.start, p.start + p.length - 1)
                 for ((c, choice) in choices.withIndex()) {
                     if (choice.row < 0) { z[c] = -1e4f; continue }
-                    val from = entryBytes + choice.row * d
+                    val from = entryBytes + choice.row * e
                     var s = 0f
-                    for (j in 0 until d) s += data[from + j] * y[j]
+                    for (j in 0 until e) s += data[from + j] * y[j]
                     val flags = if (trad > simp) choice.flags else choice.flags and 1
                     z[c] = s * entryScale[choice.row] + entryBias[choice.row] + flagScore[flags]
                 }
                 val max = z.max()
                 var sum = 0f
                 for (c in z.indices) { z[c] = exp((z[c] - max) / temperature); sum += z[c] }
-                choices.indices.map { c -> Option(if (simp > trad) choices[c].simplified else choices[c].other, choices[c].ids, z[c] / sum) }.sortedByDescending { it.probability }
+                choices.indices.map { c -> Option(if (trad > simp) choices[c].other else choices[c].simplified, choices[c].ids, z[c] / sum) }.sortedByDescending { it.probability }
             }
         }
     }
@@ -190,45 +206,62 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
                 addProduct(y, h, a * d, b.conv[q])
             }
             for (j in 0 until d) if (y[j] < 0f) y[j] = 0f
-            val r = b.mix.apply(y)
-            var mean = 0f
-            for (j in 0 until d) { r[j] += h[i * d + j]; mean += r[j] }
-            mean /= d
-            var variance = 0f
-            for (j in 0 until d) { val u = r[j] - mean; variance += u * u }
-            val s = 1f / sqrt(variance / d + 1e-5f)
-            for (j in 0 until d) out[i * d + j] = (r[j] - mean) * s * b.scale[j] + b.shift[j]
+            addNormed(b.mix.apply(y), h, i * d, b.scale, b.shift).copyInto(out, i * d)
         }
         return out
     }
 
-    /** The word's first and last character plus one look at the whole sentence. */
-    private fun wordVector(h: FloatArray, keys: Array<FloatArray>, n: Int, first: Int, last: Int): FloatArray {
-        val y = FloatArray(3 * d)
-        h.copyInto(y, 0, first * d, first * d + d)
-        h.copyInto(y, d, last * d, last * d + d)
-        val q = query.apply(y)
+    /** [r] plus the numbers of [h] from [from] on, brought to mean 0 and spread 1, then scaled; [r] holds the answer. */
+    private fun addNormed(r: FloatArray, h: FloatArray, from: Int, scale: FloatArray, shift: FloatArray): FloatArray {
+        var mean = 0f
+        for (j in 0 until d) { r[j] += h[from + j]; mean += r[j] }
+        mean /= d
+        var variance = 0f
+        for (j in 0 until d) { val u = r[j] - mean; variance += u * u }
+        val s = 1f / sqrt(variance / d + 1e-5f)
+        for (j in 0 until d) r[j] = (r[j] - mean) * s * scale[j] + shift[j]
+        return r
+    }
+
+    /** The word's first and last character, then a few looks at the whole sentence, each with what the one before it found. */
+    private fun wordVector(h: FloatArray, keys: List<Array<FloatArray>>, n: Int, first: Int, last: Int): FloatArray {
+        val ends = FloatArray(2 * d)
+        h.copyInto(ends, 0, first * d, first * d + d)
+        h.copyInto(ends, d, last * d, last * d + d)
+        var y = start.apply(ends)
+        for ((r, k) in rounds.zip(keys)) {
+            y = addNormed(r.out.apply(look(r, y, h, k, n, first, last)), y, 0, r.scale1, r.shift1)
+            val wide = r.wide.apply(y)
+            for (j in wide.indices) if (wide[j] < 0f) wide[j] = 0f
+            y = addNormed(r.narrow.apply(wide), y, 0, r.scale2, r.shift2)
+        }
+        return output.apply(y + ends)
+    }
+
+    /** What the characters of the sentence add, each as far as it matters to [y]; how near it stands to the word counts too. */
+    private fun look(r: Round, y: FloatArray, h: FloatArray, keys: Array<FloatArray>, n: Int, first: Int, last: Int): FloatArray {
+        val out = FloatArray(d)
+        val q = r.query.apply(y)
         val size = d / heads
-        val r = 1f / sqrt(size.toFloat())
+        val root = 1f / sqrt(size.toFloat())
         val s = FloatArray(n)
         for (u in 0 until heads) {
             var max = Float.NEGATIVE_INFINITY
             for (i in 0 until n) {
                 var v = 0f
                 for (j in u * size until (u + 1) * size) v += q[j] * keys[i][j]
-                s[i] = v * r + distance[((i - first).coerceIn(-16, 16) + 16) * heads + u]
+                val away = if (i < first) (i - first).coerceAtLeast(-REACH) else (i - last).coerceIn(0, REACH)
+                s[i] = v * root + r.distance[(away + REACH) * heads + u]
                 if (s[i] > max) max = s[i]
             }
             var sum = 0f
             for (i in 0 until n) { s[i] = exp(s[i] - max); sum += s[i] }
             for (i in 0 until n) {
                 val v = s[i] / sum
-                for (j in u * size until (u + 1) * size) y[2 * d + j] += v * h[i * d + j]
+                for (j in u * size until (u + 1) * size) out[j] += v * h[i * d + j]
             }
         }
-        val z = hidden.apply(y)
-        for (j in z.indices) if (z[j] < 0f) z[j] = 0f
-        return output.apply(z)
+        return out
     }
 
     private fun addProduct(y: FloatArray, h: FloatArray, from: Int, w: FloatArray) {
@@ -249,7 +282,8 @@ internal class WordChoice(model: ByteArray, tableJson: String) {
         private const val INSIDE = 3
         private const val LAST = 4
         private const val NOT_HANZI = 5
-        private val DILATION = intArrayOf(1, 2, 4, 1, 2, 4)
+        /** From this distance on, characters are equally far away. */
+        private const val REACH = 32
 
         private fun String.cpArray(): IntArray = cps()
     }

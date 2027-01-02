@@ -30,6 +30,8 @@ data class ExportChoice(
     val numbers: Boolean = false,
     val order: WordOrder = WordOrder.BOOK,
     val csv: Boolean = false,
+    /** Into lists of the app, and no file (TXT-144). The choices for files stay as they were. */
+    val inApp: Boolean = true,
 ) {
     fun on(side: CardSide): List<WordField> = WordField.entries.filter { sides[it.ordinal] == side }
     val columnFields: List<WordField> get() = WordField.entries.filter { columns[it.ordinal] }
@@ -52,7 +54,7 @@ data class ExportChoice(
     }
 
     fun encode(): String = listOf(
-        format.name, sides.joinToString("") { it.name.take(1) }, columns.joinToString("") { if (it) "1" else "0" }, if (numbers) "1" else "0", order.name, if (csv) "1" else "0",
+        format.name, sides.joinToString("") { it.name.take(1) }, columns.joinToString("") { if (it) "1" else "0" }, if (numbers) "1" else "0", order.name, if (csv) "1" else "0", if (inApp) "1" else "0",
     ).joinToString(",").lowercase()
 
     companion object {
@@ -60,12 +62,12 @@ data class ExportChoice(
         fun decode(stored: String): ExportChoice {
             val parts = stored.uppercase().split(',')
             val first = ExportChoice()
-            if (parts.size != 6) return first
+            if (parts.size !in 6..7) return first
             return ExportChoice(
                 WordFormat.entries.firstOrNull { it.name == parts[0] } ?: first.format,
                 parts[1].mapNotNull { c -> CardSide.entries.firstOrNull { it.name[0] == c } }.takeIf { it.size == WordField.entries.size } ?: first.sides,
                 parts[2].map { it == '1' }.takeIf { it.size == WordField.entries.size } ?: first.columns,
-                parts[3] == "1", WordOrder.entries.firstOrNull { it.name == parts[4] } ?: first.order, parts[5] == "1",
+                parts[3] == "1", WordOrder.entries.firstOrNull { it.name == parts[4] } ?: first.order, parts[5] == "1", parts.getOrNull(6) != "0",
             )
         }
     }

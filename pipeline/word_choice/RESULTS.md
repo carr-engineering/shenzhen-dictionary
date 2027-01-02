@@ -193,3 +193,18 @@ python3 neural/teacher.py ...; neural/soft.py; neural/prep.py; neural/student.py
 ```
 
 The chosen model: `student.py z1 data=d5 d=128 layers=4 k=7 hide=.03 lr=3e-3 epochs=13`, taught by a teacher trained on packages 1 and 2. The raw text (Wikipedia, Wikisource, Wikinews, Wikibooks, Wikivoyage, Project Gutenberg, chats under Apache-2.0) is not in git.
+
+## 2 January 2027: n12 replaces g1 in the app
+
+Trained in `shenzhen-word-choice` (round 7 there) on far more text, chosen for what the small model finds hard. It has the same size but another design: after
+the same reading of all characters, each word with a choice looks at the sentence three times. Held-out rows with corrected labels, as that repository scores them:
+
+| Model | Errors, small set | Errors, large set |
+|---|---|---|
+| m1 (close to g1) | 84 | 2,128 |
+| n12 | 61 | 1,943 |
+
+- **How sure it is:** its scores are divided by 1.1 (12,258 held-out words, lowest log loss). 99% or more: 99.6% right; 90 to 99%: 95.3%; 70 to 90%: 84.4%; below: 59.6%.
+- **The app's calculation** gives the entries of the original PyTorch model for 48,473 words in 2,853 sentences (`WordChoiceTest`). In the first 1,500 of them 298 words
+  get a `?`, 530 before. It takes about 2.8 ms per 100 characters on the Mac's JVM, 2.5 before.
+- `scorer_c.py` and `export_app.py` know the design of g1 only; the test sentences came from the original model.

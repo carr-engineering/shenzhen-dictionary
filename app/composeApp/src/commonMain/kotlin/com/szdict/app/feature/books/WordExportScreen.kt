@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +49,12 @@ import com.szdict.app.AppSession
 import com.szdict.app.feature.settings.SettingToggle
 import com.szdict.core.api.UiLang
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.ListRow
+import com.szdict.app.ui.kit.NewListRow
 import com.szdict.app.ui.kit.SegmentedPillRow
+import com.szdict.app.ui.kit.listName
+import com.szdict.app.user.takes
+import com.szdict.core.user.SavedList
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.ui.kit.grouped
 import com.szdict.core.api.DictMode
@@ -57,7 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** TXT-144: the words of a book as flashcards or as a table. The first card or lines show what comes out; every choice is kept for the next time. */
+/** TXT-144: the words of a book for the lists and flashcards of the app, for those of another, or as a table. The first card or lines show what a file holds; every choice is kept for the next time. */
 @Composable
 fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val palette = LocalDictionaryPalette.current
@@ -71,7 +77,10 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val choice = remember(settings.wordExport) { ExportChoice.decode(settings.wordExport) }
     fun choose(next: ExportChoice) = session.updateSettings { it.copy(wordExport = next.encode()) }
     val numbers = study.numbers
-    val words = remember(numbers, study.showing, study.uses) { numbers?.let(study::listed) }
+    val keeps = session.desk.keepsLearning
+    val inApp = keeps && choice.inApp
+    // A list takes what the dictionary has.
+    val words = remember(numbers, study.showing, study.uses, inApp) { numbers?.let(study::listed)?.let { all -> if (inApp) all.filter { it.entryIds.isNotEmpty() } else all } }
     // The words of the first card, and all of them where the alphabet decides, have to be looked up.
     val ordered by produceState<List<StudyWord>?>(null, study, words, choice.order, study.complete) {
         val all = words ?: return@produceState
@@ -90,10 +99,16 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
 
     val count = words?.size ?: 0
     // What is copied goes through the clipboard, which does not take a whole novel.
-    val most = if (choice.format.file) count else minOf(count, WordExport.MOST_COPIED)
+    val most = if (inApp || choice.format.file) count else minOf(count, WordExport.MOST_COPIED)
     val amounts = listOf(100, 300).filter { it < most } + most
-    var wanted by rememberSaveable { mutableIntStateOf(Int.MAX_VALUE) }
+    // All of them for a file. A novel has thousands of words, and nobody learns those at once: the app begins with a hundred.
+    var chosenAmount by rememberSaveable { mutableIntStateOf(0) }
+    val wanted = if (chosenAmount > 0) chosenAmount else if (inApp) amounts[0] else Int.MAX_VALUE
     val at = amounts.indexOf(wanted).takeIf { it >= 0 } ?: amounts.lastIndex
+    val desk = session.desk.lists
+    var into by rememberSaveable { mutableStateOf(listOfNotNull(desk.standard(false)?.id)) }
+    val lists = if (inApp) desk.all.filter { it.takes(false) } else emptyList()
+    val chosenLists = lists.filter { it.id in into }
     var busy by remember { mutableStateOf(false) }
     // Not a local function handed on by name: Compose would keep the first one, and with it the choice made then.
     val export: (List<StudyWord>) -> Unit = { all ->
@@ -109,6 +124,26 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
         }
     }
 
+    val keep: (List<StudyWord>, List<SavedList>) -> Unit = { all, where ->
+        busy = true
+        session.scope.launch {
+            try {
+                val chosen = all.take(amounts[at])
+                study.lookUp(chosen)
+                // In Cantonese a spelling may have several readings: the likeliest one is saved.
+                val marked = chosen.mapNotNull { study.known[it.key]?.readings?.firstOrNull()?.marked }
+                val fresh = marked.count { m -> !desk.listsWith(m.mode, m.entries).containsAll(where.map { it.id }) }
+                val names = where.joinToString(if (strings.lang == UiLang.EN) ", " else "、") { listName(it, strings) }
+                if (fresh == 0) session.showNotice("These words are in {0} already", listOf(names))
+                else {
+                    val found = marked.groupBy { it.mode }.flatMap { (mode, of) -> session.desk.words(mode, of.flatMap { it.entries }.distinct()) }
+                    val undo = where.map { desk.add(found, it.id) }
+                    session.showNotice(if (fresh == 1) "1 word saved in {1}" else "{0} words saved in {1}", listOf(grouped(fresh), names), "Undo", onAction = { undo.asReversed().forEach { it() } })
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { session.showNotice("The words could not be saved") } finally { busy = false }
+        }
+    }
+
     val density = LocalDensity.current
     var bar by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(palette.bg)) {
@@ -118,10 +153,22 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
             ) {
                 val list = ordered
                 if (!study.complete && !study.failed) StillCounting(study, Modifier.padding(bottom = 14.dp))
-                SegmentedPillRow(WordFormat.entries.map { it.label }, choice.format.ordinal, { choose(choice.copy(format = WordFormat.entries[it])) }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 44.dp)
+                val first = if (keeps) 1 else 0
+                SegmentedPillRow(
+                    (if (keeps) listOf(strings.text("In app")) else emptyList()) + WordFormat.entries.map { it.label }, if (inApp) 0 else choice.format.ordinal + first,
+                    { choose(if (it < first) choice.copy(inApp = true) else choice.copy(inApp = false, format = WordFormat.entries[it - first])) },
+                    Modifier.fillMaxWidth(), equalWidth = true, minHeight = 44.dp,
+                )
                 if (study.failed) Counting(study, Modifier)
-                else if (list != null) Preview(study, list, choice, names, Modifier.padding(top = 14.dp, bottom = 8.dp))
-                when (choice.format) {
+                else if (inApp) {
+                    FieldLabel(strings.text("Save to"), Modifier.padding(top = 18.dp))
+                    val standard = desk.standard(false)
+                    for (l in lists.sortedByDescending { it.id == standard?.id }) ListRow(
+                        listName(l, strings), if (l.feedsFlashcards) strings.text("Its words become flashcards") else null, l.id in into, Role.Checkbox,
+                    ) { on -> into = if (on) into + l.id else into - l.id }
+                    NewListRow { name -> into = into + desk.create(name).id }
+                } else if (list != null) Preview(study, list, choice, names, Modifier.padding(top = 14.dp, bottom = 8.dp))
+                if (!inApp) when (choice.format) {
                     WordFormat.PLECO -> Unit
                     WordFormat.SHEET -> Column {
                         WordField.entries.forEach { f -> SettingToggle(fields[f.ordinal], choice.columns[f.ordinal]) { choose(choice.with(f, it)) } }
@@ -136,19 +183,22 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
                         }
                     }
                 }
-                if (choice.format == WordFormat.SHEET) Choice(strings.text("File"), listOf("Excel", "CSV"), if (choice.csv) 1 else 0) { choose(choice.copy(csv = it == 1)) }
+                if (!inApp && choice.format == WordFormat.SHEET) Choice(strings.text("File"), listOf("Excel", "CSV"), if (choice.csv) 1 else 0) { choose(choice.copy(csv = it == 1)) }
                 // Pleco reads numbers only and shows accents; Jyutping has numbers anyway.
-                if (choice.format != WordFormat.PLECO && !cantonese) Choice(fields[1], listOf("xǐ huan", "xi3 huan5"), if (choice.numbers) 1 else 0) { choose(choice.copy(numbers = it == 1)) }
+                if (!inApp && choice.format != WordFormat.PLECO && !cantonese) Choice(fields[1], listOf("xǐ huan", "xi3 huan5"), if (choice.numbers) 1 else 0) { choose(choice.copy(numbers = it == 1)) }
                 Choice(strings.text("Order"), listOf(strings.text("In book"), strings.text("Most used"), "HSK", "A–Z"), choice.order.ordinal) { choose(choice.copy(order = WordOrder.entries[it])) }
-                if (amounts.size > 1) Choice(strings.text("How many"), amounts.map { if (it == count) strings.text("All {0}", grouped(it)) else grouped(it) }, at) { wanted = if (it == amounts.lastIndex) Int.MAX_VALUE else amounts[it] }
+                if (amounts.size > 1) Choice(strings.text("How many"), amounts.map { if (it == count) strings.text("All {0}", grouped(it)) else grouped(it) }, at) { chosenAmount = if (it == amounts.lastIndex) Int.MAX_VALUE else amounts[it] }
             }
             Box(Modifier.padding(horizontal = 16.dp).padding(bottom = navigationBottom() + 12.dp)) {
                 val list = ordered
-                WideButton(strings.text(if (choice.format.file) "Save {0} words" else "Copy {0} words", grouped(amounts[at])), enabled = !busy && list != null && list.isNotEmpty() && study.complete && choice.complete) { if (list != null) export(list) }
+                WideButton(
+                    strings.text(if (amounts[at] == 1 && (inApp || choice.format.file)) "Save 1 word" else if (inApp || choice.format.file) "Save {0} words" else "Copy {0} words", grouped(amounts[at])),
+                    enabled = !busy && list != null && list.isNotEmpty() && study.complete && if (inApp) chosenLists.isNotEmpty() else choice.complete,
+                ) { if (list != null) { if (inApp) keep(list, chosenLists) else export(list) } }
             }
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
-            BackAndTitle(strings.text("Export words"), onBack) { if (study.hasChapters) Hint(placeName(strings, study, study.chapter), Modifier.widthIn(max = 160.dp)) }
+            BackAndTitle(strings.text("Save words"), onBack) { if (study.hasChapters) Hint(placeName(strings, study, study.chapter), Modifier.widthIn(max = 160.dp)) }
         }
     }
 }

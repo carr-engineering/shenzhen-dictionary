@@ -570,7 +570,7 @@ section it is in. (User decision 2026-12-27.)
 
 `TXT-140` `[MUST]` **Page.** Opened from a book's line (`TXT-146`) or three dots in the library (whole book) and in the reader (the chapter being
 read), for Chinese books. It shows the numbers of `TXT-141` and the list of `TXT-142`: two pages below 840 dp, two panes from
-there, with the chapter button at the right edge of the first pane and `Export` at the right edge of the second. What
+there, with the chapter button at the right edge of the first pane and `Save` at the right edge of the second. What
 scrolls goes from edge to edge under a bar of the page's colour that lets it show through, without a line or shadow.
 A word to study is one the user does not know (`TXT-148`). A book with a single chapter has no chapter
 choice: the whole book is the same thing.
@@ -583,13 +583,19 @@ how much of the text the words up to the level make up.
 `TXT-142` `[MUST]` **List.** The most used words first, with how often each is used and its level; filtered by level and by
 number of uses. Splitting the text gives the written word only. A word with one reading shows it with all its meanings; one with several shows all
 readings and `3 possible readings`, which opens them in place. Its level is that of the easiest reading. A word that is not in HSK says so, also when all its characters are. The app never picks one for the user. A
-reading opens its entry.
+reading opens its entry. This is how it is in Cantonese and without the word choice model; with it, `TXT-149` applies.
+
+`TXT-149` `[MUST]` **One reading.** With the word choice model (`TXT-027`) the sentences decide which word a spelling stands for, as in the reader: 还 hái and
+还 huán are two words with their own counts, ticks, points and cards, and no word of a Mandarin text has several readings. Where there is nothing to choose, the
+usual reading counts. In an Anki deck that holds both, each has a card of its own.
 
 `TXT-143` `[MUST]` **Chapter.** The button at the top names the part that is shown. Its sheet lists the whole book and every
 chapter, each with its number of words to study, and marks where the user is.
 
-`TXT-144` `[MUST]` **Export** has a page of its own, opened from the list and from the card of `TXT-147` (user decision 2026-12-30: "Build your card").
-It is for Anki, Pleco, Quizlet or Excel, and shows the first card, front and back, or the first lines of the table as they will come out.
+`TXT-144` `[MUST]` **Save words** has a page of its own, opened with `Save` from the list and from the card of `TXT-147` (user decision 2026-12-30: "Build your card").
+Its first choice is `In app` (user decision 2027-01-02): the words go into one or more lists, `My words` at first, or a new one; lists that feed the flashcards say
+so. It begins with the first 100 words, leaves out what the dictionary does not have, and can be undone. Where nothing is kept (Web) the choice is not there.
+The other choices are for Anki, Pleco, Quizlet or Excel, and the page shows the first card, front and back, or the first lines of the table as they will come out.
 - *Anki and Quizlet:* character, pronunciation, meaning and HSK level each go on the front, on the back or nowhere; at first character and pronunciation
   on the front, the meaning on the back. A card needs something on both sides.
 - *Excel:* one column each, switched on or off, under a line of names; as `.xlsx` or `.csv`.
@@ -605,7 +611,7 @@ share sheet, on Web to the downloads.
 
 `TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read or chosen first. The page shows what there is after every chapter:
 the numbers and the list of the whole book grow about twice a second, with how many chapters are counted (user decision 2026-12-30);
-`Export` waits for the end. The text is cut up in memory, without a question to the database for each paragraph, into exactly the words
+`Save` waits for the end. The text is cut up in memory, without a question to the database for each paragraph, into exactly the words
 the reader shows. A novel of 4.5 million characters must neither run out of memory nor keep a phone busy for minutes, so each word is kept once and chapters
 point at it. The result is kept beside the book in the books folder (`<book>.words`), so that a book is counted once (user decision 2026-12-27). It is
 counted again after an update of the app or its dictionary, or when the script of the book is changed; the file goes with the book when that is
@@ -618,14 +624,14 @@ never counted are counted while the app is open after a visit to the library, on
 
 `TXT-148` `[MUST]` **What the user knows.** The words of a book or chapter begin with `You know {0}% of the words in this chapter` and the numbers of known,
 learning and new words; learning has points or a flashcard but is not known yet (`KNOW-001`). The list shows new and learning words at first, each with its tick
-and, when learning, `Read 4 times, 6 to go`. The choice of an HSK level is gone; the export takes the words that the list shows.
+and, when learning, `Read 4 times, 6 to go`. The choice of an HSK level is gone; `Save` takes the words that the list shows.
 
 `TXT-150` `[MUST]` **Sections.** A text without chapters that is longer than one section is cut when it is imported: 1,000, 2,000 (chosen at first) or 5,000
 characters, or the whole text, with the number of sections below. Cuts are between paragraphs, or between sentences where a paragraph is too long. The book's
 details can change the length; the place and the points stay.
 
 `TXT-147` `[MUST]` **Flashcards card.** At the bottom of the numbers, under everything else, a card in the accent colour says `Flashcards for this book` (or chapter)
-with the number of words, beside three little cards with words from the list; it opens the export (user decision 2026-12-30). The button to the list stays as it is.
+with the number of words, beside three little cards with words from the list; it opens the page of `TXT-144` (user decision 2026-12-30). The button to the list stays as it is.
 Without words to study there is no card.
 
 ---

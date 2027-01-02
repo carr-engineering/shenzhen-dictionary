@@ -25,20 +25,22 @@ class WordChoiceTest {
         if (!file.isFile) return println("SKIPPED: no ${file.name}")
         runBlocking {
             val dict = DictionaryFactory.open(dir, DictMode.MANDARIN)
-            var words = 0; var cut = 0; var entry = 0; var split = 0; val shown = ArrayList<String>()
+            var words = 0; var cut = 0; var entry = 0; var split = 0; var shownOther = 0; val shown = ArrayList<String>()
             for (v in Json.parseToJsonElement(file.readText()).jsonArray) {
                 val o = v.jsonObject
                 val text = o.getValue("text").jsonPrimitive.content
                 val ids = o.getValue("entries").jsonArray.map { it.jsonPrimitive.int }
                 val starts = o.getValue("cut").jsonArray.map { x -> text.offsetByCodePoints(0, x.jsonArray[0].jsonPrimitive.int) to x.jsonArray[1].jsonPrimitive.int }
                 val want = starts.indices.filter { ids[it] >= 0 }.associate { starts[it] to ids[it] }
-                val got = dict.analyse(text, SegmentationMode.HANZI).segments.filter { it.matched }.associate { (it.start to text.codePointCount(it.start, it.end)) to it.entryId }
+                val got = dict.analyse(text, SegmentationMode.HANZI).segments.filter { it.matched }.associate { (it.start to text.codePointCount(it.start, it.end)) to it }
                 words += want.size
                 if (got.keys != want.keys) { cut++; continue }
-                val wrong = want.count { got[it.key] != it.value }
+                // Where a sentence may be of either script, the app shows the Simplified entry of the same choice.
+                val wrong = want.count { w -> got.getValue(w.key).let { it.entryId != w.value && w.value !in it.options.firstOrNull()?.entryIds.orEmpty() } }
+                shownOther += want.count { w -> got.getValue(w.key).entryId != w.value } - wrong
                 if (wrong > 0) { if (com.szdict.core.sentencesOf(text) > 1) split += wrong else { entry += wrong; shown += text } }
             }
-            println("RESULT words $words; sentences cut differently $cut; other entry $entry in single sentences, $split in rows of several sentences; $shown")
+            println("RESULT words $words; sentences cut differently $cut; other entry $entry in single sentences, $split in rows of several sentences; same choice shown by another entry $shownOther; $shown")
             dict.close()
             assertEquals(0, cut); assertEquals(0, entry)
         }

@@ -127,6 +127,22 @@ class BookStudyTest {
         assertEquals(1, wordInfo(dictionary.entryCards(form.getValue("银行").entryIds, Script.SIMPLIFIED))!!.readings.size)
     }
 
+    /** TXT-149: 还 hái and 还 huán are two words, in the list, in the file beside the book and in an Anki deck. */
+    @Test
+    fun twoWordsOfOneSpelling() {
+        val book = BookWords(listOf(""))
+        for ((entry, level) in listOf(5 to 1, 6 to 2)) { book.words += "还"; book.addForms(WordForms(listOf(entry), level)) }
+        val part = PartWords(intArrayOf(0, 9, 1, 2), IntArray(0), 1)
+        book.parts[0] = part
+        fun check(b: BookWords) {
+            val words = b.numbers(b.whole()).words
+            assertEquals(listOf(9 to listOf(5), 2 to listOf(6)), words.map { it.count to it.entryIds })
+            assertEquals(2, words.map { it.key }.distinct().size)
+        }
+        check(book)
+        check(BookWords.read(book.write("a"), "a")!!)
+    }
+
     private val bank = StudyWord("银行", 9, 2, listOf(1)) to
         WordInfo("银行", "银行", "銀行", listOf(WordReading("yín háng", "yin2 hang2", "bank <money>; a & b", 2, 1)))
     private val go = StudyWord("行", 4, 1, listOf(2, 3)) to
@@ -226,6 +242,8 @@ class BookStudyTest {
     fun theLastExportIsKept() {
         val choice = ExportChoice(WordFormat.SHEET, listOf(CardSide.OFF, CardSide.BACK, CardSide.FRONT, CardSide.BACK), listOf(false, true, true, true), true, WordOrder.LEVEL, true)
         for (c in listOf(ExportChoice(), choice)) assertEquals(c, ExportChoice.decode(c.encode()))
+        assertEquals(false, ExportChoice.decode(ExportChoice(inApp = false).encode()).inApp)
+        assertEquals(WordFormat.PLECO to true, ExportChoice.decode("pleco,ffbo,1110,0,book,0").let { it.format to it.inApp }, "a choice from before the app was one")
         for (bad in listOf("", "x", "excel,ff,1,0,book,0", "anki,ffbx,1110,0,none,0")) assertEquals(ExportChoice(), ExportChoice.decode(bad), bad)
     }
 

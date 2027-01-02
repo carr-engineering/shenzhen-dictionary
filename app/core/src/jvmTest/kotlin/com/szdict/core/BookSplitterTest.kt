@@ -55,6 +55,21 @@ class BookSplitterTest {
         }
     }
 
+    /** KNOW-001: a word has the same level in the list, above the text and on its card, or its tick would say something else than the list. */
+    @Test
+    fun theLevelIsThatOfTheCard() = real(DictMode.MANDARIN) { dictionary, _ ->
+        val splitter = assertNotNull(dictionary.wordSplitter(choose = true))
+        val chosen = HashMap<List<Int>, String>()
+        val usual = HashSet<String>()
+        for (l in book.readLines()) splitter.split(l) { start, end, matched, entries -> if (matched) l.substring(start, end).let { if (entries.isEmpty()) usual += it else chosen[entries] = it } }
+        val simplified = com.szdict.core.api.Script.SIMPLIFIED
+        val forms = dictionary.chosenForms(chosen.keys).map { (ids, f) -> chosen.getValue(ids) to f } + dictionary.wordForms(usual, com.szdict.core.api.Script.TRADITIONAL, oneReading = true).toList()
+        val cards = dictionary.entryCards(forms.flatMap { it.second.entryIds }.distinct(), simplified).flatMap { c -> (c.memberIds + c.id).map { it to c } }.toMap()
+        val other = forms.mapNotNull { (word, f) -> val card = f.entryIds.mapNotNull { cards[it] }.flatMap { it.hskLevels }.minOrNull(); if (card != f.wordLevel) "$word ${f.wordLevel} card $card" else null }
+        println("RESULT levels: ${forms.size} words, ${other.size} with another level than their card: ${other.take(40)}")
+        assertEquals(emptyList(), other)
+    }
+
     private val book = File("../composeApp/src/commonMain/composeResources/files/books/hulanhezhuan.md")
 
     @Test
