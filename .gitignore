@@ -30,3 +30,5 @@ app/iosApp/IconVariants/comparison.png
 app/iosApp/IconVariants/detail.png
 # Store images rendered by store/graphics/render.sh from store/graphics/captures/
 store/graphics/out/
+# The native pitch of every recorded word (design/pronunciation/curves.mjs), packed into the app by app/tools/pronunciation-data.py
+design/pronunciation/curves-all.json
