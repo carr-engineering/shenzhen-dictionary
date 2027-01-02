@@ -180,6 +180,26 @@ class CardRoundTest {
     }
 
     @Test
+    fun aTurnedCardIsNotAskedForItsPinyinAfterwards() = runTest {
+        with(Fixture(this)) {
+            val r = begin()
+            cards.set(MAIN_DECK) { it.copy(way = AnswerWay.TURNED) }
+            r.missed(); runCurrent()
+            r.wasRight(); runCurrent()
+            assertEquals(CardStep.RIGHT, r.step)
+            assertEquals(listOf(Grade.GOOD), store.answers.map { it.grade })
+        }
+    }
+
+    @Test
+    fun theQuestionDoesNotQuoteTheWord() = runTest {
+        with(Fixture(this)) {
+            val card = begin().card!!
+            assertEquals("as in 新～ or 新～", hidingWord("as in 新${card.simplified} or 新${card.traditional}", card))
+        }
+    }
+
+    @Test
     fun knownBeforeComesBackInEightDaysAndSetsNoTick() = runTest {
         with(Fixture(this)) {
             val r = begin()

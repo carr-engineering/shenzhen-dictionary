@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -256,10 +258,10 @@ internal fun DeckSheet(session: AppSession, at: Long, onDismiss: () -> Unit, onP
 
 /** A choice as a pill: several can be on. */
 @Composable
-internal fun Chip(name: String, on: Boolean, note: String? = null, onChange: (Boolean) -> Unit) {
+internal fun Chip(name: String, on: Boolean, note: String? = null, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val palette = LocalDictionaryPalette.current
     Column(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) palette.accentSoft else palette.panel).border(1.dp, if (on) palette.accent else palette.border, RoundedCornerShape(14.dp))
+        modifier.clip(RoundedCornerShape(14.dp)).background(if (on) palette.accentSoft else palette.panel).border(1.dp, if (on) palette.accent else palette.border, RoundedCornerShape(14.dp))
             .toggleable(on, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 7.dp),
         Arrangement.Center,
     ) {
@@ -303,8 +305,8 @@ private fun FirstPage(session: AppSession, deck: Deck) {
                     for (n in listOf(3, 5, 10, 20)) Chip("$n", s.fresh == n) { cards.set(deck.id) { it.copy(fresh = n) } }
                 }
                 Title("You answer by")
-                for (pair in ways.chunked(2)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    for (w in pair) Box(Modifier.weight(1f)) { Chip(strings.text(wayName(w)), s.way == w, strings.text(wayNote(w))) { cards.set(deck.id) { it.copy(way = w) } } }
+                for (pair in ways.chunked(2)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+                    for (w in pair) Chip(strings.text(wayName(w)), s.way == w, strings.text(wayNote(w)), Modifier.weight(1f).fillMaxHeight()) { cards.set(deck.id) { it.copy(way = w) } }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
                 val (n, minutes) = s.load()

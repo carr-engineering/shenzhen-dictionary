@@ -128,7 +128,8 @@ the same page brings words back.
 `CARD-010` `[MUST]` **A round** ends when every card was right. A missed card returns two cards later. The round is stored after every answer and goes on
 after a restart, on the same day.
 
-`CARD-011` `[MUST]` The card shows all meanings, and the part of speech where the dictionary has it (words of HSK). An empty or unfinished answer is not
+`CARD-011` `[MUST]` The card shows all meanings, and the part of speech where the dictionary has it (words of HSK). Where a meaning
+quotes the word itself, the question shows `～` in its place. An empty or unfinished answer is not
 judged; a line says what is missing. Every spelling of the entry is right. A word with the same meaning gets `… is close. This card wants
 another word`.
 

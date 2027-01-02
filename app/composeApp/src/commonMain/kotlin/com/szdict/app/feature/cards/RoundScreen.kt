@@ -169,7 +169,7 @@ private fun RoundHeader(round: CardRound, low: Boolean, onBack: () -> Unit) {
 @Composable
 private fun ColumnScope.CardPage(session: AppSession, where: Long, round: CardRound, card: EntryCard, places: Places, low: Boolean) {
     when (round.step) {
-        CardStep.ASK -> if (round.way == AnswerWay.TURNED) TurnPage(round, card, places, low) else AskPage(session, where, round, card, places, low)
+        CardStep.ASK -> if (round.way == AnswerWay.TURNED) TurnPage(round, card, if (low) places else Places.BELOW, low) else AskPage(session, where, round, card, places, low)
         CardStep.SOUND -> TwoParts(places, low, {
             if (round.settings.front == CardFront.CHARACTERS) Word(round, card, sound = false) else Word(round, card, sound = false, meanings = true)
         }) { SoundAnswer(session, where, round, card, low) }
@@ -205,13 +205,17 @@ private fun Tagline(round: CardRound) {
     }
 }
 
-/** All meanings (CARD-011), so that the word can be told from others like it. */
+/** A meaning as a question: where it quotes the word ("as in 新的"), a wave stands for it. */
+internal fun hidingWord(text: String, card: EntryCard): String = text.replace(card.simplified, "～").replace(card.traditional, "～")
+
+/** All meanings (CARD-011), so that the word can be told from others like it. [large]: as the question. */
 @Composable
 internal fun Meanings(card: EntryCard, large: Boolean) {
     val palette = LocalDictionaryPalette.current
     val many = card.definitions.size > 1
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        card.definitions.take(MOST_MEANINGS).forEachIndexed { i, text ->
+        card.definitions.take(MOST_MEANINGS).forEachIndexed { i, meaning ->
+            val text = if (large) hidingWord(meaning, card) else meaning
             val first = i == 0 && large
             Text(
                 if (many) "${i + 1}. $text" else text, Modifier.fillMaxWidth().then(if (first) Modifier.semantics { heading() } else Modifier),
@@ -308,7 +312,7 @@ private fun ColumnScope.RightPage(round: CardRound, card: EntryCard) {
     }) {
         val due = round.due
         Text(
-            when { round.wasPutAside -> strings.text("Put aside after many misses. “Words in this deck” has it."); due != null -> strings.text("Comes back: {0}", comesBack(due, round.today, strings)); else -> "" },
+            when { round.wasPutAside -> strings.text("Put aside after many misses. “Words in this deck” has it."); due != null -> strings.text("Comes back: {0}", comesBack(due, round.today, strings).replaceFirstChar { it.lowercase() }); else -> "" },
             Modifier.fillMaxWidth().padding(bottom = 10.dp), style = MaterialTheme.typography.bodyMedium, color = palette.muted, textAlign = TextAlign.Center,
         )
         TwoButtons(if (round.mayBeKnown) strings.text("I already knew this") else null, round::knewBefore, strings.text("Next"), onRight = round::goOn)

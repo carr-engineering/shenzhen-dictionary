@@ -293,7 +293,8 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         takeBack()
         given = ""
         fix = null
-        knew()
+        // Turned or said, the word was known with its sound; the back of the card has shown the pinyin anyway.
+        if (way == AnswerWay.TURNED || way == AnswerWay.SAID) right(Grade.GOOD) else knew()
     }
 
     // ---- after a mistake ----
