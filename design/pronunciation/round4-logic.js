@@ -14,7 +14,7 @@ class Component extends DCLogic {
   constructor(props) { super(props); const s = /*START*/; this.ref = {}; this.el = {}; this.state = { item: 0, pick: 0, tries: 0, phase: "idle", playing: "", slow: false, tone: 3, note: "", ...s }; this.t = null; }
   componentDidMount() { this.timer = []; this.paint(); this.show(); }
   componentDidUpdate() { this.paint(); this.show(); }
-  componentWillUnmount() { this.halt(); this.timer.forEach(clearTimeout); }
+  componentWillUnmount() { this.halt(); cancelAnimationFrame(this.next); this.timer.forEach(clearTimeout); }
   items() { return this.state.set === "sheet" ? D.sheet[this.state.tone] : D.sets[this.state.set]; }
   word() { const l = this.items(); return l[Math.min(this.state.item, l.length - 1)]; }
   /** What the picture shows: the whole word, or in a sheet the syllable until a word is picked. */
@@ -24,19 +24,30 @@ class Component extends DCLogic {
   track(w = this.scope()) {
     if (w.track) return w.track; let last = 0; const spans = w.at || (() => { let x = 120; return w.syl.map(k => { const T = D.times[k], n = Math.min(560, T[3] - T[1]), a = x; x += n + 40; return [a, a + n]; }); })();
     const ps = w.syl.map((k, i) => { const T = D.times[k], [a, b] = spans[i], q = (b - a) / Math.max(200, T[3] - T[1]), v = a + Math.min((b - a) * .45, Math.max(0, ((T[2] ?? T[1]) - T[1]) * Math.min(1, q + .25))), [ini, fin] = parts(k); last = b; return { ...M.plan(ini, fin, [b + 60, a, v, b]), a, b }; });
-    let keys = []; ps.forEach((p, i) => { const mine = p.keys.slice(i ? 1 : 0, i < ps.length - 1 ? -2 : undefined); keys = [...keys.filter(k => k[0] < mine[0][0] - 20), ...mine]; });
-    return w.track = { keys, ps, spans, from: Math.max(ps[0].from, ps[0].a - 170), till: Math.min(ps.at(-1).till, ps.at(-1).b + 130) };
+    let keys = []; ps.forEach((p, i) => { let mine = p.keys.slice(i ? 1 : 0, i < ps.length - 1 ? -2 : undefined);
+      // in the middle of a word a consonant is held for a moment only, and the mouth gets time to move there
+      if (i) { mine = mine.map((k, j) => j ? k : [Math.max(k[0], p.a - 45), k[1]]); const c = Math.max(keys[0][0] + 1, mine[0][0] - 95), there = M.at({ keys, air: null, voice: [0, 0] }, c); keys = [...keys.filter(k => k[0] < c - 12), [c, there]]; }
+      keys = [...keys, ...mine]; });
+    return w.track = { keys, ps, spans, from: Math.max(ps[0].from, ps[0].a - 220), till: ps.at(-1).b + 270 };
   }
   pose(ms) { const T = this.track(), p = T.ps.findLast((q, i) => !i || ms >= q.a - 60); return M.at({ keys: T.keys, air: p.air, voice: p.voice }, ms); }
   restAt(i) { const q = this.track().ps[i]; return q.air || q.voice[0] > q.a + 30 ? (q.a + q.voice[0]) / 2 + 10 : q.a + (q.b - q.a) * .3; }
   now() { return this.t ?? this.restAt(Math.min(this.state.pick, this.scope().syl.length - 1)); }
   paint() {
     const ms = this.now(), T = this.track(), L = M.SETS[this.props.mouth ?? "warm"], share = (ms - T.from) / (T.till - T.from);
-    for (const n of ["mouth", "mouth0", "mouth1"]) { const el = this.el[n]; if (!el) continue; const i = n === "mouth" ? null : +n.at(-1), q = i === null ? null : T.ps[i], [ea, eb] = q ? this.edge(i) : [], m = q && (ms < ea || ms > eb) ? this.restAt(i) : ms; el.innerHTML = M.human(this.pose(m)).map(([c, d, w, o]) => `<path d="${d}" ${w ? `fill="none" stroke="${L[c]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${L[c]}"`} opacity="${o}"></path>`).join(""); el.parentNode.style.background = L.ground; }
+    for (const n of ["mouth", "mouth0", "mouth1"]) { const el = this.el[n]; if (!el) continue; const i = n === "mouth" ? null : +n.at(-1), q = i === null ? null : T.ps[i], [ea, eb] = q ? this.edge(i) : [], m = q && (ms < ea || ms > eb) ? this.restAt(i) : ms; el.innerHTML = M.human(this.soft(n, m, T)).map(([c, d, w, o]) => `<path d="${d}" ${w ? `fill="none" stroke="${L[c]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${L[c]}"`} opacity="${o}"></path>`).join(""); el.parentNode.style.background = L.ground; }
     if (this.el.seek) this.el.seek.value = Math.round(share * 1000);
     if (this.el.fill) this.el.fill.style.width = share * 100 + "%";
     if (this.el.head) this.el.head.style.left = share * 100 + "%";
     for (const i of [0, 1]) { const q = T.ps[i]; if (this.el["seek" + i] && q) { const [a, b] = this.edge(i), own = ms < a || ms > b ? this.restAt(i) : ms, s = Math.max(0, Math.min(1, (own - a) / (b - a))); this.el["seek" + i].value = Math.round(s * 1000); this.el["fill" + i].style.width = s * 100 + "%"; if (this.el["head" + i]) this.el["head" + i].style.left = (.04 + .92 * Math.max(0, Math.min(1, (own - q.a) / (q.b - q.a)))) * 100 + "%"; } }
+  }
+  /** The position to show in picture n. Where the picture would jump (play, another word, the end), the mouth moves there instead. */
+  soft(n, ms, T) {
+    const to = this.pose(ms), now = performance.now(), was = (this.was ??= {})[n], jump = was && (was.T !== T || Math.abs(ms - was.ms) > 70), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let go = jump && !calm ? { from: was.shown, at: now } : was?.go; if (go && now - go.at >= 240) go = null;
+    const shown = go ? { ...to, ...M.blend(go.from, to, M.ease((now - go.at) / 240)) } : to; this.was[n] = { T, ms, shown, go };
+    if (go && !this.next) this.next = requestAnimationFrame(() => { this.next = 0; this.paint(); });
+    return shown;
   }
   /** Brings the card of the picked syllable into view. */
   show() { const row = this.el.row, i = this.state.pick; if (!row || this.seen === i + "/" + this.state.tries) return; this.seen = i + "/" + this.state.tries; const card = row.children[i]; if (card) row.scrollLeft = card.offsetLeft - row.offsetLeft - (row.clientWidth - card.clientWidth) / 2; }
@@ -57,7 +68,7 @@ class Component extends DCLogic {
     if (turn !== this.turn) return; if (slow) buf = this.stretch(buf);
     const [a, b] = only === null ? [T.from, T.till] : [only ? T.ps[only].a - 90 : T.from, only < T.ps.length - 1 ? T.ps[only + 1].a - 20 : T.till], lead = Math.max(0, -a), off = Math.max(0, a), start = this.ctx.currentTime + .05 + lead / 1000 / rate, src = this.src = this.ctx.createBufferSource(), gain = this.ctx.createGain(); src.buffer = buf; src.connect(gain).connect(this.ctx.destination); src.start(start, off / 1000 / rate, (b - off) / 1000 / rate);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const step = () => { if (turn !== this.turn) return; const ms = off + (this.ctx.currentTime - start - (this.ctx.outputLatency || 0)) * 1000 * rate; if (ms >= b) { this.t = null; this.setState({ playing: "" }); return; } if (!calm) { this.t = Math.max(a, ms); const i = T.ps.findLastIndex((q, j) => !j || ms >= q.a - 60); if (only === null && i !== this.state.pick) this.setState({ pick: i }); this.paint(); } this.raf = requestAnimationFrame(step); }; step();
+    const step = () => { if (turn !== this.turn) return; const ms = off + (this.ctx.currentTime - start - (this.ctx.outputLatency || 0)) * 1000 * rate; if (ms >= b) { this.t = only === null ? b : null; this.setState({ playing: "" }); return; } if (!calm) { this.t = Math.max(a, ms); const i = T.ps.findLastIndex((q, j) => !j || ms >= q.a - 60); if (only === null && i !== this.state.pick) this.setState({ pick: i }); this.paint(); } this.raf = requestAnimationFrame(step); }; step();
   }
   record() {
     if (this.state.phase === "rec") { this.score(); return; } this.halt(); this.t = null; this.timer.forEach(clearTimeout); this.setState({ phase: "rec", playing: "" }); this.timer = [setTimeout(() => this.score(), 1700)];

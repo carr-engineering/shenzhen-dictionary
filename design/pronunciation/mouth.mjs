@@ -67,6 +67,11 @@ export const FINAL = {
 const track = s => FINAL[s].split(" ").map(p => { const m = /^([a-zA-Z]+?)([01]|\.\d+)$/.exec(p); return [m[1], +m[2]]; });
 
 // ---------- time ----------
+/** The tongue on its way to a vowel while the lips are still shut. It lies on the jaw, so it can only be as low as the jaw lets it: it goes down together with the jaw, not before it. */
+function carried(vowel, jaw) {
+  const up = Math.max(0, vowel.jaw - jaw) * 22, lift = ([x, y]) => [x, y - up * Math.max(.3, Math.min(1, (300 - x) / 60))], toRest = (p, q, t) => p.map((c, i) => [mix(c[0], q[i][0], t), mix(c[1], q[i][1], t)]);
+  return { tongue: toRest(vowel.tongue.map(c => lift(c)), POSES.rest.tongue, .35), under: toRest(vowel.under.map(c => lift(c)), POSES.rest.under, .35) };
+}
 /** The positions of one recorded syllable. clip: [length, open, voice, end] in ms (timings.json): when sound starts, when the voice starts, when it stops. */
 export function plan(ini, fin, clip) {
   const [length, open, voice, end] = clip, I = ini && INITIAL[ini], keys = [], last = Math.max(end, (voice ?? open) + 150);
@@ -74,17 +79,17 @@ export function plan(ini, fin, clip) {
   if (I?.voice) v = open + Math.min(90, (last - open) * .2);
   const vowels = track(fin), first = vowels[0][0];
   if (I) {
-    const shut = I.shut ?? I.go, before = open - 90, early = p => I.at === "lips" || I.shut === "m" ? { ...POSES[p], tongue: POSES[first].tongue, under: POSES[first].under, round: POSES[first].round * .6 } : { ...POSES[p], round: Math.max(POSES[p].round, POSES[first].round * .7) };
+    const shut = I.shut ?? I.go, before = open - 90, early = p => I.at === "lips" || I.shut === "m" ? { ...POSES[p], ...carried(POSES[first], POSES[p].jaw), round: POSES[first].round * .6 } : { ...POSES[p], round: Math.max(POSES[p].round, POSES[first].round * .7) };
     keys.push([before, early(shut)], [open, early(shut)]);
     if (I.voice) keys.push([v - 25, early(shut)]);          // m, n, l: closed for as long as the sound hums
     if (I.go && v - open > 45) keys.push([open + 25, early(I.go)], [v - 15, early(I.go)]);
     else if (I.air === "puff" && v - open > 45) keys.push([v - 10, blend(early(shut), POSES[first], .75)]);
   } else keys.push([open - 70, blend(POSES.rest, POSES[first], .8)]);
-  const glide = I ? Math.min(70, (last - v) * .25) : 0;
+  const glide = I ? Math.min(105, (last - v) * .34) : 0;
   vowels.forEach(([p, t]) => keys.push([Math.round(v + glide + (last - v - glide) * t), POSES[p]]));
-  const from = keys[0][0] - 190, till = last + 230;   // the mouth moves into place before the recording starts, and closes after it
+  const from = keys[0][0] - 210, till = last + 280;   // the mouth moves into place before the recording starts, and closes after it
   keys.unshift([from, POSES.rest]);
-  keys.push([last + 40, keys.at(-1)[1]], [till, POSES.rest]);
+  keys.push([last + 10, keys.at(-1)[1]], [till, POSES.rest]);
   return { length, from, till, keys, air: I?.air ? { kind: I.air, at: I.at, from: open, till: Math.max(v, open + 40) } : null, voice: [I?.voice ? open : v, last] };
 }
 const ease = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -94,10 +99,28 @@ export function blend(a, b, t) {
   return o;
 }
 const LINGER = 260;                                        // a puff is over in a tenth of a second: it stays in sight a little longer
+// Every part has its own weight. The lips and the tip of the tongue are quick, the jaw is heavy and slow: it starts earlier and arrives later.
+const SHAPE = ["jaw", "lips", "round", "spread", "velum", "bite"], flat = p => [...p.tongue.flat(), ...p.under.flat(), ...SHAPE.map(k => p[k])];
+const SLOW = [...Array(24).fill(46), 66, 20, 45, 45, 40, 24], HANN = [[-.8, .1], [-.4, .24], [0, .32], [.4, .24], [.8, .1]], curves = new WeakMap();
+/** One curve through all positions of each part: it does not stop at a position it only passes, and never swings past one. */
+function curve(keys) {
+  const K = keys.filter((k, i) => !i || k[0] > keys[i - 1][0]), t = K.map(k => k[0]), V = K.map(k => flat(k[1])), D = V.map(() => []);
+  for (let c = 0; c < V[0].length; c++) for (let i = 0; i < t.length; i++) {
+    if (!i || i === t.length - 1) { D[i][c] = 0; continue; }
+    const h = t[i] - t[i - 1], g = t[i + 1] - t[i], a = (V[i][c] - V[i - 1][c]) / h, b = (V[i + 1][c] - V[i][c]) / g;
+    D[i][c] = a * b <= 0 ? 0 : 3 * (h + g) / ((2 * g + h) / a + (g + 2 * h) / b);
+  }
+  return (ms, c) => {
+    if (ms <= t[0]) return V[0][c]; if (ms >= t.at(-1)) return V.at(-1)[c];
+    let i = 1; while (t[i] < ms) i++; const h = t[i] - t[i - 1], u = (ms - t[i - 1]) / h, w = u * u * (3 - 2 * u);
+    return V[i - 1][c] * (1 - w) + V[i][c] * w + h * (u * (1 - u) ** 2 * D[i - 1][c] - u * u * (1 - u) * D[i][c]);
+  };
+}
 /** What the mouth looks like at one moment, in ms. */
 export function at(p, ms) {
-  let i = p.keys.findIndex(k => k[0] > ms); if (i < 0) i = p.keys.length - 1; if (i === 0) i = 1;
-  const [a, A] = p.keys[i - 1], [b, B] = p.keys[i], pose = blend(A, B, ease(Math.max(0, Math.min(1, (ms - a) / Math.max(1, b - a)))));
+  let f = curves.get(p.keys); if (!f) curves.set(p.keys, f = curve(p.keys));
+  const v = SLOW.map((w, c) => HANN.reduce((s, [o, k]) => s + k * f(ms + o * w, c), 0)), pairs = (a, b) => Array.from({ length: (b - a) / 2 }, (_, i) => [v[a + i * 2], v[a + i * 2 + 1]]);
+  const pose = { tongue: pairs(0, 18), under: pairs(18, 24), ...Object.fromEntries(SHAPE.map((k, i) => [k, v[24 + i]])) };
   return { ...pose, ms, voiced: ms >= p.voice[0] && ms <= p.voice[1], air: p.air && ms >= p.air.from && ms <= p.air.till + LINGER ? { ...p.air, t: (ms - p.air.from) / Math.max(140, p.air.till - p.air.from), left: Math.min(1, 1 - (ms - p.air.till) / LINGER) } : null };
 }
 
