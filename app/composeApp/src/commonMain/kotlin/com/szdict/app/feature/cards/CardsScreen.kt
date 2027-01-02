@@ -283,9 +283,10 @@ private fun FirstPage(session: AppSession, deck: Deck) {
     val ways = waysHere(session)
     // Writing is the first choice, where there is something to write on.
     LaunchedEffect(ways) { if (s.way !in ways) cards.set(deck.id) { it.copy(way = ways.first()) } }
-    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding(), Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = LocalSheetInset.current + 24.dp),
+            // It scrolls on under the status bar, like the other pages without a bar of their own (GLB-071).
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = LocalSheetInset.current + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {

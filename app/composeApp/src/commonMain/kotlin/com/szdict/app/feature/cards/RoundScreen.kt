@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -284,12 +285,13 @@ private fun ColumnScope.TurnPage(round: CardRound, card: EntryCard, low: Boolean
 @Composable
 internal fun TwoButtons(left: String?, onLeft: () -> Unit, right: String, enabled: Boolean = true, onRight: () -> Unit) {
     val palette = LocalDictionaryPalette.current
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    // Both as high as the one with more lines.
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
         if (left != null) OutlinedButton(
-            onLeft, Modifier.weight(1f).heightIn(min = 52.dp), border = BorderStroke(1.dp, palette.border), colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg),
+            onLeft, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), border = BorderStroke(1.dp, palette.border), colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.fg),
         ) { Text(left, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
         Button(
-            onRight, Modifier.weight(1f).heightIn(min = 52.dp), enabled = enabled,
+            onRight, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), enabled = enabled,
             colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
         ) { Text(right, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
     }

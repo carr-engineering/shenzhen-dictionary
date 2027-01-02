@@ -92,6 +92,7 @@ import com.szdict.app.feature.pronunciation.wordToSay
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.WithTooltip
+import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
@@ -127,10 +128,13 @@ private fun <T> WayTabs(tabs: List<Tab<T>>, at: T, onPick: (T) -> Unit) {
     }
 }
 
+/** Of the card around an answer and of what stands in it. */
+internal val AnswerShape = RoundedCornerShape(16.dp)
+
 @Composable
 private fun AnswerCard(content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalDictionaryPalette.current
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = palette.panel, border = BorderStroke(1.dp, palette.border)) { Column { content() } }
+    Surface(Modifier.fillMaxWidth(), shape = AnswerShape, color = palette.panel, border = BorderStroke(1.dp, palette.border)) { Column { content() } }
 }
 
 /** One line that is always there, so that nothing moves when it has something to say. */
@@ -164,7 +168,7 @@ internal fun WordAnswer(session: AppSession, where: Long, round: CardRound, card
 }
 
 @Composable
-private fun TypeField(text: String, onText: (String) -> Unit, hint: String, chinese: Boolean, onDone: () -> Unit, keys: List<String> = emptyList()) {
+private fun TypeField(text: String, onText: (String) -> Unit, hint: String, chinese: Boolean, onDone: () -> Unit, keys: (@Composable (TextFieldValue, (TextFieldValue) -> Unit) -> Unit)? = null) {
     val palette = LocalDictionaryPalette.current
     val focus = remember { FocusRequester() }
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -172,7 +176,8 @@ private fun TypeField(text: String, onText: (String) -> Unit, hint: String, chin
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(Modifier.padding(12.dp), Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value, { value = it; if (it.text != text) onText(it.text) }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+            value, { value = it; if (it.text != text) onText(it.text) }, // As high empty as with a word in it.
+            Modifier.fillMaxWidth().heightIn(min = 68.dp.growingWithText(32.dp)).focusRequester(focus), singleLine = true, shape = AnswerShape,
             textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center, color = palette.fg),
             placeholder = { Text(hint, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, color = palette.muted, textAlign = TextAlign.Center) },
             keyboardOptions = KeyboardOptions(
@@ -181,16 +186,7 @@ private fun TypeField(text: String, onText: (String) -> Unit, hint: String, chin
             ),
             keyboardActions = KeyboardActions { onDone() },
         )
-        if (keys.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            for (k in keys) Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(palette.bgSoft).clickable(role = Role.Button) {
-                    val at = value.selection.min
-                    val now = value.text.replaceRange(at, value.selection.max, k)
-                    value = TextFieldValue(now, TextRange(at + k.length))
-                    onText(now)
-                }.heightIn(min = 44.dp), Alignment.Center,
-            ) { Text(k, style = MaterialTheme.typography.titleMedium, color = palette.fg) }
-        }
+        keys?.invoke(value) { value = it; onText(it.text) }
     }
 }
 
@@ -262,7 +258,7 @@ internal fun SoundAnswer(session: AppSession, where: Long, round: CardRound, car
         if (way == ThenAlso.SAY) SayWord(session, where, round, card, low, alone = false, onRight = round::said)
         else TypeField(
             round.sound, { round.sound = it; round.near = null }, strings.text("How does it sound?"), chinese = false, onDone = round::checkSound,
-            keys = if (yue) listOf("1", "2", "3", "4", "5", "6") else listOf("1", "2", "3", "4", "ü"),
+            keys = { value, onValue -> ToneKeys(yue, value, onValue) },
         )
     }
     val strict = round.settings.tones

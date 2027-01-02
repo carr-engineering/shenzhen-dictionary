@@ -65,6 +65,7 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Work on it" to "需要练习",
     "Not said" to "没有说",
     "1st tone" to "第一声",
+    "Tone {0}" to "第{0}声",
     "2nd tone" to "第二声",
     "3rd tone" to "第三声",
     "4th tone" to "第四声",

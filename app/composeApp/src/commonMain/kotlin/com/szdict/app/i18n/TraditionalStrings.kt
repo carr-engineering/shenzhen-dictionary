@@ -37,6 +37,7 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Work on it" to "需要練習",
     "Not said" to "沒有說",
     "1st tone" to "第一聲",
+    "Tone {0}" to "第{0}聲",
     "2nd tone" to "第二聲",
     "3rd tone" to "第三聲",
     "4th tone" to "第四聲",

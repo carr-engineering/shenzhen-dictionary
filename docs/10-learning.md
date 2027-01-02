@@ -135,7 +135,8 @@ judged; a line says what is missing. Every spelling of the entry is right. A wor
 another word`.
 
 `CARD-012` `[MUST]` The user writes, types or says the word; the switch is on the answer field. After writing or typing comes the reading: a wrong tone
-is a note, unless tones must be right.
+is a note, unless tones must be right. The tone keys
+under the field show the shape of each tone; in Mandarin a key puts the mark on the syllable before the caret, in Cantonese the digit.
 
 `CARD-013` `[MUST]` **After a mistake** the user writes the word stroke by stroke and then says it from memory. Each step can be switched off; picking from
 four can be added. Every step can be skipped.
