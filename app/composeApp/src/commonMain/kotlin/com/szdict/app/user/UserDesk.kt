@@ -55,6 +55,7 @@ class UserDesk(private val session: AppSession, internal val clock: () -> Long =
     val history = HistoryDesk(session, this)
     val lists = ListsDesk(session, this)
     val reading = ReadingDesk(session, this)
+    val cards = CardsDesk(session, this)
 
     /** The entries of the stored words, by mode and key, and the other way round. */
     private class Found(val ids: HashMap<String, Int>, val words: HashMap<Int, UserWord>)
@@ -108,7 +109,7 @@ class UserDesk(private val session: AppSession, internal val clock: () -> Long =
     }
 
     /** Finds the words that came with an imported file. */
-    internal suspend fun found() { for (mode in DictMode.entries) if (data.words().any { it.mode == mode }) find(mode) }
+    internal suspend fun found() { cards.forget(); for (mode in DictMode.entries) if (data.words().any { it.mode == mode }) find(mode) }
 
     /** The entry a stored word is today, or null when the dictionary has it no longer. */
     fun entryOf(word: UserWord): Int? = found[word.mode]?.ids?.get(word.key.key)
@@ -139,6 +140,7 @@ class UserDesk(private val session: AppSession, internal val clock: () -> Long =
     fun change(changes: List<UserChange>) {
         if (changes.isEmpty()) return
         data = data.with(changes)
+        cards.noted(changes)
         writes.trySend(changes)
         if (changes.any { it !is UserChange.PutSearch && it !is UserChange.DropSearch && it !is UserChange.PutOpened && it !is UserChange.DropOpened }) rebuild()
     }
@@ -153,6 +155,7 @@ class UserDesk(private val session: AppSession, internal val clock: () -> Long =
     fun deleteEverything() {
         change(listOf(UserChange.ClearAll))
         history.load(data)
+        cards.forget()
         withStandards()
         session.updateSettings { it.copy(hskLevel = 0, wordList = 0, sentenceList = 0) }
     }

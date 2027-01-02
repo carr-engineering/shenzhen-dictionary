@@ -111,7 +111,7 @@ class WebHistory(private val session: AppSession) {
         // The books are on this device only: their address is the page they belong to.
         is DetailRoute.Library, is DetailRoute.Book, is DetailRoute.BookDetails, is DetailRoute.BookWords -> Routes.build(Route.Reading)
         // Never open on the web (VOICE-100, USER-005).
-        is DetailRoute.Pronunciation, is DetailRoute.Saved, is DetailRoute.SavedListPage -> Routes.build(Route.Home(null))
+        is DetailRoute.Pronunciation, is DetailRoute.Saved, is DetailRoute.SavedListPage, is DetailRoute.Cards, is DetailRoute.CardSettings, is DetailRoute.DeckWords -> Routes.build(Route.Home(null))
         null -> when (session.destination) {
             Destination.SEARCH -> {
                 val holder = SearchStateHolder.of(session)
@@ -126,7 +126,7 @@ class WebHistory(private val session: AppSession) {
             }
             Destination.READING -> Routes.build(Route.Reading)
             Destination.OCR -> Routes.build(Route.Ocr)
-            Destination.VOICE -> Routes.build(Route.Home(null))
+            Destination.VOICE, Destination.CARDS -> Routes.build(Route.Home(null))
             Destination.SETTINGS -> Routes.build(Route.Settings)
         }
     }
@@ -209,7 +209,7 @@ class WebHistory(private val session: AppSession) {
             is DetailRoute.Book -> Spec.Book(route.file)
             is DetailRoute.BookDetails -> Spec.BookDetails(route.file)
             is DetailRoute.BookWords -> Spec.BookWords(route.file, route.page)
-            is DetailRoute.Pronunciation, is DetailRoute.Saved, is DetailRoute.SavedListPage -> null   // never open on the web
+            is DetailRoute.Pronunciation, is DetailRoute.Saved, is DetailRoute.SavedListPage, is DetailRoute.Cards, is DetailRoute.CardSettings, is DetailRoute.DeckWords -> null   // never open on the web
         }
     }
 

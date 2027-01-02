@@ -25,7 +25,7 @@ internal fun usesTwoPanes(
 ): Boolean = fitsTwoPanes(width) && when (destination) {
     Destination.OCR -> width > height && entryOpen
     Destination.SEARCH, Destination.READING, Destination.VOICE -> true
-    Destination.SETTINGS -> false
+    Destination.CARDS, Destination.SETTINGS -> false
 }
 
 /** The shelf reserved when a bottom word sheet first opens, limited by the available area. */

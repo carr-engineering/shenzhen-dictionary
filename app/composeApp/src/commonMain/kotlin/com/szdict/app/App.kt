@@ -91,10 +91,12 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -261,8 +263,8 @@ private fun AppContent(session: AppSession) {
                     }
                 }
                 val selectDestination: (Destination) -> Unit = { session.selectDestination(it, sidePaneDestinations) }
-                val destinations = remember(session.env.voiceAvailable, session.env.settingsIsDestination) {
-                    navigationDestinations(session.env.voiceAvailable, session.env.settingsIsDestination)
+                val destinations = remember(session) {
+                    navigationDestinations(session.env.voiceAvailable, session.env.settingsIsDestination, session.desk.keepsLearning)
                 }
                 var handwritingHeight by remember { mutableStateOf(0.dp) }
                 if (!session.handwritingVisible) handwritingHeight = 0.dp
@@ -559,6 +561,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
                             Destination.OCR -> OcrScreen(session, imageSheetInset = imageSheetInset, detailBesideImage = twoPane && topRoute?.isWord == true && !fullScreenRoute)
                             Destination.VOICE -> VoiceScreen(session, active = active)
                             Destination.READING -> ReadingScreen(session)
+                            Destination.CARDS -> com.szdict.app.feature.cards.CardsScreen(session)
                             Destination.SETTINGS -> SettingsScreen(session, onBack = null)
                         }
                     }
@@ -920,6 +923,9 @@ private fun DetailHost(
                                 else com.szdict.app.feature.books.WordsScreen(session, route.file, list = route.page == WordsPage.LIST, onBack)
                             is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
                             is DetailRoute.Pronunciation -> com.szdict.app.feature.pronunciation.PronunciationScreen(session, route, onBack)
+                            is DetailRoute.Cards -> com.szdict.app.feature.cards.RoundScreen(session, route, onBack)
+                            is DetailRoute.CardSettings -> com.szdict.app.feature.cards.CardSettingsScreen(session, route, onBack)
+                            is DetailRoute.DeckWords -> com.szdict.app.feature.cards.DeckWordsScreen(session, route, onBack)
                             is DetailRoute.Hsk, is DetailRoute.Radicals, is DetailRoute.RadicalCharacters, is DetailRoute.History, is DetailRoute.Saved, is DetailRoute.SavedListPage -> ListPage(session, route, besideList = twoPane, onBack)
                         }
                     }
@@ -943,10 +949,10 @@ private fun StatusBarScrim(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(top + 12.dp).background(Brush.verticalGradient(listOf(palette.bg, palette.bg.copy(alpha = 0f)))))
 }
 
-/** The destinations of the bar and rails, in order: Voice only where there is a recogniser, Settings only where it is one. */
-fun navigationDestinations(voiceAvailable: Boolean, settingsIsDestination: Boolean): List<Destination> =
+/** The destinations of the bar and rails, in order: Voice only where there is a recogniser, the flashcards only where the user's words are kept, Settings only where it is one. */
+fun navigationDestinations(voiceAvailable: Boolean, settingsIsDestination: Boolean, flashcards: Boolean): List<Destination> =
     Destination.entries.filter {
-        (it != Destination.VOICE || voiceAvailable) && (it != Destination.SETTINGS || settingsIsDestination)
+        (it != Destination.VOICE || voiceAvailable) && (it != Destination.SETTINGS || settingsIsDestination) && (it != Destination.CARDS || flashcards)
     }
 
 /** Fade through between destinations: the old one out, then the new one in, no movement (~150 ms). */
@@ -956,6 +962,7 @@ private fun icon(destination: Destination, selected: Boolean): ImageVector = whe
     Destination.OCR -> if (selected) Icons.Filled.CameraAlt else Icons.Outlined.CameraAlt
     Destination.VOICE -> if (selected) Icons.Filled.Subtitles else Icons.Outlined.Subtitles
     Destination.READING -> if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook
+    Destination.CARDS -> if (selected) Icons.Filled.Style else Icons.Outlined.Style
     Destination.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
 }
 
@@ -964,6 +971,7 @@ private fun label(destination: Destination): String = when (destination) {
     Destination.OCR -> "OCR"
     Destination.VOICE -> "Subtitles"
     Destination.READING -> "Reading"
+    Destination.CARDS -> "Flashcards"
     Destination.SETTINGS -> "Settings"
 }
 

@@ -201,7 +201,7 @@ private fun PadAction(icon: ImageVector, text: String, description: String, enab
 
 /** The framed pad (HW-011, HW-012): finger, stylus and mouse ink in `fg`, with a faint centre guide. */
 @Composable
-private fun WritingPad(state: HandwritingState, portrait: Boolean, modifier: Modifier = Modifier, fill: Boolean = false) {
+internal fun WritingPad(state: HandwritingState, portrait: Boolean, modifier: Modifier = Modifier, fill: Boolean = false) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val label = strings.text("Handwriting area")

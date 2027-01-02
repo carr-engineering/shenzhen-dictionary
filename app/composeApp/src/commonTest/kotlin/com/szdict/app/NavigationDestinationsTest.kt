@@ -52,12 +52,12 @@ class NavigationDestinationsTest {
     @Test
     fun destinationsFollowThePlatformCapabilities() {
         assertEquals(
-            listOf(Destination.SEARCH, Destination.OCR, Destination.VOICE, Destination.READING),
-            navigationDestinations(voiceAvailable = true, settingsIsDestination = false),
+            listOf(Destination.SEARCH, Destination.OCR, Destination.VOICE, Destination.READING, Destination.CARDS),
+            navigationDestinations(voiceAvailable = true, settingsIsDestination = false, flashcards = true),
         )
         assertEquals(
             listOf(Destination.SEARCH, Destination.OCR, Destination.READING, Destination.SETTINGS),
-            navigationDestinations(voiceAvailable = false, settingsIsDestination = true),
+            navigationDestinations(voiceAvailable = false, settingsIsDestination = true, flashcards = false),
         )
     }
 

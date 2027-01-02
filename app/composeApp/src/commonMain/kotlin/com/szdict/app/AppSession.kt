@@ -69,7 +69,7 @@ enum class AppPlatform(val appLabel: String) {
     ANDROID("Android app"), IOS("iOS app"), WEB("Web app"),
 }
 
-enum class Destination { SEARCH, OCR, VOICE, READING, SETTINGS }
+enum class Destination { SEARCH, OCR, VOICE, READING, CARDS, SETTINGS }
 
 /** One route of the detail stack (ENT-010, SET-005, ARCH-199). [key] is unique per visit (GLB-051). */
 sealed interface DetailRoute {
@@ -100,6 +100,11 @@ sealed interface DetailRoute {
     /** The user's lists (LIST-004), and one of them (LIST-005). */
     data class Saved(override val key: Long) : DetailRoute
     data class SavedListPage(override val key: Long, val list: Long) : DetailRoute
+    /** A round of flashcards (CARD-010), how a deck is asked (CARD-030), and its words (CARD-005). */
+    data class Cards(override val key: Long) : DetailRoute
+    data class CardSettings(override val key: Long, val deck: Long) : DetailRoute
+    data class DeckWords(override val key: Long, val deck: Long) : DetailRoute
+
     /** The 214 radicals (RAD-001). */
     data class Radicals(override val key: Long, val mode: DictMode) : DetailRoute
     /** What is filed under radical [number] (RAD-010); [found] is the character it was opened for. */
@@ -219,7 +224,7 @@ val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is D
 
 /** Routes that take the whole window and keep the readable width themselves, so that they scroll from its sides too (GLB-067). */
 val DetailRoute.fillsWindow: Boolean get() = isBook || this is DetailRoute.SettingsRoute || this is DetailRoute.Privacy || this is DetailRoute.Attribution ||
-    this is DetailRoute.Pronunciation || isList
+    this is DetailRoute.Pronunciation || this is DetailRoute.Cards || this is DetailRoute.CardSettings || this is DetailRoute.DeckWords || isList
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -479,6 +484,15 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         handwritingVisible = false
         val lists = routes.indexOfLast { it is DetailRoute.Saved }
         select(DetailRoute.SavedListPage(nextRouteKey++, list), base = if (lists < 0) routes.size else lists + 1)
+    }
+
+    fun openCards() = openCardPage({ it is DetailRoute.Cards }) { DetailRoute.Cards(it) }
+    fun openCardSettings(deck: Long) = openCardPage({ it is DetailRoute.CardSettings }) { DetailRoute.CardSettings(it, deck) }
+    fun openDeckWords(deck: Long) = openCardPage({ it is DetailRoute.DeckWords }) { DetailRoute.DeckWords(it, deck) }
+    private fun openCardPage(isOpen: (DetailRoute) -> Boolean, create: (Long) -> DetailRoute) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        openOnce(isOpen, create)
     }
 
     /** Puts a page of the kind [isOpen] finds on top of the stack, unless it is there: a second tap on its button opens nothing more. */
