@@ -169,7 +169,7 @@ private fun RoundHeader(round: CardRound, low: Boolean, onBack: () -> Unit) {
 @Composable
 private fun ColumnScope.CardPage(session: AppSession, where: Long, round: CardRound, card: EntryCard, places: Places, low: Boolean) {
     when (round.step) {
-        CardStep.ASK -> if (round.way == AnswerWay.TURNED) TurnPage(round, card, if (low) places else Places.BELOW, low) else AskPage(session, where, round, card, places, low)
+        CardStep.ASK -> if (round.way == AnswerWay.TURNED) TurnPage(round, card, low) else AskPage(session, where, round, card, places, low)
         CardStep.SOUND -> TwoParts(places, low, {
             if (round.settings.front == CardFront.CHARACTERS) Word(round, card, sound = false) else Word(round, card, sound = false, meanings = true)
         }) { SoundAnswer(session, where, round, card, low) }
@@ -269,9 +269,9 @@ private fun Front(round: CardRound, card: EntryCard) {
 
 /** The plain way: the user turns the card and says how it went. */
 @Composable
-private fun ColumnScope.TurnPage(round: CardRound, card: EntryCard, places: Places, low: Boolean) {
+private fun ColumnScope.TurnPage(round: CardRound, card: EntryCard, low: Boolean) {
     val strings = appStrings()
-    TwoParts(if (round.turned) Places.BELOW else places, low, {
+    TwoParts(Places.BELOW, low, {
         Tagline(round)
         if (round.turned) { Word(round, card, meanings = true); ExampleLine(round) } else Front(round, card)
     }) {

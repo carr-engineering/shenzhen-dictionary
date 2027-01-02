@@ -151,14 +151,15 @@ private fun DeckPage(session: AppSession, deck: Deck) {
             WithTooltip(set) { IconButton({ session.openCardSettings(deck.id) }) { Icon(Icons.Rounded.Settings, set, tint = palette.muted) } }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
-            val beside = maxWidth >= 700.dp
             val low = maxHeight < 420.dp
+            // A phone on its side: one over the other, the button would be below the edge.
+            val beside = maxWidth >= if (low) 520.dp else 700.dp
             val bottom = LocalSheetInset.current + 24.dp
             val answers = cards.answered
             val own = remember(session.desk.data.cards, deck.id) { session.desk.data.cards.filter { it.deck == deck.id }.mapTo(HashSet()) { it.word.key } }
             val perDay = remember(answers, own) { cardsPerDay(answers.orEmpty().filter { it.word in own }) }
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
-                if (beside) Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (low) 0.dp else 32.dp, bottom = bottom), Arrangement.spacedBy(40.dp)) {
+                if (beside) Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (low) 0.dp else 32.dp, bottom = bottom), Arrangement.spacedBy(if (low) 24.dp else 40.dp)) {
                     Column(Modifier.weight(1f)) { Stack(session, deck, today, low) }
                     Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) { ProgressBox(perDay, cards.day()); DeckLinks(session, deck) }
                 } else Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom), Arrangement.spacedBy(24.dp)) {

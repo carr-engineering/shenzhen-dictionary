@@ -102,14 +102,14 @@ internal fun KnownTick(session: AppSession, word: Marked, size: Int = 44) {
     }
 }
 
-/** A ring that fills with the accent when it is [on]. */
+/** A ring that fills with the accent when it is [on]. [emptyWhenOff]: in a choice, where a pale tick would look chosen. */
 @Composable
-internal fun Tick(on: Boolean, size: Int, modifier: Modifier = Modifier) {
+internal fun Tick(on: Boolean, size: Int, modifier: Modifier = Modifier, emptyWhenOff: Boolean = false) {
     val palette = LocalDictionaryPalette.current
     Box(
         modifier.size(size.dp).background(if (on) palette.accent else Color.Transparent, CircleShape).border(1.5.dp, if (on) palette.accent else palette.muted, CircleShape),
         Alignment.Center,
-    ) { Icon(Icons.Rounded.Check, null, Modifier.size((size * 0.62f).dp), tint = if (on) palette.onAccent else palette.muted) }
+    ) { if (on || !emptyWhenOff) Icon(Icons.Rounded.Check, null, Modifier.size((size * 0.62f).dp), tint = if (on) palette.onAccent else palette.muted) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -183,7 +183,7 @@ internal fun ListRow(name: String, note: String?, on: Boolean, role: Role, onCha
                 Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
-            Tick(on, 24)
+            Tick(on, 24, emptyWhenOff = true)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
     }
