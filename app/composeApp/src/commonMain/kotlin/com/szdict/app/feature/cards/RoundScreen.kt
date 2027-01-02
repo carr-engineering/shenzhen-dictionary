@@ -88,6 +88,7 @@ import com.szdict.app.ui.kit.TonedReadingText
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.sheetBottom
 import com.szdict.app.ui.theme.DictionaryPalette
+import com.szdict.app.ui.kit.underNotices
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.EntryCard
 import com.szdict.core.user.AnswerWay
@@ -189,7 +190,7 @@ internal fun ColumnScope.TwoParts(places: Places, low: Boolean, question: @Compo
         Column(Modifier.weight(1f).widthIn(max = 520.dp).fillMaxHeight().padding(bottom = if (low) 8.dp else 24.dp), Arrangement.Bottom, content = answer)
     } else {
         Box(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth(), Alignment.Center) { Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), content = question) }
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), content = answer)
+        Column(Modifier.underNotices().widthIn(max = 640.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), content = answer)
     }
 }
 

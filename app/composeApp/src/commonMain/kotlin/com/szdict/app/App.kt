@@ -19,7 +19,10 @@ import com.szdict.app.ui.kit.growingWithText
 import com.szdict.app.ui.kit.layoutWidth
 import com.szdict.app.ui.kit.TextSizeAtMost
 import com.szdict.app.ui.kit.WithTextSize
+import com.szdict.app.ui.kit.LocalNoticePlace
 import com.szdict.app.ui.kit.LocalPageLayers
+import com.szdict.app.ui.kit.NoticePlace
+import com.szdict.app.ui.kit.underNotices
 import com.szdict.app.ui.kit.PageLayerHost
 import com.szdict.app.ui.kit.PageLayers
 import com.szdict.app.ui.kit.LocalTooltipHost
@@ -56,6 +59,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -217,12 +222,14 @@ private fun AppContent(session: AppSession) {
     val hover = remember(session) { WordHoverState() }
     val tooltips = remember { if (popupsKeepThePage) null else TooltipHostState() }
     val layers = remember { if (popupsKeepThePage) null else PageLayers() }
+    val noticePlace = remember { NoticePlace() }
     DictionaryTheme(settings.themeMode, visibleMode) {
         WithTextSize(settings.textSize) { CompositionLocalProvider(
             LocalStrings provides strings, LocalDisplayPrefs provides prefs, LocalSession provides session, LocalWordHover provides hover,
             LocalReduceMotion provides systemReducesMotion(),
             LocalTooltipHost provides tooltips,
             LocalPageLayers provides layers,
+            LocalNoticePlace provides noticePlace,
         ) { PageLayerHost(layers, tooltips) {
             val palette = LocalDictionaryPalette.current
             val lastPress = remember { arrayOfNulls<Offset>(1) }
@@ -348,7 +355,7 @@ private fun AppContent(session: AppSession) {
                             if (fullScreenRoute) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier,
                             enter = fadeIn() + expandVertically(), exit = shrinkVertically() + fadeOut(),
                         ) {
-                            AppBottomBar(destinations, session.destination, selectDestination)
+                            Box(Modifier.underNotices(!fullScreenRoute)) { AppBottomBar(destinations, session.destination, selectDestination) }
                         }
                     }
                 }) {
@@ -471,13 +478,18 @@ private fun AppContent(session: AppSession) {
                 // knows, which the Web would compile and run at each start.
                 var noticed by remember { mutableStateOf(false) }
                 if (notice != null) SideEffect { noticed = true }
-                if (noticed || notice != null) SnackbarHost(
-                    snackbars,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
-                        .padding(horizontal = 16.dp)
-                        .widthIn(max = 360.dp),
-                ) { Snackbar(it) }
+                // GLB-079: at the bottom, above the bar, the keyboard and what else stands there.
+                if (noticed || notice != null) {
+                    val insets = maxOf(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), WindowInsets.ime.asPaddingValues().calculateBottomPadding())
+                    val feet = with(LocalDensity.current) { noticePlace.height.toDp() }
+                    SnackbarHost(
+                        snackbars,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = maxOf(insets, feet, handwritingHeight).coerceAtMost(maxHeight * .7f) + 8.dp)
+                            .padding(horizontal = 16.dp)
+                            .widthIn(max = 420.dp),
+                    ) { Snackbar(it) }
+                }
                 com.szdict.app.ui.kit.WordMarkSheets(session)
             }
         } } }

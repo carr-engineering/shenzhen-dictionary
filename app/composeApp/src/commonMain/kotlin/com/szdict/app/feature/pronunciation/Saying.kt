@@ -98,6 +98,7 @@ import com.szdict.app.AppSession
 import com.szdict.app.PracticeRequest
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
+import com.szdict.app.ui.kit.underNotices
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.recognition.pronunciation.PitchPoint
 import com.szdict.recognition.pronunciation.PronunciationResult
@@ -509,7 +510,7 @@ internal fun SayDock(say: Saying, modifier: Modifier = Modifier, onRecord: () ->
     val name = if (recording) strings.text("Stop recording") else label
     Surface(
         { if (!recording) onRecord(); say.holder.toggle(say.where, say.text) },
-        modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp).widthIn(max = 560.dp).fillMaxWidth().drawBehind {
+        modifier.underNotices().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp).widthIn(max = 560.dp).fillMaxWidth().drawBehind {
             if (!recording) return@drawBehind
             val grow = (3 + 7 * say.holder.level).dp.toPx()
             drawRoundRect(palette.accent.copy(alpha = .28f), Offset(-grow, -grow), Size(size.width + 2 * grow, size.height + 2 * grow), CornerRadius(size.height / 2 + grow))

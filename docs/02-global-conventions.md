@@ -475,6 +475,10 @@ route is settled (arrived and not leaving), so the screen looks exactly as it di
 state and scroll are kept. A page shown in the detail host stays opaque, so neither the side pane's
 placeholder nor an entry leaving beneath it ever shows through.
 
+`GLB-079` `[MUST]` A short notice (`… saved in …`, `Turn up the volume to hear this`) stands at the bottom of the window and covers
+nothing that can be tapped there: it is above the navigation bar, the keyboard, the handwriting sheet, and the microphone or the
+answer buttons of a page (`Modifier.underNotices`) (user decision 2027-01-03).
+
 ---
 
 ## 9. Accessibility
