@@ -113,6 +113,7 @@ class RoutesTest {
         for ((path, route) in listOf(
             "/zh/hsk/more" to Route.Hsk(DictMode.MANDARIN, Routes.BEYOND_HSK),
             "/zh/radicals" to Route.Radicals(DictMode.MANDARIN),
+            "/zh/history" to Route.History(DictMode.MANDARIN),
             "/yue/radicals/85" to Route.Radicals(DictMode.CANTONESE, 85),
         )) {
             assertEquals(route, Routes.parse("https://szdict.com$path"))

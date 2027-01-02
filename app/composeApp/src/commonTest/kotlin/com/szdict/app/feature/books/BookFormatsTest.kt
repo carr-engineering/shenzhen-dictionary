@@ -283,7 +283,7 @@ class BookTableTest {
 
 class HardWordsTest {
     private fun word(id: Int, level: Int?, own: Boolean) =
-        com.szdict.core.api.PassageSegment(0, 2, true, id, com.szdict.core.api.Reading("", "", emptyList()), false, hskLevel = level, hskWord = own)
+        com.szdict.core.api.PassageSegment(0, 2, true, id, com.szdict.core.api.Reading("", "", emptyList(), emptyList()), false, hskLevel = level, hskWord = own)
 
     @Test
     fun readingsShowForWordsTheUserDoesNotKnow() {
