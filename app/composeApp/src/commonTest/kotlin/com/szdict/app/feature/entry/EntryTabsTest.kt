@@ -9,6 +9,7 @@ class EntryTabsTest {
     fun strokesTabOnlyWithStrokeData() {
         assertEquals(listOf(EntryTab.DICT, EntryTab.WORDS), entryTabs(hasStrokes = false))
         assertEquals(listOf(EntryTab.DICT, EntryTab.STROKES, EntryTab.WORDS), entryTabs(hasStrokes = true))
+        assertEquals(listOf(EntryTab.DICT, EntryTab.STROKES, EntryTab.SPEAK, EntryTab.WORDS), entryTabs(hasStrokes = true, canSpeak = true))
     }
 
     @Test

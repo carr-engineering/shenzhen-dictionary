@@ -39,6 +39,10 @@ internal fun PronunciationResult.first(hints: Boolean = short): Int? {
         ?: syllables.indexOfFirst { it.heavy }.takeIf { it >= 0 }
 }
 
+/** The word for the score of the whole. */
+internal val PronunciationResult.grade: SoundState
+    get() = points.let { if (it == null) SoundState.MISSING else if (it < 60) SoundState.WRONG else if (it < 80) SoundState.BETTER else SoundState.RIGHT }
+
 /** The part to talk about first: the surest mistake, else the tone of a word that should be light. */
 internal fun SyllableVerdict.worst(): SoundPart =
     SoundPart.entries.filter { part(it) != null }.sortedWith(

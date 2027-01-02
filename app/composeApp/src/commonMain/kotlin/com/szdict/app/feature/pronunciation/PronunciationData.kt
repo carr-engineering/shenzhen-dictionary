@@ -4,6 +4,7 @@ import com.szdict.app.resources.Res
 import com.szdict.core.api.Script
 import com.szdict.core.api.UiLang
 import com.szdict.recognition.pronunciation.Syllables
+import kotlin.math.pow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,12 +57,11 @@ class PracticeWord(val simplified: String, val traditional: String, val pinyin: 
     fun text(script: Script) = if (script == Script.TRADITIONAL) traditional else simplified
 }
 
-/** The pitch of a recorded syllable, [from] and [till] in its ms: 16 levels, evenly spaced, from 1 (low) to 5. Null [levels]: no voice to be heard. */
-class NativeLine(val from: Int, val till: Int, val levels: FloatArray?)
+/** How to say a tone among its neighbours: 16 levels, evenly spaced, from 1 (low) to 5, and how far native speakers stray from each. */
+class ToneGuide(val line: FloatArray, val stray: FloatArray)
 
 @Serializable
 private class RawCurves(
-    val syllables: Map<String, String>,
     val tones: Map<String, String>,
     val bands: Map<String, List<String>>,
     val pairs: Map<String, List<String>>,
@@ -118,27 +118,32 @@ class PronunciationData private constructor(raw: RawPronunciationData) {
         )
     }
 
-    // ---- how native speakers say the tones (VOICE-107): measured in the recordings, never drawn by rule
+    // ---- the lines of the tones (VOICE-107): two thirds the textbook, one third what is usual in the recordings
 
     private val curves = raw.curves
-    private val toneLines = curves.tones.mapValues { levels(it.value)!! }
-    private val pairLines = curves.pairs.mapValues { (_, two) -> two.map { levels(it)!! } }
+    private val usual = curves.tones.mapValues { levels(it.value) }
+    private val strays = curves.bands.mapValues { (_, two) -> levels(two[1]).let { high -> levels(two[0]).mapIndexed { i, low -> ((high[i] - low) / 2).coerceIn(.32f, .75f) }.toFloatArray() } }
+    private val pairs = curves.pairs.mapValues { (_, two) -> two.map(::levels) }
 
-    /** The pitch of the recording of [syllable]. */
-    fun line(syllable: String): NativeLine? =
-        curves.syllables[syllable]?.let(::nativeLine)?.let { if (it.levels != null) it else NativeLine(it.from, it.till, toneLine(syllable.toneNumber)) }
+    /** How [tone] is said after [before] and ahead of [after]; null where the voice pauses. */
+    fun toneGuide(tone: Int, before: Int? = null, after: Int? = null): ToneGuide {
+        val first = before?.let { pairs["$it $tone"]?.get(1) }
+        val second = after?.let { pairs["$tone $it"]?.get(0) }
+        val real = if (first != null && second != null) FloatArray(STEPS) { first[it] + (second[it] - first[it]) * it / (STEPS - 1) } else first ?: second ?: usual.getValue("$tone")
+        val book = when {
+            tone == 5 -> if (before == null) bend(0f to 3f, 1f to 2.4f) else (LIGHT[before] ?: 3f).let { bend(0f to it, 1f to it - .4f) }
+            tone != 3 -> BOOK.getValue(tone)
+            // Low and level ahead of another sound; at the end it rises a little, and all the way only when it is said alone.
+            after != null -> bend(0f to 2.3f, .7f to 1f, 1f to 1f)
+            before != null -> bend(0f to 2.2f, .6f to 1f, 1f to 1.9f)
+            else -> BOOK.getValue(3)
+        }
+        return ToneGuide(FloatArray(STEPS) { book[it] + (real[it] - book[it]) / 3 }, strays["$tone"] ?: FloatArray(STEPS) { .4f })
+    }
 
-    /** The pitch and the times of each syllable in the recording of a word, `xing1_qi1`. */
-    fun wordLines(clip: String): List<NativeLine>? = curves.words[clip]?.split(';')?.map(::nativeLine)
-
-    /** What is usual for a tone said alone. */
-    fun toneLine(tone: Int): FloatArray = toneLines.getValue("$tone")
-
-    /** The band that seven of ten recordings of a tone stay in. */
-    fun toneBand(tone: Int): Pair<FloatArray, FloatArray> = curves.bands.getValue("$tone").let { levels(it[0])!! to levels(it[1])!! }
-
-    /** What is usual for two tones in one word. */
-    fun pairLines(first: Int, second: Int): List<FloatArray>? = pairLines["$first $second"]
+    /** When each syllable is heard in the recording of a word, `xing1_qi1`, in ms; null without one. */
+    fun wordSpans(clip: String): List<ClosedFloatingPointRange<Float>>? =
+        curves.words[clip]?.split(';')?.map { span -> span.split(',').let { it[0].toFloat()..it[1].toFloat() } }
 
     /** The syllable of a cell of the chart, without its tone; null where Mandarin has none. */
     fun syllable(initial: String, final: String): String? {
@@ -158,8 +163,25 @@ class PronunciationData private constructor(raw: RawPronunciationData) {
         private const val LEVELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
         /** 0.4 to 5.6 in 64 steps, a character each. */
-        private fun levels(packed: String): FloatArray? = if (packed.isEmpty()) null else FloatArray(packed.length) { .4f + LEVELS.indexOf(packed[it]) * 5.2f / 63 }
-        private fun nativeLine(packed: String): NativeLine = packed.split(',').let { NativeLine(it[0].toInt(), it[1].toInt(), levels(it[2])) }
+        private fun levels(packed: String) = FloatArray(packed.length) { .4f + LEVELS.indexOf(packed[it]) * 5.2f / 63 }
+
+        private const val STEPS = 16
+        private val BOOK = mapOf(
+            1 to FloatArray(STEPS) { 4.7f }, 2 to FloatArray(STEPS) { 3 + 2 * (it / (STEPS - 1f)).pow(1.35f) },
+            3 to bend(0f to 2.2f, .45f to 1f, 1f to 4f), 4 to FloatArray(STEPS) { 5 - 4 * (it / (STEPS - 1f)).pow(1.1f) },
+        )
+        /** Where a light syllable starts after each tone. */
+        private val LIGHT = mapOf(1 to 2.4f, 2 to 2.9f, 3 to 3.7f, 4 to 1.3f)
+
+        /** A soft line through a few levels, each with its place from 0 to 1. */
+        private fun bend(vararg points: Pair<Float, Float>) = FloatArray(STEPS) {
+            val x = it / (STEPS - 1f)
+            val i = points.indexOfFirst { p -> p.first >= x }.coerceAtLeast(1)
+            val (a, from) = points[i - 1]
+            val (b, to) = points[i]
+            val t = (x - a) / (b - a)
+            from + (to - from) * t * t * (3 - 2 * t)
+        }
 
         private val lock = Mutex()
         /** Null until [load] was called once. */

@@ -4,12 +4,13 @@ package com.szdict.app.feature.entry
 internal enum class EntryTab(val label: String) {
     DICT("DICT"),
     STROKES("STROKES"),
+    SPEAK("SPEAK"),
     WORDS("WORDS"),
 }
 
-/** `DICT` and `WORDS` always; `STROKES` only when a character of the headword has stroke data (ENT-030). */
-internal fun entryTabs(hasStrokes: Boolean): List<EntryTab> =
-    EntryTab.entries.filter { it != EntryTab.STROKES || hasStrokes }
+/** `DICT` and `WORDS` always; `STROKES` only when a character of the headword has stroke data, `SPEAK` when there is a word to say (ENT-030). */
+internal fun entryTabs(hasStrokes: Boolean, canSpeak: Boolean = false): List<EntryTab> =
+    EntryTab.entries.filter { (it != EntryTab.STROKES || hasStrokes) && (it != EntryTab.SPEAK || canSpeak) }
 
 /**
  * The saved route tab, falling back to `DICT` when it is unknown or no longer available (ENT-034) —

@@ -3,9 +3,11 @@ package com.szdict.recognition.pronunciation
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** The listening networks themselves (ARCH-215), native code on every platform; the numbers are described in `scorer.h`. */
 interface PronunciationNet {
@@ -51,12 +53,40 @@ class SyllableVerdict(
         SoundPart.INITIAL -> initial
         SoundPart.FINAL -> final
     }
+
+    /**
+     * How well a part was said, from 0 to 100 (VOICE-104): 80 and more is good, 60 and more could be better. Null if it was not said or is
+     * not there. It never says something else than the state: a tone that may be either one is good, however doubtful it was.
+     */
+    fun points(kind: SoundPart): Int? {
+        val part = part(kind)?.takeIf { it.state != SoundState.MISSING } ?: return null
+        val at = doubleArrayOf(0.0, HINT[kind.ordinal], MISTAKE[kind.ordinal], 1.0)
+        val worth = doubleArrayOf(100.0, 80.0, 60.0, 0.0)
+        val chance = part.chance.coerceIn(0.0, 1.0)
+        val i = (1..3).first { chance <= at[it] }
+        val points = (worth[i - 1] + (worth[i] - worth[i - 1]) * (chance - at[i - 1]) / (at[i] - at[i - 1])).roundToInt()
+        return when (part.state) {
+            SoundState.RIGHT -> points.coerceAtLeast(80)
+            SoundState.BETTER -> points.coerceIn(60, 79)
+            else -> points.coerceAtMost(59)
+        }
+    }
+
+    /** The syllable is as good as its worst part. */
+    val points: Int? get() = SoundPart.entries.mapNotNull(::points).minOrNull()?.takeIf { !missing }
 }
+
+/** From these chances of a mistake on a part could be better, or is one (VOICE-104): tone, consonant, vowel. */
+private val HINT = doubleArrayOf(.2, .1, .1)
+private val MISTAKE = doubleArrayOf(.4, .25, .25)
 
 /** What was heard in one recording of a text. [pitch] in Hz for every 10 ms, 0 where there is none. */
 class PronunciationResult(val syllables: List<SyllableVerdict>, val pitch: FloatArray) {
     /** The text was read to its end. */
     val finished: Boolean get() = !syllables.last().missing
+
+    /** The mean of its syllables, 0 to 100; null while some of them were not said. */
+    val points: Int? get() = syllables.map { it.points ?: return null }.average().roundToInt()
 
     /** Hardly anything was right: most likely something else was said (VOICE-109). Too little to tell in a short text. */
     val otherText: Boolean
@@ -119,10 +149,10 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
             counts[i] = sounds.size - before
         }
         val raw = net.score(audio, sounds.toIntArray(), counts, wideTone, wideSound) ?: return null
-        return verdicts(raw, readings, accepted)
+        return verdicts(raw, readings, accepted, loudness(audio, raw[0].toInt()))
     }
 
-    internal fun verdicts(raw: FloatArray, readings: List<List<String>>, accepted: List<List<Sounds>>): PronunciationResult {
+    internal fun verdicts(raw: FloatArray, readings: List<List<String>>, accepted: List<List<Sounds>>, loud: FloatArray): PronunciationResult {
         val frames = raw[0].toInt()
         val heard = accepted.mapIndexed { i, all ->
             val at = 1 + frames + i * ROW
@@ -152,7 +182,7 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
                 )
             }
         }
-        return PronunciationResult(syllables, raw.copyOfRange(1, 1 + frames)).also(::stretches)
+        return PronunciationResult(syllables, raw.copyOfRange(1, 1 + frames)).also { stretches(it, loud) }
     }
 
     /** One part before it is judged. [margin]: how far what was asked for is ahead of everything else. */
@@ -203,8 +233,15 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
         return PartVerdict(state, part.heard, want, chance, chance / judge[0])
     }
 
-    /** The stretch each syllable is played and drawn from: it starts at the pause in the voice before it, if there is one. */
-    private fun stretches(r: PronunciationResult) {
+    /** How loud each 10 ms are, in dB. */
+    private fun loudness(audio: FloatArray, steps: Int) = FloatArray(steps) { t ->
+        var e = 0f
+        for (i in t * 160 until min(t * 160 + 160, audio.size)) e += audio[i] * audio[i]
+        10 * log10(e / 160 + 1e-9f)
+    }
+
+    /** The stretch each syllable is played and drawn from: it starts at the pause in the voice before it, if there is one. As in `curves.mjs`. */
+    private fun stretches(r: PronunciationResult, loud: FloatArray) {
         val s = r.syllables.filter { !it.missing }
         val hz = r.pitch
         val steps = hz.size
@@ -215,19 +252,33 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
                 while (a > 0 && a - 1 < steps && voiced(a - 1)) a--
             } else {
                 val first = 2 * s[i - 1].end
+                var pause = -1
                 var t = min(steps - 1, 2 * syllable.start + 10)
-                while (t > first) {
+                while (t > first && pause < 0) {
                     if (!voiced(t)) {
                         var back = t
                         while (back < steps && !voiced(back)) back++
                         while (t > first && !voiced(t - 1)) t--
-                        if (back <= 2 * syllable.end + 8) { a = max(t, 2 * syllable.start - 14); break }
+                        // Later it is the pause after this syllable, or its own voice creaks: the 3rd tone of 没有.
+                        if (back <= 2 * syllable.end + 8 && t < 2 * syllable.start) pause = t
                     }
                     t--
+                }
+                if (pause >= 0) a = max(pause, 2 * syllable.start - 14)
+                else {
+                    // The voice runs on: a syllable is heard for sure some 60 ms after it began, and where two meet it is a little quieter.
+                    a = min(a, 2 * syllable.start - 1)
+                    var low = Float.MAX_VALUE
+                    for (at in first + 2..min(steps - 1, 2 * syllable.start + 1)) {
+                        val off = at - 2 * syllable.start + 6
+                        val quiet = loud[at] + .08f * off * off
+                        if (quiet < low) { low = quiet; a = at }
+                    }
                 }
             }
             syllable.from = a
         }
+        val top = if (steps == 0) 0f else loud.max()
         s.forEachIndexed { i, syllable ->
             val a = syllable.from
             val limit = if (i + 1 < s.size) s[i + 1].from else steps
@@ -238,7 +289,12 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
                 if (voiced(t)) { e = t + 1; gap = 0 } else if (e > a) gap++
                 t++
             }
-            syllable.till = min(steps, max(e, a + 6))
+            // A voice that creaks or whispers has no pitch and is still heard.
+            var end = e
+            var quiet = 0
+            t = e
+            while (t < min(limit, e + 45) && quiet < 6) { if (loud[t] > top - 24) { end = t + 1; quiet = 0 } else quiet++; t++ }
+            syllable.till = min(steps, max(end, a + 6))
         }
     }
 
@@ -247,8 +303,6 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
         private val FIN = Syllables.FINALS.size
         private const val TONES = 5
         // The two lines of VOICE-104 for the tone, the consonant and the vowel, measured by eval/levels.py of shenzhen-pronunciation.
-        private val HINT = doubleArrayOf(.2, .1, .1)
-        private val MISTAKE = doubleArrayOf(.4, .25, .25)
         // As in train/judge.py.
         private const val LOWEST = -12.0
         private const val HIGHEST = 8.0

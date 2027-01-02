@@ -42,7 +42,7 @@ internal suspend fun AppSession.simplifiedForVoice(text: String, script: ScriptV
  * Speaks [text], a sentence or a passage, and returns when it was heard (MED-020). Every sentence gets the voice of its
  * language (MED-112), unless [languageTag] says that all of it is English.
  */
-internal suspend fun AppSession.readSentences(text: String, mode: DictMode, languageTag: String): Boolean {
+internal suspend fun AppSession.readSentences(text: String, mode: DictMode, languageTag: String, pace: Float = 1f, onHeard: (Int) -> Unit = {}): Boolean {
     val english = languageTag.startsWith("en")
     val speech = env.service<BookSpeech>(BookSpeech.KEY) ?: return env.speaker.speak(text, if (english) "en-US" else languageTag)
     val traditional = languageTag == "zh-TW" || mode == DictMode.CANTONESE && settings.value.script(mode) == Script.TRADITIONAL
@@ -58,7 +58,7 @@ internal suspend fun AppSession.readSentences(text: String, mode: DictMode, lang
     var heard = false
     pieces.forEachIndexed { i, piece ->
         val following = pieces.subList(i + 1, minOf(pieces.size, i + 4))
-        if (speech.speak(piece.text, following, piece.voice, if (parts[i].chinese) languageTag else "en-US", settings.value.voiceSpeed / 100f, piece.pause, {}) {}) heard = true
+        if (speech.speak(piece.text, following, piece.voice, if (parts[i].chinese) languageTag else "en-US", settings.value.voiceSpeed / 100f * pace, piece.pause, {}) { onHeard(parts[i].range.first + it.start) }) heard = true
         else if (!heard) return false
     }
     return heard

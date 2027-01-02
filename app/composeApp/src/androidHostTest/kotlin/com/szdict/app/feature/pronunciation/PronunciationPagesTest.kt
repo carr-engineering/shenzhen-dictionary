@@ -29,9 +29,9 @@ class PronunciationPagesTest {
     @Test
     fun everySyllableHasAMovingMouth() {
         for ((syllable, clip) in data.clips) {
-            val s = assertNotNull(Syllables.split(syllable), syllable)
-            val plan = data.mouthPlan(s.initialName, s.finalName, clip)
-            assertTrue(plan.from < plan.open && plan.open < plan.till && plan.voice.start < plan.voice.endInclusive, syllable)
+            assertNotNull(Syllables.split(syllable), syllable)
+            val plan = assertNotNull(data.mouthPlan(syllable))
+            assertTrue(plan.from < clip.open && plan.till > clip.end, syllable)
             var ms = plan.from
             while (ms <= plan.till) {
                 val pose = plan.at(ms).pose
@@ -41,43 +41,92 @@ class PronunciationPagesTest {
         }
     }
 
-    /** Every recorded word moves the mouth from its first sound to its last, without closing it in between. */
+    /** While the lips are shut for b, p, m and f the tongue lies on the jaw and does not go down ahead of it. */
+    @Test
+    fun theTongueGoesDownWithTheJaw() {
+        for (syllable in listOf("ma1", "ba4", "pa4", "fa3", "mai3")) {
+            val plan = data.mouthPlan(syllable)!!
+            val open = data.clips.getValue(syllable).open.toFloat()
+            val steps = (0..30).map { plan.at(open - 100 + it * 20).pose }
+            for ((a, b) in steps.zipWithNext()) if (b.jaw > a.jaw + .02f) assertTrue(b.tongue[9] > a.tongue[9] - 3, syllable)
+        }
+    }
+
+    /** Every recorded word moves the mouth from its first sound to its last, and each syllable has its own stretch of time. */
     @Test
     fun everyRecordedWordHasAMovingMouth() {
-        val plan = assertNotNull(data.wordPlan("xing1_qi1"))
-        val times = assertNotNull(data.wordLines("xing1_qi1"))
-        assertEquals(plan.keys.map { it.first }.sorted(), plan.keys.map { it.first })
-        assertTrue(plan.till > times.last().till && plan.open < times.first().till)
-        assertTrue(generateSequence(0f) { it + 10 }.takeWhile { it < times.last().till }.any { ms -> plan.at(ms).breath?.puff == true }, "the q of qi has no air")
+        val track = data.track(data.practiceText("星期", listOf("xing1", "qi1")))
+        assertEquals("xing1_qi1", track.recording)
+        assertEquals(track.plan.keys.map { it.first }.sorted(), track.plan.keys.map { it.first })
+        assertTrue(track.plan.till > track.spans.last().endInclusive)
+        assertTrue(generateSequence(0f) { it + 10 }.takeWhile { it < track.spans.last().endInclusive }.any { ms -> track.plan.at(ms).breath?.puff == true }, "the q of qi has no air")
         var words = 0
         for (syllable in data.clips.keys) for (word in data.words(syllable)) {
-            val clip = data.recording(data.practiceText(word.simplified, word.pinyin)) ?: continue
-            val p = assertNotNull(data.wordPlan(clip), clip)
-            var ms = p.from
-            while (ms <= p.till) { assertTrue(p.at(ms).pose.tongue.all { it.isFinite() }, "$clip at $ms"); ms += 40 }
+            val t = data.track(data.practiceText(word.simplified, word.pinyin))
+            assertEquals(word.pinyin.size, t.spans.size, word.simplified)
+            for ((a, b) in t.spans.zipWithNext()) assertTrue(a.start < a.endInclusive && a.endInclusive <= b.start, "${word.simplified} ${t.spans}")
+            for (i in t.spans.indices) assertEquals(i, t.plan.indexAt(t.rest(i)), word.simplified)
+            var ms = t.plan.from
+            while (ms <= t.plan.till) { assertTrue(t.plan.at(ms).pose.tongue.all { it.isFinite() }, "${word.simplified} at $ms"); ms += 40 }
             words++
         }
         assertTrue(words > 1000, "$words")
+        // The voice of 有 creaks in its middle: that is no border.
+        assertTrue(data.wordSpans("mei2_you3")!![1].start in 560f..640f)
     }
 
-    /** The native lines come from recordings, and look like the tones they are. */
+    /** The lines look like the tones of a textbook, and no tone like another one (VOICE-107). */
     @Test
     fun tonesLookAsTheySound() {
         fun rise(line: FloatArray) = line.last() - line.first()
-        assertTrue(rise(data.toneLine(2)) > 1 && rise(data.toneLine(4)) < -2)
-        assertTrue(data.toneLine(1).min() > 3.5f && data.toneLine(3).min() < 2)
-        for (tone in 1..4) data.toneBand(tone).let { (low, high) -> assertTrue(low.indices.all { low[it] <= high[it] }) }
-        for (first in 1..4) for (second in 1..5) assertEquals(2, assertNotNull(data.pairLines(first, second), "$first $second").size)
-        // Said as a second tone before a third, whatever is written.
-        assertTrue(rise(data.nativeLines(data.practiceText("你好", listOf("ni3", "hao3")))[0]) > 0)
-        val sentence = data.practiceText(AnalysedPassage("好", DictMode.MANDARIN, SegmentationMode.HANZI, 1, emptyList(), emptyList()))
-        assertEquals(sentence.spoken.size, data.nativeLines(sentence).size)
-        assertTrue(data.clips.keys.count { data.line(it)?.levels != null } > data.clips.size * .95)
-        // Where the pitch of a recording was lost, the usual line stands in: no 4th tone that stays level.
-        for (syllable in data.clips.keys) data.line(syllable)?.levels?.let { line ->
-            if (syllable.last() == '4') assertTrue(rise(line) < -1, syllable)
-            if (syllable.last() == '3') assertTrue(line.min() < 2.7f, syllable)
+        for (before in listOf(null, 1, 2, 3, 4)) for (after in listOf(null, 1, 2, 3, 4, 5)) {
+            val of = (1..4).associateWith { data.toneGuide(it, before, after).line }
+            val at = "$before $after"
+            assertTrue(of.getValue(1).min() > 3.8f && of.getValue(1).let { it.max() - it.min() } < 1, at)
+            assertTrue(rise(of.getValue(2)) > 1 && of.getValue(2).min() > 2, at)
+            assertTrue(of.getValue(3).min() < 1.7f && of.getValue(3)[5] < of.getValue(3)[0], at)
+            assertTrue(rise(of.getValue(4)) < -2, at)
         }
+        assertTrue((1..4).all { t -> data.toneGuide(t).stray.all { it in .3f..0.76f } })
+        // Said as a second tone before a third, whatever is written.
+        assertTrue(rise(data.toneGuides(data.practiceText("你好", listOf("ni3", "hao3")))[0].line) > 0)
+        val sentence = data.practiceText(AnalysedPassage("好", DictMode.MANDARIN, SegmentationMode.HANZI, 1, emptyList(), emptyList()))
+        assertEquals(sentence.spoken.size, data.toneGuides(sentence).size)
+    }
+
+    /** The line goes where the sound is: over a recording, over one syllable, and over the learner's voice, who is faster. */
+    @Test
+    fun theLineFollowsWhatIsHeard() {
+        val track = data.track(data.practiceText("星期", listOf("xing1", "qi1")))
+        val (first, second) = track.spans
+        assertEquals(500f, SoundMap.whole(track).at(500f))
+        val one = SoundMap.one(track, 1, 100f, 700f)
+        assertEquals(listOf(second.start, second.endInclusive), listOf(one.at(100f), one.at(700f)))
+        assertEquals(one.from, one.at(-500f))
+        val own = SoundMap.own(track, listOf(200f..400f, 410f..700f))
+        assertEquals(listOf(first.start, second.start, second.endInclusive), listOf(own.at(200f), own.at(410f), own.at(700f)))
+        assertTrue((0..90).map { own.at(it * 10f) }.zipWithNext().all { (a, b) -> a <= b })
+        val half = SoundMap.own(track, listOf(null, 100f..400f))
+        assertEquals(second.start, half.at(100f))
+        val sentence = data.track(data.practiceText("这个很好吃", listOf("zhe4", "ge5", "hen3", "hao3", "chi1")))
+        assertEquals(listOf(0, 2, 4), listOf(0, 2, 4).map(sentence::syllableAt))
+        assertTrue(sentence.spans.zipWithNext().all { (a, b) -> a.endInclusive <= b.start })
+    }
+
+    /** With MOUTH_CHECK: what is drawn at some moments, to compare with `design/pronunciation/human.mjs`. */
+    @Test
+    fun drawnLikeTheDesign() {
+        val out = StringBuilder()
+        for (syllable in listOf("nv3", "ma1", "qi1", "shi4", "fa3", "zhuang1", "lai2")) for (share in listOf(.1f, .35f, .5f, .7f, .9f)) {
+            val plan = data.mouthPlan(syllable)!!
+            val ms = plan.from + (plan.till - plan.from) * share
+            val now = plan.at(ms)
+            val layers = mouthLayers(now)
+            out.append("$syllable $ms POSE ${now.voiced} ${now.breath?.puff} ${now.breath?.t} ${now.breath?.left} ${now.pose.flat().joinToString(",")}\n")
+            assertTrue(layers.size > 50 && layers.all { l -> (0 until l.shape.count).all { l.shape.numbers[it].isFinite() } }, syllable)
+            for (l in layers) out.append("$syllable $ms ${l.ink}${if (l.ink == MouthInk.CROWN || l.ink == MouthInk.SHADE) l.back else ""} ${l.width} ${l.alpha} ").append((0 until l.shape.count).joinToString(",") { "${l.shape.numbers[it]}" }).append('\n')
+        }
+        System.getenv("MOUTH_CHECK")?.let { File(it).writeText(out.toString()) }
     }
 
     @Test
@@ -214,20 +263,6 @@ class PronunciationPagesTest {
             assertTrue("chī" in advice(mixup).title && !advice(mixup).text.isNullOrEmpty())
             assertTrue("xīng" in advice(silent).text!!)
         }
-    }
-
-    @Test
-    fun aMixupHasTwoTonguesOrDifferentAir() {
-        val same = ArrayList<String>()
-        for (key in data.texts(UiLang.EN).mixups.keys) {
-            val (want, heard) = key.split('>')
-            val consonant = want in data.consonants
-            if (consonant && heard !in data.consonants) continue
-            val both = data.compare(want, heard, consonant)
-            if (both.want.distance(both.heard) <= SAME_TONGUE) same += key
-        }
-        assertTrue("b>p" in same || "b>p" !in data.texts(UiLang.EN).mixups, "$same")
-        assertTrue("q>ch" !in same && "x>sh" !in same, "$same")
     }
 
     @Test

@@ -112,45 +112,16 @@ LEVELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 packed = lambda levels: "".join(LEVELS[max(0, min(63, round((v - .4) / 5.2 * 63)))] for v in levels)
 
 
-def line(runs, a=-1e9, b=1e9):
-    """The pitch between two times as (from, to, 16 levels). Holes, where the voice creaks, are drawn through."""
-    p = [(r[0] + i * 20, v) for r in runs for i, v in enumerate(r[1:]) if a <= r[0] + i * 20 <= b]
-    if len(p) < 2:
-        return None
-    first, last, out, k = p[0][0], p[-1][0], [], 1
-    for i in range(16):
-        t = first + (last - first) * i / 15
-        while k < len(p) - 1 and p[k][0] < t:
-            k += 1
-        (u, x), (v, y) = p[k - 1], p[k]
-        out.append(x + (y - x) * (t - u) / (v - u))
-    return first, last, out
-
-
-def sound(key, v):
-    """False where the pitch was lost on the way: a 4th tone that does not fall, a 2nd that does not rise, a 3rd that stays high. The
-    same test as `sound` in pack-curves.mjs; for a syllable said alone only, since in a word a tone may stay flatter."""
-    tone = key[-1]
-    return v[0] - v[-1] > 1.2 if tone == "4" else max(v) - min(v) > .8 and v[-1] > v[4] if tone == "2" else min(v) < 2.5 if tone == "3" else True
-
-
-def curves(clips):
-    """`qi1`: "from,to,levels". A word: "from,to,levels" of each syllable, where from and to are the syllable's own; levels may be empty."""
+def curves():
+    """What is usual for a tone, with the band most recordings stay in, and for two tones in one word. `words`: "from,to" of each syllable
+    in the recording of a word, in ms."""
     one = load("curves.json")
-    all_words = load("curves-all.json") if (ROOT / "design/pronunciation/curves-all.json").exists() else one
-    syllables = {k: line(r) for k, r in one["syllables"].items() if k in clips}
-    syllables = {k: (v[0], v[1], packed(v[2]) if sound(k, v[2]) else "") for k, v in syllables.items() if v}
-    print(sum(not v[2] for v in syllables.values()), "recordings without a line of their own")
-    words = {}
-    for key, w in all_words["words"].items():
-        words[key] = ";".join(f"{a},{b},{packed((line(w['runs'], a, b) or ('', '', ''))[2])}" for a, b in w["at"])
-    typical = all_words["typical"]
+    every = load("curves-all.json") if (SRC / "curves-all.json").exists() else one
     return {
-        "syllables": {k: ",".join(map(str, v)) for k, v in syllables.items()},
         "tones": {k: packed(v) for k, v in one["typical"].items() if " " not in k},
         "bands": {k: [packed(x) for x in v] for k, v in one["spread"].items() if " " not in k},
-        "pairs": {k: [packed(x) for x in v] for k, v in typical.items() if " " in k and all(v)},
-        "words": words,
+        "pairs": {k: [packed(x) for x in v] for k, v in every["typical"].items() if " " in k and all(v)},
+        "words": {k: ";".join(f"{a},{b}" for a, b in w["at"]) for k, w in every["words"].items()},
     }
 
 
@@ -158,8 +129,8 @@ mouth = json.load(sys.stdin)
 # r5 and q5 are pieces of a syllable, gue2 is none.
 clips = {k: [v[0], v[1], -1 if v[2] is None else v[2], v[3]] for k, v in load("timings.json").items() if k not in ("q5", "r5", "gue2")}
 chars = characters()
-data = {**mouth, "clips": clips, "characters": {k: v for k, v in chars.items() if v and k in clips}, "words": {k: v for k, v in words().items() if v and k in clips}, "texts": texts(), "speech": speech(), "curves": curves(clips),
+data = {**mouth, "clips": clips, "characters": {k: v for k, v in chars.items() if v and k in clips}, "words": {k: v for k, v in words().items() if v and k in clips}, "texts": texts(), "speech": speech(), "curves": curves(),
         "sentences": [[t, to_tw(t), en] for t, en in load("sentences.json")["sentences"]]}
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
-print(OUT.stat().st_size, "bytes;", len(clips), "clips,", len(data["characters"]), "with a character,", len(data["words"]), "with a word,", len(data["curves"]["words"]), "words with a pitch")
+print(OUT.stat().st_size, "bytes;", len(clips), "clips,", len(data["characters"]), "with a character,", len(data["words"]), "with a word,", len(data["curves"]["words"]), "words with their times")

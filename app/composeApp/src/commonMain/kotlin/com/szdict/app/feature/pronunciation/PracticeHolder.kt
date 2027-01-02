@@ -15,8 +15,8 @@ import com.szdict.core.api.DictMode
 import com.szdict.recognition.pronunciation.PracticeRecording
 import com.szdict.recognition.pronunciation.PronunciationResult
 import com.szdict.recognition.pronunciation.PronunciationScorer
-import com.szdict.recognition.pronunciation.SoundPart
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -42,17 +42,7 @@ enum class PracticeProblem(val title: String, val text: String) {
 }
 
 /** One reading of [text]: what was heard and the voice itself, which lives only as long as this (VOICE-070). */
-class PracticeTake(val text: PracticeText, val result: PronunciationResult, val voice: FloatArray, val hint: PracticeRecording.Problem?) {
-    /** The syllable to talk about: the worst at first; null when all were clear. */
-    var picked: Int? by mutableStateOf(result.first())
-        private set
-
-    /** The part of it that was tapped; null: the worst. */
-    var part: SoundPart? by mutableStateOf(null)
-        private set
-
-    fun pick(syllable: Int, part: SoundPart? = null) { picked = syllable; this.part = part }
-}
+class PracticeTake(val text: PracticeText, val result: PronunciationResult, val voice: FloatArray, val hint: PracticeRecording.Problem?)
 
 /**
  * Records and scores the learner (VOICE-100…VOICE-105); one for the whole app, because there is one microphone. A page that
@@ -217,44 +207,62 @@ class PracticeHolder(private val session: AppSession, private val scoring: Corou
 
     // ------------------------------------------------------------------ listening
 
-    /** One playing of a [recording], `qi1` or `xing1_qi1`, for the drawn mouth called [mouth]. */
-    class PlayingClip(val recording: String, val speed: Float, val mouth: Any?)
+    /**
+     * What is played for the timeline at [where], which moves with it: [map] tells which of its moments go with which of the sound, and
+     * [position] where the sound is, in its own ms; null while nothing sounds. [voice]: a voice that only tells which character it says.
+     */
+    internal class PlayingClip(val where: Long, val speed: Float, val voice: Boolean, val map: (SayTrack) -> SoundMap, val position: (SayTrack) -> Float?)
 
-    /** What was played last, unless it was stopped: the mouth follows it to its end. */
-    var clip: PlayingClip? by mutableStateOf(null)
+    /** What was played last, unless it was stopped: the timeline follows it to its end. */
+    internal var clip: PlayingClip? by mutableStateOf(null)
         private set
 
-    /** The mouth has followed [clip] to its end: it does not start again when the page comes back. */
-    fun clipShown(clip: PlayingClip) { if (this.clip === clip) this.clip = null }
+    /** The timeline has followed [clip] to its end: it does not start again when the page comes back. */
+    internal fun clipShown(clip: PlayingClip) { if (this.clip === clip) this.clip = null }
 
-    /** Where the sound is, in ms of the recording; null while nothing sounds. */
-    fun position(): Float? = services?.player?.position()
+    internal fun sounds(): Boolean = session.playing.value != null
 
-    /** Plays the recording of [syllable]. [mouth] moves with it by [plan], and gets into place first. */
-    fun playSyllable(syllable: String, slow: Boolean = false, mouth: Any? = null, plan: MouthPlan? = null) {
+    /** Plays the recording of [syllable], alone; [where]: shown there as syllable [index]. */
+    internal fun playSyllable(syllable: String, where: Long, index: Int, timing: ClipTiming) {
         val path = session.clipPath(AudioClip(AudioClipKind.SYLLABLE, syllable), DictMode.MANDARIN) ?: return
-        playClip(SoundKey(syllable, slow, mouth), path, syllable, if (slow) SLOW else 1f, mouth, plan)
+        play(SoundKey(syllable, where, index), PracticeSound.Clip(path), 1f, where) { SoundMap.one(it, index, timing.open.toFloat(), timing.end.toFloat()) }
     }
 
-    /** [text] as a native speaker says it: its recording, or else the voice of the app. */
-    fun playExample(text: PracticeText, simplified: String = text.text, mouth: Any? = null, plan: MouthPlan? = null, slow: Boolean = false) {
+    /**
+     * [text] as a native speaker says it: its recording, or else the voice of the app. [lead]: how long the mouth of the timeline at
+     * [where] needs to get into place before the sound, in ms.
+     */
+    internal fun playExample(text: PracticeText, simplified: String = text.text, where: Long? = null, lead: Float = 0f, slow: Boolean = false) {
         val key = ExampleKey(text, slow)
+        val speed = if (slow) SLOW else 1f
         for (syllables in listOf(text.written, text.spoken.map { it.readings.first() })) {
             if (syllables.isEmpty()) continue
-            val name = syllables.joinToString("_")
-            val path = session.clipPath(AudioClip(if (syllables.size == 1) AudioClipKind.SYLLABLE else AudioClipKind.WORD, name), DictMode.MANDARIN) ?: continue
-            return playClip(key, path, name, if (slow) SLOW else 1f, mouth, plan)
+            val path = session.clipPath(AudioClip(if (syllables.size == 1) AudioClipKind.SYLLABLE else AudioClipKind.WORD, syllables.joinToString("_")), DictMode.MANDARIN) ?: continue
+            return play(key, PracticeSound.Clip(path), speed, where, lead, SoundMap::whole)
         }
-        session.speak(key, simplified, DictMode.MANDARIN)
+        if (session.playing.value == key) { session.stopPlayback(); return }
+        val follower = VoiceFollower()
+        session.speak(key, simplified, DictMode.MANDARIN, pace = speed) { follower.heard = it }
+        clip = if (where == null || session.playing.value != key) null else PlayingClip(where, speed, true, SoundMap::whole, follower::position)
     }
 
-    private fun playClip(key: Any, path: String, recording: String, speed: Float, mouth: Any?, plan: MouthPlan?) {
+    /** The learner's own voice: all of [take], or what was said for syllable [index]. */
+    internal fun playVoice(take: PracticeTake, where: Long, index: Int? = null) {
+        val said = take.result.syllables.map { s -> if (s.missing) null else s.from * 10f..s.till * 10f }
+        if (index == null) return play(VoiceKey(take, null), PracticeSound.Voice(take.voice), 1f, where) { SoundMap.own(it, said) }
+        val (a, b) = said[index]?.let { it.start to it.endInclusive } ?: return
+        val from = ((a - 30) * 16).toInt().coerceIn(0, take.voice.size)
+        val sound = take.voice.copyOfRange(from, ((b + 50) * 16).toInt().coerceIn(from, take.voice.size))
+        play(VoiceKey(take, index), PracticeSound.Voice(sound), 1f, where) { SoundMap.one(it, index, a - from / 16f, b - from / 16f) }
+    }
+
+    private fun play(key: Any, sound: PracticeSound, speed: Float, where: Long?, lead: Float = 0f, map: (SayTrack) -> SoundMap) {
         val player = services?.player ?: return
         session.perform(key) {
-            clip = PlayingClip(recording, speed, mouth)
+            clip = where?.let { PlayingClip(it, speed, false, map) { player.position() } }
             try {
-                delay((-(plan?.from ?: 0f)).coerceAtLeast(0f).div(speed).toLong())
-                player.play(PracticeSound.Clip(path), speed)
+                delay((lead / speed).toLong())
+                player.play(sound, speed)
             } catch (e: CancellationException) {
                 clip = null
                 throw e
@@ -262,15 +270,29 @@ class PracticeHolder(private val session: AppSession, private val scoring: Corou
         }
     }
 
-    /** The learner's own voice. */
-    fun playVoice(take: PracticeTake) {
-        val player = services?.player ?: return
-        session.perform(VoiceKey(take)) { player.play(PracticeSound.Voice(take.voice)) }
+    /** Where a voice is on the clock of a track, from the characters it says it has come to. */
+    private class VoiceFollower {
+        var heard: Int? = null
+        private var index = -1
+        private var since = TimeSource.Monotonic.markNow()
+        /** How many ms of the track go by in one: it learns this from the voice. */
+        private var rate = .8f
+
+        fun position(track: SayTrack): Float? {
+            val i = track.syllableAt(heard ?: return null)
+            if (i != index) {
+                val took = since.elapsedNow().inWholeMilliseconds
+                if (index in 0 until i && took > 40) rate = (rate + (track.spans[i].start - track.spans[index].start) / took) / 2
+                index = i
+                since = TimeSource.Monotonic.markNow()
+            }
+            return (track.spans[i].start + since.elapsedNow().inWholeMilliseconds * rate.coerceIn(.25f, 1.6f)).coerceAtMost(track.spans[i].endInclusive)
+        }
     }
 
-    data class SoundKey(val syllable: String, val slow: Boolean, val mouth: Any?)
+    data class SoundKey(val syllable: String, val where: Long, val index: Int)
     data class ExampleKey(val text: PracticeText, val slow: Boolean = false)
-    data class VoiceKey(val take: PracticeTake)
+    data class VoiceKey(val take: PracticeTake, val index: Int?)
 
     companion object {
         const val SLOW = .5f

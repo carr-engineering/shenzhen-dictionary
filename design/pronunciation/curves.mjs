@@ -15,24 +15,31 @@ const TIMES = J("timings.json"), PAIRS = "jin1_tian1 zhong1_guo2 shen1_ti3 gao1_
 const ALL = process.env.ALL_WORDS === "1";
 const words = ALL ? [...wordClips].filter(w => w.split("_").every(s => split(s))).sort() : [...new Set([...PAIRS, ...Object.values(J("words.json")).flat().map(w => w[2].replaceAll(" ", "_"))])].filter(w => wordClips.has(w) && w.split("_").every(s => split(s))).sort();
 const RAW = process.argv[2];
-/** Where each syllable is in the pitch, in 10 ms frames; the same as in the practice app. */
-function areasOf(syl, f) {
+/** How loud each 10 ms are, in dB. */
+const loudness = (x, T) => Array.from({ length: T }, (_, t) => { let e = 0; for (let i = t * 160; i < t * 160 + 160 && i < x.length; i++) e += x[i] * x[i]; return 10 * Math.log10(e / 160 + 1e-9); });
+/** Where each syllable is in the pitch, in 10 ms frames; the same as `stretches` in the app's PronunciationScorer.kt. */
+function areasOf(syl, f, loud) {
   const voiced = i => f.hz[i] > 0;
   const from = syl.map((s, i) => {                         // starts at the pause in the voice before it, if there is one
-    let a = Math.max(0, 2 * s.start - 2);
-    if (!i) { while (a > 0 && voiced(a - 1)) a--; return a; }
+    const a = Math.max(0, 2 * s.start - 2);
+    if (!i) { let b = a; while (b > 0 && voiced(b - 1)) b--; return b; }
     const first = 2 * syl[i - 1].end;
     for (let t = Math.min(f.T - 1, 2 * s.start + 10); t > first; t--) if (!voiced(t)) {
       let back = t; while (back < f.T && !voiced(back)) back++;                      // where the voice returns
       while (t > first && !voiced(t - 1)) t--;
-      if (back <= 2 * s.end + 8) return Math.max(t, 2 * s.start - 14);                // later means the pause is after this syllable
+      if (back <= 2 * s.end + 8 && t < 2 * s.start) return Math.max(t, 2 * s.start - 14);   // later: the pause is after this syllable, or its own voice creaks (the 3rd tone of 没有)
     }
-    return a;
+    // The voice runs on: a syllable is heard for sure some 60 ms after it began, and where two meet it is a little quieter.
+    let best = Math.min(a, 2 * s.start - 1), low = Infinity;
+    for (let t = first + 2; t <= 2 * s.start + 1; t++) { const q = loud[t] + .08 * (t - 2 * s.start + 6) ** 2; if (q < low) { low = q; best = t; } }
+    return best;
   });
+  const top = Math.max(...loud);
   return from.map((a, i) => {                              // ends with the voice, over short breaks only
-    const lim = from[i + 1] ?? f.T; let e = a, gap = 0;
+    const lim = from[i + 1] ?? f.T; let e = a, gap = 0, end = 0;
     for (let t = a; t < lim && (gap < 14 || t < 2 * syl[i].end + 6); t++) if (voiced(t)) { e = t + 1; gap = 0; } else if (e > a) gap++;
-    return [a, Math.min(f.T, Math.max(e, a + 6))];
+    for (let t = Math.max(e, a), quiet = 0; t < Math.min(lim, e + 45) && quiet < 6; t++) if (loud[t] > top - 24) { end = t + 1; quiet = 0; } else quiet++;   // and a voice that creaks or whispers is still heard
+    return [a, Math.min(f.T, Math.max(e, end, a + 6))];
   });
 }
 if (!isMainThread) {
@@ -41,7 +48,7 @@ if (!isMainThread) {
     if (i % W !== workerData) return;
     const r = execFileSync("ffmpeg", ["-v", "error", "-i", A + d + n + ".ogg", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], { maxBuffer: 1 << 26 }), c = new Float32Array(r.buffer.slice(r.byteOffset, r.byteOffset + r.length)), x = new Float32Array(c.length + 6400); x.set(c, 3200);
     const f = features(x), at = d === "cmn-word/" ? score(nets, nets, f, n.split("_").map(s => [s]), V.wide, new Map(), V.tables)?? null : null;
-    const areas = at && at.length === n.split("_").length && at.every(q => !q.missing) ? areasOf(at, f).map(q => [q[0] * 10 - 200, q[1] * 10 - 200]) : null;
+    const areas = at && at.length === n.split("_").length && at.every(q => !q.missing) ? areasOf(at, f, loudness(x, f.T)).map(q => [q[0] * 10 - 200, q[1] * 10 - 200]) : null;
     out.push([d, n, Array.from(f.hz), areas]);
   });
   parentPort.postMessage(out);

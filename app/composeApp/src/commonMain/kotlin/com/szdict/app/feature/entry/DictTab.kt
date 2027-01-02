@@ -1,7 +1,5 @@
 package com.szdict.app.feature.entry
 
-import com.szdict.app.feature.pronunciation.SayItCard
-import com.szdict.app.feature.pronunciation.practiceAvailable
 import com.szdict.app.feature.pronunciation.practiceOf
 import com.szdict.app.ui.kit.orFade
 import engineering.carr.strokes.core.StrokeOrder
@@ -84,7 +82,6 @@ internal fun LazyListScope.dictTabItems(
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(12.dp))
             MemberSections(detail, actions)
-            if (actions.session.practiceAvailable(actions.route.mode)) SayItCard(actions.session, actions.route.key, detail.card, actions.script, Modifier.padding(top = 14.dp))
         }
     }
     item(key = "dict-grammar") { GrammarSection(derived, actions, Modifier.padding(horizontal = 16.dp)) }

@@ -1,6 +1,7 @@
 package com.szdict.app.ui.kit
 
-import com.szdict.app.feature.pronunciation.practiceBarHeight
+import com.szdict.app.feature.pronunciation.PracticeBarHeight
+import com.szdict.app.feature.pronunciation.SheetHandle
 import com.szdict.app.feature.pronunciation.PracticeSheet
 import com.szdict.app.feature.pronunciation.PracticeSheetBar
 import com.szdict.app.benchmark.ProbeReady
@@ -108,7 +109,7 @@ fun WordSheet(
     val scope = rememberCoroutineScope()
     val maxPx = with(density) { maxHeight.toPx() }.coerceAtLeast(0f)
     // A practised sentence opens high enough for its result to show.
-    val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }.let { if (request.practice != null) maxOf(it, maxPx * .82f) else it }
+    val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }.let { if (request.practice != null) maxOf(it, minOf(maxPx, with(density) { 742.dp.toPx() })) else it }
     val height = remember { Animatable(0f) }
     val reduceMotion = LocalReduceMotion.current
     val lowWindow = maxHeight < 480.dp
@@ -232,6 +233,8 @@ fun WordSheet(
         onDragStopped = { velocity -> settle(velocity) },
     )
     val wordChoices = strings.text("Word choices")
+    // VOICE-121: the picture of a practised text reaches the upper edge, and the handle lies on it.
+    val edge = request.practice != null && !asDialog
     Surface(
         modifier = modifier.widthIn(max = 720.dp).fillMaxWidth().then(heightModifier)
             .semantics { paneTitle = wordChoices },
@@ -241,7 +244,14 @@ fun WordSheet(
         shadowElevation = 6.dp,
     ) {
         UnderTranslucentHeader(dragModifier, fill = !asDialog) { headerHeight ->
-            Column(
+            if (edge) Box(Modifier.fillMaxWidth()) {
+                SheetHandle(strings.text("Close")) { session.closeWordSheet() }
+                request.previous?.let { below ->
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 4.dp)) {
+                        WithTooltip(strings.text("Back")) { IconButton(onClick = { session.openWordSheet(below) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.text("Back")) } }
+                    }
+                }
+            } else Column(
                 // The rows beneath show through but are not touched through it.
                 Modifier.fillMaxWidth().background(palette.panel.copy(alpha = CHIP_BAR_ALPHA)).pointerInput(Unit) {},
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -337,10 +347,13 @@ fun WordSheet(
             Box(if (asDialog) Modifier else Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxWidth().then(if (asDialog) Modifier else Modifier.fillMaxHeight()).then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
-                contentPadding = headerHeight,
+                contentPadding = if (edge) PaddingValues(0.dp) else if (request.practice != null) PaddingValues(top = headerHeight.calculateTopPadding()) else headerHeight,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                request.practice?.let { practice -> item(key = "practice") { PracticeSheet(session, practice, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), lowWindow) } }
+                request.practice?.let { practice -> item(key = "practice") { 
+                    val room = if (edge) minOf(maxHeight, 742.dp) - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() - PracticeBarHeight else Dp.Infinity
+                    PracticeSheet(session, practice, low = lowWindow, top = if (edge) 22.dp else 12.dp, room = room)
+                } }
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
                 if (request.term != null) {
                     if (termLookup != null && termLookup.exact.isEmpty() && termLookup.groups.all { it.cards.isEmpty() } && error == null) {
@@ -394,7 +407,7 @@ fun WordSheet(
                 // TXT-046: the bottom safe inset is a trailing item, not sheet padding.
                 item {
                     val bottomInset = if (asDialog) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    Spacer(Modifier.height(bottomInset + if (request.practice != null) practiceBarHeight(lowWindow) else 12.dp))
+                    Spacer(Modifier.height(bottomInset + if (request.practice != null) PracticeBarHeight else 12.dp))
                 }
             }
             // In reach while the sentence above it scrolls.
@@ -404,7 +417,6 @@ fun WordSheet(
                     session, practice,
                     Modifier.align(Alignment.BottomCenter).background(palette.panel.copy(alpha = CHIP_BAR_ALPHA)).pointerInput(Unit) {}
                         .padding(bottom = bottomInset),
-                    lowWindow,
                 )
             }
             }

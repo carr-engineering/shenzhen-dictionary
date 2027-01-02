@@ -96,6 +96,26 @@ class PronunciationTest {
         assertTrue(chance(Said(listOf("ma1"), "t", 4), Said(listOf("ba4"), "sh", 2)) > chance(Said(listOf("ma1")), Said(listOf("ba4"))) * 1.5)
     }
 
+    /** VOICE-104: the score never says something else than the words do. */
+    @Test
+    fun theScoreAgreesWithTheVerdict() {
+        for (sure in 60..99) for (heard in listOf("q", "ch")) {
+            val s = result(heard, sure / 100f).syllables.single()
+            val points = s.points(SoundPart.INITIAL)!!
+            when (s.initial!!.state) {
+                SoundState.RIGHT -> assertTrue(points in 80..100)
+                SoundState.BETTER -> assertTrue(points in 60..79)
+                else -> assertTrue(points in 0..59)
+            }
+            assertEquals(SoundPart.entries.minOf { s.points(it)!! }, s.points)
+        }
+        // A tone that may be either one is good, however sure it is that the usual one was not said.
+        val friend = result(Said(listOf("peng2")), Said(listOf("you5", "you3"), tone = 3))
+        assertTrue(friend.syllables[1].points(SoundPart.TONE)!! >= 80)
+        assertEquals(friend.syllables.map { it.points!! }.average().let { kotlin.math.round(it).toInt() }, friend.points)
+        assertNull(result(Said(listOf("peng2")), Said(listOf("you5"), said = false)).points)
+    }
+
     /** 的 with a full tone is no mistake, 友 may have either tone, and 吗 for a 2nd tone is one (VOICE-108). */
     @Test
     fun lightSyllablesAreForgiven() {

@@ -1,31 +1,12 @@
 package com.szdict.app.feature.pronunciation
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,24 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,13 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.szdict.app.ui.kit.LocalSession
 import com.szdict.app.i18n.AppStrings
-import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.recognition.pronunciation.PitchPoint
 import com.szdict.recognition.pronunciation.SoundPart
 import com.szdict.recognition.pronunciation.SoundState
-import com.szdict.recognition.pronunciation.SyllableVerdict
 
 // Green, brown and red of the tones and of the HSK cards, so that they fit every page colour. Never without a mark or words.
 internal fun DictionaryPalette.ink(state: SoundState): Color = when (state) {
@@ -136,66 +105,39 @@ internal fun StateMark(state: SoundState, size: Dp = 16.dp, color: Color = Local
     }
 }
 
-@Composable
-internal fun PracticeCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val palette = LocalDictionaryPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    val border = BorderStroke(1.dp, palette.border)
-    if (onClick == null) Surface(modifier.fillMaxWidth(), shape, palette.panel, palette.fg, border = border, content = content)
-    else Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = palette.panel, contentColor = palette.fg, border = border, content = content)
-}
-
 // ---------------------------------------------------------------------- pitch (VOICE-107)
 
 /** Where a level is drawn in a field [height] high: 5 near its top, 1 near its bottom. */
-private fun levelY(level: Float, height: Float) = height * (.5f + (3 - level.coerceIn(.3f, 5.7f)) * .16875f)
+internal fun toneY(level: Float, height: Float) = height * (.5f + (3 - level.coerceIn(.4f, 5.6f)) * .175f)
 
-/** The heights of a high, a middle and a low voice. */
-internal fun DrawScope.toneGuides(color: Color) {
-    for (level in 1..5 step 2) levelY(level.toFloat(), size.height).let { drawLine(color, Offset(0f, it), Offset(size.width, it), 1.dp.toPx()) }
-}
-
-private fun DrawScope.levels(points: List<PitchPoint>, left: Float, width: Float) = Path().apply {
-    val edge = minOf(7.dp.toPx(), width * .1f)
+private fun DrawScope.levels(points: List<PitchPoint>) = Path().apply {
+    val edge = minOf(7.dp.toPx(), size.width * .07f)
     points.forEachIndexed { i, p ->
-        val x = left + edge + p.x.coerceIn(0f, 1f) * (width - 2 * edge)
-        val y = levelY(p.level, size.height)
+        val x = edge + p.x.coerceIn(0f, 1f) * (size.width - 2 * edge)
+        val y = toneY(p.level, size.height)
         if (i == 0) moveTo(x, y) else lineTo(x, y)
     }
 }
 
-/** A line of a native speaker; [halo] is the width of the pale band around it. */
-internal fun DrawScope.toneLine(line: FloatArray, color: Color, stroke: Dp, halo: Dp = 0.dp, left: Float = 0f, width: Float = size.width) {
-    val path = levels(line.mapIndexed { i, level -> PitchPoint(i / (line.size - 1f), level) }, left, width)
-    if (halo > 0.dp) drawPath(path, color.copy(alpha = color.alpha * .18f), style = Stroke(halo.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(path, color, style = Stroke(stroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+private fun points(line: FloatArray) = line.mapIndexed { i, level -> PitchPoint(i / (line.size - 1f), level) }
+
+internal fun DrawScope.toneLine(line: FloatArray, color: Color, stroke: Dp) = voiceLine(points(line), color, stroke)
+
+internal fun DrawScope.voiceLine(line: List<PitchPoint>, color: Color, stroke: Dp) {
+    if (line.isNotEmpty()) drawPath(levels(line), color, style = Stroke(stroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/** Between two lines: where most recordings of a tone stay. */
-internal fun DrawScope.toneBand(low: FloatArray, high: FloatArray, color: Color) {
-    fun points(line: FloatArray) = line.mapIndexed { i, level -> PitchPoint(i / (line.size - 1f), level) }
-    val path = levels(points(low) + points(high).reversed(), 0f, size.width)
-    path.close()
-    drawPath(path, color)
+/** Around a [line]: as far as native speakers [stray] from it. */
+internal fun DrawScope.toneBand(line: FloatArray, stray: FloatArray, color: Color) {
+    val high = FloatArray(line.size) { (line[it] + stray[it]).coerceAtMost(5.4f) }
+    val low = FloatArray(line.size) { (line[it] - stray[it]).coerceAtLeast(.6f) }
+    drawPath(levels(points(high) + points(low).reversed()).apply { close() }, color)
 }
 
 /** The shape of a tone as a small line. */
 @Composable
 internal fun ToneCurve(line: FloatArray, color: Color, modifier: Modifier = Modifier, stroke: Dp = 3.dp) {
     Canvas(modifier) { toneLine(line, color, stroke) }
-}
-
-/** A native speaker's [native] line in the colour of its tone, and the [voice] of the learner over it, as far as [shown] (0 to 1). */
-@Composable
-internal fun PitchField(native: FloatArray, ink: Color, voice: List<List<PitchPoint>>, modifier: Modifier = Modifier, stroke: Dp = 3.dp, shown: () -> Float = { 1f }) {
-    val palette = LocalDictionaryPalette.current
-    Canvas(modifier) {
-        toneGuides(palette.border)
-        toneLine(native, ink, stroke, stroke * 3.8f)
-        clipRect(right = size.width * shown()) {
-            for (line in voice) if (line.isNotEmpty()) drawPath(levels(line, 0f, size.width), palette.fg, style = Stroke(stroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
 }
 
 // ---------------------------------------------------------------------- text

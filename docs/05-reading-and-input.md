@@ -1844,18 +1844,18 @@ detail route (`GLB-125`), opened from its card on the first page (`SRCH-116`).
 `VOICE-112` `[MUST]` The **chart** has the consonants down and the vowels across, their names in view while it scrolls. It shows one
 of the groups `a o e`, `i`, `u` and `ü` at a time, or the whole table from 1100 dp. A practised cell has the state of its last
 reading as a colour **and** a mark. A syllable the app has no recording of (`lu` and `nu`, whose recordings were withdrawn) has no
-cell. A tap plays the syllable and opens **the sound**: below 720 dp in a panel over the lower part of the chart, whose head drags it
-up to the whole page or down to close it, and which Back closes (a result opens the whole page); from 720 dp, or from 560 dp in a window below 480 dp high, beside the chart. The chosen cell stays in view, and
-another one changes the sound. The sound has its tones as tabs (a tap says it) on a ground in the colour of the open tone, the mouth,
-how to say it in two lines beside up to two characters (a tap opens the word sheet), and a common word to say it in with the
-parts of `VOICE-105`. The whole page and a high window add the lips from the front and, under the word, the strip of `VOICE-113` and how to say each
-part in full.
+cell. A tap plays the syllable and opens **the sound**: below 720 dp in a panel
+over the chart, as high as what it shows, whose upper edge drags it down to close it, and which Back closes; from 720 dp, or from
+560 dp in a window below 480 dp high, beside the chart. The chosen cell stays in view, and
+another one changes the sound. The sound is the layout of `VOICE-105` with a common word for the open tone, and under the mouth its
+tones in a plain row, the open one underlined; a tap opens a tone and says it. A syllable without a common word can only be listened to.
+Below it, on the same page, stand how to say each part and up to two characters (a tap opens the word sheet).
 
-`VOICE-113` `[MUST]` The **mouth** is drawn from the side and moves with the recording: its clock follows the position the
-player reports, not the time since the tap. A strip under it shows the consonant, the vowel and the pitch in time and can be dragged.
-`Slow` plays at half speed at the same pitch. With reduced motion two still positions stand for the movement. It is a cut
-through a head in neutral colours, without an eye or a skin colour. The syllables of a recorded word follow each other without
-closing the mouth.
+`VOICE-113` `[MUST]` The **mouth** is drawn from the side and moves with what is heard: its clock follows the position the
+player reports, or the character a voice says it has come to, not the time since the tap. It is always in view and never cut off.
+Dragging the timeline of `VOICE-105` moves it too. `½×` plays at half speed at the same pitch. With reduced motion one still position
+stands for each syllable. It is a cut through a head, with a light and a dark version and without an eye or a skin colour
+(`design/pronunciation/human.mjs`). The syllables of a word or a sentence follow each other without closing the mouth, and it stays closed at the end.
 
 `VOICE-115` `[MUST]` **Tones** shows each tone as a band for seven of ten recordings with one line in it; a tap plays the next of four
 syllables and draws its line. Under it stands a word for each pair of tones, which a tap plays and opens in the sheet (`VOICE-121`).
@@ -1863,9 +1863,8 @@ syllables and draws its line. Under it stands a word for each pair of tones, whi
 `VOICE-114` `[MUST]` **Sentences** keeps the last 50 sentences the learner typed (`SET-046`), each of which can be removed, above a few
 of the app's own.
 
-`VOICE-120` `[MUST]` The word page has a card under the definitions with the parts of `VOICE-105`. It records and shows its result
-in place. The page of a single
-character says it in a common word that has the character, or has no card.
+`VOICE-120` `[MUST]` The word page has a tab `SPEAK` (`ENT-030`) with the layout of `VOICE-105`. It is about one word of two characters or more:
+the word of the page, and for a single character a common word that has the character; without one there is no tab.
 
 `VOICE-121` `[MUST]` The actions of a sentence (`MED-020`, `TXT-136`) have `Practise saying it` where the sentence has 1 to 40 Hanzi. It opens
 the practice sheet, the same for search, OCR, reading, own sentences and pairs of tones, and records at once; a pair of tones is
@@ -1886,11 +1885,12 @@ are never called wrong for their tone. Said with a clear full tone they get a ti
 `VOICE-103` `[MUST]` A syllable is never judged alone, only in a word of two or more: alone, the scorer is not fair.
 
 `VOICE-104` `[MUST]` A syllable is judged on three things, and all three are always shown: its **consonant**, its **vowel** and its
-**tone**, each `Good`, `Could be better` or `Work on it` (user decision 2027-01-02: one line alone was too lenient). A syllable without a consonant has two. Under each
-character of a word stands `Good`, or the parts that were not; in a sentence of five syllables or more a mark. It talks about one syllable at a time, first the surest
+**tone**, each `Good`, `Could be better` or `Work on it` (user decision 2027-01-02: one line alone was too lenient). A syllable without a consonant has two. Each has a **score**
+out of 100 that says the same as the word: `Good` 80 to 100, `Could be better` 60 to 79, `Work on it` below 60. A syllable is as good as its
+worst part, and a text has the mean of its syllables, or no score while one of them was not said. No score is ever raised for kindness: a text below 80 in which
+nothing was wrong says that it can be clearer. It talks about one syllable at a time, first the surest
 mistake, then one that was not said, then what could be better, then a light word said heavily; a tap on another shows that one. `Could be better` is a hint, no mistake:
-it says `qī sounded a little like chī`, a flashcard still counts as right (`CARD-015`), and a sentence of five syllables or more shows it only for a character that is tapped. The headline names what was heard instead, the three parts of
-that syllable follow, then how to make that sound or tone. A tap on a part is about that part. There are no scores. A clear reading is called clear, not perfect.
+it says `qī sounded a little like chī`, a flashcard still counts as right (`CARD-015`), and a sentence of five syllables or more shows it only for a character that is tapped; until then its score has no colour. The headline names what was heard instead and how to make that sound or tone. A clear reading is called clear, not perfect.
 A remark needs another sound that was heard and a **chance of a real mistake** above a line: `Could be better` from 20% for tones and 10% for consonants and vowels,
 `Work on it` from 40% and 25%. The chance comes from how clearly the sound was heard, the other parts of its syllable and the rest of the text (`judge` in `model.txt`, learned by
 `train/judge.py` of the shenzhen-pronunciation repository): one doubtful sound alone is seldom a mistake, and native speakers have them too. Doubt
@@ -1899,17 +1899,17 @@ that comes back counts towards practice only (`SET-046`).
 `VOICE-109` `[MUST]` Where hardly anything fits a text of four syllables or more (a mean chance above 30%), something else was said: `That didn't
 sound like this text` asks for a new recording, without a list of mistakes, and nothing is noted.
 
-`VOICE-105` `[MUST]` **Speaking comes first.** Everywhere the parts are the same and in this order: the picture, what to know, the word
-or sentence with the tone of each character, and the **dock**: the microphone in the middle, the only shape filled with the accent
-colour, `Listen` on its left and `Slow` on its right (only where there is a recording). The dock is always in view, in one row
-where the window is lower than 480 dp; what is above it scrolls if it does not fit. The result appears in those same places. A
-**mixed-up sound** shows the mouth saying the wanted sound, slowly and by itself, with the heard tongue as a dotted line; where
-the tongues are the same (b and p, j and q) the air is what to look at. A **tone** that was wrong shows the voice of the learner over the
-native line, large, in place of the mouth. Each character gets its state. A tap on a character plays it, and `You` plays the learner's
-own voice.
+`VOICE-105` `[MUST]` **One layout everywhere** (user decision 2027-01-02, `design/pronunciation/round4.mjs`), from top to bottom: the mouth with the
+syllable it is saying; the **timeline**: each syllable with its tone, its character and under it its consonant, vowel and tone; play,
+the speeds `1×` and `½×`, and after a try the score and `You`, the learner's whole recording; what to work on, with buttons to hear that
+syllable and how the learner said it; and the microphone, which is always in view. A text that fits stands still and the line
+moves over it; a longer one slides under a line that stands still, with the whole sentence under it to jump in. The line can be
+dragged either way, and the mouth follows. Before the first try the rows say what to say (`m`, `ei`, `2nd`) and the meaning stands where the
+advice will be; the scores take the same places, and the learner's line is drawn over the native one. A tap on a syllable plays it: first the native speaker,
+after a try the learner.
 
-`VOICE-107` `[MUST]` Tones are drawn as **native speakers say them**, never as straight lines: the pitch of the recording of the text
-itself, or without one the usual line of the tone between its neighbours (`design/pronunciation/curves.mjs`). The tone drawn is the
+`VOICE-107` `[MUST]` Tones are drawn **close to the lines of a textbook**, bent a little where native speakers bend them, with a band for how far
+native speakers stray (`design/pronunciation/curves.mjs`): no tone may look like another. The tone drawn is the
 spoken one: a third tone before a third is a second.
 
 `VOICE-106` `[MUST]` The microphone has one user: practice ends listening in Voice and waits until it is closed; playback, leaving the page and

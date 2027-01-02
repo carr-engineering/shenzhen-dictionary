@@ -13,6 +13,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import com.szdict.app.feature.pronunciation.PracticeBarHeight
+import com.szdict.app.feature.pronunciation.PronunciationData
+import com.szdict.app.feature.pronunciation.SayDock
+import com.szdict.app.feature.pronunciation.Saying
+import com.szdict.app.feature.pronunciation.SpeakTab
+import com.szdict.app.feature.pronunciation.practiceAvailable
+import com.szdict.app.feature.pronunciation.rememberPronunciationData
+import com.szdict.app.feature.pronunciation.rememberSaying
+import com.szdict.app.feature.pronunciation.wordToSay
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -264,6 +277,7 @@ private suspend fun EntryRouteCache.read(
         launch { derived.loadGrammar(dictionary) }
         launch { derived.loadExamples(dictionary) }
         launch { loadStrokes(provider, strokeKeysOf(detail)) }
+        if (session.practiceAvailable(route.mode)) launch { PronunciationData.load() }
     }
     return detail
 }
@@ -471,7 +485,10 @@ private fun EntryReady(
     val strokeCards = remember(strokes, detail.characters) {
         detail.characters.filter { it in strokes.orEmpty() }
     }
-    val tabs = remember(strokeCards.isNotEmpty()) { entryTabs(strokeCards.isNotEmpty()) }
+    val sounds = if (session.practiceAvailable(route.mode)) rememberPronunciationData() else null
+    val word = remember(sounds, detail.card, script) { sounds?.wordToSay(detail.card, script) }
+    val say = if (word != null) rememberSaying(session, sounds!!, route.key, word.text) else null
+    val tabs = remember(strokeCards.isNotEmpty(), say != null) { entryTabs(strokeCards.isNotEmpty(), say != null) }
     // The DICT tab's Parts section: none for a headword without Hanzi (Latin-only entries).
     val parts = if (!hasPartsSection(detail.characters)) null else PartsStates.of(derived) {
         PartsState(
@@ -534,6 +551,7 @@ private fun EntryReady(
     val dictList = rememberLazyListState()
     val strokesList = rememberLazyListState()
     val wordsList = rememberLazyListState()
+    val speakList = rememberLazyListState()
     ProbeScroll("entry", dictList)
     val titleVisible by remember { derivedStateOf { headerState.collapseFraction > 0.95f } }
     // Columns of the "Appears in" grid follow the page width (two until it is known: a phone).
@@ -610,6 +628,7 @@ private fun EntryReady(
                             }
                         },
                     )
+                    SpeakCollapse(headerState, tabs.getOrNull(pagerState.targetPage) == EntryTab.SPEAK)
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { pageWidthPx = it.width },
@@ -628,6 +647,7 @@ private fun EntryReady(
                                     )
                                 }
                             }
+                            EntryTab.SPEAK -> if (say != null) SpeakPage(speakList, headerState, say, word?.meaning ?: detail.card.definitions.take(3).joinToString("; "))
                             EntryTab.WORDS -> TabPage(wordsList, headerState) { wordsTabItems(derived, actions, strings, wordsList) }
                             null -> Box(Modifier.fillMaxSize())
                         }
@@ -641,14 +661,44 @@ private fun EntryReady(
     }
 }
 
-/** One tab page: its own lazy list, padded past the navigation bar and any open sheet (ENT-091). */
+/** The page of `SPEAK` needs the height: the header folds away as it opens, and is back on the other tabs as it was (VOICE-120). */
 @Composable
-private fun TabPage(state: LazyListState, header: CollapsingHeaderState, content: LazyListScope.() -> Unit) {
+private fun SpeakCollapse(header: CollapsingHeaderState, speaks: Boolean) {
+    val still = LocalReduceMotion.current
+    var before by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(speaks, header.headerHeightPx > 0f) {
+        if (header.headerHeightPx <= 0f) return@LaunchedEffect
+        val to = if (speaks) { if (before == null) before = header.collapsePx; header.headerHeightPx } else (before ?: return@LaunchedEffect).also { before = null }
+        if (still) header.scrollBy(header.collapsePx - to)
+        else animate(header.collapsePx, to, animationSpec = tween(220)) { now, _ -> header.scrollBy(header.collapsePx - now) }
+    }
+}
+
+@Composable
+private fun SpeakPage(state: LazyListState, header: CollapsingHeaderState, say: Saying, meaning: String?) {
+    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + LocalSheetInset.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The header is folded away here, so the whole pager is in view.
+        val low = maxHeight - bottom < 420.dp
+        val room = maxHeight - bottom - PracticeBarHeight
+        TabPage(state, header, PracticeBarHeight) { item(key = "speak") { SpeakTab(say, meaning, low, room) } }
+        // The pager reaches below the window by what of the header is in view.
+        Box(
+            Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, (header.collapsePx - header.headerHeightPx).roundToInt()) }
+                .fillMaxWidth().background(LocalDictionaryPalette.current.bg).padding(bottom = bottom),
+            Alignment.Center,
+        ) { SayDock(say) }
+    }
+}
+
+/** One tab page: its own lazy list, padded past the navigation bar and any open sheet (ENT-091), and past [foot], what stands at its foot. */
+@Composable
+private fun TabPage(state: LazyListState, header: CollapsingHeaderState, foot: Dp = 0.dp, content: LazyListScope.() -> Unit) {
     val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(header.connection),
         state = state,
-        contentPadding = PaddingValues(bottom = 24.dp + bottomInset + LocalSheetInset.current),
+        contentPadding = PaddingValues(bottom = (if (foot > 0.dp) foot + 8.dp else 24.dp) + bottomInset + LocalSheetInset.current),
         content = content,
     )
 }

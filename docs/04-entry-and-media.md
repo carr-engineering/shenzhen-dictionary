@@ -133,16 +133,17 @@ found.
 
 ### 3. Tabs
 
-`ENT-030` `[MUST]` Tabs, in fixed order: `DICT`, `STROKES`, `WORDS`. `DICT` and `WORDS` are always
+`ENT-030` `[MUST]` Tabs, in fixed order: `DICT`, `STROKES`, `SPEAK`, `WORDS`. `DICT` and `WORDS` are always
 present; `STROKES` appears **only** when at least one character of the *displayed* headword has valid
-stroke data with a stroke count greater than zero.
+stroke data with a stroke count greater than zero. `SPEAK` appears only where practice is
+offered and there is a word to say (`VOICE-120`).
 
 `ENT-031` `[MUST]` Tabs are an underline strip: full-width 2 dp `border` baseline, equal-weight
 segments, uppercase letter-spaced labels, active label and its 2 dp underline in `accent`.
 
 `ENT-032` `[MUST]` Tabs are horizontally swipeable (a pager). Tapping a tab animates to it.
 
-`ENT-033` `[MUST]` Each tab keeps an **independent** scroll position; all three positions plus the
+`ENT-033` `[MUST]` Each tab keeps an **independent** scroll position; all positions plus the
 selected tab are route-scoped saved state.
 
 `ENT-034` `[MUST]` The selected tab is authoritative on restoration: if a restored tab is no longer
@@ -167,7 +168,6 @@ provider. Key the pager subtree on the immutable tab list.
    An entry whose only source is Unihan (or the HSK parser patch) shows its single labelled block
    (`ENT-126`);
 3. **structured notes** joined by ` • `, muted, also with tappable references (`ENT-057`);
-   and `Say it` (`VOICE-120`), where practice is offered;
 4. **Grammar** section, for a word with lessons (`ENT-127`);
 5. **Examples** section (`MED-040`; Cantonese mode `MED-048`);
 6. the **Parts** section (`ENT-120`), always last and not collapsible.

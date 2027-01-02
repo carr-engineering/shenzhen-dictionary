@@ -136,30 +136,15 @@ internal fun spokenReadings(rules: SpeechRules, characters: List<String>, writte
     return out
 }
 
-/**
- * How a native speaker says each syllable of [text]: the pitch of its recording, or else what is usual for its tone between these
- * neighbours (VOICE-107).
- */
-internal fun PronunciationData.nativeLines(text: PracticeText): List<FloatArray> {
-    val said = text.spoken
-    val recorded = recording(text)?.let(::wordLines)?.takeIf { it.size == said.size }
-    // Whether the voice goes on from the syllable before: a comma keeps them apart.
-    val joined = BooleanArray(said.size)
-    var n = 0
-    text.pieces.forEachIndexed { i, piece -> if (piece.readings.isNotEmpty()) { joined[n] = n > 0 && text.pieces[i - 1].readings.isNotEmpty(); n++ } }
-    val tones = said.map { it.readings.first().toneNumber }
-    return tones.indices.map { i ->
-        recorded?.get(i)?.levels?.let { return@map it }
-        val after = if (i + 1 < tones.size && joined[i + 1]) pairLines(tones[i], tones[i + 1])?.get(0) else null
-        val before = if (joined[i]) pairLines(tones[i - 1], tones[i])?.get(1) else null
-        if (before != null && after != null) FloatArray(before.size) { before[it] + (after[it] - before[it]) * it / (before.size - 1) }
-        else before ?: after ?: toneLine(tones[i])
-    }
+/** How a native speaker says the tone of each syllable of [text] between its neighbours (VOICE-107). A comma keeps them apart. */
+internal fun PronunciationData.toneGuides(text: PracticeText): List<ToneGuide> {
+    val tones = text.pieces.map { it.readings.firstOrNull()?.toneNumber }
+    return tones.indices.mapNotNull { i -> tones[i]?.let { toneGuide(it, tones.getOrNull(i - 1), tones.getOrNull(i + 1)) } }
 }
 
-/** The name of the recording of a word, `ni3_hao3`, if its pitch and times are known. */
+/** The name of the recording of a word, `ni3_hao3`, if its times are known. */
 internal fun PronunciationData.recording(text: PracticeText): String? =
-    listOf(text.written, text.spoken.map { it.readings.first() }).filter { it.size > 1 }.map { it.joinToString("_") }.firstOrNull { wordLines(it) != null }
+    listOf(text.written, text.spoken.map { it.readings.first() }).filter { it.size > 1 }.map { it.joinToString("_") }.firstOrNull { wordSpans(it) != null }
 
 private fun sortedSet() = ArrayList<Int>()
 private operator fun ArrayList<Int>.plusAssign(tone: Int) { if (tone !in this) add(tone) }

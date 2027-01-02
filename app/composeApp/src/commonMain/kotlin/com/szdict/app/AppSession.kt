@@ -791,16 +791,17 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
 
     /**
      * Reads a sentence or a passage aloud with the voice, speed and pauses of the settings (MED-020, MED-111). Tapping again stops.
-     * [languageTag]: what is known about the text; else it is Chinese in the script of the settings.
+     * [languageTag]: what is known about the text; else it is Chinese in the script of the settings. [pace]: slower than usual, where below
+     * 1. [onHeard]: the character that is heard now.
      */
-    fun speak(key: Any, text: String, mode: DictMode = routeMode(), languageTag: String? = null) {
+    fun speak(key: Any, text: String, mode: DictMode = routeMode(), languageTag: String? = null, pace: Float = 1f, onHeard: (Int) -> Unit = {}) {
         if (_playing.value == key) { stopPlayback(); return }
         stopPlayback()
         if (text.isBlank() || !canPlayAudibly()) return
         _playing.value = key
         sentence = true
         playJob = voiceTurns.start {
-            try { readSentences(text, mode, languageTag?.takeIf { mode != DictMode.CANTONESE || it == "en" } ?: ttsTag(mode)) } finally { if (_playing.value == key) _playing.value = null }
+            try { readSentences(text, mode, languageTag?.takeIf { mode != DictMode.CANTONESE || it == "en" } ?: ttsTag(mode), pace, onHeard) } finally { if (_playing.value == key) _playing.value = null }
         }
     }
 

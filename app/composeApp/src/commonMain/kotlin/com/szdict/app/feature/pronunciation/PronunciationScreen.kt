@@ -1,10 +1,7 @@
 package com.szdict.app.feature.pronunciation
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollable2DState
 import androidx.compose.foundation.gestures.scrollable2D
@@ -15,13 +12,9 @@ import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.backhandler.BackHandler
@@ -32,19 +25,16 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import com.szdict.app.DetailRoute
-import com.szdict.app.PracticeRequest
 import com.szdict.app.ui.kit.LocalReduceMotion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,29 +43,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -99,13 +78,8 @@ import androidx.compose.ui.unit.sp
 import com.szdict.app.AppSession
 import com.szdict.app.feature.settings.RouteScaffold
 import com.szdict.app.i18n.appStrings
-import com.szdict.app.ui.kit.OutlinedActionButton
-import com.szdict.app.ui.kit.PlayButton
-import com.szdict.app.ui.kit.SectionLabel
-import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
-import com.szdict.core.api.UiLang
 import com.szdict.recognition.pronunciation.SoundState
 
 /** VOICE-110: every syllable in one chart; tapping one opens its sound, with its tones, to hear and to say. */
@@ -117,6 +91,8 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
     val data = rememberPronunciationData()
     val holder = remember(session) { PracticeHolder.of(session) }
     val scope = rememberCoroutineScope()
+    val settings by session.settings.collectAsState()
+    val script = settings.script(DictMode.MANDARIN)
     /** The open sound, `qi1`. */
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val panel = remember { SoundPanelState() }
@@ -125,43 +101,35 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
         val low = maxHeight < 480.dp
         val wide = maxWidth >= if (low) 560.dp else 720.dp
         val beside = if (maxWidth >= 1100.dp) 448.dp else if (low) (maxWidth * .5f).coerceIn(300.dp, 384.dp) else 384.dp
-        val picture = if (low) 62.dp else (maxHeight * .24f).coerceIn(150.dp, 214.dp)
+        val picture = 214.dp
         val open = !wide && picked != null
         val close: () -> Unit = {
             if (session.playing.value is PracticeHolder.SoundKey) session.stopPlayback()
             scope.launch { panel.height.animateTo(0f, tween(220)); picked = null }
         }
-        val pick: (String) -> Unit = { picked = it }
-        // A tap on the chart says the syllable too, with the mouth of the pane.
-        val openSound: (String) -> Unit = { syllable ->
+        // A tap on the chart or on a tone says the syllable too, and the mouth of the pane says it along.
+        val pick: (String) -> Unit = { syllable ->
             picked = syllable
-            if (data != null) holder.playSyllable(syllable, mouth = mouthName(route.key), plan = data.mouthPlan(syllable))
+            data?.clips?.get(syllable)?.let { holder.playSyllable(syllable, route.key, data.soundWord(syllable, script).index, it) }
         }
         BackHandler(enabled = open) { close() }
         RouteScaffold(strings.text("Pronunciation"), { if (open) close() else onBack() }, wide = wide) { _ ->
             if (data != null) {
                 if (wide) Row(Modifier.fillMaxSize()) {
-                    Chart(session, data, (picked ?: FIRST).toneless, openSound, 0.dp, Modifier.weight(1f))
+                    Chart(session, data, (picked ?: FIRST).toneless, pick, 0.dp, Modifier.weight(1f))
                     Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
                     val syllable = picked ?: FIRST
                     SoundPane(
-                        session, data, route.key, syllable, pick, picture, full = !low, low = low,
+                        session, data, route.key, syllable, pick, picture, low,
                         Modifier.width(beside).fillMaxHeight().background(palette.panel),
                     )
                 } else BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // The rows around the open syllable stay in view above it.
-                    val half = (maxHeight - 126.dp).coerceIn(280.dp, 648.dp).coerceAtMost(maxHeight)
-                    // The chart gives way once the panel covers it, not before.
-                    val halfPx = with(LocalDensity.current) { half.toPx() }
-                    val up by remember(halfPx) { derivedStateOf { panel.height.value >= halfPx - 2 } }
-                    Chart(session, data, picked?.toneless.takeIf { open }, openSound, if (open && up) half - 18.dp else 0.dp, Modifier.fillMaxSize())
+                    // As high as what it shows; the title of the page stays in view above it.
+                    val high = minOf(maxHeight - 10.dp, 760.dp)
+                    Chart(session, data, picked?.toneless.takeIf { open }, pick, 0.dp, Modifier.fillMaxSize())
                     picked?.let { syllable ->
-                        SoundPanel(panel, half, maxHeight, close, Modifier.align(Alignment.BottomCenter)) { drag, handle ->
-                            // The result needs the whole page.
-                            val last = holder.lastAt(route.key)
-                            val before = remember { last }
-                            LaunchedEffect(last) { if (last !== before) panel.large = true }
-                            SoundPane(session, data, route.key, syllable, pick, if (half < 600.dp) 116.dp else 140.dp, full = panel.large, low = low, Modifier.fillMaxSize(), drag, handle = handle)
+                        SoundPanel(panel, high, close, Modifier.align(Alignment.BottomCenter)) { drag, handle ->
+                            SoundPane(session, data, route.key, syllable, pick, picture, low, Modifier.fillMaxSize(), drag, handle)
                         }
                     }
                 }
@@ -174,49 +142,40 @@ internal fun PronunciationScreen(session: AppSession, route: DetailRoute.Pronunc
 private const val FIRST = "qi1"
 
 /** How high the panel of the open sound is, in pixels. */
-internal class SoundPanelState { val height = Animatable(0f); var large by mutableStateOf(false) }
+internal class SoundPanelState { val height = Animatable(0f) }
 
-/** VOICE-112: the open sound over the lower part of the chart. Its head drags it up to the whole page, or down to close it. */
+/** VOICE-112: the open sound over the chart. Its upper edge drags it down to close it. */
 @Composable
-private fun SoundPanel(state: SoundPanelState, half: Dp, full: Dp, onClose: () -> Unit, modifier: Modifier, content: @Composable (Modifier, @Composable () -> Unit) -> Unit) {
+private fun SoundPanel(state: SoundPanelState, high: Dp, onClose: () -> Unit, modifier: Modifier, content: @Composable (Modifier, @Composable () -> Unit) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val scope = rememberCoroutineScope()
     val still = LocalReduceMotion.current
-    val density = LocalDensity.current
-    val halfPx = with(density) { half.toPx() }
-    val fullPx = with(density) { full.toPx() }
-    LaunchedEffect(halfPx, fullPx, state.large) { (if (state.large) fullPx else halfPx).let { if (still) state.height.snapTo(it) else state.height.animateTo(it, tween(300)) } }
-    DisposableEffect(state) { onDispose { state.large = false } }
-    val drag = rememberDraggableState { by -> scope.launch { state.height.snapTo((state.height.value - by).coerceIn(0f, fullPx)) } }
-    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    val highPx = with(LocalDensity.current) { high.toPx() }
+    LaunchedEffect(highPx) { if (still) state.height.snapTo(highPx) else state.height.animateTo(highPx, tween(300)) }
+    val drag = rememberDraggableState { by -> scope.launch { state.height.snapTo((state.height.value - by).coerceIn(0f, highPx)) } }
     Surface(
         modifier.fillMaxWidth().layout { measurable, constraints ->
-            val high = state.height.value.roundToInt().coerceIn(0, constraints.maxHeight)
+            val now = state.height.value.roundToInt().coerceIn(0, constraints.maxHeight)
             // Not squeezed while it opens and closes: its lower end is out of sight.
-            val placed = measurable.measure(constraints.copy(minHeight = 0, maxHeight = maxOf(high, halfPx.roundToInt().coerceAtMost(constraints.maxHeight))))
-            layout(placed.width, high) { placed.place(0, 0) }
+            val placed = measurable.measure(constraints.copy(minHeight = 0, maxHeight = highPx.roundToInt().coerceIn(0, constraints.maxHeight)))
+            layout(placed.width, now) { placed.place(0, 0) }
         },
-        shape = shape, color = palette.panel, contentColor = palette.fg, border = BorderStroke(1.dp, palette.border), shadowElevation = 8.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = palette.panel, contentColor = palette.fg, shadowElevation = 12.dp,
     ) {
-        val name = strings.text(if (state.large) "Make smaller" else "Make larger")
         content(
             Modifier.draggable(drag, Orientation.Vertical, onDragStopped = { velocity ->
-                val aim = state.height.value - velocity * .15f
-                when {
-                    aim < halfPx * .6f -> onClose()
-                    else -> {
-                        val large = aim > (halfPx + fullPx) / 2
-                        state.large = large
-                        state.height.animateTo(if (large) fullPx else halfPx, tween(220))
-                    }
-                }
+                if (state.height.value - velocity * .15f < highPx * .6f) onClose() else state.height.animateTo(highPx, tween(220))
             }),
-        ) {
-            Box(Modifier.fillMaxWidth().height(24.dp).clickable(onClickLabel = name) { state.large = !state.large }.semantics { contentDescription = name; role = Role.Button }, Alignment.Center) {
-                Box(Modifier.size(38.dp, 4.dp).background(palette.fg.copy(alpha = .22f), CircleShape))
-            }
-        }
+        ) { SheetHandle(strings.text("Close"), onClose) }
+    }
+}
+
+/** The handle of a sheet whose picture reaches its upper edge: it lies on the picture. */
+@Composable
+internal fun SheetHandle(name: String, onClose: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(28.dp).clickable(onClickLabel = name, onClick = onClose).semantics { contentDescription = name; role = Role.Button }, Alignment.TopCenter) {
+        Box(Modifier.padding(top = 8.dp).size(38.dp, 4.dp).background(LocalDictionaryPalette.current.let { if (it.isDark) it.fg.copy(alpha = .5f) else it.fg.copy(alpha = .42f) }, CircleShape))
     }
 }
 
