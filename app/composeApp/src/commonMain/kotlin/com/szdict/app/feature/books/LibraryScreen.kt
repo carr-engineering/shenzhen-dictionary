@@ -191,7 +191,7 @@ private fun StudyLine(session: AppSession, book: BookRecord, title: String, modi
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
     val settings by session.settings.collectAsState()
-    val count = book.wordsToStudy(BookStudy.studyLevel(settings)) ?: 0
+    val count = book.wordsToStudy(settings.hskLevel) ?: 0
     val label = when (count) {
         0 -> strings.text("Words to study")
         1 -> strings.text("1 word to study")

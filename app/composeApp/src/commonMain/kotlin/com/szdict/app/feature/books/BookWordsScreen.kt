@@ -85,6 +85,9 @@ import com.szdict.app.feature.settings.SettingToggle
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.AppSheet
+import com.szdict.app.ui.kit.KnownTick
+import com.szdict.app.ui.kit.readingProgress
+import com.szdict.app.user.Marked
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.fadeAtTop
@@ -108,7 +111,7 @@ fun WordsScreen(session: AppSession, file: String, list: Boolean, onBack: () -> 
     val onExport = { session.pushBookWords(file, WordsPage.EXPORT) }
     val numbers = study.numbers
     ProbeReady("bookwords", numbers != null)
-    val words = remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses) }
+    val words = remember(numbers, study.showing, study.uses) { numbers?.let(study::listed) }
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
         val wide = maxWidth >= 840.dp
         if (wide) {
@@ -116,25 +119,31 @@ fun WordsScreen(session: AppSession, file: String, list: Boolean, onBack: () -> 
             if (list) LaunchedEffect(Unit) { onBack() }
             val side = maxOf(12.dp, (maxWidth - 1240.dp) / 2)
             Row(Modifier.fillMaxSize().padding(horizontal = side)) {
-                Overview(study, numbers, null, onExport, Modifier.weight(1f).fillMaxHeight(), onBack) { picking = true }
+                Overview(session, study, numbers, null, onExport, Modifier.weight(1f).fillMaxHeight(), onBack) { picking = true }
                 WordsPane(session, study, words, Modifier.weight(1f).fillMaxHeight(), null, { picking = true }, { filtering = true }, onExport)
             }
         } else {
             val pane = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxSize()
             if (list) WordsPane(session, study, words, pane, onBack, { picking = true }, { filtering = true }, onExport)
-            else Overview(study, numbers, { words?.let { session.pushBookWords(file, WordsPage.LIST) } }, onExport, pane, onBack) { picking = true }
+            else Overview(session, study, numbers, { words?.let { session.pushBookWords(file, WordsPage.LIST) } }, onExport, pane, onBack) { picking = true }
         }
     }
     val sheetWide = isWideWindow()
-    if (picking) ChapterPicker(study, sheetWide) { picking = false }
-    if (filtering) FilterSheet(study, sheetWide) { filtering = false }
+    if (picking) ChapterPicker(session, study, sheetWide) { picking = false }
+    if (filtering) FilterSheet(session, study, sheetWide) { filtering = false }
 }
 
 private fun percentOf(part: Int, all: Int): String = if (all == 0) "0%" else (part * 100f / all).let { if (it > 0f && it < 0.5f) "<1%" else "${it.roundToInt()}%" }
 private fun tenth(a: Int, b: Int): String = if (b == 0) "0" else (a * 10f / b).roundToInt().let { "${it / 10}.${it % 10}" }
 
 internal fun levelName(strings: AppStrings, level: Int) = when (level) { in 1..6 -> "HSK $level"; 7 -> "HSK 7–9"; else -> strings.text("Not in HSK") }
-internal fun aboveName(strings: AppStrings, above: Int) = when (above) { 0 -> strings.text("All levels"); 7 -> strings.text("Not in HSK"); else -> strings.text("Above HSK {0}", above) }
+internal fun stateName(strings: AppStrings, state: WordState) = strings.text(when (state) { WordState.NEW -> "New"; WordState.LEARNING -> "Learning"; WordState.KNOWN -> "Known" })
+private fun showingName(strings: AppStrings, session: AppSession, showing: Set<WordState>): String {
+    val offered = offeredStates(session)
+    return if (showing.containsAll(offered)) strings.text("All words") else offered.filter { it in showing }.joinToString(", ") { stateName(strings, it) }
+}
+/** On the web only the HSK level says what is known: nothing is being learned. */
+internal fun offeredStates(session: AppSession): List<WordState> = WordState.entries.filter { it != WordState.LEARNING || session.desk.keepsLearning }
 private fun usesName(strings: AppStrings, uses: Int) = strings.text("{0}× or more", uses)
 internal fun placeName(strings: AppStrings, study: BookStudy, chapter: Int?) = if (chapter == null) strings.text("Whole book") else chapterName(strings, study.titles.getOrElse(chapter) { "" }, chapter)
 
@@ -214,7 +223,7 @@ internal fun StillCounting(study: BookStudy, modifier: Modifier) {
 // ---- the numbers ----
 
 @Composable
-private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Unit)?, onExport: () -> Unit, modifier: Modifier, onBack: () -> Unit, onPick: () -> Unit) {
+private fun Overview(session: AppSession, study: BookStudy, numbers: StudyNumbers?, onList: (() -> Unit)?, onExport: () -> Unit, modifier: Modifier, onBack: () -> Unit, onPick: () -> Unit) {
     val strings = appStrings()
     val density = LocalDensity.current
     var bar by remember { mutableIntStateOf(0) }
@@ -226,12 +235,33 @@ private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Un
             if (numbers == null) Counting(study, Modifier)
             else {
                 if (!study.complete && !study.failed) StillCounting(study, Modifier.padding(top = 4.dp, bottom = 14.dp))
+                study.counts(study.chapter)?.let { KnownCard(session, study, it) }
                 Numbers(study, numbers, onList)
                 FlashcardsCard(study, numbers, onExport)
             }
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
             BackAndTitle(strings.text("Words to study"), onBack) { if (study.hasChapters) PickerPill(placeName(strings, study, study.chapter), onPick) }
+        }
+    }
+}
+
+/** TXT-148: how much of the text the user can read, and the words behind it. */
+@Composable
+private fun KnownCard(session: AppSession, study: BookStudy, counts: WordCounts) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
+        Text(
+            strings.text(if (study.chapter == null) "You know {0}% of the words in this book" else "You know {0}% of the words in this chapter", counts.known),
+            Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg,
+        )
+        ProgressLine(counts.known / 100f, palette.accent, palette.border, Modifier.padding(top = 12.dp, bottom = 12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            for (state in offeredStates(session).asReversed()) Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
+                Text(grouped(counts.of(state)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
+                Text(strings.text(when (state) { WordState.KNOWN -> "known"; WordState.LEARNING -> "learning"; WordState.NEW -> "new" }), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+            }
         }
     }
 }
@@ -265,25 +295,16 @@ private fun Numbers(study: BookStudy, numbers: StudyNumbers, onList: (() -> Unit
     }
     val count = study.toStudy(study.chapter) ?: 0
     if (onList != null) Button(
-        onClick = onList, enabled = count > 0, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp),
+        onClick = onList, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent), contentPadding = PaddingValues(start = 20.dp, end = 14.dp),
     ) {
         Text(
-            when (study.above) {
-                0 -> strings.text("See {0} words", grouped(count))
-                7 -> strings.text("See {0} words outside HSK", grouped(count))
-                else -> strings.text("See {0} words above HSK {1}", grouped(count), study.above)
-            },
+            strings.text(if (WordState.KNOWN in study.showing) "See {0} words" else "See {0} words to study", grouped(count)),
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
         )
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
     }
-    val upTo = study.above.takeIf { it in 1..7 } ?: 3
-    Text(
-        strings.text(if (study.chapter == null) "Words up to HSK {0} make up {1}% of this book." else "Words up to HSK {0} make up {1}% of this chapter.", if (upTo == 7) "9" else upTo, numbers.known(upTo)),
-        Modifier.fillMaxWidth().padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium, color = palette.muted, textAlign = if (onList != null) TextAlign.Center else TextAlign.Start,
-    )
-    Text(strings.text("In numbers"), Modifier.padding(top = 4.dp, bottom = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg)
+    Text(strings.text("In numbers"), Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg)
     val here = strings.text(if (study.chapter == null) "in this book" else "in this chapter")
     FactRow(
         Fact(strings.text("Length"), strings.text("{0} words", grouped(numbers.wordTotal)), strings.text("{0} characters", grouped(numbers.characterTotal))),
@@ -319,7 +340,7 @@ private fun FactRow(vararg facts: Fact) {
 private fun FlashcardsCard(study: BookStudy, numbers: StudyNumbers, onExport: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val words = remember(numbers, study.above, study.uses) { numbers.above(study.above, study.uses) }
+    val words = remember(numbers, study.showing, study.uses) { study.listed(numbers) }
     if (words.isEmpty()) return
     // Long words do not fit on a card this small.
     val top = remember(words) { (words.asSequence().filter { it.text.length <= 2 }.take(3).toList() + words.take(3)).distinct().take(3) }
@@ -344,11 +365,7 @@ private fun FlashcardsCard(study: BookStudy, numbers: StudyNumbers, onExport: ()
             Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(strings.text(if (study.chapter == null) "Flashcards for this book" else "Flashcards for this chapter"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 24.sp), fontWeight = FontWeight.Bold)
                 Text(
-                    when (study.above) {
-                        0 -> strings.text("{0} words", grouped(words.size))
-                        7 -> strings.text("{0} words outside HSK", grouped(words.size))
-                        else -> strings.text("{0} words above HSK {1}", grouped(words.size), study.above)
-                    },
+                    strings.text("{0} words", grouped(words.size)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -369,7 +386,7 @@ private fun WordsPane(
     var bar by remember { mutableIntStateOf(0) }
     val state = rememberLazyListState()
     // Another choice of words starts at the most used one again; coming back to the page does not.
-    val choice = Triple(study.chapter, study.above, study.uses)
+    val choice = Triple(study.chapter, study.showing, study.uses)
     var shown by remember { mutableStateOf(choice) }
     LaunchedEffect(choice) { if (shown != choice) { shown = choice; state.scrollToItem(0) } }
     if (words != null) LookUpVisible(study, words, state)
@@ -383,7 +400,7 @@ private fun WordsPane(
             if (words.isEmpty()) item { Text(strings.text("No words like this"), Modifier.padding(16.dp), color = palette.muted) }
             itemsIndexed(words, key = { _, w -> w.text }) { i, word ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = palette.border)
-                StudyWordRow(study, word) { id -> session.openEntry(id, nested = true) }
+                StudyWordRow(session, study, word) { id -> session.openEntry(id, nested = true) }
             }
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
@@ -393,7 +410,7 @@ private fun WordsPane(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Beside the numbers the chapter is chosen there.
                 if (onBack != null && study.hasChapters) PickerPill(placeName(strings, study, study.chapter), onPick)
-                PickerPill(aboveName(strings, study.above), onClick = onFilter)
+                PickerPill(showingName(strings, session, study.showing), onClick = onFilter)
                 PickerPill(usesName(strings, study.uses), onClick = onFilter)
             }
         }
@@ -415,7 +432,7 @@ private fun LookUpVisible(study: BookStudy, words: List<StudyWord>, state: LazyL
 
 /** TXT-142: a spelling with one reading shows it and what it means; with several it says so, for the app does not know which one is meant. */
 @Composable
-private fun StudyWordRow(study: BookStudy, word: StudyWord, onOpen: (Int) -> Unit) {
+private fun StudyWordRow(session: AppSession, study: BookStudy, word: StudyWord, onOpen: (Int) -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val info = study.known[word.text]
@@ -430,7 +447,7 @@ private fun StudyWordRow(study: BookStudy, word: StudyWord, onOpen: (Int) -> Uni
                     else Modifier.clickable(role = Role.Button) { if (several) open = !open else onOpen(readings[0].entryId) }
                         .semantics { if (several) stateDescription = strings.text(if (open) "Expanded" else "Collapsed") },
                 )
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+                .padding(start = 16.dp, end = if (session.desk.keepsLearning && !several) 8.dp else 16.dp, top = 9.dp, bottom = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
@@ -442,11 +459,14 @@ private fun StudyWordRow(study: BookStudy, word: StudyWord, onOpen: (Int) -> Uni
                     Text(strings.text("{0} possible readings", readings.size), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.accent)
                     Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 2.dp).size(20.dp), tint = palette.accent)
                 } else Text(readings.firstOrNull()?.meaning.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                readings.singleOrNull()?.marked?.let { ReadingProgress(session, it) }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${grouped(word.count)}×", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.fg)
                 Hint(levelName(strings, word.level))
             }
+            // A spelling with several readings has a tick for each of them, where they are listed.
+            if (session.desk.keepsLearning) readings.singleOrNull()?.marked?.let { KnownTick(session, it) }
         }
         if (open && several) Row(Modifier.padding(start = 20.dp, end = 4.dp, bottom = 10.dp).height(IntrinsicSize.Min)) {
             Box(Modifier.width(1.dp).fillMaxHeight().background(palette.border))
@@ -457,24 +477,33 @@ private fun StudyWordRow(study: BookStudy, word: StudyWord, onOpen: (Int) -> Uni
                 ) {
                     Text(r.reading, Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = palette.fg)
                     Text(r.meaning, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = palette.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (session.desk.keepsLearning) r.marked?.let { KnownTick(session, it) }
                 }
             }
         }
     }
 }
 
+/** "Read 4 times, 6 to go" under a word that is being learned. */
+@Composable
+internal fun ReadingProgress(session: AppSession, word: Marked) {
+    val knowledge = session.desk.knowledge(word.mode)
+    val points = word.words.minOfOrNull(knowledge::points) ?: 0
+    if (points > 0 && !knowledge.verdict(word.words, word.level).known) Hint(readingProgress(points, knowledge.enough, appStrings()))
+}
+
 // ---- sheets ----
 
 /** Which part of the book the words are from (TXT-143), with how many there are to study in each. */
 @Composable
-private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
+private fun ChapterPicker(session: AppSession, study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     AppSheet(onDismiss, wide, strings.text("Words from"), scrolls = false) { close ->
         SheetTitle(strings.text("Words from")) { close() }
         Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp).padding(bottom = 6.dp)) {
             Hint(strings.text("Chapter"), Modifier.weight(1f))
-            Hint(aboveName(strings, study.above) + if (study.uses > 1) ", " + usesName(strings, study.uses) else "")
+            Hint(showingName(strings, session, study.showing) + if (study.uses > 1) ", " + usesName(strings, study.uses) else "")
         }
         val list = rememberLazyListState(((study.chapter ?: 0) - 2).coerceAtLeast(0))
         LazyColumn(
@@ -509,13 +538,16 @@ internal fun WideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FilterSheet(study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
+private fun FilterSheet(session: AppSession, study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
     AppSheet(onDismiss, wide, strings.text("Which words")) { close ->
         SheetTitle(strings.text("Which words")) { close() }
         Column(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FieldLabel(strings.text("Above HSK level"))
-            SegmentedPillRow(listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), study.above, { study.above = it }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
+            for (state in offeredStates(session)) SettingToggle(
+                stateName(strings, state), state in study.showing,
+                study.counts(study.chapter)?.let { strings.text("{0} words", grouped(it.of(state))) },
+                // One of them stays on: a list of nothing says nothing.
+            ) { on -> (if (on) study.showing + state else study.showing - state).let { if (it.any(offeredStates(session)::contains)) study.showing = it } }
             FieldLabel(strings.text("Used at least"), Modifier.padding(top = 10.dp))
             SegmentedPillRow(STUDY_USES.map { "$it×" }, STUDY_USES.indexOf(study.uses), { study.uses = STUDY_USES[it] }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
             val count = study.toStudy(study.chapter) ?: 0

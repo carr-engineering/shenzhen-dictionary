@@ -915,7 +915,8 @@ private fun DetailHost(
                             is DetailRoute.Library -> LibraryScreen(session, onBack)
                             is DetailRoute.Book -> ReaderScreen(session, route.file, onBack)
                             is DetailRoute.BookWords ->
-                                if (route.page == WordsPage.EXPORT) com.szdict.app.feature.books.WordExportScreen(session, route.file, onBack)
+                                if (route.page == WordsPage.DONE) com.szdict.app.feature.books.ChapterDoneScreen(session, onBack)
+                                else if (route.page == WordsPage.EXPORT) com.szdict.app.feature.books.WordExportScreen(session, route.file, onBack)
                                 else com.szdict.app.feature.books.WordsScreen(session, route.file, list = route.page == WordsPage.LIST, onBack)
                             is DetailRoute.BookDetails -> BookDetailsScreen(session, route.file, onBack)
                             is DetailRoute.Pronunciation -> com.szdict.app.feature.pronunciation.PronunciationScreen(session, route, onBack)

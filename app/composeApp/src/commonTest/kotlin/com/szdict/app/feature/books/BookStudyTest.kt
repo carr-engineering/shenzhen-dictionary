@@ -68,11 +68,26 @@ class BookStudyTest {
         assertEquals(listOf(1, 0, 0, 2, 0, 0, 0, 0), n.levels(ofCharacters = false, all = true))
         assertEquals(listOf(1, 0, 0, 1, 0, 0, 0, 0), n.levels(ofCharacters = false, all = false))
         assertEquals(listOf(0, 1, 0, 0, 0, 0, 0, 1), n.levels(ofCharacters = true, all = true))
-        assertEquals(60, n.known(3))
-        assertEquals(listOf("b"), n.above(3, 2).map { it.text })
-        assertEquals(listOf("b", "c"), n.above(3, 1).map { it.text })
-        assertEquals(3, n.above(0, 1).size)
-        for (above in 0..7) for (uses in STUDY_USES) assertEquals(n.above(above, uses).size, StudyNumbers.toStudy(n.counts, above, uses), "$above $uses")
+        // TXT-148: a is known, b is being learned, c is new.
+        val judge: Judge = { w -> when (w.text) { "a" -> WordState.KNOWN; "b" -> WordState.LEARNING; else -> WordState.NEW } }
+        val open = setOf(WordState.NEW, WordState.LEARNING)
+        assertEquals(listOf("b"), n.of(open, 2, judge).map { it.text })
+        assertEquals(listOf("b", "c"), n.of(open, 1, judge).map { it.text })
+        val counts = n.counts(judge)
+        assertEquals(60, counts.known)
+        for (shown in listOf(open, setOf(WordState.KNOWN), WordState.entries.toSet())) for (uses in STUDY_USES) assertEquals(n.of(shown, uses, judge).size, counts.of(shown, uses), "$shown $uses")
+    }
+
+    /** What the user knows changes without the book being counted again: both ways give the same numbers. */
+    @Test
+    fun wordsAreWeighedAgainAsTheyWereCounted() = runTest {
+        val book = counted("吃饭。朋友。朋友。", "朋友，银行。")
+        val judge: Judge = { w -> when (w.text) { "朋友" -> WordState.KNOWN; "银行" -> WordState.LEARNING; else -> WordState.NEW } }
+        val (all, each) = book.weigh(judge)
+        fun same(a: WordCounts, b: WordCounts) { assertEquals(a.known, b.known); for (s in WordState.entries) for (u in STUDY_USES) assertEquals(a.of(s, u), b.of(s, u), "$s $u") }
+        same(book.numbers(book.whole()).counts(judge), all)
+        book.parts.forEachIndexed { i, p -> same(book.numbers(p!!).counts(judge), each[i]) }
+        assertEquals(60, all.known)
     }
 
     @Test

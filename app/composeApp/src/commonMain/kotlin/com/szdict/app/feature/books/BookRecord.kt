@@ -50,11 +50,15 @@ data class BookRecord(
     val openSections: Set<Int>? = null,
     /** Recognises the same file added again. */
     val fingerprint: Long = 0,
-    /** Different words of each level, as in [levels], that the whole book uses more than once (TXT-146); empty until they are counted. */
+    /** Different words that the whole book uses more than once (TXT-146), by the level of the word itself, 8 for none; empty until they are counted. */
     val repeated: List<Int> = emptyList(),
+    /** How many of them outside the user's level were known when they were last looked at: by a tick, from reading or from the flashcards. */
+    val otherwiseKnown: Int = 0,
+    /** Characters of a section, for a text without chapters that is cut into them (TXT-150); 0 for the whole text in one. */
+    val section: Int = 0,
 ) {
-    /** How many words above HSK [level] there are to study, as many as `Words to study` lists when it opens; null until they are counted. */
-    fun wordsToStudy(level: Int): Int? = repeated.takeIf { it.isNotEmpty() }?.drop(level)?.sum()
+    /** How many words there are to study for a user at HSK [level], as many as `Words to study` lists when it opens; null until they are counted. */
+    fun wordsToStudy(level: Int): Int? = repeated.takeIf { it.isNotEmpty() }?.let { (it.drop(level).sum() - otherwiseKnown).coerceAtLeast(0) }
 
     val isSample: Boolean get() = file.startsWith(SAMPLE_PREFIX)
 
@@ -110,7 +114,9 @@ internal object LibraryJson {
             put("levels", JsonArray(b.levels.map(::JsonPrimitive)))
             b.openSections?.let { put("openSections", JsonArray(it.sorted().map(::JsonPrimitive))) }
             put("fingerprint", JsonPrimitive(b.fingerprint))
-            put("repeated", JsonArray(b.repeated.map(::JsonPrimitive)))
+            put("repeatedWords", JsonArray(b.repeated.map(::JsonPrimitive)))
+            put("otherwiseKnown", JsonPrimitive(b.otherwiseKnown))
+            put("section", JsonPrimitive(b.section))
         },
     )
 
@@ -145,7 +151,9 @@ internal object LibraryJson {
             levels = (o["levels"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
             openSections = (o["openSections"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }?.toSet(),
             fingerprint = p("fingerprint")?.longOrNull ?: 0,
-            repeated = (o["repeated"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
+            repeated = (o["repeatedWords"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.takeIf { it.size == 8 }.orEmpty(),
+            otherwiseKnown = p("otherwiseKnown")?.intOrNull ?: 0,
+            section = p("section")?.intOrNull?.coerceAtLeast(0) ?: 0,
         )
     }
 }

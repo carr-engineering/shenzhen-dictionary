@@ -71,7 +71,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val choice = remember(settings.wordExport) { ExportChoice.decode(settings.wordExport) }
     fun choose(next: ExportChoice) = session.updateSettings { it.copy(wordExport = next.encode()) }
     val numbers = study.numbers
-    val words = remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses) }
+    val words = remember(numbers, study.showing, study.uses) { numbers?.let(study::listed) }
     // The words of the first card, and all of them where the alphabet decides, have to be looked up.
     val ordered by produceState<List<StudyWord>?>(null, study, words, choice.order, study.complete) {
         val all = words ?: return@produceState

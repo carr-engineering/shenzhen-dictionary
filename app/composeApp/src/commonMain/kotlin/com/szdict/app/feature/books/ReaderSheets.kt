@@ -89,6 +89,7 @@ import com.szdict.app.ui.theme.blended
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
 import com.szdict.app.feature.books.format.BookText
+import com.szdict.app.feature.books.format.Sections
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.conversion.analyseChunked
 import com.szdict.app.feature.settings.LetterScale
@@ -203,7 +204,7 @@ internal fun ContentsSheet(library: BookLibrary, reader: BookReader, wide: Boole
 }
 
 internal fun chapterName(strings: com.szdict.app.i18n.AppStrings, title: String, index: Int): String =
-    title.ifBlank { if (index == 0) strings.text("Beginning") else strings.text("Chapter {0}", index + 1) }
+    Sections.numberOf(title)?.let { strings.text("Section {0}", it) } ?: title.ifBlank { if (index == 0) strings.text("Beginning") else strings.text("Chapter {0}", index + 1) }
 
 /** Everything there is to set while reading, and how far the book is read (TXT-134). */
 @Composable
@@ -230,7 +231,7 @@ internal fun ReaderMenu(session: AppSession, library: BookLibrary, reader: BookR
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.padding(top = 14.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    if (reader.titles.size > 1) Hint(strings.text("Chapter {0} of {1}", chapter.index + 1, reader.titles.size), Modifier.weight(1f))
+                    if (reader.titles.size > 1) Hint(strings.text(if (Sections.numberOf(chapter.title) != null) "Section {0} of {1}" else "Chapter {0} of {1}", chapter.index + 1, reader.titles.size), Modifier.weight(1f))
                     Hint(strings.text("{0} of the book", percent(book.progress)))
                 }
                 Spacer(Modifier.height(6.dp))

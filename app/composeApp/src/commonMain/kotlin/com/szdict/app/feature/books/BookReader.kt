@@ -13,6 +13,7 @@ import com.szdict.app.feature.books.format.Block
 import com.szdict.app.feature.books.format.BookContent
 import com.szdict.app.feature.books.format.ContentsTree
 import com.szdict.app.feature.books.format.BookText
+import com.szdict.app.feature.books.format.Sections
 import com.szdict.app.feature.books.format.StyleSpan
 import com.szdict.app.feature.books.format.TextStyleKind
 import com.szdict.app.feature.books.format.looksChinese
@@ -144,6 +145,15 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
 
     /** The title or author was edited, or the script changed: the same place in the new form. */
     fun refresh() { if (content != null) { named = false; open(place) } }
+
+    /** The book is divided in another way: its contents again, at the place it is at now. */
+    fun reload() {
+        session.scope.launch {
+            content = library.content(file) ?: return@launch
+            named = false
+            open(book.place)
+        }
+    }
 
     /** The app's script or dictionary changed under the open book. */
     fun settingsChanged() {
@@ -327,7 +337,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val list = sentences()
         val name = displayTitle
         // A short story is a book of one chapter with the same name: said once.
-        val part = shown?.title?.trim()?.takeIf { it.isNotEmpty() && it != name.trim() }
+        val part = shown?.title?.trim()?.takeIf { it.isNotEmpty() && it != name.trim() && Sections.numberOf(it) == null }
         return NowPlaying.Info(
             book = name,
             title = part ?: name,

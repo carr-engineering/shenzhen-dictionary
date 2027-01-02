@@ -79,7 +79,7 @@ internal class BookWords(val titles: List<String>) {
         part.words.eachPair { id, n ->
             val at = places[same[id]] - 1
             if (at >= 0) out[at] = out[at].let { it.copy(count = it.count + n) }
-            else { out += StudyWord(words[id], n, forms[id]?.hskLevel ?: 8, forms[id]?.entryIds.orEmpty(), out.size); places[same[id]] = out.size }
+            else { out += StudyWord(words[id], n, forms[id]?.hskLevel ?: 8, forms[id]?.entryIds.orEmpty(), out.size, forms[id]?.wordLevel); places[same[id]] = out.size }
         }
         part.words.eachPair { id, _ -> places[same[id]] = 0 }
         // Words used equally often keep their order in the text.
@@ -87,6 +87,25 @@ internal class BookWords(val titles: List<String>) {
         val characters = ArrayList<Pair<Int, Int>>(part.characters.size / 2)
         part.characters.eachPair { id, n -> characters += levels[id] to n }
         return StudyNumbers(out, characters, part.sentences)
+    }
+
+    /** What is known of the whole book and of each chapter, for another state of knowledge: a novel of 1,400 chapters in a moment. */
+    fun weigh(judge: Judge): Pair<WordCounts, List<WordCounts>> {
+        val states = Array(words.size) { id -> if (same[id] == id) judge(StudyWord(words[id], 1, 8, forms[id]?.entryIds.orEmpty(), own = forms[id]?.wordLevel)) else WordState.NEW }
+        val uses = IntArray(words.size)
+        fun of(part: PartWords): WordCounts {
+            val out = IntArray(WordState.entries.size * STUDY_USES.size)
+            var all = 0L
+            var known = 0L
+            part.words.eachPair { id, n -> uses[same[id]] += n; all += n; if (states[same[id]] == WordState.KNOWN) known += n }
+            part.words.eachPair { id, _ ->
+                val n = uses[same[id]]
+                uses[same[id]] = 0
+                if (n > 0) for (i in STUDY_USES.indices) if (n >= STUDY_USES[i]) out[states[same[id]].ordinal * STUDY_USES.size + i]++
+            }
+            return WordCounts(out, if (all == 0L) 0 else kotlin.math.round(100.0 * known / all).toInt())
+        }
+        return of(whole()) to parts.map { of(it ?: PartWords(IntArray(0), IntArray(0), 0)) }
     }
 
     /** All chapters that are counted, in the order of the book. */
@@ -111,9 +130,9 @@ internal class BookWords(val titles: List<String>) {
         for ((i, w) in words.withIndex()) {
             out.text(w)
             val form = forms[i]
-            // The number of entries, then the level (0 for none) and the entries.
+            // The number of entries, then the level and that of the word itself (0 for none), and the entries.
             out.number(form?.entryIds?.size ?: 0)
-            if (form != null) { out.number(form.hskLevel ?: 0); form.entryIds.forEach(out::number) }
+            if (form != null) { out.number(form.hskLevel ?: 0); out.number(form.wordLevel ?: 0); form.entryIds.forEach(out::number) }
         }
         out.number(characters.size)
         for ((i, c) in characters.withIndex()) { out.text(c); out.number(levels[i]) }
@@ -131,7 +150,7 @@ internal class BookWords(val titles: List<String>) {
     }
 
     companion object {
-        private const val MAGIC = "SZ words 2"
+        private const val MAGIC = "SZ words 3"
 
         /** What [write] wrote for the same [stamp]; null for anything else, and the book is counted again. */
         fun read(bytes: ByteArray, stamp: String): BookWords? = runCatching {
@@ -140,7 +159,7 @@ internal class BookWords(val titles: List<String>) {
             val words = List(from.number()) {
                 val word = from.text()
                 val entries = from.number()
-                word to if (entries == 0) null else from.number().let { level -> WordForms(List(entries) { from.number() }, level.takeIf { it > 0 }) }
+                word to if (entries == 0) null else Pair(from.number(), from.number()).let { (level, own) -> WordForms(List(entries) { from.number() }, level.takeIf { it > 0 }, own.takeIf { it > 0 }) }
             }
             val characters = List(from.number()) { from.text() to from.number() }
             val parts = List(from.number()) {
@@ -162,8 +181,9 @@ internal class BookWords(val titles: List<String>) {
 internal class Counted(
     /** The chapters counted so far together; the whole book in the end. */
     val whole: StudyNumbers,
-    /** Newly counted chapters: how many words there are to study in each, see [StudyNumbers.counts]. */
-    val chapters: Map<Int, IntArray>,
+    val all: WordCounts,
+    /** Newly counted chapters: what is known of each. */
+    val chapters: Map<Int, WordCounts>,
     /** The chapter that was asked for, once it is counted. */
     val wanted: Pair<Int, StudyNumbers>?,
     val done: Int,
@@ -185,6 +205,8 @@ internal class BookCounter(
     /** The chapter to count next and to give the numbers of. */
     @Volatile var wanted: Int? = null
     private var given: Int? = null
+    /** What the user knows. */
+    @Volatile var judge: Judge = { WordState.NEW }
 
     private val wordIds = HashMap<String, Int>()
     /** By code unit: number of the character + 1. The ones beyond the first 65,536 are looked up by name. */
@@ -303,13 +325,13 @@ internal class BookCounter(
         }
         // Chapters may have been counted in another order than that of the book.
         val whole = book.numbers(if (finished) book.whole() else PartWords(wholeWords.pairs(), wholeCharacters.pairs(), wholeSentences))
-        val chapters = fresh.associateWith { book.numbers(book.parts[it]!!).counts }
+        val chapters = fresh.associateWith { book.numbers(book.parts[it]!!).counts(judge) }
         fresh.clear()
         val asked = wanted
         val numbers = asked?.let { book.parts.getOrNull(it) }?.takeIf { asked != given }?.let { asked to book.numbers(it) }
         if (numbers != null) given = asked
         cost = started.elapsedNow()
-        return Counted(whole, chapters, numbers, done, if (finished || content.length == 0) 1f else (length.toFloat() / content.length).coerceIn(0f, 1f), finished)
+        return Counted(whole, whole.counts(judge), chapters, numbers, done, if (finished || content.length == 0) 1f else (length.toFloat() / content.length).coerceIn(0f, 1f), finished)
     }
 
     private companion object {

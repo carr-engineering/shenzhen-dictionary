@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
 import com.szdict.app.feature.books.format.Block
+import com.szdict.app.feature.books.format.Sections
 import com.szdict.app.feature.books.format.texts
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalDisplayPrefs
@@ -454,13 +456,16 @@ private fun ChapterPage(
         }
         item("next") {
             Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val section = Sections.numberOf(chapter.title) != null
+                // KNOW-010: the end of a chapter counts its words. Turning the page without it counts nothing.
+                if (session.desk.keepsLearning && reader.chinese) FinishButton(session, reader, chapter, section)
                 if (next != null) Button(
                     onClick = { player.pause(); reader.open(BookPlace(chapter.index + 1)); onBar(true) }, Modifier.widthIn(max = 420.dp).heightIn(min = 56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = palette.accentSoft, contentColor = palette.accent),
                 ) {
                     Column(Modifier.weight(1f, fill = false)) {
-                        Text(strings.text("Next chapter"), style = MaterialTheme.typography.labelMedium)
-                        if (next.isNotBlank()) Text(next, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(strings.text(if (section) "Next section" else "Next chapter"), style = MaterialTheme.typography.labelMedium)
+                        if (next.isNotBlank()) Text(chapterName(strings, next, chapter.index + 1), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 12.dp))
                 } else Text(strings.text("The end"), color = palette.muted, style = MaterialTheme.typography.titleMedium)
@@ -468,6 +473,20 @@ private fun ChapterPage(
         }
     }
     ScrollMark(chapter, list, size, contentTop, bottom, quiet = { player.playing && following })
+}
+
+@Composable
+private fun FinishButton(session: AppSession, reader: BookReader, chapter: ShownChapter, section: Boolean) {
+    val palette = LocalDictionaryPalette.current
+    val strings = appStrings()
+    val done = session.desk.reading.finishedToday(reader, chapter.index)
+    Button(
+        onClick = { reader.player.pause(); session.desk.reading.finish(reader, chapter.index) }, Modifier.padding(bottom = 16.dp).widthIn(max = 420.dp).heightIn(min = 56.dp),
+        enabled = !session.desk.reading.busy, colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
+    ) {
+        Icon(Icons.Rounded.Check, null, Modifier.padding(end = 10.dp))
+        Text(strings.text(if (done) "Finished today" else if (section) "Finish section" else "Finish chapter"), style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 /** Fills while the voice waits between two sentences, so that a long pause does not look like the end (MED-109). */

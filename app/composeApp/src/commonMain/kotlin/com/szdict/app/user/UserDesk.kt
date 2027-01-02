@@ -54,6 +54,7 @@ class UserDesk(private val session: AppSession, internal val clock: () -> Long =
 
     val history = HistoryDesk(session, this)
     val lists = ListsDesk(session, this)
+    val reading = ReadingDesk(session, this)
 
     /** The entries of the stored words, by mode and key, and the other way round. */
     private class Found(val ids: HashMap<String, Int>, val words: HashMap<Int, UserWord>)

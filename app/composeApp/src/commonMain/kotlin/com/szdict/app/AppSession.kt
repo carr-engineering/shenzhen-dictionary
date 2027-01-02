@@ -211,7 +211,8 @@ val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is Det
 val DetailRoute.isList: Boolean get() = this is DetailRoute.Hsk || this is DetailRoute.Radicals || this is DetailRoute.RadicalCharacters || this is DetailRoute.History ||
     this is DetailRoute.Saved || this is DetailRoute.SavedListPage
 
-enum class WordsPage { NUMBERS, LIST, EXPORT }
+/** [DONE]: the words of a chapter that was just finished (KNOW-012). */
+enum class WordsPage { NUMBERS, LIST, EXPORT, DONE }
 
 /** The library and an open book take the whole window; words opened from them lie over them, never beside the Reading page. */
 val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails || this is DetailRoute.BookWords

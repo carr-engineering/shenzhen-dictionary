@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.szdict.app.AppSession
+import com.szdict.app.feature.books.format.BookContent
+import com.szdict.app.feature.books.format.Sections
 import com.szdict.app.feature.conversion.ConversionDialog
 import com.szdict.app.feature.conversion.ConversionPair
 import com.szdict.app.feature.conversion.ConversionRules
@@ -69,6 +71,7 @@ import com.szdict.app.feature.settings.RouteScaffold
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.AppDialog
 import com.szdict.app.ui.kit.SegmentedPillRow
+import com.szdict.app.ui.kit.grouped
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.Script
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +132,8 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
             }
         } else {
             picture?.takeIf { done.cover == CoverKind.PICTURE }?.let { library.setPicture(file, it) }
-            library.update(file) { now -> done.copy(place = now.place, progress = now.progress, opened = now.opened, levels = now.levels) }
+            library.update(file) { now -> done.copy(place = now.place, progress = now.progress, opened = now.opened, levels = now.levels, section = now.section, repeated = now.repeated, otherwiseKnown = now.otherwiseKnown) }
+            if (done.section != original.section) session.scope.launch { library.divide(file, done.section) }
             library.save()
             BookReader.openOne(file)?.refresh()
             onBack()
@@ -183,6 +187,8 @@ fun BookDetailsScreen(session: AppSession, file: String?, onBack: () -> Unit) {
                         Hint(strings.text("Sets the voice that reads the book aloud."))
                     }
                     if (record.source != null || record.chinese) ScriptChoice(session, record) { source, target -> record = record.copy(source = source, target = target) }
+                    val whole by produceState(added?.content, file) { if (file != null) value = library.whole(file) }
+                    whole?.takeIf(Sections::canCut)?.let { SectionChoice(it, record.section) { record = record.copy(section = it) } }
                     HskChart(if (record.chinese) record.levels else emptyList())
                     Spacer(Modifier.height(4.dp))
                 }
@@ -280,6 +286,24 @@ internal fun ScriptChoice(session: AppSession, book: BookRecord, onChange: (Scri
         onDismiss = { options = false },
         onConvert = { from, to -> options = false; onChange(from, to) },
     )
+}
+
+/** TXT-150: how long a section of a text without chapters is, and how many that makes. */
+@Composable
+private fun SectionChoice(book: BookContent, section: Int, onChange: (Int) -> Unit) {
+    val strings = appStrings()
+    val count by produceState<Int?>(null, book, section) { value = null; value = withContext(Dispatchers.Default) { Sections.cut(book, section).chapters.size } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(strings.text("Characters in a section"))
+        SegmentedPillRow(
+            Sections.LENGTHS.map { if (it == 0) strings.text("Whole text") else grouped(it) }, Sections.LENGTHS.indexOf(section).coerceAtLeast(0), { onChange(Sections.LENGTHS[it]) },
+            Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
+        )
+        Hint(
+            if (section == 0) strings.text("This text has no chapters. In sections, it is easier to take up again, and words count as read after each one.")
+            else count?.let { strings.text("{0} sections", grouped(it)) } ?: "…",
+        )
+    }
 }
 
 @Composable

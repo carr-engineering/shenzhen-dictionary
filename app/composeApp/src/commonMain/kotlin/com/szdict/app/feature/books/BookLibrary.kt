@@ -15,6 +15,9 @@ import com.szdict.app.feature.books.format.BookException
 import com.szdict.app.feature.books.format.BookFormats
 import com.szdict.app.feature.books.format.BookProblem
 import com.szdict.app.feature.books.format.PreparedBook
+import com.szdict.app.feature.books.format.Sections
+import com.szdict.app.feature.books.format.placeAt
+import com.szdict.app.feature.books.format.position
 import com.szdict.app.feature.books.format.Zip
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.books.format.texts
@@ -129,7 +132,8 @@ class BookLibrary(private val session: AppSession) {
             levels = if (chinese) levelsOf(sample) else emptyList(),
             fingerprint = print,
         )
-        return NewBook(file, content, record)
+        // A text without chapters gets sections (TXT-150); the page that adds it offers other lengths.
+        return NewBook(file, content, if (Sections.canCut(content)) record.copy(section = Sections.STANDARD) else record)
     }
 
     /** Words of each HSK level in [text]: 1–6, 7–9 and the ones outside HSK (TXT-122). */
@@ -222,7 +226,7 @@ class BookLibrary(private val session: AppSession) {
         saveNow()
         BookCovers.forget(name)
         // It is usually opened next.
-        lastContent = name to book.content
+        lastContent = name to Sections.cut(book.content, stored.section)
         prepare(name, book.content)
         stored
     }
@@ -346,10 +350,25 @@ class BookLibrary(private val session: AppSession) {
     suspend fun content(file: String): BookContent? {
         lastContent?.takeIf { it.first == file }?.let { return it.second }
         // The reader and the count of its words may ask for the same book at once: it is read for both.
-        val reading = readings.getOrPut(file) { session.scope.async { runCatching { load(file) }.getOrNull() } }
+        val reading = readings.getOrPut(file) { session.scope.async { whole(file)?.let { all -> withContext(Dispatchers.Default) { Sections.cut(all, find(file)?.section ?: 0) } } } }
         val content = try { reading.await() } finally { if (reading.isCompleted) readings.remove(file) } ?: return null
         lastContent = file to content
         return content
+    }
+
+    /** The book as its file divides it. */
+    internal suspend fun whole(file: String): BookContent? = runCatching { load(file) }.getOrNull()
+
+    /** TXT-150: cuts a text without chapters into sections of another length. The place in it stays. */
+    suspend fun divide(file: String, section: Int) {
+        val book = find(file)?.takeIf { it.section != section } ?: return
+        val before = content(file) ?: return
+        val at = before.position(book.place)
+        update(file) { it.copy(section = section) }
+        lastContent = null
+        val now = content(file) ?: return
+        update(file) { it.copy(place = now.placeAt(at), openSections = null) }
+        BookReader.openOne(file)?.reload()
     }
 
     private var lastContent: Pair<String, BookContent>? = null
