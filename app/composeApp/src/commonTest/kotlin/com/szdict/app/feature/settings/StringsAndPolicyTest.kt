@@ -54,7 +54,7 @@ class StringsAndPolicyTest {
             "Unable to load HSK words", "Choose HSK levels", "Word unavailable", AttributionIntro,
             "Downloaded dictionaries", "Kept in this browser, so that they work offline. Parts that are missing are also downloaded when you first need them.", "Chinese–English, with example sentences and grammar", "Cantonese–English, with example sentences and grammar", "English–Chinese", "Partly downloaded, {0} left", "Partly downloaded", "Cannot be stored in this tab. Close other tabs of this site or free some space, then reload.",
             "Partly downloaded. To download the rest, close other tabs of this site or free some space, then reload.",
-            "Downloaded models", "Larger parts of the app that you download only if you want them. They then work offline.", "Natural voices", "Speech recognition", "Downloaded", "Not downloaded, {0}", "Download the natural voices?", "No thanks", "Use the system voice",
+            "Downloaded models", "Larger parts of the app that you download only if you want them. They then work offline.", "Natural voices", "Speech recognition", "Downloaded", "Not downloaded, {0}", "Flashcards", "Flashcard settings", "Words you know", "Search history", "Your data", "Delete everything", "In {0} days", "Comes back in two cards", "Download the natural voices?", "No thanks", "Use the system voice",
         ) + DataSourceCredits.map { it.role } + ModelCredits.map { it.role } + LibraryCredits.map { it.role }
         for (key in keys) {
             assertTrue(key in SimplifiedChineseStrings, "zh-Hans missing: $key")
@@ -75,7 +75,7 @@ class StringsAndPolicyTest {
         for (policy in policies) {
             assertTrue(policy.title.isNotBlank())
             // One dated source per language, all at the same revision (ARCH-199).
-            assertTrue("2026" in policy.lastUpdated && "25" in policy.lastUpdated && "12" in policy.lastUpdated.replace("December", "12"), policy.lastUpdated)
+            assertTrue("2027" in policy.lastUpdated && "2" in policy.lastUpdated.replace("2027", "") && "1" in policy.lastUpdated.replace("January", "1"), policy.lastUpdated)
             assertEquals(english.summary.size, policy.summary.size, "summary of ${policy.lang}")
             assertEquals(english.sections.size, policy.sections.size, "sections of ${policy.lang}")
             policy.sections.forEachIndexed { index, section ->
@@ -85,7 +85,7 @@ class StringsAndPolicyTest {
             }
             assertTrue(policy.sections.any { s -> s.paragraphs.any { "szdict.com/privacy" in it } })
         }
-        assertEquals("2026-12-25", PRIVACY_LAST_UPDATED)
+        assertEquals("2027-01-02", PRIVACY_LAST_UPDATED)
         // The texts are genuinely different languages, not copies.
         assertEquals(3, policies.map { it.title }.toSet().size)
         assertTrue(privacyPolicy(UiLang.ZH_HANT).sections.first().paragraphs.first().contains("應用程式"))
@@ -93,7 +93,7 @@ class StringsAndPolicyTest {
         // SET-090: the points the policy must state.
         val text = (english.summary + english.sections.flatMap { it.paragraphs }).joinToString(" ").lowercase()
         for (needle in listOf("no accounts", "telemetry", "no network requests", "szdict.com", "font host", "preferences",
-            "most recent search query", "camera", "microphone", "save photos to gallery", "share menu", "bookmarks", "books you add")) {
+            "most recent search query", "history of your searches", "flashcards", "met a word", "backup", "camera", "microphone", "save photos to gallery", "share menu", "bookmarks", "books you add")) {
             assertTrue(needle in text, "policy does not mention: $needle")
         }
     }

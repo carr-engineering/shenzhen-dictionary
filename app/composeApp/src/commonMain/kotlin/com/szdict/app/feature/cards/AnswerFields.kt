@@ -311,7 +311,7 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
                                 v.tone.state == SoundState.WRONG -> "Tone is off"
                                 v.initial?.state == SoundState.WRONG -> "Consonant is off"
                                 v.final.state == SoundState.WRONG -> "Vowel is off"
-                                else -> "Clear"
+                                else -> "Good"
                             },
                         ),
                         style = MaterialTheme.typography.labelMedium, color = ink,

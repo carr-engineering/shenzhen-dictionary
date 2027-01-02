@@ -137,7 +137,7 @@ private fun percentOf(part: Int, all: Int): String = if (all == 0) "0%" else (pa
 private fun tenth(a: Int, b: Int): String = if (b == 0) "0" else (a * 10f / b).roundToInt().let { "${it / 10}.${it % 10}" }
 
 internal fun levelName(strings: AppStrings, level: Int) = when (level) { in 1..6 -> "HSK $level"; 7 -> "HSK 7–9"; else -> strings.text("Not in HSK") }
-internal fun stateName(strings: AppStrings, state: WordState) = strings.text(when (state) { WordState.NEW -> "New"; WordState.LEARNING -> "Learning"; WordState.KNOWN -> "Known" })
+internal fun stateName(strings: AppStrings, state: WordState) = strings.text(when (state) { WordState.NEW -> "New words"; WordState.LEARNING -> "Learning"; WordState.KNOWN -> "Known" })
 private fun showingName(strings: AppStrings, session: AppSession, showing: Set<WordState>): String {
     val offered = offeredStates(session)
     return if (showing.containsAll(offered)) strings.text("All words") else offered.filter { it in showing }.joinToString(", ") { stateName(strings, it) }

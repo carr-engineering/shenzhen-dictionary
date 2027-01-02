@@ -209,6 +209,8 @@ class CardsDesk(private val session: AppSession, private val desk: UserDesk) {
                 } else if (practice) {
                     val mine = desk.data.cards.filter { it.deck == deck.id && it.place != CardPlace.REMOVED }.mapTo(HashSet()) { it.word.key }
                     val keys = answers().filter { it.day == day() && it.word.mode == mode && it.word in mine }.map { it.word.key }.distinct()
+                        // Nothing today: the ones seen last.
+                        .ifEmpty { desk.data.cards.filter { it.deck == deck.id && it.word.mode == mode && it.memory != null && it.place != CardPlace.REMOVED }.sortedByDescending { it.memory!!.last }.take(20).map { it.word.key.key } }
                     cards = cardsOf(keys, mode)
                     val one = keys.filter { it in cards }.distinctBy { cards.getValue(it).id }.shuffled()
                     round = Round.of(mode, day(), one, emptyList())

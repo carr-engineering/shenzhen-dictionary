@@ -108,7 +108,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     private var before: Round? = null
     private var answer: Answered? by mutableStateOf(null)
     /** The day the card comes back, once it is right. */
-    val due: Int? get() = answer?.memory?.due
+    val due: Int? get() = answer?.memory?.due ?: card?.takeIf { practice }?.let(::dueOf)
     val today: Int get() = round.day
     /** The first answer of a new word, which may have been known for long. */
     var mayBeKnown by mutableStateOf(false)
@@ -136,8 +136,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         near = null; typed = ""; sound = ""; soundTries = 0; given = ""; givenMeaning = null; toneNote = emptyList(); turned = false
         fix = null; fixed = emptySet(); answer = null; before = null; mayBeKnown = false; detail = null; example = null; others = emptyList(); words = emptyList()
         val card = card
-        boxes = List(card?.headword?.length ?: 0) { "" }
-        box = 0
+        emptyBoxes()
         step = when {
             card == null -> CardStep.END
             isFirst && settings.showsNew -> CardStep.NEW
@@ -170,9 +169,12 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         val deck = deck ?: return
         val was = round
         val card = card ?: return
-        session.scope.launch {
+        if (practice) { before = was; round = after(was, dueOf(card) ?: (was.day + 1)); return }
+        storing = session.scope.launch {
             val words = words.ifEmpty { try { session.desk.words(mode, card.memberIds.ifEmpty { listOf(card.id) }) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } }
-            if (words.isEmpty() || round !== was) return@launch
+            if (round !== was) return@launch
+            // A word the dictionary no longer has: nothing to store, and nothing to ask again.
+            if (words.isEmpty()) { round = was.without(was.queue.first().key); return@launch }
             val made = session.desk.data.answering(words, deck.id, desk.placeOf(words, deck), settings.schedule, grade, way, session.desk.clock(), was.day, settings.aside)
             before = was
             answer = made
@@ -181,13 +183,15 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         }
     }
 
+    private var storing: Job? = null
+    private fun dueOf(card: EntryCard): Int? = (card.memberIds + card.id).toSet().let { ids -> session.desk.data.cards.filter { it.memory != null && session.desk.entryOf(it.word) in ids }.minOfOrNull { it.memory!!.due } }
+
     private fun keeping(deck: Deck): List<UserChange> = if (practice) emptyList() else listOf(UserChange.PutDeck(deck.copy(round = round.encode())))
 
     /** Takes the answer back, and the round to where it was. */
     private fun takeBack() {
-        val made = answer ?: return
         round = before ?: return
-        session.desk.change(made.undo + (deck?.let(::keeping) ?: emptyList()))
+        answer?.let { made -> session.desk.change(made.undo + (deck?.let(::keeping) ?: emptyList())) }
         answer = null
         before = null
     }
@@ -200,7 +204,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
         val text = if (way == AnswerWay.TYPED) typed.filter { !it.isWhitespace() } else boxes.joinToString("")
         val n = card.headword.length
         when {
-            text.isEmpty() -> near = Near(if (way == AnswerWay.TYPED) "Type the word first" else "Write the word first")
+            text.none(::isHanzi) -> near = Near(if (way == AnswerWay.TYPED) "Type the word first" else "Write the word first")
             way == AnswerWay.WRITTEN && boxes.any { it.isEmpty() } -> near = if (n == 2) Near("It has two characters") else Near("It has {0} characters", n.toString())
             isSpelling(text, card) -> knew()
             else -> session.scope.launch {
@@ -221,7 +225,14 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
 
     private fun isSpelling(text: String, card: EntryCard) = text == card.headword || text == card.simplified || text == card.traditional || words.any { text == it.simplified || text == it.traditional }
 
-    private fun clearAnswer() { typed = ""; boxes = boxes.map { "" }; box = 0 }
+    private fun clearAnswer() { typed = ""; emptyBoxes() }
+
+    /** A box for each character; letters and marks, as in T恤, are there already. */
+    private fun emptyBoxes() {
+        boxes = card?.headword.orEmpty().map { if (isHanzi(it)) "" else it.toString() }
+        box = boxes.indexOfFirst { it.isEmpty() }.coerceAtLeast(0)
+    }
+    private fun isHanzi(c: Char) = c in '\u3400'..'\u9fff' || c in '\uf900'..'\ufaff' || c.isSurrogate() || c == '〇'
 
     /** The word was found; then comes how it sounds, if that is asked. */
     private fun knew() {
@@ -251,7 +262,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
 
     fun right(grade: Grade) {
         near = null
-        mayBeKnown = isFirst && grade == Grade.GOOD
+        mayBeKnown = isFirst && grade == Grade.GOOD && !practice
         step = CardStep.RIGHT
         store(grade) { r, due -> r.right(due) }
         if (settings.play) play()
@@ -292,8 +303,10 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     fun skip() { if (fix == Fix.SAY) mute = true; goOn() }
 
     private fun next() {
+        // The answer is still on its way to the store.
+        storing?.takeIf { it.isActive }?.let { s -> session.scope.launch { s.join(); next() }; return }
         // A new word that was only shown has no answer yet: it is asked two cards later.
-        if (step == CardStep.NEW && answer == null) {
+        if (step == CardStep.NEW && before == null) {
             round = round.later(missed = false, settings.returnsLast)
             deck?.let { session.desk.change(keeping(it)) }
         }

@@ -139,7 +139,7 @@ internal fun KeepHistoryToggle(session: AppSession) {
     val settings by session.settings.collectAsState()
     val history = session.desk.history
     var asking by remember { mutableStateOf(false) }
-    SettingToggle(strings.text("Keep search history"), settings.keepHistory, strings.text("Searches and words you open, on this device only")) { on ->
+    SettingToggle(strings.text("Keep search history"), settings.keepHistory, strings.text("Searches and words you open, kept on this device")) { on ->
         session.updateSettings { it.copy(keepHistory = on) }
         if (!on && (history.searches.isNotEmpty() || history.opened.isNotEmpty())) asking = true
     }

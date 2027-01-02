@@ -108,7 +108,7 @@ private fun LazyListScope.group(session: AppSession, met: Met, words: List<MetWo
         val palette = LocalDictionaryPalette.current
         Row(Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(
-                strings.text(when (met) { Met.NEW -> "New"; Met.AGAIN -> "Seen again"; Met.NOW_KNOWN -> "Now known"; Met.KNOWN -> "Already known" }),
+                strings.text(when (met) { Met.NEW -> "New words"; Met.AGAIN -> "Seen again"; Met.NOW_KNOWN -> "Now known"; Met.KNOWN -> "Already known" }),
                 Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg,
             )
             Text(grouped(words.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = palette.muted)

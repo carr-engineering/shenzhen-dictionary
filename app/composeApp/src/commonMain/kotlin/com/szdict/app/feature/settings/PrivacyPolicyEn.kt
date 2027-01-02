@@ -5,7 +5,7 @@ import com.szdict.core.api.UiLang
 internal val PrivacyPolicyEn = PrivacyPolicy(
     lang = UiLang.EN,
     title = "Privacy policy",
-    lastUpdated = "Last updated: 25 December 2026",
+    lastUpdated = "Last updated: 2 January 2027",
     summary = listOf(
         "Shenzhen Dictionary (SZ Dict, 深圳词典) is an offline Chinese–English dictionary for Mandarin and Cantonese. This policy covers the Android and iOS apps and the web app at szdict.com.",
         "In short: there are no accounts, no advertising, and no telemetry or analytics. What you look up, read, photograph or say stays on your device.",
@@ -28,15 +28,15 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
             "What is stored on your device",
             listOf(
                 "Your preferences (dictionary mode, script, app language, theme, tone colours, pronunciation and word-boundary display, input method, photo saving), your most recent search query, the level choice of each home-screen widget, and the installed or cached dictionary datasets and recognition models.",
-                "The app does not keep a search history, bookmarks, word lists or notes. Reading passages, recognised text and voice transcripts live in memory only and are gone when the app closes.",
+                "The app keeps a history of your searches and of the words you open. You can switch it off and delete it in Settings or on the history page. In the Android and iOS apps it also keeps what you do to learn: bookmarks and word lists, saved sentences, words you marked as known or not known, how often you met a word in chapters you finished, and your flashcards with every answer. None of this is sent to the developer. Reading passages, recognised text and voice transcripts live in memory only and are gone when the app closes.",
                 "Books you add are kept on your device, with their details and the place where you stopped reading: in the folder you choose, inside the app, or on the web in the browser's storage for szdict.com. The app never uploads them. In a folder of your own they are ordinary files, which other apps, or a cloud service that syncs that folder, may be able to read.",
-                "The Android app is excluded from cloud backup and device-to-device transfer.",
+                "If backups are switched on for your device, your search history, lists, known words, words met while reading and flashcards are part of its backup by Google or Apple, and move to a new device with it. On Android, nothing else of the app is backed up. You can also export this data to a file yourself. The file holds your lists, known words, HSK level, words met while reading, flashcards and your place in each book, but not your search history, and it goes only where you put it.",
             ),
         ),
         PolicySection(
             "Camera, microphone and notifications",
             listOf(
-                "The camera is used only to recognise Chinese text in the OCR screen, and the microphone only to transcribe speech in the Voice screen. Both permissions are optional and requested when you first use the feature. Recognition runs entirely on your device; images and audio are not uploaded.",
+                "The camera is used only to recognise Chinese text in the OCR screen, and the microphone only to transcribe speech in Subtitles and to check how you pronounce a word or sentence in Pronunciation, in the dictionary and in the flashcards. Both permissions are optional and requested when you first use the feature. Recognition runs entirely on your device; images and audio are not uploaded.",
                 "On Android, notifications are used only for the controls of a book that is being read aloud. Allowing them is optional too.",
                 "Nothing captured is stored, with one exception: if you turn on “Save photos to gallery”, the photos you take in the app are saved to your device's photo library. Audio is never saved.",
             ),
@@ -57,7 +57,7 @@ internal val PrivacyPolicyEn = PrivacyPolicy(
         PolicySection(
             "Your choices",
             listOf(
-                "You can refuse or withdraw the camera and microphone permissions at any time in system settings; the rest of the app keeps working. Clearing the app's storage, or uninstalling it, removes everything it has stored, except books in a folder you chose yourself, which stay until you delete them. On the web, clearing site data for szdict.com does the same.",
+                "In Settings, “Your data” deletes your lists, known words, words met while reading, flashcards and history at once. You can refuse or withdraw the camera and microphone permissions at any time in system settings; the rest of the app keeps working. Clearing the app's storage, or uninstalling it, removes everything it has stored, except books in a folder you chose yourself, which stay until you delete them. On the web, clearing site data for szdict.com does the same.",
             ),
         ),
         PolicySection(
