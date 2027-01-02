@@ -410,4 +410,27 @@ class DetailStackTest {
         assertEquals(2, session.wordSheet?.term?.index)
         assertEquals(1, session.routes.size)
     }
+
+    /** GLB-127: turning the phone moves a list page to another host; its tab and place come along until the page is closed. */
+    @Test
+    fun aListPageKeepsItsPlacesUntilItIsClosed() = runTest {
+        val session = session()
+        session.openHistory()
+        val key = session.routes.single().key
+        session.placesOf(key).tab = 1
+        session.keepPlaces(session.liveRouteKeys())
+        assertEquals(1, session.placesOf(key).tab)
+        assertSame(session.placesOf(key).list(1), session.placesOf(key).list(1))
+        session.popRoute(key)
+        session.keepPlaces(session.liveRouteKeys())
+        assertEquals(0, session.placesOf(key).tab)
+    }
+
+    /** TXT-040: on a phone the choices of a tapped word open over the page it is on, not behind it. */
+    @Test
+    fun theWordSheetLiesOverEveryPage() {
+        val pages = listOf(PageLayer.DESTINATION, PageLayer.LIST, PageLayer.WORD, PageLayer.COVER)
+        assertEquals(pages.sorted().distinct(), pages)
+        assertTrue(PageLayer.WORD_SHEET > pages.max())
+    }
 }

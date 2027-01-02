@@ -896,3 +896,4 @@ detail stack. Below 760 dp they cover the window like a word. From 760 dp a list
 in `GLB-125`, and closing it gives the list the whole width again. A radical opened from the radicals stands beside them, and takes their
 place when one of its characters is opened. When the list gives up columns, the item that is open stays in view. Another choice in the
 list replaces the one before it; the list stays. Back goes one step; the list keeps its place while the session lasts.
+Turning the device or resizing the window keeps the tab and the place in the list, whichever pane the page is in.

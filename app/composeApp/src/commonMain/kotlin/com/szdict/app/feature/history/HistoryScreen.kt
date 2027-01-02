@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.rounded.Close
@@ -32,11 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -57,11 +58,14 @@ import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.AppAlertDialog
 import com.szdict.app.ui.kit.CountedTab
 import com.szdict.app.ui.kit.CountedTabs
+import com.szdict.app.ui.kit.LocalReduceMotion
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.WordRow
+import com.szdict.app.ui.kit.moveToPage
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.app.user.rememberStoredCards
+import kotlinx.coroutines.launch
 
 /** The heading a moment of [day] stands under, seen on [today]. */
 internal fun dayHeading(day: Long, today: Long): String = when {
@@ -79,15 +83,20 @@ fun HistoryScreen(session: AppSession, route: DetailRoute.History, onBack: () ->
     val settings by session.settings.collectAsState()
     val history = session.desk.history
     val script = settings.script(route.mode)
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val places = remember(route.key) { session.placesOf(route.key) }
+    val pager = remember(places) { PagerState(places.tab) { 2 } }
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { places.tab = it } }
+    val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
     val searches = remember(history.searches, route.mode) { history.searches.filter { it.mode == route.mode } }
     val opened = remember(history.opened, route.mode) { history.opened.filter { it.word.mode == route.mode } }
     var deleting by remember { mutableStateOf(false) }
-    val lists = listOf(rememberLazyListState(), rememberLazyListState())
     val today = remember(searches, opened) { localEpochDay() }
     val some = history.searches.isNotEmpty() || history.opened.isNotEmpty()
     RouteScaffold(
         strings.text("History"), onBack,
+        // As on the HSK page: swiping up leaves the tabs alone on top, swiping down brings the title and the way back.
+        collapsing = true,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (route.mode != session.mode) ModeChip(route.mode)
@@ -97,30 +106,37 @@ fun HistoryScreen(session: AppSession, route: DetailRoute.History, onBack: () ->
         below = {
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.padding(horizontal = 8.dp).then(Modifier.fillMaxWidth())) {
-                    CountedTabs(listOf(CountedTab(strings.text("Searches"), searches.size), CountedTab(strings.text("Words"), opened.size)), tab, { tab = it })
+                    CountedTabs(
+                        listOf(CountedTab(strings.text("Searches"), searches.size), CountedTab(strings.text("Words"), opened.size)),
+                        selectedIndex = pager.currentPage,
+                        onSelect = { page -> scope.launch { pager.moveToPage(page, reduceMotion) } },
+                        indicatorPosition = { pager.currentPage + pager.currentPageOffsetFraction },
+                    )
                 }
             }
         },
     ) { side ->
         val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + LocalSheetInset.current
-        LazyColumn(Modifier.fillMaxSize(), lists[tab], contentPadding = PaddingValues(start = side, end = side, top = 12.dp, bottom = bottom + 24.dp)) {
-            item("keep") { KeepHistoryToggle(session) }
-            if (tab == 0) {
-                if (searches.isEmpty()) nothing(if (settings.keepHistory) "Your searches will appear here" else "New searches are not kept")
-                days(searches, today, { it.at }, { "s:" + it.text }) { _, search ->
-                    HistoryRow(search.text, strings.text("Delete {0}", search.text), onDelete = { history.remove(search) }) { SearchStateHolder.of(session).searchAgain(search) }
-                }
-            } else {
-                if (opened.isEmpty()) nothing(if (settings.keepHistory) "Words you open will appear here" else "New words are not kept")
-                item("cards") {}
-                days(opened, today, { it.at }, { "w:" + it.word.key.key }) { index, word ->
-                    val cards = rememberStoredCards(session, route.mode, script)
-                    val ids = remember(opened, session.desk.loaded) { opened.map { session.desk.entryOf(it.word) } }
-                    val id = ids.getOrNull(index)
-                    LaunchedEffect(cards, ids, index) { cards.need(ids, index) }
-                    val selected = (session.routes.lastOrNull() as? DetailRoute.Entry)?.entryId == id && id != null
-                    WordRow(word.word, cards[id], script, gone = false, selected = selected, onClick = { if (id != null) session.openEntry(id, route.mode) }) {
-                        DeleteButton(strings.text("Delete {0}", word.word.simplified)) { history.remove(word) }
+        HorizontalPager(pager, Modifier.fillMaxSize()) { tab ->
+            LazyColumn(Modifier.fillMaxSize(), places.list(tab), contentPadding = PaddingValues(start = side, end = side, top = 12.dp, bottom = bottom + 24.dp)) {
+                item("keep") { KeepHistoryToggle(session) }
+                if (tab == 0) {
+                    if (searches.isEmpty()) nothing(if (settings.keepHistory) "Your searches will appear here" else "New searches are not kept")
+                    days(searches, today, { it.at }, { "s:" + it.text }) { _, search ->
+                        HistoryRow(search.text, strings.text("Delete {0}", search.text), onDelete = { history.remove(search) }) { SearchStateHolder.of(session).searchAgain(search) }
+                    }
+                } else {
+                    if (opened.isEmpty()) nothing(if (settings.keepHistory) "Words you open will appear here" else "New words are not kept")
+                    item("cards") {}
+                    days(opened, today, { it.at }, { "w:" + it.word.key.key }) { index, word ->
+                        val cards = rememberStoredCards(session, route.mode, script)
+                        val ids = remember(opened, session.desk.loaded) { opened.map { session.desk.entryOf(it.word) } }
+                        val id = ids.getOrNull(index)
+                        LaunchedEffect(cards, ids, index) { cards.need(ids, index) }
+                        val selected = (session.routes.lastOrNull() as? DetailRoute.Entry)?.entryId == id && id != null
+                        WordRow(word.word, cards[id], script, gone = false, selected = selected, onClick = { if (id != null) session.openEntry(id, route.mode) }) {
+                            DeleteButton(strings.text("Delete {0}", word.word.simplified)) { history.remove(word) }
+                        }
                     }
                 }
             }

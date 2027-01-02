@@ -230,6 +230,7 @@ hovered word, not from the pointer: under the word and level with its start, or 
 side has room, so it stays still while the pointer moves within the word. The pointer only picks the character,
 which keeps the hover until the pointer is 3 dp past its edge (a pencil trembles). The previous choices stay until the next ones are
 found. The preview clears when the pointer moves into empty space, and passes input through to the content beneath it.
+The sheet lies over every page, also one opened over another.
 
 `TXT-041` `[MUST]` Header row: the title (`Words at 「X」` / `「X」 appears in` / `At 「X」`), then the
 previous/next character stepper group (`GLB-058`, `TXT-033`; omitted when there is no navigable text

@@ -383,6 +383,14 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     private var nextRouteKey = 1L
 
     /** Visits in either the active stack or a side pane the user can return to. */
+    private val pagePlaces = HashMap<Long, PagePlaces>()
+
+    /** The places of the list page [key], the same in either of its hosts. */
+    internal fun placesOf(key: Long): PagePlaces = pagePlaces.getOrPut(key) { PagePlaces() }
+
+    /** Forgets those of pages that are closed. */
+    internal fun keepPlaces(live: Set<Long>) { pagePlaces.keys.retainAll(live) }
+
     internal fun liveRouteKeys(): Set<Long> = buildSet {
         routes.forEach { add(it.key) }
         retainedEntryStacks.values.forEach { entries -> entries.forEach { add(it.key) } }

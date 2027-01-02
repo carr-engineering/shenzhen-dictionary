@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,11 +108,13 @@ internal sealed interface SavedRow {
 
 /** The rows of [items], the newest first, read a part at a time; null until the first part is there. */
 @Composable
-internal fun savedRows(session: AppSession, items: List<SavedItem>, most: Int = Int.MAX_VALUE): List<SavedRow>? {
+internal fun savedRows(session: AppSession, items: List<SavedItem>, most: Int = Int.MAX_VALUE, before: List<SavedRow>? = null): List<SavedRow>? {
     val settings by session.settings.collectAsState()
     val desk = session.desk
-    return produceState<List<SavedRow>?>(null, items, settings.script(com.szdict.core.api.DictMode.MANDARIN), settings.script(com.szdict.core.api.DictMode.CANTONESE), session.dataGeneration, desk.loaded) {
+    return produceState(before, items, settings.script(com.szdict.core.api.DictMode.MANDARIN), settings.script(com.szdict.core.api.DictMode.CANTONESE), session.dataGeneration, desk.loaded) {
         if (!desk.loaded) return@produceState
+        // Rows that are shown already stay until all are read: a list that grew again from its first part would lose its place.
+        val inParts = value == null
         val rows = ArrayList<SavedRow>()
         val seen = HashSet<String>()
         for (part in items.sortedByDescending { it.at }.chunked(100)) {
@@ -125,10 +128,10 @@ internal fun savedRows(session: AppSession, items: List<SavedItem>, most: Int = 
                 val row = if (word == null) SavedRow.Sentence(i) else desk.entryOf(word)?.let { cards[i.mode to it] }?.let { SavedRow.Word(it, word) } ?: SavedRow.Gone(i)
                 if (seen.add(row.key)) rows += row
             }
-            value = rows.toList()
+            if (inParts) value = rows.toList()
             if (rows.size >= most) break
         }
-        if (items.isEmpty()) value = emptyList()
+        value = rows
     }.value
 }
 
@@ -144,7 +147,7 @@ internal fun countLine(session: AppSession, list: SavedList, items: List<SavedIt
 
 /** LIST-004: every list as a shelf with what was saved last. */
 @Composable
-fun SavedScreen(session: AppSession, onBack: () -> Unit) {
+fun SavedScreen(session: AppSession, route: DetailRoute.Saved, onBack: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val desk = session.desk
@@ -158,7 +161,7 @@ fun SavedScreen(session: AppSession, onBack: () -> Unit) {
         },
     ) { _ ->
         val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + LocalSheetInset.current
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = bottom + 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), remember(route.key) { session.placesOf(route.key).list() }, contentPadding = PaddingValues(top = 4.dp, bottom = bottom + 24.dp)) {
             items(lists, { it.id }) { list -> Shelf(session, list, byList[list.id].orEmpty()) }
         }
     }
@@ -230,7 +233,9 @@ fun SavedListScreen(session: AppSession, route: DetailRoute.SavedListPage, onBac
     LaunchedEffect(list == null, desk.loaded) { if (list == null && desk.loaded) onBack() }
     if (list == null) { Box(Modifier.fillMaxSize()); return }
     val items = remember(desk.data.items, list.id) { desk.data.items.filter { it.list == list.id } }
-    val rows = savedRows(session, items)
+    val places = remember(route.key) { session.placesOf(route.key) }
+    val rows = savedRows(session, items, before = places.rows)
+    SideEffect { places.rows = rows }
     var menu by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     val playing by session.playing.collectAsState()
@@ -243,7 +248,7 @@ fun SavedListScreen(session: AppSession, route: DetailRoute.SavedListPage, onBac
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyVerticalStaggeredGrid(
-                    StaggeredGridCells.Fixed(hskColumnCount(maxWidth.value)), Modifier.fillMaxSize(),
+                    StaggeredGridCells.Fixed(hskColumnCount(maxWidth.value)), Modifier.fillMaxSize(), places.grid,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom + 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item("count", span = StaggeredGridItemSpan.FullLine) {

@@ -384,6 +384,7 @@ private fun AppContent(session: AppSession) {
                                 (knownRoutes - liveRoutes).forEach { routeStates.removeState("route-$it"); routeStates.removeState("list-$it") }
                                 knownRoutes.clear()
                                 knownRoutes.addAll(liveRoutes)
+                                session.keepPlaces(liveRoutes)
                             }
                             val current = DestinationLayoutState(
                                 session.routes.toList(), bottomSheet, handwritingHeight, session.dataGeneration,
@@ -600,7 +601,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
         CompositionLocalProvider(LocalSheetInset provides sheetInset) {
             ListHost(
                 session, lists, routes, routeStates, panes, listOpen, pageEdges, onCover = { coveringRoutes += it },
-                Modifier.fillMaxSize().zIndex(1f).then(if (lists != null) outgoing else Modifier),
+                Modifier.fillMaxSize().zIndex(PageLayer.LIST).then(if (lists != null) outgoing else Modifier),
             )
             // The side pane comes from the right edge as the list page gives it room, and goes back there.
             val sideOpen = if (lists?.beside != null) listOpen else destinationOpen
@@ -611,12 +612,12 @@ private fun BoxWithConstraintsScope.DestinationContent(
                 (if (sidePane) Modifier.align(Alignment.TopStart)
                     .offset { IntOffset(listSpan(panes, contentPx, sideOpen.value).end + dividerWidth, 0) }
                     .width(panes.detail).fillMaxHeight()
-                else Modifier.fillMaxSize()).zIndex(if (sideAbove || single) 2f else 0f)
+                else Modifier.fillMaxSize()).zIndex(if (sideAbove || single) PageLayer.WORD else PageLayer.DESTINATION)
                     .then(if (cover != null) hidden else Modifier).then(if (sideRoute != null) outgoing else Modifier),
             )
             DetailHost(
                 session, routes, null, cover, routeStates, false, edges = pageEdges, onCover = { coveringRoutes += it },
-                Modifier.fillMaxSize().zIndex(3f).then(if (cover != null) outgoing else Modifier),
+                Modifier.fillMaxSize().zIndex(PageLayer.COVER).then(if (cover != null) outgoing else Modifier),
             )
         }
         val settings by session.settings.collectAsState()
@@ -629,7 +630,7 @@ private fun BoxWithConstraintsScope.DestinationContent(
                     request = request,
                     maxHeight = sheetMaxHeight,
                     onVisibleHeight = { wordSheetHeight = it },
-                    modifier = Modifier.align(Alignment.BottomCenter).then(outgoing),
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(PageLayer.WORD_SHEET).then(outgoing),
                 )
             }
         }
@@ -829,7 +830,7 @@ private fun ListPage(session: AppSession, route: DetailRoute, besideList: Boolea
         is DetailRoute.Radicals -> RadicalsScreen(session, route, onBack)
         is DetailRoute.History -> com.szdict.app.feature.history.HistoryScreen(session, route, onBack)
         is DetailRoute.RadicalCharacters -> RadicalScreen(session, route, onBack, beside = besideList)
-        is DetailRoute.Saved -> com.szdict.app.feature.saved.SavedScreen(session, onBack)
+        is DetailRoute.Saved -> com.szdict.app.feature.saved.SavedScreen(session, route, onBack)
         is DetailRoute.SavedListPage -> com.szdict.app.feature.saved.SavedListScreen(session, route, onBack)
         else -> {}
     }

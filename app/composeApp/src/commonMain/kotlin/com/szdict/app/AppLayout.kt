@@ -28,6 +28,19 @@ internal fun usesTwoPanes(
     Destination.CARDS, Destination.SETTINGS -> false
 }
 
+/**
+ * What lies over what in a window, lowest first. Everything that is drawn beside the pages needs its place here:
+ * without one it lies at the bottom, and a page hides it (TXT-040).
+ */
+internal object PageLayer {
+    const val DESTINATION = 0f
+    const val LIST = 1f
+    const val WORD = 2f
+    const val COVER = 3f
+    /** Opened from a word of any page, so over all of them. */
+    const val WORD_SHEET = 4f
+}
+
 /** The shelf reserved when a bottom word sheet first opens, limited by the available area. */
 internal fun wordSheetPeekHeight(maxHeight: Dp): Dp = maxHeight.coerceIn(0.dp, 256.dp)
 

@@ -33,7 +33,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -119,7 +119,8 @@ fun HskScreen(session: AppSession, route: DetailRoute.Hsk, onBack: () -> Unit, m
     val generation = session.dataGeneration
     val sections = HskSection.entries
     val level = state.level
-    val pager = rememberPagerState(initialPage = state.section.ordinal) { sections.size }
+    // Starts on the section the page stands on: a remembered one would be that of the other host after the window was turned.
+    val pager = remember(state) { PagerState(state.section.ordinal) { sections.size } }
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(mode, generation) { state.count(mode, generation) }

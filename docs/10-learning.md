@@ -53,7 +53,8 @@ to delete it.
 `HIST-005` `[MUST]` A word whose page was opened is kept in a list of its own.
 
 `HIST-006` `[MUST]` The `History` page, opened from its card (`SRCH-116`), has the tabs `Searches` and `Words`, grouped by day. A tap repeats the search or opens
-the word; each row can be deleted alone, with undo.
+the word; each row can be deleted alone, with undo. Swiping sideways changes the tab. As the list
+scrolls up the top bar folds away and the tabs stay; scrolling down brings it back, as on the HSK page (`HSK-011`).
 
 ## 3. Saved words and lists
 
