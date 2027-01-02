@@ -1,5 +1,6 @@
 package com.szdict.app.feature.cards
 
+import com.szdict.core.user.wordCount
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -293,7 +294,7 @@ private fun FirstPage(session: AppSession, deck: Deck) {
                     Chip(hskLevelLabel((level + 1).coerceAtMost(7)), s.hsk, strings.text(if (level == 0) "The first level" else if (level >= 7) "The most used first" else "The level after yours")) { on -> cards.set(deck.id) { it.copy(hsk = on) } }
                     if (s.commonOn(level) || level >= com.szdict.core.user.DeckSettings.COMMON_FROM) Chip(strings.text("Common words"), s.commonOn(level), strings.text("The most used ones you don’t know")) { on -> cards.set(deck.id) { it.copy(common = on) } }
                     for (list in cards.lists) {
-                        val n = remember(session.desk.data.items, list.id) { session.desk.data.items.count { it.list == list.id && it.word != null } }
+                        val n = remember(session.desk.data.items, list.id) { session.desk.data.items.filter { it.list == list.id }.wordCount(session.settings.value::script) }
                         Chip(listName(list, strings), cards.feeds(list)?.id == deck.id, strings.text(if (n == 1) "1 word" else "{0} words", grouped(n))) { on -> cards.feed(list, if (on) deck.id else null) }
                     }
                 }

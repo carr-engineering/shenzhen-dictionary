@@ -1,5 +1,6 @@
 package com.szdict.app.feature.cards
 
+import com.szdict.core.user.wordCount
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
@@ -238,7 +239,7 @@ private fun SourcesSheet(session: AppSession, deckId: Long, onDismiss: () -> Uni
             ) { on -> cards.set(deckId) { it.copy(hsk = on) } }
             SettingToggle(strings.text("Common words"), s.commonOn(level), strings.text("The most used words you don’t know, also outside HSK")) { on -> cards.set(deckId) { it.copy(common = on) } }
             for (list in cards.lists) {
-                val n = session.desk.data.items.count { it.list == list.id && it.word != null }
+                val n = session.desk.data.items.filter { it.list == list.id }.wordCount(session.settings.value::script)
                 val by = cards.feeds(list)
                 val count = strings.text(if (n == 1) "1 word" else "{0} words", grouped(n))
                 SettingToggle(listName(list, strings), by?.id == deckId, if (by != null && by.id != deckId) strings.text("{0}, now in {1}", count, deckName(by, strings)) else count) { on -> cards.feed(list, if (on) deckId else null) }

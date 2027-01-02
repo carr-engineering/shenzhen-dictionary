@@ -1,5 +1,6 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.core.user.wordCount
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +48,7 @@ internal fun YourDataSettings(session: AppSession) {
         }
         LinkRow(strings.text("Delete everything")) { deleting = true }
     }
-    found?.let { f -> ImportDialog(f, { found = null }) { found = null; run("The file could not be read") { file.import(f); session.showNotice("Imported") } } }
+    found?.let { f -> ImportDialog(session, f, { found = null }) { found = null; run("The file could not be read") { file.import(f); session.showNotice("Imported") } } }
     if (deleting) DeleteHistoryDialog(
         "Delete everything you made?", "Your lists, known words, reading points, flashcards and history are removed from this device. This cannot be undone.", "Delete", onDismiss = { deleting = false },
     ) { session.desk.deleteEverything(); deleting = false }
@@ -55,12 +56,12 @@ internal fun YourDataSettings(session: AppSession) {
 
 /** What is in the file, before any of it is added. */
 @Composable
-private fun ImportDialog(file: UserFile, onDismiss: () -> Unit, onImport: () -> Unit) {
+private fun ImportDialog(session: AppSession, file: UserFile, onDismiss: () -> Unit, onImport: () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val data = file.data
     val lines = listOfNotNull(
-        (data.items.size to "{0} saved words and sentences").takeIf { it.first > 0 },
+        (data.items.wordCount(session.settings.value::script) + data.items.count { it.sentence != null } to "{0} saved words and sentences").takeIf { it.first > 0 },
         (data.marks.size to "{0} words marked as known or not known").takeIf { it.first > 0 },
         (data.points.size to "{0} words met while reading").takeIf { it.first > 0 },
         (data.cards.count { it.memory != null } to "{0} flashcards").takeIf { it.first > 0 },

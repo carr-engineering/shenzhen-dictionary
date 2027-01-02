@@ -157,7 +157,11 @@ fun UserData.adding(file: UserFile, answers: List<CardAnswer>, newId: () -> Long
     val deckIds = HashMap<Long, Long>()
     for (d in other.decks) {
         val same = decks.firstOrNull { it.id == d.id && d.id == MAIN_DECK } ?: decks.firstOrNull { it.name == d.name }
-        deckIds[d.id] = same?.id ?: newId().also { changes += UserChange.PutDeck(d.copy(id = it, position = (decks.maxOfOrNull { o -> o.position } ?: 0) + 1 + d.position)) }
+        // The lists that feed a deck have other ids here.
+        val settings = if (d.settings.isBlank()) "" else DeckSettings.decode(d.settings, d.id == MAIN_DECK).let { s -> s.copy(lists = s.lists.mapNotNull { listIds[it] }).encode() }
+        deckIds[d.id] = same?.id ?: newId().also { changes += UserChange.PutDeck(d.copy(id = it, position = (decks.maxOfOrNull { o -> o.position } ?: 0) + 1 + d.position, settings = settings)) }
+        // Flashcards that were not set up on this device are asked as they were on the other one.
+        if (same != null && same.id == MAIN_DECK && !DeckSettings.decode(same.settings, true).ready && DeckSettings.decode(settings, true).ready) changes += UserChange.PutDeck(same.copy(settings = settings))
     }
     val cards = cards.associateBy { it.word.key }
     for (c in other.cards) {

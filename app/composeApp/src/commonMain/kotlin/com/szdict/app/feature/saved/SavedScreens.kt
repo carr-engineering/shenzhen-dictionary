@@ -1,5 +1,6 @@
 package com.szdict.app.feature.saved
 
+import com.szdict.core.user.wordCount
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -131,9 +132,9 @@ internal fun savedRows(session: AppSession, items: List<SavedItem>, most: Int = 
     }.value
 }
 
-internal fun countLine(list: SavedList, items: List<SavedItem>, strings: AppStrings): String {
-    val words = items.count { it.word != null }
-    val sentences = items.size - words
+internal fun countLine(session: AppSession, list: SavedList, items: List<SavedItem>, strings: AppStrings): String {
+    val words = items.wordCount(session.settings.value::script)
+    val sentences = items.count { it.sentence != null }
     val parts = listOfNotNull(
         if (words > 0 || (sentences == 0 && list.takes(false))) strings.text(if (words == 1) "1 word" else "{0} words", grouped(words)) else null,
         if (sentences > 0 || !list.takes(false)) strings.text(if (sentences == 1) "1 sentence" else "{0} sentences", grouped(sentences)) else null,
@@ -174,7 +175,7 @@ private fun Shelf(session: AppSession, list: SavedList, items: List<SavedItem>) 
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
             Text(listName(list, strings), Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(countLine(list, items, strings), style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1)
+            Text(countLine(session, list, items, strings), style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = 1)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.muted)
         }
         if (items.isEmpty()) {
@@ -246,7 +247,7 @@ fun SavedListScreen(session: AppSession, route: DetailRoute.SavedListPage, onBac
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom + 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item("count", span = StaggeredGridItemSpan.FullLine) {
-                        Text(countLine(list, items, strings), Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+                        Text(countLine(session, list, items, strings), Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                     }
                     if (rows != null && rows.isEmpty()) item("empty", span = StaggeredGridItemSpan.FullLine) {
                         Text(

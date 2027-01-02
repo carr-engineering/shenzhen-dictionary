@@ -31,7 +31,8 @@ points and the flashcard answered last.
 and for each book its place, progress and fingerprint (not the book). The search history is left out, because others may see the file.
 
 `USER-011` `[MUST]` An import first shows what the file holds and then adds it. It deletes nothing, and importing a file twice changes nothing. The
-newest mark, the larger number of points and the flashcard answered last win; lists and decks with the same name are joined; a book's place
+newest mark, the larger number of points and the flashcard answered last win; lists and decks with the same name are joined. A new deck
+keeps its settings and its lists; the main deck takes over the settings of the file only when the flashcards were not set up here. A book's place
 applies as soon as the same book is in the library, and the place read last wins.
 
 `USER-012` `[MUST]` `Delete everything` asks first and cannot be undone.
@@ -59,7 +60,8 @@ the word; each row can be deleted alone, with undo.
 `LIST-001` `[MUST]` Two lists are always there, `My words` and `My sentences`. Lists the user makes take both.
 
 `LIST-002` `[MUST]` Every word card and word page has a star. A tap saves to the default list at once; a long press opens the lists, where each can be
-switched on or off and a new one made. The message names the word and the list, with `Change`.
+switched on or off and a new one made. The message names the word and the list, with `Change`. A count
+of words counts cards: 裏 and 裡 are one word in Simplified.
 
 `LIST-003` `[MUST]` A sentence has a star wherever it can be heard and copied. It is stored as text with the place it came from.
 

@@ -1,6 +1,7 @@
 package com.szdict.core.user
 
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.Script
 import com.szdict.core.api.Settings
 import com.szdict.core.api.SettingsCodec
 import kotlin.test.Test
@@ -47,6 +48,32 @@ class JoiningTest {
         assertEquals(listOf("", "", "Travel"), once.lists.map { it.name })
         assertEquals(once.lists.last().id, once.items.last().list)
         assertEquals(emptyList(), once.adding(file, answers, newId))
+    }
+
+    @Test
+    fun decksComeWithTheirSettingsAndTheirLists() {
+        val asked = DeckSettings(ready = true, way = AnswerWay.TYPED)
+        val file = UserFile(
+            data.copy(decks = listOf(Deck(1, "", 0, asked.encode()), Deck(9, "Travel words", 1, DeckSettings(lists = listOf(7)).encode()))),
+            emptyList(), 0, emptyList(), 0,
+        )
+        val empty = UserData(lists = data.lists.take(2), decks = listOf(Deck(1, "", 0)))
+        val once = empty.with(empty.adding(file, emptyList(), newId))
+        assertEquals(asked, DeckSettings.decode(once.decks.first().settings))
+        assertEquals(listOf(once.lists.last().id), DeckSettings.decode(once.decks.last().settings, false).lists, "the list has another id here")
+        assertEquals(emptyList(), once.adding(file, emptyList(), newId))
+
+        val own = DeckSettings(ready = true, fresh = 20).encode()
+        val setUp = UserData(lists = data.lists.take(2), decks = listOf(Deck(1, "", 0, own)))
+        assertEquals(own, setUp.with(setUp.adding(file, emptyList(), newId)).decks.first().settings, "flashcards in use here stay as they are")
+    }
+
+    @Test
+    fun spellingsThatAreOneCardCountOnce() {
+        val inside = listOf("裏", "裡").mapIndexed { n, t -> SavedItem(n.toLong(), 1, DictMode.MANDARIN, UserWord(WordKey(DictMode.MANDARIN, t), t, "里", "li3"), at = 1) }
+        assertEquals(1, inside.wordCount { Script.SIMPLIFIED })
+        assertEquals(2, inside.wordCount { Script.TRADITIONAL })
+        assertEquals(0, listOf(data.items.last()).wordCount { Script.SIMPLIFIED })
     }
 
     @Test

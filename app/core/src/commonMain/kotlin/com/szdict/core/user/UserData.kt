@@ -1,6 +1,7 @@
 package com.szdict.core.user
 
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.Script
 
 /** One entry of one dictionary by its permanent key (DATA-014): ids change with every dictionary, keys do not. */
 data class WordKey(val mode: DictMode, val key: String)
@@ -26,6 +27,11 @@ data class SavedList(val id: Long, val name: String, val takes: ListTakes, val f
 
 /** What is in a list: a [word], or a [sentence] with where it came from. */
 data class SavedItem(val id: Long, val list: Long, val mode: DictMode, val word: UserWord? = null, val sentence: String? = null, val source: String = "", val at: Long)
+
+/** How many cards the saved words are in the user's script: spellings that the script writes alike are one (LIST-002). */
+fun Iterable<SavedItem>.wordCount(script: (DictMode) -> Script): Int = mapNotNullTo(HashSet()) { item ->
+    item.word?.let { Triple(it.mode, if (script(it.mode) == Script.SIMPLIFIED) it.simplified else it.traditional, it.reading) }
+}.size
 
 /** The user's own word on whether they know a word (KNOW-002). */
 data class KnownMark(val word: UserWord, val known: Boolean, val at: Long)
