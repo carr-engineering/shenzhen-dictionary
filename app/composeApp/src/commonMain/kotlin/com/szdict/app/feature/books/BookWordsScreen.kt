@@ -1,5 +1,6 @@
 package com.szdict.app.feature.books
 
+import com.szdict.app.benchmark.ProbeReady
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,12 +48,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,9 +64,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +78,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.szdict.app.AppSession
+import com.szdict.app.WordsPage
 import com.szdict.app.feature.settings.SettingToggle
 import com.szdict.app.i18n.AppStrings
 import com.szdict.app.i18n.appStrings
@@ -85,11 +90,9 @@ import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.fadeAtTop
 import com.szdict.app.ui.kit.sheetBottom
 import com.szdict.app.ui.theme.LocalDictionaryPalette
+import com.szdict.app.ui.kit.grouped
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private val USES = listOf(1, 2, 3, 5, 10)
 
 /** The words of a book to study (TXT-140): its numbers and the list, side by side where there is room, else on two pages. */
 @Composable
@@ -102,8 +105,9 @@ fun WordsScreen(session: AppSession, file: String, list: Boolean, onBack: () -> 
     LaunchedEffect(study) { study.start() }
     var picking by remember { mutableStateOf(false) }
     var filtering by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf(false) }
-    val numbers = study.numbers(study.chapter)
+    val onExport = { session.pushBookWords(file, WordsPage.EXPORT) }
+    val numbers = study.numbers
+    ProbeReady("bookwords", numbers != null)
     val words = remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses) }
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
         val wide = maxWidth >= 840.dp
@@ -112,29 +116,27 @@ fun WordsScreen(session: AppSession, file: String, list: Boolean, onBack: () -> 
             if (list) LaunchedEffect(Unit) { onBack() }
             val side = maxOf(12.dp, (maxWidth - 1240.dp) / 2)
             Row(Modifier.fillMaxSize().padding(horizontal = side)) {
-                Overview(study, numbers, null, Modifier.weight(1f).fillMaxHeight(), onBack) { picking = true }
-                WordsPane(session, study, words, Modifier.weight(1f).fillMaxHeight(), null, { picking = true }, { filtering = true }) { exporting = true }
+                Overview(study, numbers, null, onExport, Modifier.weight(1f).fillMaxHeight(), onBack) { picking = true }
+                WordsPane(session, study, words, Modifier.weight(1f).fillMaxHeight(), null, { picking = true }, { filtering = true }, onExport)
             }
         } else {
             val pane = Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxSize()
-            if (list) WordsPane(session, study, words, pane, onBack, { picking = true }, { filtering = true }) { exporting = true }
-            else Overview(study, numbers, { words?.let { session.pushBookWords(file, list = true) } }, pane, onBack) { picking = true }
+            if (list) WordsPane(session, study, words, pane, onBack, { picking = true }, { filtering = true }, onExport)
+            else Overview(study, numbers, { words?.let { session.pushBookWords(file, WordsPage.LIST) } }, onExport, pane, onBack) { picking = true }
         }
     }
     val sheetWide = isWideWindow()
     if (picking) ChapterPicker(study, sheetWide) { picking = false }
-    if (filtering) FilterSheet(study, numbers, sheetWide) { filtering = false }
-    if (exporting && words != null) ExportSheet(session, library, study, words, sheetWide) { exporting = false }
+    if (filtering) FilterSheet(study, sheetWide) { filtering = false }
 }
 
-internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
 private fun percentOf(part: Int, all: Int): String = if (all == 0) "0%" else (part * 100f / all).let { if (it > 0f && it < 0.5f) "<1%" else "${it.roundToInt()}%" }
 private fun tenth(a: Int, b: Int): String = if (b == 0) "0" else (a * 10f / b).roundToInt().let { "${it / 10}.${it % 10}" }
 
-private fun levelName(strings: AppStrings, level: Int) = when (level) { in 1..6 -> "HSK $level"; 7 -> "HSK 7–9"; else -> strings.text("Not in HSK") }
-private fun aboveName(strings: AppStrings, above: Int) = when (above) { 0 -> strings.text("All levels"); 7 -> strings.text("Not in HSK"); else -> strings.text("Above HSK {0}", above) }
+internal fun levelName(strings: AppStrings, level: Int) = when (level) { in 1..6 -> "HSK $level"; 7 -> "HSK 7–9"; else -> strings.text("Not in HSK") }
+internal fun aboveName(strings: AppStrings, above: Int) = when (above) { 0 -> strings.text("All levels"); 7 -> strings.text("Not in HSK"); else -> strings.text("Above HSK {0}", above) }
 private fun usesName(strings: AppStrings, uses: Int) = strings.text("{0}× or more", uses)
-private fun placeName(strings: AppStrings, study: BookStudy, chapter: Int?) = if (chapter == null) strings.text("Whole book") else chapterName(strings, study.titles.getOrElse(chapter) { "" }, chapter)
+internal fun placeName(strings: AppStrings, study: BookStudy, chapter: Int?) = if (chapter == null) strings.text("Whole book") else chapterName(strings, study.titles.getOrElse(chapter) { "" }, chapter)
 
 /**
  * A bar that what scrolls below it shows through. The page has no line or shadow under it: the bar has the
@@ -149,7 +151,7 @@ internal fun PageBar(modifier: Modifier, onHeight: (Int) -> Unit, space: Dp = 8.
 }
 
 @Composable
-private fun BackAndTitle(title: String, onBack: (() -> Unit)?, end: @Composable () -> Unit) {
+internal fun BackAndTitle(title: String, onBack: (() -> Unit)?, end: @Composable () -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -186,22 +188,33 @@ private fun ActionPill(label: String, enabled: Boolean, onClick: () -> Unit) {
 
 /** While words are counted, or when the book cannot be read. */
 @Composable
-private fun Counting(study: BookStudy, modifier: Modifier) {
+internal fun Counting(study: BookStudy, modifier: Modifier) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (study.failed) Text(strings.text("The words of this book could not be counted."), color = palette.muted, textAlign = TextAlign.Center)
         else {
             Text(strings.text("Counting the words…"), color = palette.muted, textAlign = TextAlign.Center)
-            ProgressLine(if (study.titles.isEmpty()) 0f else study.done.toFloat() / study.titles.size, palette.accent, palette.border, Modifier.widthIn(max = 240.dp))
+            ProgressLine(study.progress, palette.accent, palette.border, Modifier.widthIn(max = 240.dp))
         }
+    }
+}
+
+/** Over the numbers and the list of a book while the rest of it is counted: they grow with every chapter (TXT-145). */
+@Composable
+internal fun StillCounting(study: BookStudy, modifier: Modifier) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Hint(if (study.hasChapters) strings.text("Counted {0} of {1} chapters", grouped(study.done), grouped(study.titles.size)) else strings.text("Counting the words…"))
+        ProgressLine(study.progress, palette.accent, palette.border)
     }
 }
 
 // ---- the numbers ----
 
 @Composable
-private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Unit)?, modifier: Modifier, onBack: () -> Unit, onPick: () -> Unit) {
+private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Unit)?, onExport: () -> Unit, modifier: Modifier, onBack: () -> Unit, onPick: () -> Unit) {
     val strings = appStrings()
     val density = LocalDensity.current
     var bar by remember { mutableIntStateOf(0) }
@@ -210,7 +223,12 @@ private fun Overview(study: BookStudy, numbers: StudyNumbers?, onList: (() -> Un
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = with(density) { bar.toDp() })
                 .padding(horizontal = 16.dp).padding(bottom = navigationBottom() + 24.dp),
         ) {
-            if (numbers == null) Counting(study, Modifier) else Numbers(study, numbers, onList)
+            if (numbers == null) Counting(study, Modifier)
+            else {
+                if (!study.complete && !study.failed) StillCounting(study, Modifier.padding(top = 4.dp, bottom = 14.dp))
+                Numbers(study, numbers, onList)
+                FlashcardsCard(study, numbers, onExport)
+            }
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
             BackAndTitle(strings.text("Words to study"), onBack) { if (study.hasChapters) PickerPill(placeName(strings, study, study.chapter), onPick) }
@@ -245,7 +263,7 @@ private fun Numbers(study: BookStudy, numbers: StudyNumbers, onList: (() -> Unit
             ) { on -> study.uses = if (on) 2 else 1 }
         }
     }
-    val count = numbers.above(study.above, study.uses).size
+    val count = study.toStudy(study.chapter) ?: 0
     if (onList != null) Button(
         onClick = onList, enabled = count > 0, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent), contentPadding = PaddingValues(start = 20.dp, end = 14.dp),
@@ -296,6 +314,48 @@ private fun FactRow(vararg facts: Fact) {
     }
 }
 
+/** TXT-147: the words of the book are a deck waiting to be made. It shows the first cards. */
+@Composable
+private fun FlashcardsCard(study: BookStudy, numbers: StudyNumbers, onExport: () -> Unit) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    val words = remember(numbers, study.above, study.uses) { numbers.above(study.above, study.uses) }
+    if (words.isEmpty()) return
+    // Long words do not fit on a card this small.
+    val top = remember(words) { (words.asSequence().filter { it.text.length <= 2 }.take(3).toList() + words.take(3)).distinct().take(3) }
+    LaunchedEffect(study, top) { try { study.lookUp(top) } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+    Surface(onExport, Modifier.fillMaxWidth().padding(top = 16.dp).semantics(mergeDescendants = true) { role = Role.Button }, shape = RoundedCornerShape(20.dp), color = palette.accent, contentColor = palette.onAccent) {
+        Row(Modifier.heightIn(min = 124.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(138.dp, 124.dp).clearAndSetSemantics { }) {
+                top.asReversed().forEachIndexed { i, word ->
+                    val at = i + 3 - top.size
+                    Surface(
+                        Modifier.offset(x = (14 + 22 * at).dp, y = listOf(24, 20, 22)[at].dp).size(66.dp, 84.dp).rotate(listOf(-10f, -1f, 8f)[at]),
+                        RoundedCornerShape(9.dp), palette.panel, contentColor = palette.fg, shadowElevation = 3.dp,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val text = study.known[word.text]?.headword ?: word.text
+                            // A picture of a card: it does not grow with the text size.
+                            Text(text, fontSize = with(LocalDensity.current) { (if (text.length <= 2) 22 else 15).dp.toSp() }, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(strings.text(if (study.chapter == null) "Flashcards for this book" else "Flashcards for this chapter"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 24.sp), fontWeight = FontWeight.Bold)
+                Text(
+                    when (study.above) {
+                        0 -> strings.text("{0} words", grouped(words.size))
+                        7 -> strings.text("{0} words outside HSK", grouped(words.size))
+                        else -> strings.text("{0} words above HSK {1}", grouped(words.size), study.above)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
 // ---- the list ----
 
 @Composable
@@ -313,9 +373,13 @@ private fun WordsPane(
     var shown by remember { mutableStateOf(choice) }
     LaunchedEffect(choice) { if (shown != choice) { shown = choice; state.scrollToItem(0) } }
     if (words != null) LookUpVisible(study, words, state)
+    // While chapters come in, words move up and down: a list that is at its top stays there.
+    val last = remember { arrayOf(words) }
+    SideEffect { if (last[0] !== words) { last[0] = words; if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(0) } }
     Box(modifier) {
         if (words == null) Counting(study, Modifier.padding(top = with(density) { bar.toDp() }))
         else LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(top = with(density) { bar.toDp() }, bottom = navigationBottom() + 24.dp)) {
+            if (!study.complete && !study.failed) item { StillCounting(study, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             if (words.isEmpty()) item { Text(strings.text("No words like this"), Modifier.padding(16.dp), color = palette.muted) }
             itemsIndexed(words, key = { _, w -> w.text }) { i, word ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = palette.border)
@@ -324,7 +388,7 @@ private fun WordsPane(
         }
         PageBar(Modifier.align(Alignment.TopCenter), { bar = it }) {
             BackAndTitle(if (words == null) "" else strings.text("{0} words", grouped(words.size)), onBack) {
-                ActionPill(strings.text("Export"), enabled = !words.isNullOrEmpty(), onExport)
+                ActionPill(strings.text("Export"), enabled = !words.isNullOrEmpty() && study.complete, onExport)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Beside the numbers the chapter is chosen there.
@@ -420,7 +484,6 @@ private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit
             items(study.titles.size + 1) { row ->
                 val chapter = if (row == 0) null else row - 1
                 val selected = chapter == study.chapter
-                val numbers = study.numbers(chapter)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.accentSoft else palette.panel)
                         .selectable(selected, role = Role.RadioButton) { study.chapter = chapter; close() }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -430,7 +493,7 @@ private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit
                         Text(placeName(strings, study, chapter), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = if (selected) palette.accent else palette.fg, fontWeight = if (selected || row == 0) FontWeight.SemiBold else null)
                         if (chapter != null && chapter == study.here) Hint(strings.text("You are here"))
                     }
-                    Text(remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses)?.size?.let(::grouped) } ?: "…", style = MaterialTheme.typography.bodyMedium, color = palette.muted)
+                    Text(study.toStudy(chapter)?.let(::grouped) ?: "…", style = MaterialTheme.typography.bodyMedium, color = palette.muted)
                 }
             }
         }
@@ -438,7 +501,7 @@ private fun ChapterPicker(study: BookStudy, wide: Boolean, onDismiss: () -> Unit
 }
 
 @Composable
-private fun WideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun WideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     val palette = LocalDictionaryPalette.current
     Button(onClick, Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 52.dp), enabled, colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent)) {
         Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -446,7 +509,7 @@ private fun WideButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FilterSheet(study: BookStudy, numbers: StudyNumbers?, wide: Boolean, onDismiss: () -> Unit) {
+private fun FilterSheet(study: BookStudy, wide: Boolean, onDismiss: () -> Unit) {
     val strings = appStrings()
     AppSheet(onDismiss, wide, strings.text("Which words")) { close ->
         SheetTitle(strings.text("Which words")) { close() }
@@ -454,61 +517,12 @@ private fun FilterSheet(study: BookStudy, numbers: StudyNumbers?, wide: Boolean,
             FieldLabel(strings.text("Above HSK level"))
             SegmentedPillRow(listOf(strings.text("All"), "1", "2", "3", "4", "5", "6", "7–9"), study.above, { study.above = it }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
             FieldLabel(strings.text("Used at least"), Modifier.padding(top = 10.dp))
-            SegmentedPillRow(USES.map { "$it×" }, USES.indexOf(study.uses), { study.uses = USES[it] }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
-            val count = remember(numbers, study.above, study.uses) { numbers?.above(study.above, study.uses)?.size ?: 0 }
+            SegmentedPillRow(STUDY_USES.map { "$it×" }, STUDY_USES.indexOf(study.uses), { study.uses = STUDY_USES[it] }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp)
+            val count = study.toStudy(study.chapter) ?: 0
             WideButton(strings.text("Show {0} words", grouped(count)), enabled = true) { close() }
         }
     }
 }
 
-/** TXT-144: the words of the list, as many as wanted, for a flashcard app. */
 @Composable
-private fun ExportSheet(session: AppSession, library: BookLibrary, study: BookStudy, words: List<StudyWord>, wide: Boolean, onDismiss: () -> Unit) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    var format by remember { mutableStateOf(WordFormat.ANKI) }
-    var busy by remember { mutableStateOf(false) }
-    val title = rememberBookNames(session, study.book).first + (study.chapter?.let { " · " + placeName(strings, study, it) } ?: "")
-    // What is copied goes through the clipboard, which does not take a whole novel.
-    val amounts = listOf(100, 300).filter { it < words.size } + if (format.file) words.size else minOf(words.size, WordExport.MOST_COPIED)
-    var chosen by remember { mutableIntStateOf(1) }
-    val at = chosen.coerceIn(amounts.indices)
-    AppSheet(onDismiss, wide, strings.text("Export words")) { close ->
-        SheetTitle(strings.text("Export words")) { close() }
-        Column(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 8.dp)) {
-            if (amounts.size > 1) {
-                FieldLabel(strings.text("How many, most used first"), Modifier.padding(bottom = 8.dp))
-                SegmentedPillRow(amounts.map { if (it == words.size) strings.text("All {0}", grouped(it)) else grouped(it) }, at, { chosen = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), equalWidth = true, minHeight = 48.dp)
-            }
-            Column(Modifier.selectableGroup()) {
-                for (f in WordFormat.entries) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (f == format) palette.accentSoft else palette.panel)
-                        .selectable(f == format, role = Role.RadioButton) { format = f }.heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    RadioButton(f == format, null, colors = RadioButtonDefaults.colors(selectedColor = palette.accent, unselectedColor = palette.muted))
-                    Column {
-                        Text(f.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = palette.fg)
-                        Hint(strings.text(f.hint))
-                    }
-                }
-            }
-            WideButton(strings.text(if (format.file) "Save {0} words" else "Copy {0} words", grouped(amounts[at])), enabled = !busy) {
-                busy = true
-                session.scope.launch {
-                    try {
-                        val wanted = words.take(amounts[at])
-                        study.lookUp(wanted)
-                        val made = study.written(format, wanted, title)
-                        if (format.file) library.shareMade(format.fileName(title), made)
-                        else if (session.env.clipboard.writeText(made.decodeToString())) session.showNotice("Copied")
-                        close()
-                    } catch (e: CancellationException) { throw e } catch (_: Exception) { session.showNotice("The words could not be exported") } finally { busy = false }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun navigationBottom(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+internal fun navigationBottom(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

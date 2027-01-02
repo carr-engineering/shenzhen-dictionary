@@ -1,5 +1,6 @@
 package com.szdict.app.feature.english
 
+import com.szdict.app.benchmark.ProbeReady
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import com.szdict.app.ui.kit.LinkedText
@@ -198,6 +199,7 @@ fun EnglishEntryScreen(
     val density = LocalDensity.current
     val headwordPx = with(density) { 56.dp.toPx() }
     val titleVisible by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > headwordPx } }
+    ProbeReady("english", page != null)
     val headword = page?.card?.headword ?: route.headword
     val shareUrl = remember(headword) { Routes.url(Route.EnglishWord(headword)) }
     EntryFrame(

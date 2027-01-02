@@ -28,7 +28,7 @@ class BookLibraryTest {
     fun wordsToStudyAreTheOnesAboveTheLevel() {
         assertNull(BookRecord("a", "a").wordsToStudy(3), "not counted yet")
         val words = listOf(StudyWord("a", 6, 1, listOf(1)), StudyWord("b", 3, 4, listOf(2)), StudyWord("c", 2, 8, listOf(3)), StudyWord("d", 1, 6, listOf(4)))
-        val numbers = StudyNumbers(words, emptyMap(), emptyMap(), 1)
+        val numbers = StudyNumbers(words, emptyList(), 1)
         val book = BookRecord("a", "a", repeated = numbers.levels(ofCharacters = false, all = false))
         for (level in 1..6) assertEquals(numbers.above(level, 2).size, book.wordsToStudy(level), "level $level")
     }

@@ -186,7 +186,7 @@ from the `PrivacyPolicy*.kt` sources).
   home, Reading, OCR, HSK and credits pages come from the release's `pages/` folder, and word pages
   from the word page service. The app takes over when the visitor needs it (`?app=1` on the same URL
   serves `index.html`). `/zh/search` and `/yue/search` show the mode's home page, which runs the
-  search. Routes with no page of their own (`/settings`, `/voice`) use `index.html`; so does every route once the service worker has the dictionary. Caddy
+  search. Routes with no page of their own (`/settings`, `/voice`, `/zh/radicals`) use `index.html`; so does every route once the service worker has the dictionary. Caddy
   serves `/privacy` from `privacy.html` (the running app opens its own bundled copy); `sw.js`,
   `index.html`, `data/manifest.json` and the pages must be revalidated on every request
   (`Cache-Control: no-cache`).
@@ -393,7 +393,7 @@ route {
 	try_files {path} /pages{path}.html /pages{path}/index.html /pages{path}
 
 	# The app's routes without any page are the app shell; every other missing path is the 404 page.
-	@appOnly path_regexp ^/(settings|voice|yue/hsk(/[1-7])?)/?$
+	@appOnly path_regexp ^/(settings|voice|yue/hsk(/[1-7])?|(zh|yue)/hsk/more|(zh|yue)/radicals(/[0-9]{1,3})?|(zh|yue)/history)/?$
 	rewrite @appOnly /index.html
 	file_server {
 		precompressed br gzip

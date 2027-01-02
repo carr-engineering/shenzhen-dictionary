@@ -216,7 +216,7 @@ rendering, and never removes the entry's core content.
 Three cases have a **download or loading state** instead:
 - **Voice model on mobile** (`VOICE-095`). Play builds receive it as an on-demand Play Asset Delivery
   pack; the direct APK bundles it; iOS uses the system's on-device speech models, which iOS downloads
-  per language through Speech `AssetInventory`. While the model is missing, the Voice destination
+  per language through Speech `AssetInventory`. While the model is missing, the Subtitles destination
   shows its download state (size where the platform reports it, progress, retry) in place of the
   transcript; every other destination works normally.
 - **Web OCR model** (`ARCH-197`, `DATA-196`). The browser uses the same PP-OCR ONNX models as Android and iOS
@@ -447,7 +447,8 @@ warns about.
 
 `GLB-071` `[MUST]` Content scrolls **beneath** the status bar; a top-aligned vertical gradient scrim
 from `bg` to transparent (status-bar height + 12 dp) keeps it legible. No opaque top strip. Over an open
-book `bg` is that of the chosen page colour (`SET-040`). Every page has a scrim of its own, which slides with it.
+book `bg` is that of the chosen page colour (`SET-040`). Every page has a scrim of its own, which slides with it. At the sides, where a page keeps
+clear of a camera or a navigation bar (a phone in landscape), its colour goes on to the edge of the screen.
 
 `GLB-072` `[MUST]` Lists apply top content padding equal to the status-bar inset plus the height of
 any floating header, and bottom padding equal to the bottom safe inset plus 16–24 dp, so first and
@@ -618,18 +619,19 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/{mode}-{script}/word/{headword}` | Search for the headword (a word URL without its reading, typed or shortened by hand). On Web, the page answers `301` to the word when the headword is one word in that script, else lists its words (`GLB-113`) | all |
 | `/{mode}/word/{natural-key}` | Search with that entry pushed on the detail stack; natural key per `DATA-014` / `DATA-212`, from that mode's dataset. Written only by the widget (`SET-064`); links of earlier releases keep working, and on Web the page answers `301` to the entry's word URL | all |
 | `/en/word/{headword}` | Search with the English page of that headword pushed (`ENT-154`); the same in both modes, so it carries no mode. On Web, also the indexable English word page | all |
-| `/{mode}/grammar/{slug}-{id}` | HSK, Grammar view, with that lesson pushed (`GLB-117`), its words in that mode. On Web, also the indexable lesson page | all |
-| `/{mode}/hsk`, `/{mode}/hsk/{level}` | HSK, optionally at level 1–7, in that mode | all |
+| `/{mode}/grammar/{slug}-{id}` | HSK, the grammar of the lesson's level (or the lessons outside HSK), with that lesson pushed (`GLB-117`), its words in that mode. On Web, also the indexable lesson page | all |
+| `/{mode}/hsk`, `/{mode}/hsk/{level}`, `/{mode}/hsk/more` | HSK, optionally at level 1–7 or at the grammar lessons outside HSK (`HSK-104`), in that mode | all |
+| `/{mode}/radicals`, `/{mode}/radicals/{number}` | The radicals (`RAD-001`), optionally with the characters of radical 1–214 (`RAD-010`), in that mode. On Web these have no static page: the address is the app itself | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
 | `/ocr` | OCR destination in its initial input state (`CAM-006`; camera feed with the pick-image button at every width, `CAM-130`…`CAM-135`) | all |
-| `/voice` | Voice destination | mobile |
+| `/voice` | Subtitles destination | mobile |
 | `/settings` | Settings (pushed from Search, `SET-005`) | all |
 | `/privacy` | Privacy policy (`GLB-114`, `SET-090`) | all |
 | `/credits` | Data sources and libraries, a static page (`GLB-113`) | Web |
 
 **Mode rule.** A route carries the mode segment **if and only if the URL itself names dictionary
-content** — a query, an entry or an HSK level, plus the empty Search screen that shows mode-specific
+content** — a query, an entry, an HSK level or a radical, plus the empty Search screen that shows mode-specific
 discovery content. Routes that name only a destination or page (`/`, `/reading`, `/ocr`, `/voice`,
 `/settings`, `/privacy`) carry no mode segment and use the user's persisted dictionary mode (`SET-010`); their content (a
 draft, a capture, a transcript) is never in the URL (`GLB-112`).
@@ -645,8 +647,8 @@ the link opens, **never** the user's preference:
   detail stack as a route in the link's mode; routes pushed from it (reference taps, entries opened from
   its examples or its word-candidate sheets) inherit that mode. Popping back past it, or leaving the
   stack (switching destination, `PROD-055`), returns to screens in the persisted mode.
-- `/{mode}`, `/{mode}/search?…` and `/{mode}/hsk[/{level}]` in a mode other than the persisted one show
-  Search or HSK in the link's mode. The screen keeps that mode while it stays open (further queries or
+- `/{mode}`, `/{mode}/search?…`, `/{mode}/hsk[/{level}]` and `/{mode}/radicals[/{number}]` in a mode other than the persisted one show
+  Search, HSK or the radicals in the link's mode. The screen keeps that mode while it stays open (further queries or
   level changes on it use the link's mode) and indicates that it differs from the persisted mode.
   Switching destination, going back past it (`PROD-056`) or a cold start returns that destination to
   the persisted mode with its own saved state (`SET-013`).
@@ -880,9 +882,16 @@ announces its state. When shown, a character's or word's label includes its read
 ## 14. Window size
 
 `GLB-125` `[MUST]` **List-detail layout.** At a window width of at least **760 dp** (Web: 760 CSS px;
-the long edge of a modern phone in landscape) Search, HSK and Reading use a two-pane list-detail layout: the list or
+the long edge of a modern phone in landscape) Search and Reading use a two-pane list-detail layout (HSK and Radicals: `GLB-127`): the list or
 passage on one side, the top entry-detail route on the other. Below 760 the layout is single-pane and
 entry detail is pushed full screen. Window width is used, not screen width, so split screen and
 resized browser windows switch accordingly. The panes share the area evenly up to 600 dp each and
 stay centred on wider windows. Word choices follow the same width breakpoint (`TXT-040`). `PROD-054`, `ENT-015`,
 `ENT-019`, `SRCH-096` and `ARCH-051` reference this rule.
+
+`GLB-127` `[MUST]` **List pages** (HSK, Radicals, the characters of a radical; user decision 2027-01-02). They are routes of the
+detail stack. Below 760 dp they cover the window like a word. From 760 dp a list has the whole width beside the rail, up to
+1200 dp, with as many columns as fit, until something is opened from it; then the list and what was opened share the width as
+in `GLB-125`, and closing it gives the list the whole width again. A radical opened from the radicals stands beside them, and takes their
+place when one of its characters is opened. When the list gives up columns, the item that is open stays in view. Another choice in the
+list replaces the one before it; the list stays. Back goes one step; the list keeps its place while the session lasts.

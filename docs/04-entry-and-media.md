@@ -167,6 +167,7 @@ provider. Key the pager subtree on the immutable tab list.
    An entry whose only source is Unihan (or the HSK parser patch) shows its single labelled block
    (`ENT-126`);
 3. **structured notes** joined by ` • `, muted, also with tappable references (`ENT-057`);
+   and `Say it` (`VOICE-120`), where practice is offered;
 4. **Grammar** section, for a word with lessons (`ENT-127`);
 5. **Examples** section (`MED-040`; Cantonese mode `MED-048`);
 6. the **Parts** section (`ENT-120`), always last and not collapsible.
@@ -576,7 +577,7 @@ On every card surface — search results, the HSK grid, related and sub-span row
 the Day — the HSK input renders **only level badges** (`HSK n` / `HSK 7-9`, `HSK-040`); the card never
 shows a part-of-speech (grammatical class) tag, which belongs to the entry header alone (`ENT-020`
 item 4, `HSK-041`). A single-character entry's outlined recognition badge appears before the word
-badges. Cards in the HSK destination's Characters list show the recognition badge alone.
+badges. Cards in the HSK page's Characters list show the recognition badge alone.
 
 `ENT-071` `[MUST]` Its content derivation (definition concatenation, redirect header suppression,
 embedded-variant stripping, note visibility) is the merge logic of `SRCH-082` and must be implemented

@@ -1,10 +1,26 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.app.ui.kit.LocalReduceMotion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.szdict.app.ui.kit.AlternativeChips
 import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.kit.WithTooltip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -97,7 +113,8 @@ import com.szdict.core.api.SegmentationMode
 import com.szdict.core.api.VoiceLanguage
 import kotlinx.coroutines.launch
 
-/** The Voice destination (VOICE-001, VOICE-002). The signature is the contract with the app shell. */
+/** The Subtitles destination (VOICE-001, VOICE-002). The signature is the contract with the app shell. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Boolean = true) {
     val holder = remember(session) { VoiceStateHolder.of(session) }
@@ -117,6 +134,15 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
     val pendingRoute by IncomingIntents.pendingRoute.collectAsState()
     LaunchedEffect(pendingRoute) { IncomingIntents.consumeRouteIf { it == Route.Voice } }
 
+    TranscriptPane(session, holder, modifier)
+}
+
+/** The transcript with its controls. */
+@Composable
+private fun TranscriptPane(session: AppSession, holder: VoiceStateHolder, modifier: Modifier) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    val settings by session.settings.collectAsState()
     val listState = rememberLazyListState()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -127,7 +153,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Below 600 dp the app's bottom bar sits under this screen and owns the navigation inset.
-        val bottomInset = if (maxWidth < 600.dp) 0.dp else navInset
+        val bottomInset = if (LocalWindowInfo.current.containerDpSize.width < 600.dp) 0.dp else navInset
         // The controls stay reachable above the word sheet at its peek height (TXT-044).
         val sheetInset = LocalSheetInset.current.coerceAtMost(maxHeight * 0.5f)
         val barHeight = with(density) { barHeightPx.toDp() }.coerceAtLeast(topInset)
@@ -139,7 +165,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
             val panelPad = Modifier.padding(top = barHeight, bottom = bottomPad)
             when {
                 !holder.available -> Box(panelPad) { CenteredPanel { PanelText(strings.text(VoiceError.MODEL_UNAVAILABLE.label)) } }
-                holder.isEmpty && pack != VoicePackState.Present -> Box(panelPad) { ModelDownloadPanel(pack, onRequest = holder::requestModel) }
+                holder.isEmpty && pack != VoicePackState.Present && pack != VoicePackState.Checking -> Box(panelPad) { ModelDownloadPanel(pack, onRequest = holder::requestModel) }
                 permission == MicPermissionStatus.DENIED || permission == MicPermissionStatus.DENIED_PERMANENTLY ->
                     Box(panelPad) {
                         PermissionPanel(
@@ -148,16 +174,14 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
                             onOpenSettings = holder::openPermissionSettings,
                         )
                     }
-                holder.isEmpty -> Box(panelPad) {
-                    CenteredPanel {
-                        PanelText(strings.text(when {
-                            holder.showStop -> if (holder.phase == VoicePhase.LISTENING) "Listening…" else "Preparing…"
-                            holder.hasLanguageSelector -> "Tap the microphone to start transcribing."
-                            else -> "Tap the microphone and speak Mandarin or English."
-                        }))
+                else -> {
+                    Transcript(holder, session, listState, topPad, bottomPad)
+                    AnimatedVisibility(holder.isEmpty && holder.activity == null, panelPad, enter = fadeIn(tween(250, delayMillis = 200)), exit = fadeOut(tween(120))) {
+                        CenteredPanel {
+                            PanelText(strings.text(if (holder.hasLanguageSelector) "Tap the microphone to start transcribing." else "Tap the microphone and speak Mandarin or English."))
+                        }
                     }
                 }
-                else -> Transcript(holder, session, listState, topPad, bottomPad)
             }
             Column(
                 Modifier
@@ -172,12 +196,12 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
                     Text(
                         text = strings.text(status),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (holder.error != null) MaterialTheme.colorScheme.error else palette.muted,
+                        color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-                if (!holder.isEmpty && pack != VoicePackState.Present) {
+                if (!holder.isEmpty && pack != VoicePackState.Present && pack != VoicePackState.Checking) {
                     ModelDownloadPanel(pack, onRequest = holder::requestModel, inline = true)
                 }
             }
@@ -187,6 +211,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
             scrolledUnder = listState.canScrollBackward,
             modifier = Modifier.align(Alignment.TopCenter),
             onBarHeight = { barHeightPx = it },
+            color = palette.bg,
         ) {
             Column(
                 Modifier.widthIn(max = 900.dp).fillMaxWidth()
@@ -196,7 +221,7 @@ fun VoiceScreen(session: AppSession, modifier: Modifier = Modifier, active: Bool
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     VoiceRecordButton(holder)
@@ -299,8 +324,9 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
         if (last >= 0) listState.scrollToItem(last, Int.MAX_VALUE / 4)
     }
     // Starting to listen always brings the end back into view.
-    LaunchedEffect(holder.listening) {
-        if (holder.listening) {
+    val active = holder.activity != null
+    LaunchedEffect(active) {
+        if (active) {
             resume()
             scrollToEnd()
         }
@@ -309,14 +335,18 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
     // opens: keep the end in view.
     LaunchedEffect(bottomPad) { if (follow) scrollToEnd() }
     val following = follow && !sheetPaused
-    LaunchedEffect(lines.size, live?.display, holder.listening, following) {
-        if (holder.listening && following) scrollToEnd()
+    // Nothing moves under a finger: the word it is on is the word it opens (VOICE-036).
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(lines.size, live?.display, active, following, touched) {
+        if (active && follow && !sheetPaused && !touched) scrollToEnd()
     }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
+            modifier = Modifier.fillMaxSize().nestedScroll(userScroll).pointerInput(Unit) {
+                awaitPointerEventScope { while (true) touched = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } }
+            },
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPad, bottom = bottomPad),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -329,8 +359,11 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
                     selectedOffset = holder.selectedOffset(utterance),
                     onTap = { offset -> holder.onTap(utterance.id, offset) },
                     modifier = Modifier.fillMaxWidth(),
+                    doubtful = holder.doubtful(utterance),
                 )
             }
+            // VOICE-043: under what was said last, from the tap on the microphone until it is off.
+            item("activity") { ActivityLine(holder.activity) }
         }
         AnimatedVisibility(
             visible = listState.canScrollForward && holder.listening && !following,
@@ -354,6 +387,33 @@ private fun Transcript(holder: VoiceStateHolder, session: AppSession, listState:
             }
         }
     }
+}
+
+/** A beating dot and what the microphone is doing. Only the words change; when it is off, the line fades away where it stands. */
+@Composable
+private fun ActivityLine(activity: String?) {
+    val palette = LocalDictionaryPalette.current
+    var label by remember { mutableStateOf(activity.orEmpty()) }
+    if (activity != null) label = activity
+    AnimatedVisibility(
+        activity != null,
+        enter = fadeIn(tween(200)),
+        exit = (fadeOut(tween(350)) + shrinkVertically(tween(250, delayMillis = 350))).orFade(),
+    ) {
+        val beat = if (LocalReduceMotion.current) null else rememberInfiniteTransition().animateFloat(1f, .25f, infiniteRepeatable(tween(700), RepeatMode.Reverse))
+        Row(Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).graphicsLayer { alpha = beat?.value ?: 1f }.background(palette.accent, CircleShape))
+            Crossfade(label, animationSpec = tween(180)) { Text(appStrings().text(it), style = MaterialTheme.typography.bodyMedium, color = palette.muted) }
+        }
+    }
+}
+
+/** "Could also be" for the selected word of the transcript, as in the camera's text (VOICE-044). */
+@Composable
+internal fun VoiceAlternatives(holder: VoiceStateHolder) {
+    val spot = holder.spot
+    LaunchedEffect(spot) { spot?.let { holder.loadAlternatives(it) } }
+    AlternativeChips(spot, spot?.let(holder::alternatives).orEmpty(), holder::pickAlternative)
 }
 
 /** How close to the end a user's scroll must come for the transcript to follow the live line again (VOICE-043). */

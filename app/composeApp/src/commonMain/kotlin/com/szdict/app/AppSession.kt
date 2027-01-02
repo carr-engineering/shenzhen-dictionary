@@ -20,6 +20,7 @@ import com.szdict.app.feature.books.readSentences
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.AudioClipKind
 import com.szdict.core.api.AudioPlan
+import com.szdict.core.api.BookLook
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.EntryCard
@@ -57,6 +58,8 @@ class AppEnv(
     val systemLocaleTag: () -> String = { "en" },
     val appVersion: String = "",
     val appPlatform: AppPlatform = AppPlatform.ANDROID,
+    /** Where the user's own data is kept (USER-001). */
+    val userStore: com.szdict.core.user.UserStore = com.szdict.core.user.MemoryUserStore(),
 ) {
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> service(key: String): T? = services[key] as? T
@@ -66,7 +69,7 @@ enum class AppPlatform(val appLabel: String) {
     ANDROID("Android app"), IOS("iOS app"), WEB("Web app"),
 }
 
-enum class Destination { SEARCH, OCR, VOICE, READING, HSK, SETTINGS }
+enum class Destination { SEARCH, OCR, VOICE, READING, SETTINGS }
 
 /** One route of the detail stack (ENT-010, SET-005, ARCH-199). [key] is unique per visit (GLB-051). */
 sealed interface DetailRoute {
@@ -86,8 +89,21 @@ sealed interface DetailRoute {
     data class Book(override val key: Long, val file: String) : DetailRoute
     /** The details of a book: of the one about to be added when [file] is null (TXT-121). */
     data class BookDetails(override val key: Long, val file: String?) : DetailRoute
-    /** The words of a book to study (TXT-140): the overview, or in a narrow window the [list] on a page of its own. */
-    data class BookWords(override val key: Long, val file: String, val list: Boolean) : DetailRoute
+    /** The words of a book to study (TXT-140): the overview, or on a page of its own the list, in a narrow window, or the export. */
+    data class BookWords(override val key: Long, val file: String, val page: WordsPage) : DetailRoute
+    /** Pronunciation practice (VOICE-110): the chart, the tones and sentences to say. */
+    data class Pronunciation(override val key: Long) : DetailRoute
+    /** The HSK lists (HSK-001); which level and which of its lists is kept by the session. */
+    data class Hsk(override val key: Long, val mode: DictMode) : DetailRoute
+    /** Past searches and opened words (HIST-006). */
+    data class History(override val key: Long, val mode: DictMode) : DetailRoute
+    /** The user's lists (LIST-004), and one of them (LIST-005). */
+    data class Saved(override val key: Long) : DetailRoute
+    data class SavedListPage(override val key: Long, val list: Long) : DetailRoute
+    /** The 214 radicals (RAD-001). */
+    data class Radicals(override val key: Long, val mode: DictMode) : DetailRoute
+    /** What is filed under radical [number] (RAD-010); [found] is the character it was opened for. */
+    data class RadicalCharacters(override val key: Long, val number: Int, val mode: DictMode, val found: String? = null) : DetailRoute
 }
 
 /**
@@ -116,7 +132,12 @@ data class WordSheetRequest(
     val restoreOnBack: Boolean = false,
     /** The sentence around an offset of [passage], for the row at the foot of the sheet (TXT-136). */
     val sentence: ((Int) -> SheetSentence?)? = null,
+    /** Something to say (VOICE-121): the sheet scores it in place of the words. */
+    val practice: PracticeRequest? = null,
 )
+
+/** A sentence to say, or a word with its [pinyin] (`xing1`, `qi1`) and what it means. */
+data class PracticeRequest(val text: String, val pinyin: List<String> = emptyList(), val meaning: String? = null)
 
 /** A sentence to hear, translate or copy: its [text] in the script on screen, and which language that is (`zh-CN`, `zh-TW`, `yue`, `en`). */
 data class SheetSentence(val text: String, val languageTag: String)
@@ -183,11 +204,21 @@ internal suspend fun AppSession.openTerm(owner: Any, mode: DictMode, script: com
 /** Detail routes about the dictionary's content (Chinese entry, English headword, grammar lesson): the side pane hosts them (GLB-125). */
 val DetailRoute.isWord: Boolean get() = this is DetailRoute.Entry || this is DetailRoute.English || this is DetailRoute.Lesson
 
+/**
+ * Pages that list words or characters, opened from the first page (SRCH-116). In a wide window such a page has the whole
+ * width until something of it is opened, and that stands beside it ([listPanes]).
+ */
+val DetailRoute.isList: Boolean get() = this is DetailRoute.Hsk || this is DetailRoute.Radicals || this is DetailRoute.RadicalCharacters || this is DetailRoute.History ||
+    this is DetailRoute.Saved || this is DetailRoute.SavedListPage
+
+enum class WordsPage { NUMBERS, LIST, EXPORT }
+
 /** The library and an open book take the whole window; words opened from them lie over them, never beside the Reading page. */
 val DetailRoute.isBook: Boolean get() = this is DetailRoute.Library || this is DetailRoute.Book || this is DetailRoute.BookDetails || this is DetailRoute.BookWords
 
 /** Routes that take the whole window and keep the readable width themselves, so that they scroll from its sides too (GLB-067). */
-val DetailRoute.fillsWindow: Boolean get() = isBook || this is DetailRoute.SettingsRoute || this is DetailRoute.Privacy || this is DetailRoute.Attribution
+val DetailRoute.fillsWindow: Boolean get() = isBook || this is DetailRoute.SettingsRoute || this is DetailRoute.Privacy || this is DetailRoute.Attribution ||
+    this is DetailRoute.Pronunciation || isList
 
 /**
  * Cross-feature session state (ARCH-041): settings stream, dictionaries per mode, the detail route
@@ -203,6 +234,10 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     private var userEditedBeforeLoad = false
     private var persisted: Map<String, String> = emptyMap()
     private var persistJob: Job? = null
+
+    /** SET-045: a page colour that is being tried out; books and what lies over them show it in place of the chosen one. */
+    var triedLook by mutableStateOf<BookLook?>(null)
+    fun bookLook(settings: Settings): BookLook = triedLook ?: settings.bookLook
 
     val mode: DictMode get() = _settings.value.dictionaryMode
     val script: Script get() = _settings.value.script
@@ -254,6 +289,9 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         persisted = persisted + changes
     }
 
+    /** The user's marks, lists, history and flashcards. */
+    val desk: com.szdict.app.user.UserDesk by lazy { com.szdict.app.user.UserDesk(this) }
+
     // ---- dictionaries ----
     private class DictionarySlot {
         val mutex = Mutex()
@@ -288,6 +326,15 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         dataGeneration++
         // Entry ids are dataset-scoped (ENT-093); Settings stays open over the refreshed Search (SET-005).
         routes.removeAll { it is DetailRoute.Entry }
+        routes.forEachIndexed { i, route ->
+            when (route) {
+                is DetailRoute.Hsk -> routes[i] = route.copy(mode = mode)
+                is DetailRoute.Radicals -> routes[i] = route.copy(mode = mode)
+                is DetailRoute.History -> routes[i] = route.copy(mode = mode)
+                is DetailRoute.RadicalCharacters -> routes[i] = route.copy(mode = mode)
+                else -> {}
+            }
+        }
         retainedEntryStacks.clear()
         closeWordSheet(userDismissed = false)
         handwritingVisible = false   // HW-024
@@ -302,12 +349,18 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     val reselect = mutableStateOf(0 to Destination.SEARCH)
 
     fun selectDestination(target: Destination, sidePaneDestinations: Set<Destination> = emptySet()) {
+        // Beside the rail of a wide window: the destination's own page again, from a list opened over it (PROD-053).
+        if (target == destination && routes.any { it.isList }) {
+            closeWordSheet(userDismissed = false)
+            clearRoutes()
+            return
+        }
         if (target == destination) {
             reselect.value = (reselect.value.first + 1) to target
             return
         }
         if (destination in sidePaneDestinations) {
-            val entries = routes.filter { it is DetailRoute.Entry || it is DetailRoute.Lesson }
+            val entries = routes.filter { it is DetailRoute.Entry || it is DetailRoute.Lesson || it.isList }
             if (entries.isNotEmpty()) retainedEntryStacks[destination] = entries
         }
         val retained = retainedEntryStacks.remove(target)
@@ -331,29 +384,34 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
 
     /**
      * Shows an entry. A selection made outside the detail pane (a result card, an HSK card, a row
-     * of a sheet opened from a list passage, a link) **replaces** the whole stack with that entry;
-     * only navigation inside the detail pane ([nested]: definition links, related words, parts,
+     * of a sheet opened from a list passage, a link) **replaces** whatever was opened before it, down
+     * to the list it was chosen in ([isList]), if it was; only navigation inside the detail pane ([nested]: definition links, related words, parts,
      * rows of a sheet opened from the entry) pushes onto it.
      */
     fun openEntry(entryId: Int, mode: DictMode = routeMode(), nested: Boolean = false) {
         val top = routes.lastOrNull()
         val same = top is DetailRoute.Entry && top.entryId == entryId && top.mode == mode   // ENT-013
-        if (same && (nested || routes.size == 1)) return
+        val base = selectionBase()
+        if (same && (nested || routes.lastIndex == base)) return
         closeWordSheet(userDismissed = false)
         handwritingVisible = false
         when {
             nested -> routes += DetailRoute.Entry(nextRouteKey++, entryId, mode, dataGeneration.toLong())
             // The entry already on top stays as it is (its tab, its scroll); what was under it goes.
-            same -> routes.removeRange(0, routes.lastIndex)
-            else -> {
-                // One write, so nothing ever observes an empty stack between the two entries.
-                val entry = DetailRoute.Entry(nextRouteKey++, entryId, mode, dataGeneration.toLong())
-                if (routes.isEmpty()) routes += entry
-                else {
-                    routes[0] = entry
-                    if (routes.size > 1) routes.removeRange(1, routes.size)
-                }
-            }
+            same -> routes.removeRange(base, routes.lastIndex)
+            else -> select(DetailRoute.Entry(nextRouteKey++, entryId, mode, dataGeneration.toLong()))
+        }
+    }
+
+    /** Where in [routes] a selection goes: over the list it is made in, or at the bottom. */
+    internal fun selectionBase(): Int = routes.indexOfLast { it.isList } + 1
+
+    /** Puts [route] at [base] in place of all from there on. One write, so nothing ever observes the stack without either. */
+    private fun select(route: DetailRoute, base: Int = selectionBase()) {
+        if (base > routes.lastIndex) routes += route
+        else {
+            routes[base] = route
+            if (routes.lastIndex > base) routes.removeRange(base + 1, routes.size)
         }
     }
 
@@ -367,25 +425,74 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         closeWordSheet(userDismissed = false)
         handwritingVisible = false
         val route = DetailRoute.English(nextRouteKey++, headword, mode)
-        if (nested || routes.isEmpty()) routes += route
-        else {
-            routes[0] = route
-            if (routes.size > 1) routes.removeRange(1, routes.size)
-        }
+        if (nested) routes += route else select(route)
     }
 
     /** Opens a grammar lesson (ENT-160): pushed over the current page when [nested], else replacing the stack like [openEntry]. */
     fun openLesson(lessonId: String, slug: String, nested: Boolean = false, mode: DictMode = routeMode()) {
         val top = routes.lastOrNull()
-        if (top is DetailRoute.Lesson && top.lessonId == lessonId && top.mode == mode && (nested || routes.size == 1)) return
+        if (top is DetailRoute.Lesson && top.lessonId == lessonId && top.mode == mode && (nested || routes.lastIndex == selectionBase())) return
         closeWordSheet(userDismissed = false)
         handwritingVisible = false
         val route = DetailRoute.Lesson(nextRouteKey++, lessonId, slug, mode)
-        if (nested || routes.isEmpty()) routes += route
-        else {
-            routes[0] = route
-            if (routes.size > 1) routes.removeRange(1, routes.size)
-        }
+        if (nested) routes += route else select(route)
+    }
+
+    /** The HSK lists, over the page they are opened from; where they are open already, what lies over them goes. */
+    fun openHsk(mode: DictMode = routeMode()) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val at = routes.indexOfLast { it is DetailRoute.Hsk }
+        if (at < 0) { routes += DetailRoute.Hsk(nextRouteKey++, mode); return }
+        if (routes.lastIndex > at) routes.removeRange(at + 1, routes.size)
+        val open = routes[at] as DetailRoute.Hsk
+        if (open.mode != mode) routes[at] = open.copy(mode = mode)
+    }
+
+    fun openRadicals(mode: DictMode = routeMode()) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val at = routes.indexOfLast { it is DetailRoute.Radicals }
+        if (at < 0) { routes += DetailRoute.Radicals(nextRouteKey++, mode); return }
+        // Open already, like the HSK lists: what lies over it goes, and a second tap opens nothing more.
+        if (routes.lastIndex > at) routes.removeRange(at + 1, routes.size)
+        val open = routes[at] as DetailRoute.Radicals
+        if (open.mode != mode) routes[at] = open.copy(mode = mode)
+    }
+
+    fun openHistory(mode: DictMode = this.mode) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        openOnce({ it is DetailRoute.History }) { DetailRoute.History(it, mode) }
+    }
+
+    fun openSaved() {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        openOnce({ it is DetailRoute.Saved }) { DetailRoute.Saved(it) }
+    }
+
+    /** One list of the user's, in place of another one that is open. */
+    fun openSavedList(list: Long) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val lists = routes.indexOfLast { it is DetailRoute.Saved }
+        select(DetailRoute.SavedListPage(nextRouteKey++, list), base = if (lists < 0) routes.size else lists + 1)
+    }
+
+    /** Puts a page of the kind [isOpen] finds on top of the stack, unless it is there: a second tap on its button opens nothing more. */
+    private inline fun openOnce(isOpen: (DetailRoute) -> Boolean, create: (Long) -> DetailRoute) {
+        val at = routes.indexOfLast(isOpen)
+        if (at < 0) routes += create(nextRouteKey++)
+        else if (routes.lastIndex > at) routes.removeRange(at + 1, routes.size)
+    }
+
+    /** The characters of radical [number], in place of another radical chosen in the same list; [found]: the one to show. */
+    fun openRadical(number: Int, found: String? = null, mode: DictMode = routeMode()) {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        val list = routes.indexOfLast { it is DetailRoute.Radicals }
+        select(DetailRoute.RadicalCharacters(nextRouteKey++, number, mode, found), base = if (list < 0) routes.size else list + 1)
     }
 
     /**
@@ -393,23 +500,41 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
      * something under it in the side panel — a lone selection has the close button alone.
      */
     fun showsBack(route: DetailRoute, twoPane: Boolean): Boolean =
-        !twoPane || !route.isWord || routes.indexOfFirst { it.key == route.key } > 0
+        !twoPane || !route.isWord || routes.indexOfFirst { it.key == route.key }.let { at -> at > 0 && !routes[at - 1].isList }
 
     /** A route pushed from another route inherits that route's mode (ENT-010). */
     fun routeMode(): DictMode = when (val top = routes.lastOrNull()) {
         is DetailRoute.Entry -> top.mode
         is DetailRoute.English -> top.mode
         is DetailRoute.Lesson -> top.mode
+        is DetailRoute.Hsk -> top.mode
+        is DetailRoute.Radicals -> top.mode
+        is DetailRoute.History -> top.mode
+        is DetailRoute.RadicalCharacters -> top.mode
         else -> mode
     }
 
     fun openSettings() {
         if (env.settingsIsDestination) { selectDestination(Destination.SETTINGS); return }
         handwritingVisible = false
-        routes += DetailRoute.SettingsRoute(nextRouteKey++)
+        openOnce({ it is DetailRoute.SettingsRoute }) { DetailRoute.SettingsRoute(it) }
     }
-    fun openPrivacy() { routes += DetailRoute.Privacy(nextRouteKey++) }
-    fun openAttribution() { routes += DetailRoute.Attribution(nextRouteKey++) }
+    fun openPrivacy() = openOnce({ it is DetailRoute.Privacy }) { DetailRoute.Privacy(it) }
+    fun openAttribution() = openOnce({ it is DetailRoute.Attribution }) { DetailRoute.Attribution(it) }
+
+    fun openPronunciation() {
+        closeWordSheet(userDismissed = false)
+        handwritingVisible = false
+        openOnce({ it is DetailRoute.Pronunciation }) { DetailRoute.Pronunciation(it) }
+    }
+
+    /** The practice sheet; opened from the word sheet, its back arrow returns there. */
+    fun openPractice(request: PracticeRequest) = openWordSheet(
+        WordSheetRequest(
+            owner = "practice", passage = AnalysedPassage.empty(request.text, DictMode.MANDARIN, com.szdict.core.api.SegmentationMode.HANZI, -1), offset = 0,
+            mode = DictMode.MANDARIN, nested = routes.isNotEmpty(), previous = wordSheet, fixedCards = emptyList(), practice = request,
+        ),
+    )
 
     fun openLibrary() {
         if (routes.lastOrNull() is DetailRoute.Library) return
@@ -432,13 +557,13 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     /** The words of [file] to study: of [chapter], where the user is reading, or of the whole book. */
     fun openBookWords(file: String, chapter: Int?) {
         BookStudy.of(this, file).open(chapter, here = chapter)
-        pushBookWords(file, list = false)
+        pushBookWords(file, WordsPage.NUMBERS)
     }
 
-    internal fun pushBookWords(file: String, list: Boolean) {
+    internal fun pushBookWords(file: String, page: WordsPage) {
         closeWordSheet(userDismissed = false)
         handwritingVisible = false
-        routes += DetailRoute.BookWords(nextRouteKey++, file, list)
+        routes += DetailRoute.BookWords(nextRouteKey++, file, page)
     }
 
     /** Opens a book over the page it was chosen on; another open book goes. */
@@ -464,6 +589,23 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     fun clearRoutes() {
         routes.clear()
         sheetsUnder.clear()
+    }
+
+    /** The back arrow of the list page [key] in a wide window: what was opened from a radical goes first, and the radicals stand beside it again. */
+    fun leaveList(key: Long) {
+        val at = routes.indexOfFirst { it.key == key }
+        if (at < 0) return
+        if (at < routes.lastIndex && routes[at] is DetailRoute.RadicalCharacters) return closeDetail()
+        while (routes.lastIndex > at) sheetsUnder.remove(routes.removeAt(routes.lastIndex).key)
+        popRoute(key)
+    }
+
+    /** Closes what stands beside a list, which stays; without one, every page. */
+    fun closeDetail() {
+        val base = selectionBase()
+        if (base == 0) return clearRoutes()
+        while (routes.size > base) sheetsUnder.remove(routes.removeAt(routes.lastIndex).key)
+        if (wordSheet?.nested == true) closeWordSheet(userDismissed = false)
     }
 
     /** Sheets to show again when the route of that key is popped (ENT-155). */
@@ -530,7 +672,7 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     // ---- handwriting sheet (HW-010…): owned by whichever field opened it ----
     var handwritingVisible by mutableStateOf(false)
     /** Receives a committed candidate / a delete request from the handwriting sheet. */
-    var handwritingSink: HandwritingSink? = null
+    var handwritingSink: HandwritingSink? by mutableStateOf(null)
 
     /** Bumped when the soft keyboard should come up for the field that keeps focus (shell shows it, see App). */
     var keyboardRequest by mutableIntStateOf(0)
@@ -558,9 +700,9 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     var notice by mutableStateOf<Notice?>(null)
         private set
 
-    /** Shows [key]'s text as the window's notice, replacing any notice on screen. */
-    fun showNotice(key: String) {
-        notice = Notice(key)
+    /** Shows [key]'s text as the window's notice, replacing any notice on screen; with an [action], it stays longer. */
+    fun showNotice(key: String, arguments: List<String> = emptyList(), action: String? = null, onAction: () -> Unit = {}) {
+        notice = Notice(key, arguments, action, onAction)
     }
 
     /** Called by the shell once [shown] has left the screen. */
@@ -615,6 +757,15 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
         }
     }
 
+    /** Plays something of a page's own as [key], until [sound] returns. Tapping again stops. */
+    internal fun perform(key: Any, sound: suspend () -> Unit) {
+        if (_playing.value == key) { stopPlayback(); return }
+        stopPlayback()
+        if (!canPlayAudibly()) return
+        _playing.value = key
+        playJob = scope.launch { try { sound() } finally { if (_playing.value == key) _playing.value = null } }
+    }
+
     /**
      * Reads a sentence or a passage aloud with the voice, speed and pauses of the settings (MED-020, MED-111). Tapping again stops.
      * [languageTag]: what is known about the text; else it is Chinese in the script of the settings.
@@ -661,16 +812,18 @@ class AppSession(val env: AppEnv, val scope: CoroutineScope) {
     private fun clipPaths(plan: AudioPlan, mode: DictMode): List<String>? {
         if (plan.clips.isEmpty()) return null
         val out = ArrayList<String>()
-        for (clip in plan.clips) {
-            val dir = when {
-                mode == DictMode.CANTONESE -> "yue-syl"
-                clip.kind == AudioClipKind.WORD -> "cmn-word"
-                else -> "cmn-syl"
-            }
-            val path = AUDIO_EXTENSIONS.map { "$dir/${clip.key}.$it" }.firstOrNull { env.audio.has(it) } ?: return null
-            out += path
-        }
+        for (clip in plan.clips) out += clipPath(clip, mode) ?: return null
         return out
+    }
+
+    /** The recording of [clip], or null if there is none. */
+    internal fun clipPath(clip: com.szdict.core.api.AudioClip, mode: DictMode): String? {
+        val dir = when {
+            mode == DictMode.CANTONESE -> "yue-syl"
+            clip.kind == AudioClipKind.WORD -> "cmn-word"
+            else -> "cmn-syl"
+        }
+        return AUDIO_EXTENSIONS.map { "$dir/${clip.key}.$it" }.firstOrNull { env.audio.has(it) }
     }
 
     companion object {
@@ -720,4 +873,4 @@ interface HandwritingSink {
 private const val VolumeNotice = "Please increase the volume"
 
 /** One showing of a notice; a new instance shows the same text again. */
-class Notice(val key: String)
+class Notice(val key: String, val arguments: List<String> = emptyList(), val action: String? = null, val onAction: () -> Unit = {})

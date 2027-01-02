@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
-import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.search.SearchStateHolder
 import com.szdict.app.feature.settings.DictionaryDownloads
 import com.szdict.app.i18n.AppStrings
@@ -77,6 +76,7 @@ fun main() {
     val env = AppEnv(
         openDictionary = datasets::open,
         settingsStorage = LocalStorageSettings(),
+        userStore = com.szdict.app.platform.WebUserStore(),
         audio = audio,
         speaker = WebSpeaker(),
         clipboard = WebClipboard(scope),
@@ -131,11 +131,10 @@ fun main() {
 private fun DatasetDownloadState(session: AppSession, datasets: WebDatasets, initialMode: DictMode?) {
     val linkedMode = when (session.destination) {
         Destination.SEARCH -> SearchStateHolder.of(session).linkMode
-        Destination.HSK -> HskStates.of(session).linkMode
         else -> null
     }
     val activeMode = if (datasets.initialOpenPending && initialMode != null) initialMode else
-        session.routes.lastOrNull()?.let { (it as? DetailRoute.Entry)?.mode ?: (it as? DetailRoute.Lesson)?.mode }
+        session.routes.lastOrNull()?.takeIf { it is DetailRoute.Entry || it is DetailRoute.Lesson || it.isList }?.let { session.routeMode() }
             ?: linkedMode ?: session.mode
     val progress = datasets.progress(activeMode)
     val failed = datasets.failed(activeMode)

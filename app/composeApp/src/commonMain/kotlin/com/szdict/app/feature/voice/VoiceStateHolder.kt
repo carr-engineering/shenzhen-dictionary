@@ -1,13 +1,16 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.app.benchmark.benchmarkVoice
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.szdict.app.AppSession
 import com.szdict.app.WordSheetRequest
+import com.szdict.app.ui.kit.AltChoice
 import com.szdict.app.feature.conversion.ConversionPair
 import com.szdict.app.feature.conversion.ConversionRules
 import com.szdict.app.feature.conversion.ConversionSelection
@@ -17,7 +20,7 @@ import com.szdict.app.feature.conversion.ScriptConverter
 import com.szdict.app.feature.conversion.ScriptConverters
 import com.szdict.app.feature.conversion.ScriptVariant
 import com.szdict.core.api.AnalysedPassage
-import com.szdict.core.api.LatestOnly
+import com.szdict.core.api.DictMode
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Script
 import com.szdict.core.api.SegmentationMode
@@ -31,26 +34,41 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * One line of the transcript (VOICE-030). [source] is the recognised text, [display] what is shown
- * (the source or its script conversion, VOICE-034) and [passage] the analysis of [display] — or,
- * while a newer analysis is pending, the previous analysis applied to its prefix, with the newly
- * appended characters unmatched (VOICE-033, GLB-030). [settled]: [passage] analyses all of [display].
+ * One line of the transcript (VOICE-030). [recognised] is what the recogniser heard, [display] what is
+ * shown: that text with the user's corrections and its script conversion (VOICE-034, VOICE-044).
+ * [passage] is the analysis of [display]. While a newer text is being analysed, the line stays as it
+ * is (VOICE-033). [settled]: [display] is all of [recognised], analysed.
  */
 @Immutable
 data class VoiceUtterance(
     val id: Long,
-    val source: String,
+    val recognised: String,
     val display: String,
     val passage: AnalysedPassage?,
     val settled: Boolean,
 )
+
+/** The user's choice of [now] for what the recogniser heard as [was], [at] an offset of its text (VOICE-044). */
+internal data class VoicePick(val at: Int, val was: String, val now: String) {
+    val end: Int get() = at + was.length
+}
+
+internal fun String.withPicks(picks: List<VoicePick>): String {
+    var text = this
+    // A pick holds as long as the recogniser hears the same there. Both have one length, so offsets stay.
+    for (p in picks) if (startsWith(p.was, p.at)) text = text.replaceRange(p.at, p.end, p.now)
+    return text
+}
 
 enum class VoicePhase {
     IDLE,
@@ -132,13 +150,16 @@ class VoiceStateHolder(
     val showStop: Boolean get() = canStop || phase == VoicePhase.STOPPING
     val hasLanguageSelector: Boolean get() = languagePack != null
 
-    /** English status line text (VOICE-002), or null. */
-    val status: String?
-        get() = when {
-            error != null -> error?.label
-            phase == VoicePhase.STOPPING -> if (pendingStart) "Preparing…" else "Stopping…"
-            phase == VoicePhase.LISTENING && modelState != VoiceModelState.READY -> "Preparing…"
-            else -> null
+    /** What went wrong, for the status line (VOICE-002), or null. */
+    val status: String? get() = error?.label
+
+    /** What the microphone is doing, for the one indicator under the transcript (VOICE-043); null when it is off. */
+    val activity: String?
+        get() = when (phase) {
+            VoicePhase.STARTING -> "Preparing…"
+            VoicePhase.LISTENING -> if (modelState == VoiceModelState.READY) "Listening…" else "Preparing…"
+            VoicePhase.STOPPING -> if (pendingStart) "Preparing…" else "Stopping…"
+            VoicePhase.IDLE -> if (packState == VoicePackState.Checking && isEmpty) "Preparing…" else null
         }
 
     // ---- script conversion (VOICE-096) ----
@@ -159,10 +180,16 @@ class VoiceStateHolder(
 
     // ---- internals ----
 
-    private class Rendered(val source: String, val display: String, val passage: AnalysedPassage?)
-    private data class LiveRequest(val id: Long, val source: String, val pair: ConversionPair?)
+    private class Rendered(val display: String, val passage: AnalysedPassage?)
 
-    private val liveRunner = LatestOnly<LiveRequest, Rendered>(scope, { render(it.source, it.pair) }, ::applyLive)
+    /** The utterance being spoken as last heard; [live] follows once it is analysed. */
+    private class Heard(val id: Long, val text: String)
+    private data class LiveRequest(val id: Long, val text: String, val picks: List<VoicePick>, val pair: ConversionPair?)
+
+    private var heard: Heard? = null
+    private var liveJob: Job? = null
+    private var shownFor: LiveRequest? = null
+    private val picks = HashMap<Long, List<VoicePick>>()
     private val commitJobs = HashMap<Long, Job>()
     private var reanalysisJob: Job? = null
     private var nextId = 1L
@@ -176,6 +203,7 @@ class VoiceStateHolder(
     private var listenJob: Job? = null
     private var modelJob: Job? = null
     private var stopSignal: CompletableDeferred<Unit>? = null
+    private var lastSound = 0L
 
     /** The recogniser's current utterance text as reported, and the part of it dropped by `Clear`. */
     private var rawLive = ""
@@ -331,7 +359,11 @@ class VoiceStateHolder(
     // ------------------------------------------------------------------ listening
 
     fun toggleListening() {
-        if (showStop) stopListening() else startListening()
+        if (!showStop) return startListening()
+        // The button is often tapped on the last syllable, and the microphone hands its sound over in pieces:
+        // it stays open a moment longer (VOICE-025).
+        lastSound = LAST_SOUND_MS
+        stopListening()
     }
 
     /** Start (VOICE-003): asks for the microphone at this moment of use (VOICE-010), then listens. */
@@ -370,6 +402,12 @@ class VoiceStateHolder(
         finishListening()
     }
 
+    /** Hands the microphone to someone else: ends listening and waits until it is closed. It does not start again by itself. */
+    suspend fun pause() {
+        stopListening()
+        withTimeoutOrNull(PAUSE_MS) { androidx.compose.runtime.snapshotFlow { phase }.first { it == VoicePhase.IDLE } }
+    }
+
     private fun finishListening() {
         when (phase) {
             VoicePhase.STARTING -> listenJob?.cancel()
@@ -385,13 +423,14 @@ class VoiceStateHolder(
     private suspend fun listen(s: VoiceServices) = coroutineScope {
         val stop = CompletableDeferred<Unit>()
         stopSignal = stop
+        lastSound = 0
         phase = VoicePhase.LISTENING
         // Audio is buffered in memory until the model is ready (VOICE-022) and never dropped (VOICE-081).
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
         val pump = launch {
             try {
                 s.capture.frames().collect { frame ->
-                    inputLevel = maxOf(levelOf(frame), inputLevel * LEVEL_DECAY)
+                    if (phase == VoicePhase.LISTENING) inputLevel = maxOf(levelOf(frame), inputLevel * LEVEL_DECAY)
                     audio.send(frame)
                 }
             } catch (e: CancellationException) {
@@ -407,6 +446,7 @@ class VoiceStateHolder(
         }
         val stopper = launch {
             stop.await()
+            delay(lastSound)
             pump.cancel()
         }
         try {
@@ -460,62 +500,47 @@ class VoiceStateHolder(
         return raw.substring(discardPrefix.length).trim()
     }
 
-    /** A recogniser update of the live utterance: shown at once, re-analysed latest-only (VOICE-033). */
+    /** A recogniser update of the live utterance. The line changes once, when its words are known (VOICE-033). */
     private fun onLive(text: String) {
-        val current = live
+        val current = heard
         if (text.isBlank()) {
             if (current != null) dropLive()
             return
         }
-        if (current != null && current.source == text) return
-        val id = current?.id ?: nextId++
-        // Keep the previous analysis on its prefix; the appended characters stay unmatched until
-        // the next analysis arrives (GLB-030).
-        val base = current?.takeIf { text.startsWith(it.source) }
-        live = when {
-            base != null -> {
-                val display = base.display + text.substring(base.source.length)
-                VoiceUtterance(id, text, display, base.passage?.copy(text = display), settled = false)
-            }
-            current != null -> revisedUtterance(current, text)
-            else -> VoiceUtterance(id, text, text, null, settled = false)
-        }
-        liveRunner.submit(LiveRequest(id, text, selection.applied))
-        syncSheet()
+        if (current?.text == text) return
+        heard = Heard(current?.id ?: nextId++, text)
+        analyseLive()
     }
 
     /**
-     * The platform recogniser revised its provisional text, or finalised a shorter part of it
-     * (SpeechEvent.Live). The analysis is kept on the part both texts share, so the words there
-     * stay matched and selectable until the next analysis arrives (GLB-030, VOICE-041).
+     * Analyses the newest text of the live utterance, again and again until nothing newer waits. An
+     * analysis that has begun is finished and shown: a fast speaker still sees the line grow.
      */
-    private fun revisedUtterance(current: VoiceUtterance, text: String): VoiceUtterance {
-        val passage = current.passage
-        // Source offsets map onto display offsets only for a length-preserving conversion.
-        if (passage == null || current.display.length != current.source.length) {
-            return VoiceUtterance(current.id, text, text, null, settled = false)
+    private fun analyseLive() {
+        if (liveJob?.isActive == true) return
+        liveJob = scope.launch {
+            var done: LiveRequest? = null
+            while (true) {
+                val h = heard ?: break
+                val request = LiveRequest(h.id, h.text, picksOf(h.id), selection.applied)
+                if (request == done) break
+                val rendered = render(request.text, request.picks, request.pair)
+                done = request
+                if (heard?.id != h.id) continue
+                live = settledUtterance(live?.takeIf { it.id == h.id }, h.id, h.text, rendered)
+                shownFor = request
+                syncSheet()
+            }
         }
-        val shared = current.source.commonPrefixWith(text).length
-        val display = current.display.substring(0, shared) + text.substring(shared)
-        // A word running past the shared part is no longer certain: it and everything after it are dropped.
-        val cut = passage.segments.firstOrNull { it.start < shared && it.end > shared }?.start ?: shared
-        val kept = passage.copy(
-            text = display,
-            segments = passage.segments.filter { it.end <= cut },
-            coveredOffsets = passage.coveredOffsets.filter { it < cut },
-            english = passage.english.filter { it.end <= cut },
-        )
-        return VoiceUtterance(current.id, text, display, kept, settled = false)
     }
 
-    private fun applyLive(request: LiveRequest, result: Result<Rendered>) {
-        val rendered = result.getOrNull() ?: return
-        val current = live ?: return
-        if (current.id != request.id || current.source != rendered.source) return
-        // A length-changing conversion may move the selected character (VOICE-096); syncSheet follows it.
-        live = settledUtterance(current, rendered)
-        syncSheet()
+    private fun stopLiveAnalysis() {
+        liveJob?.cancel()
+        liveJob = null
+        shownFor = null
     }
+
+    private fun picksOf(id: Long): List<VoicePick> = picks[id].orEmpty()
 
     /** An endpoint (or stop) closed the utterance: it is frozen and analysed once (VOICE-032). */
     private fun onCommitted(text: String) {
@@ -523,28 +548,32 @@ class VoiceStateHolder(
             dropLive()
             return
         }
-        onLive(text)
-        val utterance = live ?: return
-        live = null
-        liveRunner.invalidate()
-        _utterances += utterance
+        val id = heard?.id ?: nextId++
+        val shown = live?.takeIf { it.id == id }
         // The live analysis is reused when it already covers the whole utterance.
-        if (!utterance.settled) analyseCommitted(utterance.id, utterance.source)
+        val complete = shown != null && shown.settled && shownFor == LiveRequest(id, text, picksOf(id), selection.applied)
+        stopLiveAnalysis()
+        heard = null
+        live = null
+        _utterances += if (complete) shown!! else VoiceUtterance(id, text, shown?.display ?: text.withPicks(picksOf(id)), shown?.passage, settled = false)
+        if (complete) findDoubts(id) else analyseCommitted(id, text)
         syncSheet()
     }
 
     private fun dropLive() {
-        val current = live ?: return
+        val current = heard ?: return
+        stopLiveAnalysis()
+        heard = null
         live = null
-        liveRunner.invalidate()
         if (anchor?.id == current.id) closeSheet()
         syncSheet()
     }
 
-    private fun analyseCommitted(id: Long, source: String) {
+    private fun analyseCommitted(id: Long, text: String) {
         val pair = selection.applied
+        commitJobs.remove(id)?.cancel()
         commitJobs[id] = scope.launch {
-            val rendered = render(source, pair)
+            val rendered = render(text, picksOf(id), pair)
             commitJobs.remove(id)
             replaceCommitted(id, rendered)
         }
@@ -553,25 +582,59 @@ class VoiceStateHolder(
     private fun replaceCommitted(id: Long, rendered: Rendered) {
         val index = _utterances.indexOfFirst { it.id == id }
         if (index < 0) return
-        _utterances[index] = settledUtterance(_utterances[index], rendered)
+        val previous = _utterances[index]
+        _utterances[index] = settledUtterance(previous, id, previous.recognised, rendered)
+        findDoubts(id)
         syncSheet()
     }
 
-    private fun settledUtterance(previous: VoiceUtterance, rendered: Rendered): VoiceUtterance {
-        // A failed analysis keeps the previous one when it is of the same text (GLB-034).
-        val passage = rendered.passage ?: previous.passage?.takeIf { it.text == rendered.display }
-        return VoiceUtterance(previous.id, rendered.source, rendered.display, passage, settled = rendered.passage != null)
+    // ------------------------------------------------------------------ doubtful words (VOICE-045)
+
+    /** Of each committed utterance: the text that was judged, and its words that may be others. */
+    private val doubts = mutableStateMapOf<Long, Pair<String, List<IntRange>>>()
+
+    /** The words of [utterance] to mark. The line that is still spoken has none: its sentence is not complete. */
+    internal fun doubtful(utterance: VoiceUtterance): List<IntRange> {
+        val (text, words) = doubts[utterance.id] ?: return emptyList()
+        // Offsets agree unless a conversion changed the length.
+        return if (text.length == utterance.display.length && text == utterance.recognised.withPicks(picksOf(utterance.id))) words else emptyList()
     }
 
-    /** Conversion then analysis of the displayed text, off the UI thread (VOICE-034, VOICE-096). */
-    private suspend fun render(source: String, pair: ConversionPair?): Rendered {
-        val display = if (pair == null) source else try {
-            converter.convert(source, pair.source, pair.target).text
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            source   // a failed conversion keeps the original on screen (GLB-034)
+    private fun findDoubts(id: Long) {
+        val text = _utterances.firstOrNull { it.id == id }?.recognised?.withPicks(picksOf(id)) ?: return
+        if (doubts[id]?.first == text) return
+        scope.launch {
+            val words = try {
+                withContext(analysisContext) { session.dictionary(spoken).doubtfulWords(text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                return@launch
+            }
+            if (_utterances.none { it.id == id }) return@launch
+            // A word that the user has chosen is not in doubt.
+            val chosen = picksOf(id)
+            doubts[id] = text to words.filter { w -> chosen.none { it.at <= w.last && w.first < it.end } }
         }
+    }
+
+    private fun settledUtterance(previous: VoiceUtterance?, id: Long, text: String, rendered: Rendered): VoiceUtterance {
+        // A failed analysis keeps the previous one when it is of the same text (GLB-034).
+        val passage = rendered.passage ?: previous?.passage?.takeIf { it.text == rendered.display }
+        return VoiceUtterance(id, text, rendered.display, passage, settled = rendered.passage != null)
+    }
+
+    private suspend fun converted(text: String, pair: ConversionPair?): String = if (pair == null) text else try {
+        converter.convert(text, pair.source, pair.target).text
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        text   // a failed conversion keeps the original on screen (GLB-034)
+    }
+
+    /** Corrections, conversion, then analysis of the displayed text, off the UI thread (VOICE-034, VOICE-096). */
+    private suspend fun render(text: String, picks: List<VoicePick>, pair: ConversionPair?): Rendered {
+        val display = converted(text.withPicks(picks), pair)
         val passage = try {
             withContext(analysisContext) { session.dictionary().analyse(display, SegmentationMode.HANZI) }
         } catch (e: CancellationException) {
@@ -579,22 +642,23 @@ class VoiceStateHolder(
         } catch (e: Throwable) {
             null
         }
-        return Rendered(source, display, passage)
+        return Rendered(display, passage)
     }
 
     /** Mode, script, conversion or data changed: every utterance is converted and analysed again (VOICE-032). */
     private fun reanalyseAll() {
         closeSheet()
+        alikes.clear()
         commitJobs.values.forEach { it.cancel() }
         commitJobs.clear()
         reanalysisJob?.cancel()
-        liveRunner.invalidate()
+        stopLiveAnalysis()
+        analyseLive()
         val pair = selection.applied
-        live?.let { liveRunner.submit(LiveRequest(it.id, it.source, pair)) }
-        val pending = _utterances.map { it.id to it.source }
+        val pending = _utterances.map { it.id to it.recognised }
         if (pending.isEmpty()) return
         reanalysisJob = scope.launch {
-            for ((id, source) in pending) replaceCommitted(id, render(source, pair))
+            for ((id, text) in pending) replaceCommitted(id, render(text, picksOf(id), pair))
         }
     }
 
@@ -606,8 +670,12 @@ class VoiceStateHolder(
         commitJobs.values.forEach { it.cancel() }
         commitJobs.clear()
         reanalysisJob?.cancel()
-        liveRunner.invalidate()
+        stopLiveAnalysis()
         _utterances.clear()
+        doubts.clear()
+        picks.clear()
+        alikes.clear()
+        heard = null
         live = null
         discardPrefix = rawLive
         // The conversion choice holds until Clear; then the default applies again (VOICE-096).
@@ -671,6 +739,7 @@ class VoiceStateHolder(
                 offset = base + offset,
                 mode = passage.mode,
                 onSelectionChanged = ::onSheetMoved,
+                headerExtra = { VoiceAlternatives(this) },
             ),
         )
     }
@@ -739,6 +808,67 @@ class VoiceStateHolder(
         session.closeWordSheetOf(this)
     }
 
+    // ------------------------------------------------------------------ "Could also be" (VOICE-044)
+
+    /** A stretch of what was heard whose word the user may change. */
+    internal data class Spot(val id: Long, val at: Int, val was: String)
+
+    private class Alike(val text: String, val shown: String)
+
+    /** By the sounds of the language that was spoken, whatever the dictionary on screen. */
+    private val spoken: DictMode get() = if (configuredLanguage == VoiceLanguage.CANTONESE) DictMode.CANTONESE else DictMode.MANDARIN
+
+    /** For each spot asked for: first what was heard, then what sounds the same. */
+    private val alikes = mutableStateMapOf<Spot, List<Alike>>()
+
+    private fun recognisedOf(id: Long): String? = heard?.takeIf { it.id == id }?.text ?: _utterances.firstOrNull { it.id == id }?.recognised
+
+    /** The spot of the selected character: the choice made there before, else the word it is in. */
+    internal val spot: Spot?
+        get() {
+            val selected = anchor ?: return null
+            val line = lines().firstOrNull { it.id == selected.id } ?: return null
+            val text = line.recognised
+            // Offsets of the screen and of what was heard agree unless a conversion changed the length.
+            if (line.display.length > text.length || (line.settled && line.display.length != text.length)) return null
+            picksOf(line.id).firstOrNull { selected.offset in it.at until it.end && text.startsWith(it.was, it.at) }?.let { return Spot(line.id, it.at, it.was) }
+            val word = line.passage?.segmentAt(selected.offset)?.takeIf { it.matched && it.end <= text.length } ?: return null
+            return Spot(line.id, word.start, text.substring(word.start, word.end))
+        }
+
+    internal fun alternatives(spot: Spot): List<AltChoice> {
+        val found = alikes[spot] ?: return emptyList()
+        if (found.size < 2) return emptyList()
+        val now = recognisedOf(spot.id)?.withPicks(picksOf(spot.id))?.substring(spot.at, spot.at + spot.was.length)
+        return found.map { AltChoice(it.shown, current = it.text == now, recognised = it.text == spot.was) }
+    }
+
+    internal suspend fun loadAlternatives(spot: Spot) {
+        if (spot in alikes) return
+        val text = recognisedOf(spot.id)?.withPicks(picksOf(spot.id).filter { it.end <= spot.at || it.at >= spot.at + spot.was.length }) ?: return
+        val pair = selection.applied
+        val found = try {
+            withContext(analysisContext) { session.dictionary(spoken).soundAlikes(text, spot.at, spot.at + spot.was.length) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            return
+        }
+        val all = (listOf(spot.was) + found.filter { it.length == spot.was.length }).distinct().map { Alike(it, converted(it, pair)) }
+        if (pair == selection.applied) alikes[spot] = all.distinctBy { it.shown }
+    }
+
+    /** Puts [shown], one of the [alternatives], in the place of [spot]; what was heard undoes the choice. */
+    internal fun pickAlternative(spot: Spot, shown: String) {
+        val text = alikes[spot]?.firstOrNull { it.shown == shown }?.text ?: return
+        val end = spot.at + spot.was.length
+        val others = picksOf(spot.id).filter { it.end <= spot.at || it.at >= end }
+        val next = if (text == spot.was) others else others + VoicePick(spot.at, spot.was, text)
+        if (next == picksOf(spot.id)) return
+        picks[spot.id] = next
+        if (heard?.id == spot.id) analyseLive() else recognisedOf(spot.id)?.let { analyseCommitted(spot.id, it) }
+    }
+
     private fun lineLength(text: String, base: Int): Int = text.indexOf('\n', base).let { if (it < 0) text.length else it } - base
 
     private fun lines(): List<VoiceUtterance> = live?.let { _utterances + it } ?: _utterances
@@ -776,18 +906,22 @@ class VoiceStateHolder(
         jobs.forEach { it.cancel() }
         commitJobs.values.forEach { it.cancel() }
         reanalysisJob?.cancel()
-        liveRunner.close()
+        stopLiveAnalysis()
         closeSheet()
     }
 
     companion object {
         private const val LEVEL_DECAY = 0.82f
+        private const val LAST_SOUND_MS = 300L
+
+        /** The longest wait for the last words before the microphone is taken over. */
+        private const val PAUSE_MS = 1_500L
         private var current: VoiceStateHolder? = null
 
         /** The holder of [session], created on first use and kept for the life of the process. */
         fun of(session: AppSession): VoiceStateHolder {
             current?.let { if (it.session === session) return it else it.close() }
-            return VoiceStateHolder(session).also { current = it }
+            return VoiceStateHolder(session, benchmarkVoice() ?: session.env.service(VoiceServices.KEY)).also { current = it }
         }
 
         /** Loudness of a frame mapped to 0…1 over a 50 dB range. */

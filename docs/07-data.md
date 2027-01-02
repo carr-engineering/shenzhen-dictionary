@@ -736,7 +736,7 @@ data:
   `sort_key` is that entry's canonical reading as in `DATA-121` (in the Cantonese dataset an entry
   without Jyutping sorts after the Jyutping characters of its level).
 
-The table serves **only** the HSK destination's **Characters section** (`HSK-098`), which lists the recognition
+The table serves **only** the HSK page's **Characters tab** (`HSK-098`), which lists the recognition
 characters grouped by character level, each card rendered from `entry_id` like any card and carrying
 **no** HSK level badge. Entries carry no character-level field: the character level is **never
 displayed** anywhere else — no character-level badge on cards or on the entry detail screen — and it

@@ -42,7 +42,7 @@ import com.szdict.core.api.VoiceLanguage
 internal class VoiceModelEntry(val kind: Kind, val pack: VoiceModelPack, val language: VoiceLanguage? = null) {
     enum class Kind(val title: String, val use: String) {
         READING("Natural voices", "Read aloud in Mandarin and English"),
-        RECOGNITION("Speech recognition", "Turns speech into text in Voice"),
+        RECOGNITION("Speech recognition", "Turns speech into text in Subtitles"),
     }
 }
 
@@ -139,7 +139,7 @@ private fun VoiceModelRow(session: AppSession, model: VoiceModelEntry) {
             Text(
                 strings.text(
                     if (model.kind == VoiceModelEntry.Kind.READING) "The system voice will read aloud instead. You can download the natural voices again here."
-                    else "Voice will not work until you download the model again.",
+                    else "Subtitles will not work until you download the model again.",
                 ),
             )
         },

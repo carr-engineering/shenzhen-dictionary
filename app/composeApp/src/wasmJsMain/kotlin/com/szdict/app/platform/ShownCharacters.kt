@@ -6,6 +6,7 @@ import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.Dictionary
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.EntryDetail
+import com.szdict.core.api.Radical
 import com.szdict.core.api.RowRef
 import com.szdict.core.api.Script
 import com.szdict.core.api.ScoredText
@@ -90,6 +91,8 @@ internal class CharacterNotingDictionary(private val inner: Dictionary) : Dictio
         inner.searchProgressive(query, script, options).onEach { ShownCharacters.noteLater(it) }
     override suspend fun cards(refs: List<RowRef>, script: Script): List<EntryCard> = inner.cards(refs, script).noted()
     override suspend fun entryCards(ids: List<Int>, script: Script): List<EntryCard> = inner.entryCards(ids, script).noted()
+    override suspend fun plainCards(ids: List<Int>, script: Script): List<EntryCard> = inner.plainCards(ids, script).noted()
+    override suspend fun radicals(script: Script): List<Radical> = inner.radicals(script).noted()
     override suspend fun popular(script: Script): List<EntryCard> = inner.popular(script).noted()
     override suspend fun wordOfTheDay(epochDay: Long, script: Script, levelMask: Int): EntryCard? = inner.wordOfTheDay(epochDay, script, levelMask).noted()
     override suspend fun entryDetail(id: Int, script: Script): EntryDetail = inner.entryDetail(id, script).noted()

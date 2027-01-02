@@ -23,8 +23,9 @@ internal object PlainText {
     private val ILLUSTRATION = Regex("\\[Illustration(?:[^\\[\\]]|\\[[^\\]]*])*]")
 
     fun read(source: String, fileName: String): BookContent {
-        val text = source.replace("\r\n", "\n").replace('\r', '\n').replace("\uFEFF", "")
-        val start = START.find(text)
+        // A search for a pattern costs far more than one for its fixed part, and a novel has millions of characters.
+        val text = (if ('\r' in source) source.replace("\r\n", "\n").replace('\r', '\n') else source).let { if ('\uFEFF' in it) it.replace("\uFEFF", "") else it }
+        val start = if ("START OF" in text) START.find(text) else null
         var title = ""
         var author = ""
         val body = if (start != null) {
@@ -35,13 +36,13 @@ internal object PlainText {
             text.substring(start.range.last + 1, END.find(text, start.range.last)?.range?.first ?: text.length)
         } else text
         val chinese = looksChinese(body.take(40_000))
-        val pictures = body.replace(ILLUSTRATION) { m ->
+        val pictures = if ("[Illustration" !in body) body else body.replace(ILLUSTRATION) { m ->
             // The first title of a chapter may be printed into the picture above it.
             val last = m.value.removeSuffix("]").substringAfterLast('\n').trim().trim('[', ']', '_')
             if (BARE_NUMBER.matches(last)) "\n\n$last\n\n" else ""
         }
-        val lines = pictures.replace(GLUED_TITLE, "\n\n").split('\n').map { it.trimEnd() }.filterNot { CREDITS.matches(it) }.map { l ->
-            if (STRAY_TAG.matches(l) || UNDERLINE.matches(l) || chinese && PAGE_NUMBER.matches(l)) "" else l
+        val lines = (if ("分解。第" in pictures) pictures.replace(GLUED_TITLE, "\n\n") else pictures).split('\n').map { it.trimEnd() }.filterNot(::isCredit).map { l ->
+            if (isStrayTag(l) || isUnderline(l) || chinese && isPageNumber(l)) "" else l
         }.let { if (chinese) unwrapped(it) else it }
         if (lines.all { it.isBlank() }) throw BookException(BookProblem.EMPTY)
         val headings = if (chinese) chineseHeadings(lines) else englishHeadings(lines)
@@ -55,6 +56,14 @@ internal object PlainText {
     private val STRAY_TAG = Regex("^\\s*</?[a-z]+>?\\s*$|^/p$")
     private val UNDERLINE = Regex("^\\s*[-=＝─—_]{12,}\\s*$")
     private val PAGE_NUMBER = Regex("^[\\s\u3000]{8,}$NUM$|^\\s{4,}\\d{1,3}$")
+
+    // Asked of every line: the pattern only decides about lines that can match at all.
+    private fun first(l: String): Char { for (c in l) if (!c.isWhitespace()) return c; return ' ' }
+    private fun isCredit(l: String) = first(l) in "PLE" && CREDITS.matches(l)
+    private fun isStrayTag(l: String) = (first(l) == '<' || l == "/p") && STRAY_TAG.matches(l)
+    private fun isUnderline(l: String) = l.length >= 12 && first(l) in "-=＝─—_" && UNDERLINE.matches(l)
+    private fun isPageNumber(l: String) = l.length >= 5 && l[0].isWhitespace() && isNumeral(l.last()) && PAGE_NUMBER.matches(l)
+    private fun isNumeral(c: Char) = c in '0'..'9' || c in '０'..'９' || c in "〇○◯Ｏ零一二三四五六七八九十百千兩两廿卅"
 
     /** Some files have a blank line after every printed line. A full line that stops in the middle of a sentence goes on. */
     private fun unwrapped(lines: List<String>): List<String> {
@@ -83,7 +92,7 @@ internal object PlainText {
     /** The titles of a printed contents list, and the line after it. */
     private fun contentsList(lines: List<String>): Pair<List<String>, Int> {
         for (i in 0 until minOf(400, lines.size)) {
-            if (!CONTENTS.matches(lines[i])) continue
+            if (first(lines[i]) !in "cCtT目" || !CONTENTS.matches(lines[i])) continue
             val titles = ArrayList<String>()
             var j = i + 1
             var gap = 0
@@ -107,7 +116,7 @@ internal object PlainText {
         for (i in from until lines.size) {
             val x = lines[i].trim()
             if (x.isEmpty() || x.length > 60) continue
-            val m = NUMBERED.matchEntire(x)
+            val m = if (x[0] == '第') NUMBERED.matchEntire(x) else null
             if (m != null) {
                 val n = number(m.groupValues[1])
                 val rest = m.groupValues[3]
@@ -126,11 +135,14 @@ internal object PlainText {
                     out += Heading(i, title, skip = skip)
                     if (!volume) last = n
                 }
-            } else if (lines.blank(i - 1) && x.length <= 24 && CHINESE_TITLE.containsMatchIn(x) && !SENTENCE_END.containsMatchIn(x)) out += Heading(i, x)
+            } else if (lines.blank(i - 1) && x.length <= 24 && (x[0] in "卷楔序自小引前後后附尾" || isNumeral(x[0])) && CHINESE_TITLE.containsMatchIn(x) && !SENTENCE_END.containsMatchIn(x)) out += Heading(i, x)
         }
         // Collections have story titles without numbers: short lines alone, set further left than the text.
-        val total = lines.sumOf { it.length }
-        val at = listOf(0) + out.map { h -> lines.subList(0, h.line).sumOf { it.length } } + total
+        // Added up once: a novel can have thousands of titles.
+        val before = IntArray(lines.size + 1)
+        for (i in lines.indices) before[i + 1] = before[i] + lines[i].length
+        val total = before[lines.size]
+        val at = listOf(0) + out.map { before[it.line] } + total
         if (out.size < 3 || at.zipWithNext { a, b -> b - a }.max() > total / 4) {
             val seen = out.flatMapTo(HashSet()) { it.line..it.line + it.skip }
             val indent = usualIndent(lines)
@@ -184,6 +196,8 @@ internal object PlainText {
         return if (out.count { !it.listed } >= 5) out.filterNot { it.listed } else out.filterNot { it.listed && (repeated[norm(it.title)] ?: 0) > 2 }
     }
 
+    private val OVER = Regex("^(?i:book|part|volume)")
+    private val OVER_ANY = Regex("^(?i:book|part|volume)|^第.*[卷部集]|^卷")
     /** A title over several chapters. */
     private val VOLUME = Regex("^(?i:book|part|volume)\\b|^第[^回章節节\\s]{1,8}[卷部集]|^卷")
 
@@ -195,11 +209,11 @@ internal object PlainText {
             val size = (h.line + 1 + h.skip until end).sumOf { lines[it].trim().length }
             if (h.short && size < 150 || h.listed && size < 200) return@forEachIndexed
             // `I. A SCANDAL IN BOHEMIA`, then `I.`: the title belongs to the part after it.
-            if (size < 20 && n < headings.lastIndex && BARE_NUMBER.matches(headings[n + 1].title) && !BARE_NUMBER.matches(h.title) && !Regex("^(?i:book|part|volume)").containsMatchIn(h.title)) {
+            if (size < 20 && n < headings.lastIndex && BARE_NUMBER.matches(headings[n + 1].title) && !BARE_NUMBER.matches(h.title) && !OVER.containsMatchIn(h.title)) {
                 carried = h.title
                 return@forEachIndexed
             }
-            if (size < 20 && n < headings.lastIndex && !Regex("^(?i:book|part|volume)|^第.*[卷部集]|^卷").containsMatchIn(h.title)) return@forEachIndexed
+            if (size < 20 && n < headings.lastIndex && !OVER_ANY.containsMatchIn(h.title)) return@forEachIndexed
             if (kept.lastOrNull()?.title == h.title) return@forEachIndexed
             kept += carried?.let { Heading(h.line, "$it ${h.title}", skip = h.skip) } ?: h
             carried = null

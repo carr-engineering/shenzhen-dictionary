@@ -31,7 +31,7 @@ shell for the app's own routes), so the site can be tried locally exactly as dep
 The app opens only when the visitor asks for it (GLB-113): a route with a page is that page, and the
 app shell serves it only with ?app (the "Web app" button, or the page handing over once the dictionary
 is stored). /zh/search?q= is the mode's home page, which runs the search. Only routes without any page
-(/settings, /voice, /yue/hsk) are always the app shell; any other unknown path is the 404 page.
+(/settings, /voice, /yue/hsk, /zh/hsk/more, the radicals) are always the app shell; any other unknown path is the 404 page.
 """
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ LESSON = re.compile(r"^/(zh|yue)/grammar/([^/]+)/?$")
 # Fixed pages with a Chinese version under pages/_hl/{lang}/ (Caddy's @hlPage, GLB-115).
 HL_PAGE = re.compile(r"^/(|zh|yue|zh/hsk|zh/hsk/[1-7]|reading|ocr|credits)/?$")
 # Routes of the app without any page: always the app shell (GLB-110).
-APP_ONLY = re.compile(r"^/(settings|voice|yue/hsk(/[1-7])?)/?$")
+APP_ONLY = re.compile(r"^/(settings|voice|yue/hsk(/[1-7])?|(zh|yue)/hsk/more|(zh|yue)/radicals(/[0-9]{1,3})?|(zh|yue)/history)/?$")
 # Routes that have a page: with ?app the app shell serves them (the handover, GLB-113).
 APP_ROUTE = re.compile(r"^/(|zh|yue|zh/hsk(/[1-7])?|reading|ocr|privacy|(zh|yue)/search|en/word/[^/]+|(zh|yue)/grammar/[^/]+)/?$")
 # The app's search route without ?app: the mode's home page, which runs the search itself.

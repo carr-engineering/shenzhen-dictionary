@@ -1,5 +1,11 @@
 package com.szdict.app.feature.search
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.szdict.app.ui.kit.LocalSession
+import com.szdict.app.feature.pronunciation.practiceOf
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -18,9 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,13 +34,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.util.lerp
+import kotlin.math.roundToInt
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalDisplayPrefs
 import com.szdict.app.ui.kit.PassageText
@@ -84,7 +99,7 @@ internal fun PassageCard(
             PassageText(passage, selectedOffset, onTap, Modifier.fillMaxWidth(), style = passageTextStyle())
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SentenceActionButtons(passage.text.isNotBlank(), speaking, onSpeak, onTranslate, onCopy)
+                SentenceActionButtons(passage.text.isNotBlank(), speaking, onSpeak, onTranslate, onCopy, onPractise = LocalSession.current.practiceOf(passage.text, passage.mode), saving = com.szdict.app.ui.kit.sentenceToSave(passage.text, passage.mode))
                 Spacer(Modifier.weight(1f))
                 trailing()
             }
@@ -149,9 +164,10 @@ private fun CombinationSlotView(
     val readings = slot.alternatives.map { it.reading.display }
     val shared = slot.alternatives.size > 1 && readings.distinct().size == 1 && !slot.alternatives[0].reading.isEmpty
     Box {
-        Row(verticalAlignment = Alignment.Top) {
+        // Alternatives that do not fit in the width go to the next line, each whole, with its slash after it.
+        FlowRow(itemVerticalAlignment = Alignment.Top, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             slot.alternatives.forEachIndexed { i, word ->
-                if (i > 0) SlotSeparator("/")
+              Row(verticalAlignment = Alignment.Top) {
                 // Alternatives after the first are the row's other readings of the syllables: same size
                 // and tone colours, slightly receded so the best sequence reads first.
                 val strength = if (i == 0) 1f else 0.68f
@@ -177,6 +193,8 @@ private fun CombinationSlotView(
                         visible = !shared, color = palette.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (i < slot.alternatives.lastIndex) SlotSeparator("/")
+              }
             }
         }
         if (shared) {
@@ -223,27 +241,49 @@ internal fun CardPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
-/** Settings card of the empty state (SRCH-116). */
+/** A card of the first page that opens a page of its own (SRCH-116). */
+internal class PageCard(val icon: ImageVector, val name: String, val open: () -> Unit)
+
+/** The pages of the first page, two in a row, more where there is room. */
 @Composable
-internal fun SettingsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val strings = appStrings()
-    val palette = LocalDictionaryPalette.current
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = palette.panel,
-        border = BorderStroke(1.dp, palette.border),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Settings, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(
-                strings.text("App Settings"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = palette.fg, modifier = Modifier.weight(1f),
-            )
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.muted)
+internal fun PageCards(cards: List<PageCard>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // The longest name, `Pronunciation`, stays in one piece: under its icon in a narrow card, across the page in large text.
+        val name = 100.dp * LocalDensity.current.fontScale
+        val columns = when {
+            (maxWidth - 8.dp) / 2 < name + 28.dp -> 1
+            maxWidth < 560.dp -> 2
+            else -> cards.size.coerceIn(2, 4)
         }
+        val stacked = columns > 1 && (maxWidth - 8.dp * (columns - 1)) / columns < name + 60.dp
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            cards.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
+                    row.forEach { card -> PageCardView(card, stacked, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageCardView(card: PageCard, stacked: Boolean, modifier: Modifier) {
+    val palette = LocalDictionaryPalette.current
+    val icon = @Composable { Icon(card.icon, null, Modifier.size(22.dp), tint = palette.accent) }
+    // One line: the name shrinks to fit its card, and is cut clean, without dots, only where the smallest size does not fit either.
+    val style = MaterialTheme.typography.titleMedium
+    val name = @Composable {
+        Text(
+            appStrings().text(card.name), style = style, fontWeight = FontWeight.SemiBold, color = palette.fg,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
+    }
+    val room = Modifier.heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 12.dp)
+    Surface(card.open, modifier, shape = MaterialTheme.shapes.medium, color = palette.panel, border = BorderStroke(1.dp, palette.border)) {
+        if (stacked) Column(room, Arrangement.spacedBy(6.dp)) { icon(); name() }
+        else Row(room, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { icon(); name() }
     }
 }
 
@@ -254,6 +294,36 @@ internal fun EmptyHeading(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
         color = LocalDictionaryPalette.current.fg,
-        modifier = modifier.padding(top = 12.dp, bottom = 8.dp).semantics { heading() },
+        modifier = modifier.padding(top = 12.dp).semantics { heading() },
     )
+}
+
+/**
+ * The pages of the first page and the word of the day: side by side, the pages at the left, each with half the width, or the
+ * word under the pages. Where one arrangement becomes the other, the word glides to its new place while both widen or narrow.
+ */
+@Composable
+internal fun HomeTop(sideBySide: Boolean, hasWord: Boolean, word: @Composable () -> Unit, pages: @Composable () -> Unit) {
+    val still = LocalReduceMotion.current
+    val apart by animateFloatAsState(if (sideBySide && hasWord) 0f else 1f, if (still) snap() else tween(260), label = "home")
+    Layout(
+        { Box { pages() }; Box { word() } },
+        Modifier.fillMaxWidth(),
+    ) { (pagesBox, wordBox), constraints ->
+        val f = apart
+        val total = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val half = (total - gap) / 2
+        val width = lerp(half.toFloat(), total.toFloat(), f).roundToInt()
+        val a = pagesBox.measure(Constraints.fixedWidth(width))
+        val b = wordBox.measure(Constraints.fixedWidth(width))
+        // Beside the word the pages start where its card does, under its heading.
+        val lower = 12.dp.roundToPx()
+        val under = a.height + (if (b.height > 0) gap else 0)
+        val height = lerp(maxOf(lower + a.height, b.height).toFloat(), (under + b.height).toFloat(), f).roundToInt()
+        layout(total, height) {
+            a.place(0, lerp(lower.toFloat(), 0f, f).roundToInt())
+            b.place(lerp((half + gap).toFloat(), 0f, f).roundToInt(), lerp(0f, under.toFloat(), f).roundToInt())
+        }
+    }
 }

@@ -15,7 +15,6 @@ import com.szdict.app.feature.books.format.linear
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.books.format.resolvePath
 import com.szdict.app.feature.books.format.texts
-import com.szdict.app.ui.kit.showsReading
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -283,11 +282,25 @@ class BookTableTest {
 }
 
 class HardWordsTest {
+    private fun word(id: Int, level: Int?, own: Boolean) =
+        com.szdict.core.api.PassageSegment(0, 2, true, id, com.szdict.core.api.Reading("", "", emptyList()), false, hskLevel = level, hskWord = own)
+
     @Test
-    fun readingsShowAboveTheChosenLevel() {
-        assertTrue(showsReading(1, 0))                 // 0: every word
-        assertTrue(!showsReading(3, 3))
-        assertTrue(showsReading(4, 3))
-        assertTrue(showsReading(null, 7))              // outside HSK: always
+    fun readingsShowForWordsTheUserDoesNotKnow() {
+        val mode = com.szdict.core.api.DictMode.MANDARIN
+        val knows = com.szdict.core.user.Knowledge(level = 3, marks = mapOf(1 to false, 2 to true))
+        val prefs = com.szdict.app.ui.kit.DisplayPrefs(onlyUnknown = true, knowledge = listOf(knows, knows))
+        assertTrue(!prefs.showsReading(word(5, 3, true), mode))      // a word of the level
+        assertTrue(prefs.showsReading(word(5, 4, true), mode))
+        assertTrue(prefs.showsReading(word(5, null, false), mode))   // outside HSK, with a character outside it
+        assertTrue(prefs.showsReading(word(1, 2, true), mode))       // the user says they do not know it
+        assertTrue(!prefs.showsReading(word(2, null, false), mode))
+        // KNOW-006: 一个 is no word of HSK, its characters are; a mark of the user's goes before that too.
+        assertTrue(!prefs.showsReading(word(5, 1, false), mode))
+        assertTrue(prefs.showsReading(word(1, 1, false), mode))
+        assertTrue(prefs.copy(byCharacters = false).showsReading(word(5, 1, false), mode))
+        // All of them, and none.
+        assertTrue(prefs.copy(onlyUnknown = false).showsReading(word(2, 1, true), mode))
+        assertTrue(!prefs.copy(showPronunciation = false).showsReading(word(1, null, false), mode))
     }
 }

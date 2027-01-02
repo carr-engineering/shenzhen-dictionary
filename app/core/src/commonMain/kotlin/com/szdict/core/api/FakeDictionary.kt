@@ -1,5 +1,7 @@
 package com.szdict.core.api
 
+import com.szdict.core.user.UserWord
+import com.szdict.core.user.WordKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -84,6 +86,11 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
         }
         return out
     }
+
+    private fun userWord(e: E) = UserWord(WordKey(mode, e.key), e.trad, e.simp, e.pinyin)
+    override suspend fun userWords(ids: Collection<Int>): Map<Int, UserWord> = ids.mapNotNull { byId[it] }.associate { it.id to userWord(it) }
+    override suspend fun findWords(words: Collection<UserWord>): Map<String, Int> =
+        words.mapNotNull { w -> entries.firstOrNull { it.key == w.key.key }?.let { w.key.key to it.id } }.toMap()
 
     private fun matchHead(text: String) = entries.filter { it.simp == text || it.trad == text }.sortedWith(rank)
 
@@ -275,7 +282,7 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
     }
 
     override suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> =
-        words.mapNotNull { w -> matchHead(w).takeIf { it.isNotEmpty() }?.let { m -> w to WordForms(m.map { it.id }, m.mapNotNull { it.hsk.minOrNull() }.minOrNull()) } }.toMap()
+        words.mapNotNull { w -> matchHead(w).takeIf { it.isNotEmpty() }?.let { m -> w to WordForms(m.map { it.id }, m.mapNotNull { it.hsk.minOrNull() }.minOrNull(), m.mapNotNull { it.hsk.minOrNull() }.minOrNull()) } }.toMap()
 
     override suspend fun characterLevels(characters: Collection<String>): Map<String, Int> =
         characters.mapNotNull { c -> matchHead(c).mapNotNull { it.hsk.minOrNull() }.minOrNull()?.let { c to it } }.toMap()
@@ -318,5 +325,8 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
 
     override suspend fun characterAlternatives(alternatives: List<ScoredText>) =
         alternatives.filter { onlyKnownHanzi(it.text) }
+    override suspend fun doubtfulWords(text: String): List<IntRange> = text.indices.filter { text[it] == '我' }.map { it..it }
+    override suspend fun soundAlikes(text: String, start: Int, end: Int, limit: Int): List<String> =
+        listOf("你我").firstOrNull { text.substring(start, end) in it }?.map { it.toString() }?.filter { it != text.substring(start, end) }.orEmpty()
     override fun close() {}
 }

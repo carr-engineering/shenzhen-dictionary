@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.benchmark.ProbeAction
+import com.szdict.app.benchmark.ProbeReady
+import com.szdict.app.benchmark.ProbeScroll
 import kotlinx.coroutines.withTimeoutOrNull
 import engineering.carr.strokes.data.StrokeOrderProvider
 import engineering.carr.strokes.core.StrokeOrder
@@ -175,6 +178,13 @@ fun EntryDetailScreen(
             refreshing = false
         }
     }
+
+    val top = session.routes.lastOrNull()?.key == route.key
+    if (top) ProbeReady("entry", load is EntryLoad.Ready)
+    // HIST-005: once for each visit, when there is a page to see.
+    var recorded by rememberSaveable(route.key) { mutableStateOf(false) }
+    val readable = top && load is EntryLoad.Ready && session.desk.loaded
+    LaunchedEffect(readable) { if (readable && !recorded) { recorded = true; session.desk.history.wordOpened(route.mode, route.entryId) } }
 
     // The last ready content keeps rendering during the cross-fade to another state.
     var lastReady by remember(route.key) { mutableStateOf((load as? EntryLoad.Ready)?.detail) }
@@ -524,6 +534,7 @@ private fun EntryReady(
     val dictList = rememberLazyListState()
     val strokesList = rememberLazyListState()
     val wordsList = rememberLazyListState()
+    ProbeScroll("entry", dictList)
     val titleVisible by remember { derivedStateOf { headerState.collapseFraction > 0.95f } }
     // Columns of the "Appears in" grid follow the page width (two until it is known: a phone).
     var pageWidthPx by remember { mutableIntStateOf(0) }
@@ -559,7 +570,7 @@ private fun EntryReady(
         title = detail.card.headword,
         frame = frame,
         titleVisible = titleVisible,
-        action = { EntryShareButton(shareUrl, detail.card.headword, chineseShareText(detail.card, appStrings().lang)) },
+        action = { com.szdict.app.ui.kit.CardMarks(detail.card, size = 48); EntryShareButton(shareUrl, detail.card.headword, chineseShareText(detail.card, appStrings().lang)) },
     ) {
         // The header also scrolls with what the tab lists leave: mouse wheel and trackpad deltas reach a
         // list only while it can scroll itself, so at its top they would never expand a part-collapsed
@@ -586,6 +597,7 @@ private fun EntryReady(
                         snapshotFlow { pagerState.settledPage }.drop(1).collect { page -> tabs.getOrNull(page)?.let { savedTab = it.name } }
                     }
                     val reduceMotion = LocalReduceMotion.current
+                    ProbeAction("entry.tab") { index -> scope.launch { pagerState.moveToPage(index, reduceMotion) } }
                     UnderlineTabs(
                         labels = tabs.map { it.label },
                         selectedIndex = pagerState.currentPage.coerceIn(0, tabs.lastIndex),
@@ -673,8 +685,10 @@ internal class CollapsingHeaderState(initialCollapse: Float = 0f) {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
             Offset(0f, if (available.y < 0f) scrollBy(available.y) else 0f)
 
+        // The header comes back only for a finger that keeps pulling down at the top of the list. What is left of a fling
+        // that reaches the top (a side effect, not the finger) must not open it: that was the bar unfolding on its own.
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-            Offset(0f, if (available.y > 0f) scrollBy(available.y) else 0f)
+            Offset(0f, if (available.y > 0f && source == NestedScrollSource.UserInput) scrollBy(available.y) else 0f)
     }
 
     companion object {

@@ -47,9 +47,10 @@ class StringsAndPolicyTest {
     @Test
     fun settingsStringsAreTranslatedInBothChineseTables() {
         val keys = listOf(
-            "Settings", "Language", "Appearance", "Characters and tones", "Sentences and texts", "A line under each word shows where it begins and ends", "Reading aloud", "Camera and voice", "Camera", "Voice", "Dictionary", "Default script", "App language", "System", "Theme", "Light", "Dark", "Auto", "Tone coloring",
+            "Settings", "Language", "Appearance", "Characters and tones", "Sentences and texts", "A line under each word shows where it begins and ends", "Reading aloud", "Camera and subtitles", "Camera", "Subtitles", "Dictionary", "Default script", "App language", "System", "Theme", "Light", "Dark", "Auto", "Tone coloring",
             "Show pronunciation", "Show pronunciation above sentences", "Reading boundaries", "Save photos to gallery", "Privacy policy", "About & Attribution", "Version {0}",
-            "Dataset {0}", "Open-source library licenses", "Data sources", "Models and engines", "Words", "Characters", "No HSK data",
+            "Dataset {0}", "Open-source library licenses", "Data sources", "Models and engines", "Words", "Characters", "No HSK data", "More grammar", "Choose a level", "Radicals", "A to Z", "Strokes", "water, shui or any character", "{0} is filed here", "{0}, {1}, {2} characters",
+            "The radical itself", "Jump to a stroke count", "No radical found", "Unable to load the radicals", "Pronunciation",
             "Unable to load HSK words", "Choose HSK levels", "Word unavailable", AttributionIntro,
             "Downloaded dictionaries", "Kept in this browser, so that they work offline. Parts that are missing are also downloaded when you first need them.", "Chinese–English, with example sentences and grammar", "Cantonese–English, with example sentences and grammar", "English–Chinese", "Partly downloaded, {0} left", "Partly downloaded", "Cannot be stored in this tab. Close other tabs of this site or free some space, then reload.",
             "Partly downloaded. To download the rest, close other tabs of this site or free some space, then reload.",

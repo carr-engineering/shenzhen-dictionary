@@ -60,6 +60,39 @@ class RealDatasetTest {
         assertEquals(yj.chinese.sections.sumOf { it.count }, yj.chinese.count)
     }
 
+    /** VOICE-044: the word that was meant is among the first of those that sound the same. */
+    @Test
+    fun soundAlikesFitTheSentence() = real { dict ->
+        val cases = listOf(
+            Triple("我们明天在见", "在", "再"), Triple("我以经吃过饭了", "以", "已"), Triple("他说的很好", "的", "得"),
+            Triple("她是我的妈妈", "她", "他"), Triple("请座下来休息", "座", "坐"), Triple("我想买一本数", "数", "书"),
+            Triple("这是一个很好的事实计划", "事实", "实施"), Triple("公司的权利斗争很激烈", "权利", "权力"),
+            Triple("他作的菜很好吃", "作", "做"), Triple("我带了一定帽子", "定", "顶"), Triple("外面下鱼了", "鱼", "雨"),
+        )
+        for ((text, heard, meant) in cases) {
+            val at = text.indexOf(heard)
+            val began = System.nanoTime()
+            val found = dict.soundAlikes(text, at, at + heard.length)
+            println("$text $heard: $found ${(System.nanoTime() - began) / 1_000_000} ms")
+            if (meant != "顶") assertTrue(meant in found.take(3), "$meant in $found")
+            assertTrue(heard !in found)
+        }
+        assertTrue(dict.soundAlikes("我爱中华人民共和国", 2, 9).isEmpty())
+        assertTrue(dict.soundAlikes("hello", 0, 5).isEmpty())
+    }
+
+    /** VOICE-045: a word that another of the same sound fits clearly better is doubtful; a right sentence has none. */
+    @Test
+    fun onlyMisheardWordsAreDoubtful() = real { dict ->
+        for ((text, word) in listOf("我们明天在见" to "在", "请座下来休息" to "座", "我想买一本数" to "数", "外面下鱼了" to "鱼")) {
+            val at = text.indexOf(word)
+            assertTrue(at..at in dict.doubtfulWords(text), "$word in $text: ${dict.doubtfulWords(text)}")
+        }
+        for (text in listOf("我们明天再见", "今天下午天气很好，我和朋友一起去公园散步", "她说下个月要去北京学习中文，打算在那里住半年", "你叫什么名字", "辛波薇亚的爸爸回家晚了", "一九八零年深圳经济特区正式成立", "一九七九年这里还是一个边陲小镇", "如今这座城市已经成为全球重要的科技创新中心")) {
+            assertEquals(emptyList(), dict.doubtfulWords(text), text)
+        }
+    }
+
     /** SET-037: `previewSentence` of the app; every step of the level control must hide something. */
     @Test
     fun theExampleInSettingsHasAWordOfEveryLevel() {

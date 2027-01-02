@@ -23,6 +23,7 @@ import com.szdict.app.feature.search.demoEpochDay
 import com.szdict.app.feature.ocr.OcrPlatform
 import com.szdict.app.feature.voice.IosVoice
 import com.szdict.app.feature.voice.AppleSpeechBackend
+import com.szdict.app.feature.pronunciation.PronunciationServices
 import com.szdict.app.feature.voice.VoiceServices
 import com.szdict.app.integration.IosAppLanguage
 import com.szdict.app.integration.IosIntegrations
@@ -68,10 +69,13 @@ internal object IosAppGraph {
 
     val session: AppSession by lazy {
         val voice = IosVoice.services()
+        val support = platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSApplicationSupportDirectory, platform.Foundation.NSUserDomainMask, true).first() as String
+        val userStore = com.szdict.core.user.FileUserStore("$support/user", com.szdict.core.user.IosUserFiles, { com.szdict.app.user.today() })
         val env = AppEnv(
             // The datasets are opened read-only in place, inside the app bundle (ARCH-141).
             openDictionary = { mode -> DictionaryFactory.open(IosBundle.path("data"), mode) },
-            settingsStorage = UserDefaultsSettings(),
+            settingsStorage = com.szdict.app.user.SettingsWithUserData(UserDefaultsSettings(), userStore),
+            userStore = userStore,
             audio = IosAudioPlayer(),
             speaker = IosSpeaker(),
             clipboard = clipboard,
@@ -81,6 +85,7 @@ internal object IosAppGraph {
                 put(OcrPlatform.KEY, IosOcrPlatform())
                 put(HandwritingPlatform.KEY, HandwritingPlatform { Recognizers.handwriting(IosBundle.path("models")) })
                 if (voice != null) put(VoiceServices.KEY, voice)
+                put(PronunciationServices.KEY, com.szdict.app.platform.iosPronunciation())
                 put(BookPlatform.KEY, IosBookPlatform())
                 put(BookSpeech.KEY, IosBookSpeech())
                 put(NowPlaying.KEY, IosNowPlaying())

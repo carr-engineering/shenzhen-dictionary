@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ProvideTextStyle
@@ -52,17 +53,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -100,7 +104,7 @@ internal class PageLayers {
     val open = mutableStateListOf<PageLayer>()
 }
 
-internal class PageLayer(val menu: Boolean, val sheet: Boolean = false) {
+internal class PageLayer(val menu: Boolean, val sheet: Boolean = false, val veil: Boolean = !menu) {
     var content by mutableStateOf<@Composable BoxScope.() -> Unit>({})
     var onDismiss: () -> Unit = {}
     /** The control a menu hangs from, in the root. */
@@ -136,7 +140,7 @@ private fun BoxScope.LayerFrame(layer: PageLayer) {
     Box(
         Modifier.matchParentSize()
             .graphicsLayer { alpha = shown.value }
-            .then(if (layer.menu) Modifier else Modifier.background(Color.Black.copy(alpha = 0.6f)))
+            .then(if (layer.veil) Modifier.background(Color.Black.copy(alpha = 0.6f)) else Modifier)
             .pointerInput(layer) { detectTapGestures { layer.onDismiss() } },
     )
     Box(
@@ -202,8 +206,8 @@ private fun Modifier.menuPlace(layer: PageLayer): Modifier = layout { measurable
  * opens it takes [focusReturnsHere].
  */
 @Composable
-private fun OpenLayer(layers: PageLayers, menu: Boolean, onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable BoxScope.() -> Unit) {
-    val layer = remember { PageLayer(menu, sheet) }
+private fun OpenLayer(layers: PageLayers, menu: Boolean, onDismiss: () -> Unit, sheet: Boolean = false, veil: Boolean = !menu, content: @Composable BoxScope.() -> Unit) {
+    val layer = remember { PageLayer(menu, sheet, veil) }
     // The host composes it outside the page: it takes the page's colours along (a book has its own, SET-040).
     val palette = LocalDictionaryPalette.current
     val dark = LocalIsDark.current
@@ -259,10 +263,12 @@ internal fun AppDialog(onDismissRequest: () -> Unit, content: @Composable () -> 
  *
  * What closes it from inside goes through the [SheetCloser] the content is given, never straight to
  * [onDismissRequest]: a sheet that is simply taken away vanishes, or shrinks on iOS, instead of sliding out.
+ *
+ * Without a [veil] the page above the sheet keeps its true colours; a line then marks where the sheet begins.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, scrolls: Boolean = true, content: @Composable ColumnScope.(SheetCloser) -> Unit) {
+internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String, scrolls: Boolean = true, veil: Boolean = true, content: @Composable ColumnScope.(SheetCloser) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val scroll = rememberScrollState()
     val scroller = if (scrolls) Modifier.fadeAtTop(palette.panel) { scroll.value.toFloat() }.verticalScroll(scroll) else Modifier
@@ -272,7 +278,7 @@ internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String
     if (wide) {
         val reduceMotion = LocalReduceMotion.current
         val shown = remember { Animatable(0f) }
-        val fading = if (layers == null) fadingDialog(shown.value) else null
+        val fading = if (layers == null) fadingDialog(if (veil) shown.value else 0f) else null
         val close = remember(fading != null) {
             var closing = false
             SheetCloser { then ->
@@ -309,15 +315,21 @@ internal fun AppSheet(onDismissRequest: () -> Unit, wide: Boolean, label: String
         ModalBottomSheet(
             onDismissRequest, sheetState = state,
             containerColor = palette.panel, contentColor = palette.fg,
-            dragHandle = { SheetHandle() },
+            dragHandle = { if (veil) SheetHandle() else Box(Modifier.fillMaxWidth().sheetEdge(palette.border, 16.dp), contentAlignment = Alignment.Center) { SheetHandle() } },
+            scrimColor = if (veil) BottomSheetDefaults.ScrimColor else Color.Transparent,
             // The bottom inset is part of what scrolls.
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         ) { ClearNavigationBar(); sized() }
-    } else if (layers != null) OpenLayer(layers, menu = false, onDismissRequest, sheet = true) {
+    } else if (layers != null) OpenLayer(layers, menu = false, onDismissRequest, sheet = true, veil = veil) {
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), palette.panel, palette.fg) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }
+            Column(if (veil) Modifier else Modifier.sheetEdge(palette.border, 28.dp), horizontalAlignment = Alignment.CenterHorizontally) { SheetHandle(); body() }
         }
     }
+}
+
+/** A line round the top and the sides, with the [corner] of the sheet (the platform sheet takes the theme's extra large one); what is below is cut off with the sheet. */
+private fun Modifier.sheetEdge(color: Color, corner: Dp): Modifier = drawBehind {
+    drawRoundRect(color, size = Size(size.width, size.height + 4000.dp.toPx()), cornerRadius = CornerRadius(corner.toPx()), style = Stroke(2.dp.toPx()))
 }
 
 /** Closes an [AppSheet] the way a drag does, then does what was asked. */

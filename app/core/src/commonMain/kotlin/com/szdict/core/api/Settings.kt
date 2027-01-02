@@ -2,8 +2,29 @@ package com.szdict.core.api
 
 enum class ThemeMode(val stored: String) { SYSTEM("system"), LIGHT("light"), DARK("dark") }
 
-/** SET-040: the page colour of books, in a light and a dark version each; white is black in the dark. */
-enum class BookPage(val stored: String) { PAPER("paper"), WHITE("white"), SEPIA("sepia"), GREEN("green"), GREY("grey") }
+/** SET-040: the page colour of books, in a light and a dark version each; white is black in the dark, and the custom one is a [PageColor]. */
+enum class BookPage(val stored: String) { PAPER("paper"), WHITE("white"), SEPIA("sepia"), GREEN("green"), CUSTOM("custom") }
+
+/**
+ * SET-045: the user's own page colour, one choice for a light and a dark page: a [hue] in degrees, how much of it there is
+ * ([strength], percent), and how far page and ink are apart ([contrast], percent): bright and black pages at 100, muted ones at 0.
+ */
+data class PageColor(val hue: Int, val strength: Int, val contrast: Int) {
+    fun encode(): String = "$hue,$strength,$contrast"
+
+    companion object {
+        /** What the choice starts with. */
+        val Default = PageColor(hue = 245, strength = 45, contrast = 55)
+
+        fun decode(v: String?): PageColor? {
+            val (hue, strength, contrast) = v?.trim()?.split(',')?.map { it.toIntOrNull() ?: return null }?.takeIf { it.size == 3 } ?: return null
+            return PageColor(hue, strength, contrast).takeIf { hue in 0..359 && strength in 0..100 && contrast in 0..100 }
+        }
+    }
+}
+
+/** The page colour of books with what [BookPage.CUSTOM] stands for. */
+data class BookLook(val page: BookPage, val custom: PageColor = PageColor.Default)
 
 /** SET-024: how fast the stroke order animation writes (MED-063); Normal is the library's own timing. */
 enum class StrokeSpeed(val stored: String) { SLOW("slow"), NORMAL("normal"), FAST("fast") }
@@ -68,15 +89,30 @@ data class Settings(
     val wordWindowPlace: WordWindowPlace? = null,
     val strokeSpeed: StrokeSpeed = StrokeSpeed.NORMAL,
     val textSize: TextSize = TextSize.DEFAULT,
-    /** SET-030: readings show only on words harder than this HSK level; 0 shows them on every word. */
-    val pronunciationAbove: Int = 0,
+    /** SET-047: the HSK level the user has reached: 0 for none, 1–6, and 7 for the 7–9 band. Its words count as known (KNOW-001). */
+    val hskLevel: Int = 0,
+    /** SET-030: readings show only on words the user does not know; off shows them on every word. */
+    val onlyUnknown: Boolean = true,
+    /** SET-030: a word outside HSK counts as known, for its reading only, by the level of its hardest character. */
+    val byCharacters: Boolean = true,
+    /** KNOW-010: finished chapters with a word in them that make it known; 0 for never. */
+    val pointsToKnow: Int = 10,
+    /** HIST-003: whether searches and opened words are kept. */
+    val keepHistory: Boolean = true,
+    /** LIST-002: where the star saves to; 0 is the list everybody has. */
+    val wordList: Long = 0,
+    val sentenceList: Long = 0,
     /** SET-031: text size of books, an index into [BOOK_TEXT_SIZES]. */
     val bookTextSize: Int = BOOK_TEXT_SIZE_DEFAULT,
     val bookPage: BookPage = BookPage.PAPER,
-    /** SET-039: a book's own values of the three settings of the same name; null follows the app until it is changed in a book. */
+    /** SET-045: the colour of [BookPage.CUSTOM]; null until one was chosen. */
+    val bookPageColor: PageColor? = null,
+    /** SET-039: a book's own values of the settings of the same name; null follows the app until it is changed in a book. */
     val bookShowPronunciation: Boolean? = null,
-    val bookPronunciationAbove: Int? = null,
+    val bookOnlyUnknown: Boolean? = null,
+    val bookByCharacters: Boolean? = null,
     val bookShowBoundaries: Boolean? = null,
+    val bookToneColors: Boolean? = null,
     /** SET-032: the voice that reads Chinese and English books aloud; blank is the first one there is. */
     val bookVoiceChinese: String = "",
     val bookVoiceEnglish: String = "",
@@ -90,15 +126,23 @@ data class Settings(
     val naturalVoicesDeclined: Boolean = false,
     /** SET-034: whether the place where books are kept was chosen. */
     val bookFolderAsked: Boolean = false,
+    /** TXT-144: how words were exported last, as the export page writes it; blank before the first time. */
+    val wordExport: String = "",
+    /** SET-046: how the sounds and syllables that were practised went, as the pronunciation pages write it. */
+    val practiceResults: String = "",
+    /** VOICE-114: the learner's own sentences to say, one on each line, the newest first. */
+    val practiceSentences: String = "",
 ) {
     val script: Script get() = script(dictionaryMode)
     val lastSearchQuery: String get() = lastQuery(dictionaryMode)
 
+    val bookLook: BookLook get() = BookLook(bookPage, bookPageColor ?: PageColor.Default)
+
     /** SET-039: how passages look on the pages of a book. */
     val bookPassages: PassageSettings get() = PassageSettings(
-        bookShowPronunciation ?: showPronunciation, bookPronunciationAbove ?: pronunciationAbove, bookShowBoundaries ?: showBoundaries,
+        bookShowPronunciation ?: showPronunciation, bookOnlyUnknown ?: onlyUnknown, bookByCharacters ?: byCharacters, bookShowBoundaries ?: showBoundaries, bookToneColors ?: toneColors,
     )
-    val passages: PassageSettings get() = PassageSettings(showPronunciation, pronunciationAbove, showBoundaries)
+    val passages: PassageSettings get() = PassageSettings(showPronunciation, onlyUnknown, byCharacters, showBoundaries, toneColors)
 
     fun script(mode: DictMode): Script = if (mode == DictMode.MANDARIN) scriptMandarin else scriptCantonese
     fun lastQuery(mode: DictMode): String = if (mode == DictMode.MANDARIN) lastQueryMandarin else lastQueryCantonese
@@ -113,8 +157,8 @@ data class Settings(
         if (mode == dictionaryMode) this else copy(dictionaryMode = mode, voiceLanguage = VoiceLanguage.forDictionary(mode))
 }
 
-/** What a passage shows with its characters (SET-017, SET-030, `show_boundaries`). */
-data class PassageSettings(val showPronunciation: Boolean, val pronunciationAbove: Int, val showBoundaries: Boolean)
+/** What a passage shows with its characters (SET-017, SET-030, `show_boundaries`, `tone_colors`). */
+data class PassageSettings(val showPronunciation: Boolean, val onlyUnknown: Boolean, val byCharacters: Boolean, val showBoundaries: Boolean, val toneColors: Boolean = true)
 
 /**
  * ENT-150: the floating word window's place, kept as its distance in dp from the nearer side
@@ -159,10 +203,23 @@ object SettingsKeys {
     const val VOICE_AUTO_START = "voice_auto_start"
     const val VOICE_LANGUAGE = "voice_language"
     const val WORD_WINDOW_PLACE = "word_window_place"
+    /** Until 2027 readings showed above an HSK level; it became the user's level (SET-047). Only read. */
     const val PRONUNCIATION_ABOVE = "pronunciation_above"
+    const val HSK_LEVEL = "hsk_level"
+    const val ONLY_UNKNOWN = "pronunciation_only_unknown"
+    const val BY_CHARACTERS = "pronunciation_by_characters"
+    const val POINTS_TO_KNOW = "points_to_know"
+    const val KEEP_HISTORY = "keep_history"
+    const val WORD_LIST = "default_word_list"
+    const val SENTENCE_LIST = "default_sentence_list"
+    const val BOOK_ONLY_UNKNOWN = "book_pronunciation_only_unknown"
+    const val BOOK_BY_CHARACTERS = "book_pronunciation_by_characters"
     const val BOOK_TEXT_SIZE = "book_text_size"
     const val BOOK_PAGE = "book_page"
+    const val BOOK_PAGE_COLOR = "book_page_color"
+    const val BOOK_TONE_COLORS = "book_tone_colors"
     const val BOOK_SHOW_PRONUNCIATION = "book_show_pronunciation"
+    /** Only read, like [PRONUNCIATION_ABOVE]. */
     const val BOOK_PRONUNCIATION_ABOVE = "book_pronunciation_above"
     const val BOOK_SHOW_BOUNDARIES = "book_show_boundaries"
     const val BOOK_VOICE_CHINESE = "book_voice_chinese"
@@ -173,16 +230,22 @@ object SettingsKeys {
     const val MATCH_SENTENCE_LENGTH = "match_sentence_length"
     const val NATURAL_VOICES_DECLINED = "natural_voices_declined"
     const val BOOK_FOLDER_ASKED = "book_folder_asked"
+    const val WORD_EXPORT = "word_export"
+    const val PRACTICE_RESULTS = "practice_results"
+    const val PRACTICE_SENTENCES = "practice_sentences"
     fun script(mode: DictMode) = "script.${mode.datasetName}"
     fun lastSearchQuery(mode: DictMode) = "last_search_query.${mode.datasetName}"
+
+    /** What is kept with the user's data, where that has a place for it, so that a backup has it (USER-003). */
+    val withUserData: Set<String> = setOf(HSK_LEVEL, BY_CHARACTERS, POINTS_TO_KNOW, KEEP_HISTORY, WORD_LIST, SENTENCE_LIST)
 
     val all: List<String> = listOf(
         DICTIONARY_MODE, script(DictMode.MANDARIN), script(DictMode.CANTONESE), UI_LANGUAGE, THEME_MODE,
         TONE_COLORS, SHOW_PRONUNCIATION, SHOW_BOUNDARIES, INPUT_METHOD, SEARCH_SIDE,
         lastSearchQuery(DictMode.MANDARIN), lastSearchQuery(DictMode.CANTONESE), CAMERA_AUTO_SAVE, VOICE_AUTO_START, VOICE_LANGUAGE,
-        WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, PRONUNCIATION_ABOVE, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
+        WORD_WINDOW_PLACE, STROKE_SPEED, TEXT_SIZE, HSK_LEVEL, ONLY_UNKNOWN, BY_CHARACTERS, POINTS_TO_KNOW, KEEP_HISTORY, WORD_LIST, SENTENCE_LIST, BOOK_TEXT_SIZE, BOOK_VOICE_CHINESE, BOOK_VOICE_ENGLISH,
         VOICE_SPEED, SENTENCE_PAUSE, MATCH_SENTENCE_LENGTH, NATURAL_VOICES_DECLINED, BOOK_FOLDER_ASKED,
-        BOOK_PAGE, BOOK_SHOW_PRONUNCIATION, BOOK_PRONUNCIATION_ABOVE, BOOK_SHOW_BOUNDARIES,
+        BOOK_PAGE, BOOK_SHOW_PRONUNCIATION, BOOK_ONLY_UNKNOWN, BOOK_BY_CHARACTERS, BOOK_SHOW_BOUNDARIES, BOOK_PAGE_COLOR, BOOK_TONE_COLORS, WORD_EXPORT, PRACTICE_RESULTS, PRACTICE_SENTENCES,
     )
 }
 
@@ -214,11 +277,23 @@ object SettingsCodec {
                 ?: VoiceLanguage.forDictionary(dictionaryMode),
             wordWindowPlace = WordWindowPlace.decode(stored[SettingsKeys.WORD_WINDOW_PLACE]),
             textSize = TextSize.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.TEXT_SIZE]?.trim(), true) } ?: d.textSize,
-            pronunciationAbove = stored[SettingsKeys.PRONUNCIATION_ABOVE]?.trim()?.toIntOrNull()?.takeIf { it in 0..7 } ?: d.pronunciationAbove,
+            hskLevel = level(stored[SettingsKeys.HSK_LEVEL]) ?: level(stored[SettingsKeys.PRONUNCIATION_ABOVE])?.takeIf { it > 0 } ?: level(stored[SettingsKeys.BOOK_PRONUNCIATION_ABOVE]) ?: d.hskLevel,
+            onlyUnknown = bool(stored[SettingsKeys.ONLY_UNKNOWN]) ?: d.onlyUnknown,
+            byCharacters = bool(stored[SettingsKeys.BY_CHARACTERS]) ?: d.byCharacters,
+            pointsToKnow = stored[SettingsKeys.POINTS_TO_KNOW]?.trim()?.toIntOrNull()?.takeIf { it in 0..1000 } ?: d.pointsToKnow,
+            keepHistory = bool(stored[SettingsKeys.KEEP_HISTORY]) ?: d.keepHistory,
+            wordList = stored[SettingsKeys.WORD_LIST]?.trim()?.toLongOrNull() ?: d.wordList,
+            sentenceList = stored[SettingsKeys.SENTENCE_LIST]?.trim()?.toLongOrNull() ?: d.sentenceList,
             bookTextSize = stored[SettingsKeys.BOOK_TEXT_SIZE]?.trim()?.toIntOrNull()?.takeIf { it in BOOK_TEXT_SIZES.indices } ?: d.bookTextSize,
             bookPage = BookPage.entries.firstOrNull { it.stored.equals(stored[SettingsKeys.BOOK_PAGE]?.trim(), true) } ?: d.bookPage,
+            bookPageColor = PageColor.decode(stored[SettingsKeys.BOOK_PAGE_COLOR]),
+            bookToneColors = bool(stored[SettingsKeys.BOOK_TONE_COLORS]),
+            wordExport = stored[SettingsKeys.WORD_EXPORT].orEmpty(),
+            practiceResults = stored[SettingsKeys.PRACTICE_RESULTS].orEmpty(),
+            practiceSentences = stored[SettingsKeys.PRACTICE_SENTENCES].orEmpty(),
             bookShowPronunciation = bool(stored[SettingsKeys.BOOK_SHOW_PRONUNCIATION]),
-            bookPronunciationAbove = stored[SettingsKeys.BOOK_PRONUNCIATION_ABOVE]?.trim()?.toIntOrNull()?.takeIf { it in 0..7 },
+            bookOnlyUnknown = bool(stored[SettingsKeys.BOOK_ONLY_UNKNOWN]),
+            bookByCharacters = bool(stored[SettingsKeys.BOOK_BY_CHARACTERS]),
             bookShowBoundaries = bool(stored[SettingsKeys.BOOK_SHOW_BOUNDARIES]),
             bookVoiceChinese = stored[SettingsKeys.BOOK_VOICE_CHINESE]?.trim().orEmpty(),
             bookVoiceEnglish = stored[SettingsKeys.BOOK_VOICE_ENGLISH]?.trim().orEmpty(),
@@ -230,6 +305,8 @@ object SettingsCodec {
             bookFolderAsked = bool(stored[SettingsKeys.BOOK_FOLDER_ASKED]) ?: d.bookFolderAsked,
         )
     }
+
+    private fun level(v: String?): Int? = v?.trim()?.toIntOrNull()?.takeIf { it in 0..7 }
 
     fun encode(s: Settings): Map<String, String> = linkedMapOf(
         SettingsKeys.DICTIONARY_MODE to s.dictionaryMode.datasetName,
@@ -250,13 +327,25 @@ object SettingsCodec {
         SettingsKeys.VOICE_AUTO_START to s.voiceAutoStart.toString(),
         SettingsKeys.VOICE_LANGUAGE to s.voiceLanguage.localeTag,
         SettingsKeys.WORD_WINDOW_PLACE to (s.wordWindowPlace?.encode() ?: ""),
-        SettingsKeys.PRONUNCIATION_ABOVE to s.pronunciationAbove.toString(),
+        SettingsKeys.HSK_LEVEL to s.hskLevel.toString(),
+        SettingsKeys.ONLY_UNKNOWN to s.onlyUnknown.toString(),
+        SettingsKeys.BY_CHARACTERS to s.byCharacters.toString(),
+        SettingsKeys.POINTS_TO_KNOW to s.pointsToKnow.toString(),
+        SettingsKeys.KEEP_HISTORY to s.keepHistory.toString(),
+        SettingsKeys.WORD_LIST to s.wordList.toString(),
+        SettingsKeys.SENTENCE_LIST to s.sentenceList.toString(),
         SettingsKeys.BOOK_TEXT_SIZE to s.bookTextSize.toString(),
         SettingsKeys.BOOK_PAGE to s.bookPage.stored,
+        SettingsKeys.BOOK_PAGE_COLOR to s.bookPageColor?.encode().orEmpty(),
         // Blank while they follow the app.
         SettingsKeys.BOOK_SHOW_PRONUNCIATION to s.bookShowPronunciation?.toString().orEmpty(),
-        SettingsKeys.BOOK_PRONUNCIATION_ABOVE to s.bookPronunciationAbove?.toString().orEmpty(),
+        SettingsKeys.BOOK_ONLY_UNKNOWN to s.bookOnlyUnknown?.toString().orEmpty(),
+        SettingsKeys.BOOK_BY_CHARACTERS to s.bookByCharacters?.toString().orEmpty(),
         SettingsKeys.BOOK_SHOW_BOUNDARIES to s.bookShowBoundaries?.toString().orEmpty(),
+        SettingsKeys.BOOK_TONE_COLORS to s.bookToneColors?.toString().orEmpty(),
+        SettingsKeys.WORD_EXPORT to s.wordExport,
+        SettingsKeys.PRACTICE_RESULTS to s.practiceResults,
+        SettingsKeys.PRACTICE_SENTENCES to s.practiceSentences,
         SettingsKeys.BOOK_VOICE_CHINESE to s.bookVoiceChinese,
         SettingsKeys.BOOK_VOICE_ENGLISH to s.bookVoiceEnglish,
         SettingsKeys.VOICE_SPEED to s.voiceSpeed.toString(),

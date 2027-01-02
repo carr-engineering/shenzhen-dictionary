@@ -25,6 +25,8 @@ android {
     defaultConfig {
         // The package of the existing Play Store listing, so releases update it; the Kotlin package stays com.szdict.app.
         applicationId = "engineering.carr.szdict"
+        // PERF-110: the speed benchmark is an app of its own beside the installed one, whose data it must not touch.
+        if (providers.gradleProperty("benchmark").orNull == "true") applicationIdSuffix = ".benchmark"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode

@@ -20,6 +20,7 @@ import com.szdict.app.platform.Translator
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
 import com.szdict.core.api.Route
+import com.szdict.core.api.Routes
 import com.szdict.core.api.Script
 import com.szdict.core.api.SearchSide
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -140,7 +141,7 @@ class IncomingRouterTest {
         drain()
         val session = session()
         val key = 1.toString(16).padStart(16, '0')
-        session.selectDestination(Destination.HSK)
+        session.selectDestination(Destination.READING)
         IncomingRouter.dispatch(session, IncomingAction.Open(Route.Word(DictMode.CANTONESE, key), fromWidget = true))
         assertEquals(Destination.SEARCH, session.destination)
         val route = session.routes.single() as DetailRoute.Entry
@@ -162,13 +163,15 @@ class IncomingRouterTest {
         val action = IncomingRouter.classify(view("https://szdict.com/zh/grammar/using-ba-sentences-ao4j4x"))
         assertEquals(IncomingAction.Open(Route.Lesson("ao4j4x", "using-ba-sentences")), action)
         IncomingRouter.dispatch(session, action)
-        assertEquals(Destination.HSK, session.destination)
+        assertEquals(Destination.SEARCH, session.destination)
         assertEquals(HskSection.GRAMMAR, HskStates.of(session).section)
-        assertEquals(DetailRoute.Lesson(session.routes.single().key, "ao4j4x", "using-ba-sentences", DictMode.MANDARIN), session.routes.single())
+        assertEquals(DictMode.MANDARIN, (session.routes.first() as DetailRoute.Hsk).mode)
+        assertEquals(DetailRoute.Lesson(session.routes[1].key, "ao4j4x", "using-ba-sentences", DictMode.MANDARIN), session.routes[1])
 
         IncomingRouter.dispatch(session, IncomingRouter.classify(view("https://szdict.com/yue/grammar/using-ba-sentences-ao4j4x")))
-        assertEquals(DictMode.CANTONESE, (session.routes.single() as DetailRoute.Lesson).mode)
-        assertEquals(DictMode.CANTONESE, HskStates.of(session).linkMode)
+        assertEquals(DictMode.CANTONESE, (session.routes.last() as DetailRoute.Lesson).mode)
+        assertEquals(DictMode.CANTONESE, (session.routes.first() as DetailRoute.Hsk).mode)
+        assertEquals(2, session.routes.size)
         assertEquals(HskSection.GRAMMAR, HskStates.of(session).section)
         assertEquals(DictMode.MANDARIN, session.mode)
     }
@@ -211,15 +214,15 @@ class IncomingRouterTest {
         assertEquals(search, IncomingIntents.consumeRoute())
 
         IncomingRouter.dispatch(session, IncomingAction.Open(Route.Hsk(DictMode.CANTONESE, 4)))
-        assertEquals(Destination.HSK, session.destination)
-        val hsk = HskStates.of(session)
-        assertEquals(DictMode.CANTONESE, hsk.linkMode)
-        assertEquals(4, hsk.pendingLevel)
-        // Leaving the destination ends the link mode.
-        session.selectDestination(Destination.SEARCH)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        testScheduler.runCurrent()
-        assertNull(hsk.linkMode)
+        assertEquals(Destination.SEARCH, session.destination)
+        assertEquals(DictMode.CANTONESE, (session.routes.single() as DetailRoute.Hsk).mode)
+        assertEquals(4, HskStates.of(session).level)
+        IncomingRouter.dispatch(session, IncomingAction.Open(Route.Hsk(DictMode.MANDARIN, Routes.BEYOND_HSK)))
+        assertEquals(Routes.BEYOND_HSK, HskStates.of(session).level)
+
+        IncomingRouter.dispatch(session, IncomingAction.Open(Route.Radicals(DictMode.MANDARIN, 85)))
+        assertTrue(session.routes[0] is DetailRoute.Radicals)
+        assertEquals(85, (session.routes[1] as DetailRoute.RadicalCharacters).number)
         assertEquals(DictMode.MANDARIN, session.mode)
     }
 }

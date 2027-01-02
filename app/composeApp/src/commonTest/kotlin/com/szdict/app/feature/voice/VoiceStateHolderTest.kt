@@ -1,5 +1,6 @@
 package com.szdict.app.feature.voice
 
+import com.szdict.app.ui.kit.AltChoice
 import com.szdict.app.AppEnv
 import com.szdict.app.AppSession
 import com.szdict.app.feature.conversion.ConversionAction
@@ -195,7 +196,7 @@ class VoiceStateHolderTest {
         f.holder.selectLanguage(VoiceLanguage.CANTONESE)
         settle()
         assertEquals(VoiceLanguage.CANTONESE, f.session.settings.value.voiceLanguage)
-        assertEquals("你好", f.holder.utterances.single().source)
+        assertEquals("你好", f.holder.utterances.single().recognised)
         assertFalse(f.capture.open)
         assertEquals(0, f.pack.requests)
         f.holder.requestModel()
@@ -264,7 +265,7 @@ class VoiceStateHolderTest {
         f.holder.startListening()
         settle()
         assertEquals(VoicePhase.LISTENING, f.holder.phase)
-        assertEquals("Preparing…", f.holder.status)
+        assertEquals("Preparing…", f.holder.activity)
         repeat(5) { f.capture.send() }
         settle()
         assertEquals(0, f.recognizer.framesHeard)
@@ -273,7 +274,24 @@ class VoiceStateHolderTest {
         gate.complete(Unit)
         settle()
         assertNull(f.holder.status)
+        assertEquals("Listening…", f.holder.activity)
         assertEquals(5, f.recognizer.framesHeard)   // VOICE-022: recognised once the model is ready
+    }
+
+    @Test
+    fun oneIndicatorSaysWhatTheMicrophoneDoesUntilItIsOff() = runTest {
+        val f = Fixture(this)
+        f.holder.enter()
+        settle()
+        assertNull(f.holder.activity)
+        f.holder.startListening()
+        assertEquals("Preparing…", f.holder.activity)   // from the tap on, with no gap
+        settle()
+        assertEquals("Listening…", f.holder.activity)
+        f.holder.stopListening()
+        assertEquals("Stopping…", f.holder.activity)
+        settle()
+        assertNull(f.holder.activity)
     }
 
     @Test
@@ -333,31 +351,31 @@ class VoiceStateHolderTest {
         assertEquals("你好中国\n中国", f.holder.transcriptText())
     }
 
+    /** VOICE-033: no in-between line without words; what is on screen stays until the new line is whole. */
     @Test
-    fun newCharactersShowAtOnceOnThePreviousAnalysis() = runTest {
+    fun theLineChangesOnlyOnceItsNewWordsAreKnown() = runTest {
         val f = Fixture(this)
         f.listen()
         f.say("你好")
+        val before = assertNotNull(f.holder.live)
         val gate = CompletableDeferred<Unit>()
         f.dictionary.gate = gate
         f.say("你好中国")
-        // GLB-030: the previous analysis stays on its prefix; the new characters are unmatched.
-        val pending = assertNotNull(f.holder.live)
-        assertEquals("你好中国", pending.display)
-        assertFalse(pending.settled)
-        val passage = assertNotNull(pending.passage)
-        assertEquals("你好中国", passage.text)
-        assertTrue(passage.segments.all { it.end <= 2 })
-        assertEquals(listOf(0, 1), passage.coveredOffsets)
+        assertSame(before, f.holder.live)
+        f.holder.onTap(before.id, 1)
+        assertEquals('好', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
 
         gate.complete(Unit)
         settle()
         assertTrue(f.holder.live!!.settled)
+        assertEquals("你好中国", f.holder.live?.display)
         assertEquals(listOf(0, 1, 2, 3), f.holder.live!!.passage?.coveredOffsets)
+        assertEquals('好', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
     }
 
+    /** VOICE-080: an analysis that began is shown, so a fast speaker sees the line grow; those between are skipped. */
     @Test
-    fun liveAnalysesAreLatestOnly() = runTest {
+    fun theLiveLineGoesFromTheRunningAnalysisToTheNewestText() = runTest {
         val f = Fixture(this)
         f.listen()
         val gate = CompletableDeferred<Unit>()
@@ -366,15 +384,79 @@ class VoiceStateHolderTest {
         f.say("你好")
         f.say("你好中")
         f.say("你好中国")
-        assertEquals("你好中国", f.holder.live?.display)   // shown immediately
-        assertTrue(f.dictionary.completed.isEmpty())
+        assertNull(f.holder.live)
 
         gate.complete(Unit)
         settle()
-        // Superseded analyses were cancelled: only the newest one completes and is applied.
-        assertEquals(listOf("你好中国"), f.dictionary.completed)
+        assertEquals(listOf("你", "你好中国"), f.dictionary.completed)
         assertEquals("你好中国", f.holder.live?.passage?.text)
         assertTrue(f.holder.live!!.settled)
+    }
+
+    /** VOICE-044. */
+    @Test
+    fun aWordCanBeChangedToOneThatSoundsTheSame() = runTest {
+        val f = Fixture(this)
+        f.listen()
+        f.commit("你中国")
+        val id = f.holder.utterances[0].id
+        f.holder.onTap(id, 0)
+        val spot = assertNotNull(f.holder.spot)
+        assertTrue(f.holder.alternatives(spot).isEmpty())
+        f.holder.loadAlternatives(spot)
+        assertEquals(listOf(AltChoice("你", current = true, recognised = true), AltChoice("我", current = false, recognised = false)), f.holder.alternatives(spot))
+
+        f.holder.pickAlternative(spot, "我")
+        settle()
+        assertEquals("我中国", f.holder.utterances[0].display)
+        assertEquals("我中国", f.holder.transcriptText())
+        // The sheet stays on the changed word, and what was heard undoes the change.
+        assertEquals('我', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
+        assertEquals(spot, f.holder.spot)
+        assertEquals(listOf(false, true), f.holder.alternatives(spot).map { it.current })
+        f.holder.pickAlternative(spot, "你")
+        settle()
+        assertEquals("你中国", f.holder.utterances[0].display)
+    }
+
+    @Test
+    fun aChangeInTheLiveLineHoldsWhileItGrowsAndCommits() = runTest {
+        val f = Fixture(this)
+        f.listen()
+        f.say("你")
+        f.holder.onTap(f.holder.live!!.id, 0)
+        val spot = assertNotNull(f.holder.spot)
+        f.holder.loadAlternatives(spot)
+        f.holder.pickAlternative(spot, "我")
+        settle()
+        assertEquals("我", f.holder.live?.display)
+        f.say("你中国")
+        assertEquals("我中国", f.holder.live?.display)
+        // The recogniser hears something else there: the change was not for that.
+        f.say("好中国")
+        assertEquals("好中国", f.holder.live?.display)
+        f.commit("你中国")
+        settle()
+        assertEquals("我中国", f.holder.utterances[0].display)
+    }
+
+    @Test
+    fun aDoubtfulWordIsMarkedOnceTheLineIsFinishedAndUntilTheUserChooses() = runTest {
+        val f = Fixture(this)
+        f.listen()
+        f.say("我中国")
+        assertEquals(emptyList(), f.holder.doubtful(f.holder.live!!))
+        f.commit("我中国")
+        settle()
+        val line = f.holder.utterances[0]
+        assertEquals(listOf(0..0), f.holder.doubtful(line))
+        f.holder.onTap(line.id, 0)
+        val spot = f.holder.spot!!
+        f.holder.loadAlternatives(spot)
+        f.holder.pickAlternative(spot, "你")
+        settle()
+        assertEquals("你中国", f.holder.utterances[0].display)
+        assertEquals(emptyList(), f.holder.doubtful(f.holder.utterances[0]))
     }
 
     @Test
@@ -471,7 +553,7 @@ class VoiceStateHolderTest {
         // The platform recogniser rewrites the end of its provisional text, then finalises a shorter part.
         f.recognizer.say("中国人狠")
         assertEquals('国', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
-        assertNotNull(f.holder.live?.passage)   // the shared part stays analysed
+        assertNotNull(f.holder.live?.passage)
         settle()
         f.commit("中国")
         assertEquals('国', assertNotNull(f.session.wordSheet).let { it.passage.text[it.offset] })
@@ -592,7 +674,7 @@ class VoiceStateHolderTest {
         assertEquals(ConversionAction.SHOW_ORIGINAL, f.holder.selection.mainAction(f.session.script, f.session.mode))
         f.endpoint()
         f.say("语")
-        assertEquals("汉语", f.holder.utterances[0].source)
+        assertEquals("汉语", f.holder.utterances[0].recognised)
         assertEquals("漢語", f.holder.utterances[0].display)
 
         // `Show original` converts every utterance back, the live one included, and closes the sheet.

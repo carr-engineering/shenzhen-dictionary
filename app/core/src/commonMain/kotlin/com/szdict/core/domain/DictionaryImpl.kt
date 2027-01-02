@@ -1,6 +1,9 @@
 package com.szdict.core.domain
 
+import com.szdict.core.user.UserWord
 import com.szdict.core.api.WordForms
+import com.szdict.core.api.WordSplitter
+import com.szdict.core.engine.BookSplitter
 import com.szdict.core.api.CharacterInfo
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.AudioPlan
@@ -34,6 +37,8 @@ import com.szdict.core.api.Label
 import com.szdict.core.api.MemberSection
 import com.szdict.core.api.Note
 import com.szdict.core.api.QueryKind
+import com.szdict.core.api.Radical
+import com.szdict.core.api.RadicalCharacter
 import com.szdict.core.api.ReadingGroup
 import com.szdict.core.api.Redirect
 import com.szdict.core.api.RedirectKind
@@ -72,6 +77,7 @@ import com.szdict.core.engine.Ranking
 import com.szdict.core.engine.SearchEngine
 import com.szdict.core.engine.SectionOut
 import com.szdict.core.engine.Segmenter
+import com.szdict.core.engine.SoundAlikes
 import com.szdict.core.engine.codePointAtIndex
 import com.szdict.core.engine.cps
 import com.szdict.core.engine.containsHanzi
@@ -115,11 +121,13 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     private val cantonese = mode == DictMode.CANTONESE
     private val cpu = Dispatchers.Default
     private val segmenter = Segmenter(store)
+    private val soundAlikes = SoundAlikes(store)
     private val engine = SearchEngine(store, segmenter)
     private val audio = AudioPlanner(store)
     private val cards = CardBuilder(store, audio)
     private val decomposer = Decomposer(store, cards)
     private val parts = PartsIndex(store, cards, decomposer, cantonese)
+    private val radicalIndex = RadicalIndex(store, cards, cantonese)
     private val english = EnglishIndex(store, cards, cantonese)
     private val grammar = GrammarIndex(store, cantonese)
     private var closed = false
@@ -491,6 +499,26 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     override suspend fun idForKey(naturalKey: String): Int? = guard { store.idForNaturalKey(naturalKey) }
 
+    override suspend fun userWords(ids: Collection<Int>): Map<Int, UserWord> = guard { store.wordRows(ids.toSet()).associateBy({ it.id }, { it.word }) }
+
+    override suspend fun findWords(words: Collection<UserWord>): Map<String, Int> = guard {
+        val own = words.filter { it.mode == mode }
+        val hits = store.headwordIds(own.flatMapTo(HashSet()) { listOf(Segmenter.lookupKey(it.traditional), Segmenter.lookupKey(it.simplified)) })
+        val rows = store.wordRows(hits.values.flatMapTo(HashSet()) { it.asList() }).associateBy { it.id }
+        fun toneless(reading: String) = reading.lowercase().filter { !it.isDigit() }
+        val out = HashMap<String, Int>(own.size * 2)
+        for (w in own) {
+            val near = listOf(w.traditional, w.simplified).flatMap { hits[Segmenter.lookupKey(it)]?.asList().orEmpty() }.distinct().mapNotNull(rows::get)
+            val same = near.filter { it.word.traditional == w.traditional && it.word.simplified == w.simplified }
+            val found = near.firstOrNull { it.word.key == w.key }
+                ?: same.filter { toneless(it.word.reading) == toneless(w.reading) }.singleOrNull()
+                ?: same.singleOrNull()
+                ?: near.filter { it.word.reading.equals(w.reading, ignoreCase = true) && (it.word.traditional == w.traditional || it.word.simplified == w.simplified) }.singleOrNull()
+            if (found != null) out[w.key.key] = found.id
+        }
+        out
+    }
+
     override suspend fun idsForWord(headword: String, script: Script, reading: String): List<Int> = guard {
         val ids = store.headwordIds(listOf(headword))[headword] ?: return@guard emptyList()
         cards.build(ids.distinct().sorted().map { RowRef(it) }, script, merge = false)
@@ -795,6 +823,14 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     override suspend fun charactersByRadical(radical: String, script: Script, offset: Int, limit: Int) =
         guard { parts.appearsIn(radical, script, offset, limit, byRadical = true) }
 
+    override suspend fun radicals(script: Script): List<Radical> = guard { radicalIndex.radicals(script) }
+
+    override suspend fun radicalCharacters(number: Int, script: Script): List<RadicalCharacter> = guard { radicalIndex.characters(number, script) }
+
+    override suspend fun radicalsOf(text: String, script: Script): Map<String, List<Int>> = guard { radicalIndex.of(text, script) }
+
+    override suspend fun plainCards(ids: List<Int>, script: Script): List<EntryCard> = guard { cards.build(ids.map { RowRef(it) }, script, merge = false, exactInside = false) }
+
     override suspend fun appearsIn(character: String, script: Script, offset: Int, limit: Int) = guard { parts.appearsIn(character, script, offset, limit) }
 
     // ------------------------------------------------------------------ text analysis
@@ -808,6 +844,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
             }
         }
     }
+
+    override suspend fun wordSplitter(): WordSplitter? = guard { BookSplitter.open(store) }
 
     override suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> =
         guard { segmenter.wordForms(words, written?.let { it == Script.SIMPLIFIED }) }
@@ -927,6 +965,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     override suspend fun grammarPoints(): List<GrammarPoint> = guard { grammar.points() }
 
+    override suspend fun grammarBeyondHsk(): List<GrammarLessonRef> = guard { grammar.beyondHsk() }
+
     override suspend fun grammarOf(entry: EntryDetail): List<GrammarLessonRef> =
         if (entry.grammarKeys.isEmpty()) emptyList() else guard { grammar.lessonsOf(entry.grammarKeys.mapNotNull { key -> store.idForNaturalKey(key)?.let { store.entry(it) } }) }
 
@@ -1010,6 +1050,11 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
     override suspend fun rankHandwritingCandidates(raw: List<ScoredText>): List<ScoredText> = guard { knownCandidates(raw, allowDigits = true) }
 
     override suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText> = guard { knownCandidates(alternatives, allowDigits = false) }
+
+    override suspend fun soundAlikes(text: String, start: Int, end: Int, limit: Int): List<String> = guard { soundAlikes.of(text, start, end, limit) }
+
+    override suspend fun doubtfulWords(text: String): List<IntRange> =
+        analyse(text, SegmentationMode.HANZI).segments.let { words -> guard { soundAlikes.doubtful(text, words) } }
 
     private companion object {
         const val PRONUNCIATION_RATIO = 10.0

@@ -1,18 +1,14 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.LocalSession
+import com.szdict.app.feature.pronunciation.practiceOf
 import com.szdict.app.ui.kit.union
 import com.szdict.app.ui.kit.WordHoverHit
 import com.szdict.app.ui.kit.moveToItem
 import com.szdict.app.ui.kit.LocalReduceMotion
-import com.szdict.app.ui.kit.orFade
 import com.szdict.app.ui.kit.WithTooltip
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -40,11 +36,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -89,12 +81,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -108,6 +97,7 @@ import com.szdict.app.ImagePaneMaxWidth
 import com.szdict.app.feature.conversion.ScriptConversionButton
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.LocalSheetInset
+import com.szdict.app.ui.kit.AlternativeChips
 import com.szdict.app.ui.kit.PassageText
 import com.szdict.app.ui.kit.passageTextStyle
 import com.szdict.app.ui.kit.wordHover
@@ -747,6 +737,8 @@ private fun SentenceActions(holder: OcrStateHolder, line: Int?, playing: Boolean
         onPlay = { holder.togglePlayback(line) },
         onTranslate = { holder.translate(line) },
         onCopy = { holder.copy(line) },
+        onPractise = LocalSession.current.practiceOf(holder.displayedText(line)),
+        saving = com.szdict.app.ui.kit.sentenceToSave(holder.displayedText(line), LocalSession.current.mode),
     )
 }
 
@@ -764,63 +756,5 @@ internal fun AlternativesRow(holder: OcrStateHolder) {
     // Corrections address the original lines; while the Text view shows converted text there is nothing to pick.
     val ref = holder.selected?.takeIf { !(holder.viewMode == OcrViewMode.TEXT && holder.showingConverted) }
     LaunchedEffect(ref) { ref?.let(holder::loadAlternatives) }
-    val choices = ref?.let(holder::alternatives).orEmpty()
-    var shown by remember { mutableStateOf(choices) }
-    var shownRef by remember { mutableStateOf(ref) }
-    if (choices.isNotEmpty()) {
-        shown = choices
-        shownRef = ref
-    }
-    val rowState = rememberLazyListState()
-    LaunchedEffect(shownRef) { rowState.scrollToItem(0) }
-    AnimatedVisibility(
-        visible = choices.isNotEmpty(),
-        enter = (fadeIn(tween(140)) + expandVertically(tween(160))).orFade(),
-        exit = (fadeOut(tween(100)) + shrinkVertically(tween(140))).orFade(),
-    ) {
-        LazyRow(
-            state = rowState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, bottom = 8.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The label scrolls away with the chips.
-            item(key = "label") {
-                Text(
-                    strings.text("Could also be"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.muted,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-            itemsIndexed(shown, key = { _, choice -> choice.text }) { index, choice ->
-                    val label = strings.text("Alternative {0}, {1} of {2}", choice.text, index + 1, shown.size) +
-                        if (choice.recognised) ", " + strings.text("recognized") else ""
-                    Surface(
-                        onClick = { shownRef?.let { holder.pickAlternative(it, choice.text) } },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (choice.current) palette.accent else palette.bgSoft,
-                        contentColor = if (choice.current) palette.onAccent else palette.fg,
-                        border = if (choice.current) null else BorderStroke(1.dp, palette.border),
-                        modifier = Modifier.size(40.dp).semantics {
-                            contentDescription = label
-                            selected = choice.current
-                            role = Role.RadioButton
-                        },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(choice.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-                            if (choice.recognised) {
-                                Box(
-                                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(5.dp)
-                                        .background(if (choice.current) palette.onAccent else palette.accent, CircleShape),
-                                )
-                            }
-                        }
-                    }
-                }
-        }
-    }
+    AlternativeChips(ref, ref?.let(holder::alternatives).orEmpty()) { at, choice -> holder.pickAlternative(at, choice) }
 }

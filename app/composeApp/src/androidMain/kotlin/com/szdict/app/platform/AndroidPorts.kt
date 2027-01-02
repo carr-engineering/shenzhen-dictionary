@@ -26,7 +26,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
-private const val AUDIO_ROOT = "data/packs/audio/"
+internal const val AUDIO_ROOT = "data/packs/audio/"
 
 /** Recorded clips are read in place from APK assets (stored uncompressed), never copied out. */
 class AndroidAudioPlayer(private val context: Context) : AudioPlayer {

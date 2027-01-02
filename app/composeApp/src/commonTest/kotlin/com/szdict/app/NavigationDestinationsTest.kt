@@ -52,11 +52,11 @@ class NavigationDestinationsTest {
     @Test
     fun destinationsFollowThePlatformCapabilities() {
         assertEquals(
-            listOf(Destination.SEARCH, Destination.OCR, Destination.VOICE, Destination.READING, Destination.HSK),
+            listOf(Destination.SEARCH, Destination.OCR, Destination.VOICE, Destination.READING),
             navigationDestinations(voiceAvailable = true, settingsIsDestination = false),
         )
         assertEquals(
-            listOf(Destination.SEARCH, Destination.OCR, Destination.READING, Destination.HSK, Destination.SETTINGS),
+            listOf(Destination.SEARCH, Destination.OCR, Destination.READING, Destination.SETTINGS),
             navigationDestinations(voiceAvailable = false, settingsIsDestination = true),
         )
     }
@@ -69,7 +69,7 @@ class NavigationDestinationsTest {
         assertTrue(web.routes.isEmpty())
 
         // Privacy is a detail route over the Settings destination; closing it returns to Settings.
-        web.selectDestination(Destination.HSK)
+        web.selectDestination(Destination.READING)
         IncomingRouter.dispatch(web, IncomingAction.Open(Route.Privacy))
         assertEquals(Destination.SETTINGS, web.destination)
         assertTrue(web.routes.single() is DetailRoute.Privacy)

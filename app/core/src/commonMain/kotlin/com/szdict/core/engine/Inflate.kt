@@ -11,6 +11,8 @@ internal object PureInflate {
         /** Number of codes of each bit length, and the symbols ordered by code. */
         val count = IntArray(16)
         val symbol = IntArray(n)
+        /** By the next [FAST] bits: the symbol of a code that short, shifted by 4, with its length; 0 for a longer one. */
+        val fast = ShortArray(1 shl FAST)
 
         init {
             for (i in 0 until n) count[lengths[offset + i]]++
@@ -21,9 +23,23 @@ internal object PureInflate {
                 val len = lengths[offset + i]
                 if (len != 0) symbol[offs[len]++] = i
             }
+            var code = 0
+            var index = 0
+            for (len in 1..FAST) {
+                repeat(count[len]) {
+                    // The first bit of a code is the lowest one read.
+                    var at = 0
+                    for (b in 0 until len) if (code shr b and 1 != 0) at = at or (1 shl (len - 1 - b))
+                    val entry = (symbol[index++] shl 4 or len).toShort()
+                    while (at < fast.size) { fast[at] = entry; at += 1 shl len }
+                    code++
+                }
+                code = code shl 1
+            }
         }
     }
 
+    private const val FAST = 9
     private val LENGTH_BASE = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)
     private val LENGTH_EXTRA = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)
     private val DIST_BASE = intArrayOf(1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577)
@@ -69,6 +85,17 @@ internal object PureInflate {
         }
 
         fun decode(h: Huffman): Int {
+            while (bitCount < 15 && pos < input.size) {
+                bitBuf = bitBuf or ((input[pos++].toInt() and 0xFF) shl bitCount)
+                bitCount += 8
+            }
+            val entry = h.fast[bitBuf and ((1 shl FAST) - 1)].toInt()
+            val length = entry and 15
+            if (length in 1..bitCount) {
+                bitBuf = bitBuf ushr length
+                bitCount -= length
+                return entry ushr 4
+            }
             var code = 0
             var first = 0
             var index = 0
@@ -104,6 +131,8 @@ internal object PureInflate {
     }
 
     private fun stored(s: State) {
+        // Whole bytes that were read ahead belong to the block.
+        s.pos -= s.bitCount / 8
         s.bitBuf = 0
         s.bitCount = 0
         if (s.pos + 4 > s.input.size) throw IllegalArgumentException("truncated deflate stream")

@@ -1,5 +1,7 @@
 package com.szdict.core.store
 
+import com.szdict.core.user.UserWord
+import com.szdict.core.user.WordKey
 import com.szdict.core.api.CharacterInfo
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
@@ -156,6 +158,8 @@ internal class DictionaryStore private constructor(
     /** Entries carry their word's unigram (`entry.ulp`); otherwise the `word_freq` table is read. */
     val hasEntryUnigram: Boolean get() = v2
     val hasLm: Boolean get() = lm != null
+    /** The model is fetched on its own and will arrive. */
+    val lmExpected: Boolean get() = lm == null && lazyLmPath != null
 
     @kotlin.concurrent.Volatile
     private var lm: Db? = lm
@@ -349,6 +353,30 @@ internal class DictionaryStore private constructor(
             c.query("SELECT id FROM entry WHERE natural_key = ?", { it.bindText(1, key) }) { id = it.getLong(0).toInt() }
         }
         id
+    }
+
+    class WordRow(val id: Int, val word: UserWord)
+
+    /** The key and the text of entries, without anything else of them. */
+    suspend fun wordRows(ids: Set<Int>): List<WordRow> {
+        val out = ArrayList<WordRow>(ids.size)
+        for (part in ids.chunked(4000)) read { c ->
+            c.query(
+                "SELECT id, trad, simp, reading_canonical, reading_display, natural_key FROM entry WHERE id IN (SELECT value FROM json_each(?))",
+                { it.bindText(1, Codec.jsonIntArray(part)) },
+            ) {
+                val trad = it.getText(1)
+                val simp = it.getText(2)
+                val reading = it.getText(3)
+                val key = when {
+                    it.isNull(5) -> Codec.naturalKey(trad, simp, reading, if (it.isNull(4)) null else it.getText(4))
+                    v2 || v3 -> Codec.hex(it.getBlob(5))
+                    else -> it.getText(5)
+                }
+                out += WordRow(it.getLong(0).toInt(), UserWord(WordKey(mode, key), trad, simp, reading))
+            }
+        }
+        return out
     }
 
     private var naturalOrder: ByteArray? = null
@@ -972,6 +1000,78 @@ internal class DictionaryStore private constructor(
         return out
     }
 
+    // ---- everything at once, for cutting whole books into words (TXT-145) ----
+
+    /** Flags of every entry, by id. */
+    suspend fun allEntryFlags(): ShortArray {
+        var out = ShortArray(1 shl 18)
+        var size = 0
+        read { c ->
+            c.query("SELECT id, flags FROM entry", { }) {
+                val id = it.getLong(0).toInt()
+                if (id >= out.size) out = out.copyOf(maxOf(id + 1, out.size * 2))
+                out[id] = it.getLong(1).toShort()
+                size = maxOf(size, id + 1)
+            }
+        }
+        return out.copyOf(size)
+    }
+
+    /** Every spelling with the entries it stands for, in the order [headwordExact] gives them. */
+    suspend fun eachHeadword(row: (key: String, entryId: Int) -> Unit) = read { c ->
+        c.query("SELECT key, entry_id FROM headword ORDER BY key, entry_id, kind", { }) { row(it.getText(0), it.getLong(1).toInt()) }
+    }
+
+    /** Model word (-1 for none) and unigram code of every entry, by id. */
+    class LmEntries(val words: IntArray, val unigrams: ByteArray)
+
+    suspend fun allLmEntries(size: Int): LmEntries {
+        val out = LmEntries(IntArray(size) { -1 }, ByteArray(size))
+        val db = lm ?: return out
+        withContext(io) {
+            db.use { c ->
+                c.query("SELECT entry_id, lm_word, lm_unigram FROM lm_entry", { }) {
+                    val id = it.getLong(0).toInt()
+                    if (id < size) { out.words[id] = it.getLong(1).toInt(); out.unigrams[id] = it.getLong(2).toByte() }
+                }
+            }
+        }
+        return out
+    }
+
+    suspend fun unigramBook(): DoubleArray = codebooks()[0]
+
+    /** The segmentation bigram blocks of every left word, by word. */
+    suspend fun allBigramBlocks(): Array<BigramBlock?> {
+        val db = lm ?: return emptyArray()
+        val books = codebooks()
+        var out = arrayOfNulls<BigramBlock>(1 shl 16)
+        withContext(io) {
+            db.use { c ->
+                c.query("SELECT left, block FROM bigram", { }) {
+                    val blob = it.getBlob(1)
+                    if (blob.isEmpty()) return@query
+                    val left = it.getLong(0).toInt()
+                    if (left >= out.size) out = out.copyOf(maxOf(left + 1, out.size * 2))
+                    out[left] = Codec.successorBlock(VarintReader(blob), books[1], books[2])
+                }
+            }
+        }
+        return out
+    }
+
+    /** Traditional and simplified spelling of entries, without the rest. */
+    suspend fun spellings(ids: Collection<Int>): Map<Int, Pair<String, String>> {
+        if (ids.isEmpty()) return emptyMap()
+        val out = HashMap<Int, Pair<String, String>>(ids.size * 2)
+        read { c ->
+            c.query("SELECT id, trad, simp FROM entry WHERE id IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(ids)) }) {
+                out[it.getLong(0).toInt()] = it.getText(1) to it.getText(2)
+            }
+        }
+        return out
+    }
+
     // ---- English pack (SCHEMA `packs/english.db`) ----
 
     @kotlin.concurrent.Volatile
@@ -1333,6 +1433,33 @@ internal class DictionaryStore private constructor(
                 chars.toString()
             }
         }
+    }
+
+    /** The radical index: what is filed under each radical, and every form of it. */
+    class RadicalRows(val characters: Map<Int, String>, val forms: Map<Int, List<String>>)
+
+    /** Null when the pack or its index is absent. */
+    suspend fun radicalIndex(): RadicalRows? {
+        val db = pack(decompPath, decompDb) { decompDb = it } ?: return null
+        return withContext(io) {
+            db.use { c ->
+                var tables = 0
+                c.query("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('radical_index', 'radical_alias')", {}) { tables = it.getLong(0).toInt() }
+                if (tables < 2) return@use null
+                val characters = HashMap<Int, String>()
+                c.query("SELECT number, chars FROM radical_index", {}) { characters[it.getLong(0).toInt()] = it.getText(1) }
+                val forms = HashMap<Int, MutableList<String>>()
+                c.query("SELECT number, form FROM radical_alias", {}) { forms.getOrPut(it.getLong(0).toInt()) { ArrayList() }.add(it.getText(1)) }
+                RadicalRows(characters, forms)
+            }
+        }
+    }
+
+    /** Every entry of one character: (simplified, traditional, projection). */
+    suspend fun singleCharacters(): List<Triple<String, String, Proj>> {
+        val out = ArrayList<Triple<String, String, Proj>>(24_000)
+        read { c -> c.query("SELECT e.simp, e.trad, $PROJ_COLS FROM entry e WHERE e.char_count = 1", {}) { out += Triple(it.getText(0), it.getText(1), projOf(it, 2)) } }
+        return out
     }
 
     /** Exact (kind 0) headword hits with each entry's (simplified, traditional) forms: one batched read (Parts section). */

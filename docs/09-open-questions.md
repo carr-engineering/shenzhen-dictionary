@@ -105,7 +105,7 @@ meaningful; their full discussion is in the git history of this file.
 | Voice | No "Open in Reading" action; the transcript is already tappable | `VOICE-*` |
 | Cantonese example sentences | Tatoeba Cantonese (`yue`) sentences, short subset, with English through Tatoeba links | `MED-048`, `DATA-188` |
 | Normalisation | Matching key uses NFKC; dataset keys use the same form | `SRCH-010`, `DATA-071` |
-| Navigation | Search · OCR · Voice · Reading · HSK (Web: Search · Reading · HSK); Settings is a card on the empty Search screen | `PROD-050`, `SRCH-115`, `SRCH-116` |
+| Navigation | Since 2027-01-02: Search · OCR · Subtitles · Reading (Web: Search · OCR · Reading · Settings); HSK with all grammar, Radicals, Pronunciation and Settings are cards on the empty Search screen | `PROD-050`, `SRCH-115`, `SRCH-116`, `GLB-127` |
 | Pronunciation visibility | One global toggle; hidden readings keep their space; tone colours unaffected | `GLB-120`…`GLB-122` |
 | Handwriting | Bottom-sheet pad on Search and Reading, all platforms; ML Kit Digital Ink model bundled on mobile, lazily loaded on Web | `HW-*`, `ARCH-093` |
 | Voice | Mobile-only destination; bilingual Mandarin–English Streaming Paraformer | `VOICE-*`, `ARCH-094`, `ARCH-095` |

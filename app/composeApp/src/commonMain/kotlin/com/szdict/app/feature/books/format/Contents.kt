@@ -24,8 +24,12 @@ internal fun contentsOf(chapters: List<Chapter>, starts: List<Int>, points: List
     }
     // Text before the first title stands beside the outermost ones, not over them.
     var level = sorted.minOfOrNull { it.level } ?: 0
+    // Both lists are in the order of the text; a long book has thousands of each.
+    var next = 0
     chapters.forEachIndexed { i, chapter ->
-        val own = sorted.filter { it.at in starts[i] until starts[i] + chapter.blocks.size }
+        while (next < sorted.size && sorted[next].at < starts[i]) next++
+        val own = ArrayList<Point>()
+        while (next < sorted.size && sorted[next].at < starts[i] + chapter.blocks.size) own += sorted[next++]
         if (own.isEmpty()) add(chapter.title, level, i, 0)
         for (p in own) {
             add(p.title, p.level, i, p.at - starts[i])

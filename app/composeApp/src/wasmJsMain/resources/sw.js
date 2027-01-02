@@ -41,7 +41,7 @@ const FONT_HOSTS = ['cdn.jsdelivr.net'];
 const START_FILES = ['data/packs/audio/catalog.json'];
 const scope = new URL(self.registration.scope);
 // The routes of the route table (GLB-110), relative to the scope.
-const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?)|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+|reading|ocr|voice|settings|privacy)\/?$/;
+const APP_ROUTE = /^(|zh|yue|(zh|yue)\/(search|word\/[^/]+|hsk(\/[^/]+)?|radicals(\/[^/]+)?|history)|(zh|yue)-(hans|hant)\/word\/[^/]+(\/[^/]+)?|en\/word\/[^/]+|(zh|yue)\/grammar\/[^/]+|reading|ocr|voice|settings|privacy)\/?$/;
 
 const POINTER_FILE = 'szdict-datasets.json';
 /** In KEEP_CACHE once this browser has opened the app; the start page (index.html) writes it too. */

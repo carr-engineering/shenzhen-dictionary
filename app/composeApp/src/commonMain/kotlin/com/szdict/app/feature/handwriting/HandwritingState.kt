@@ -158,7 +158,9 @@ class HandwritingState(
     /** Tapping a candidate inserts it at the cursor and clears the pad (HW-015). */
     fun commit(candidate: String) {
         if (candidate.isEmpty()) return
-        session.handwritingSink?.insert(candidate)
+        // With no field to take it the character stays among the choices, rather than being lost.
+        val sink = session.handwritingSink ?: return
+        sink.insert(candidate)
         clear()
     }
 

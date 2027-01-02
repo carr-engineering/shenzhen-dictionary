@@ -112,14 +112,15 @@ fun TranslucentChipBar(
     scrolledUnder: Boolean = false,
     modifier: Modifier = Modifier,
     onBarHeight: (Int) -> Unit = {},
+    /** What the bar lies on. */
+    color: Color = LocalDictionaryPalette.current.bg,
     content: @Composable () -> Unit,
 ) {
-    val palette = LocalDictionaryPalette.current
     val shadowAlpha by animateFloatAsState(if (scrolledUnder) 1f else 0f)
     Column(modifier.fillMaxWidth()) {
         Surface(
             modifier = Modifier.fillMaxWidth().onSizeChanged { onBarHeight(it.height) },
-            color = palette.bg.copy(alpha = CHIP_BAR_ALPHA),
+            color = color.copy(alpha = CHIP_BAR_ALPHA),
             content = content,
         )
         BarShadow(shadowAlpha)

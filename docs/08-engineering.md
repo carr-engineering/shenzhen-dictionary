@@ -274,10 +274,10 @@ expressible as `Loading(previous)`.
 ### 6. Navigation
 
 `ARCH-050` `[REC]` Primary destinations: a simple enum-driven switch, not a heavyweight navigation graph
-— five on Android and iOS (`Search`, `OCR`, `Voice`, `Reading`, `HSK`) and four on Web (`Search`,
-`OCR`, `Reading`, `HSK`) per `PROD-050`, each holding state that must survive switching. The enum is
-per platform build, so Web contains no Voice case (`ARCH-014`). **Settings is not a destination**: it is a full-screen route pushed over
-Search from the Settings card (`SET-005`) and popped like an entry-detail route.
+— four on Android and iOS (`Search`, `OCR`, `Voice`, `Reading`) and four on Web (`Search`,
+`OCR`, `Reading`, `Settings`) per `PROD-050`, each holding state that must survive switching. The enum is
+per platform build, so Web contains no Voice case (`ARCH-014`). **Settings is not a destination** on Android and iOS: it is a full-screen route pushed over
+Search from its card (`SET-005`) and popped like an entry-detail route. So are HSK, Radicals and Pronunciation (`SRCH-116`).
 
 `ARCH-051` `[REC]` Detail presentation follows the single list-detail rule `GLB-125` (two-pane at
 expanded width, single pane below); no other width threshold is defined here.
@@ -621,6 +621,15 @@ The app asks the system for the **folder** `book-voice`, never for one file and 
 nothing about those, and on an iPad (2026-12-27) the voices were found by the folder but not by the model file. The place holds for one run of the app. When the
 pack is complete for the system but its files cannot be read, `Retry` removes it and downloads it again; the last
 messages are in `Library/Caches/book-voice-pack.log` on the device.
+
+`ARCH-215` `[MUST]` The **pronunciation scorer** is one C++ file for all platforms (`recognition/src/nativeInterop/pronunciation`), built by
+`core-native` for Android and by `recognition` for iOS, with the judgement in Kotlin. It is a port of the scorer of the
+shenzhen-pronunciation repository, and gives its verdicts on the check recordings (`PronunciationReferenceTest`, run with
+`PRONUNCIATION_CHECK=<folder>`; at most 3% may differ). Only `model.txt` and the networks it names ship, 10 MB; no recording and no
+part of a commercial scorer does.
+
+`ARCH-216` `[MUST]` The texts, positions of the mouth, timings, native pitch and words of the practice pages are generated into
+`files/pronunciation.json` by `app/tools/pronunciation-data.py` from `design/pronunciation`. They are corrected there, never in the output.
 
 ### 10. Settings and persistence
 
@@ -1116,9 +1125,9 @@ not.
 
 | Metric | p50 | p95 | Ceiling |
 |--------|-----|-----|---------|
-| Destination tap to first frame (cold, first visit) | 150 ms | 300 ms | 600 ms |
-| Destination tap to first frame (warm, cached model) | 16 ms | 40 ms | 80 ms |
-| Level chip tap to that level on screen | 1 frame + scroll | | |
+| Card tap to first frame (cold, first visit) | 150 ms | 300 ms | 600 ms |
+| Card tap to first frame (warm, cached model) | 16 ms | 40 ms | 80 ms |
+| Level chosen to that level on screen | as above, per level | | |
 
 `PERF-041` `[MUST]` The cold path must not read all 11105 rows, hydrate about 11000 entries, or compute
 audio availability before the first frame (`HSK-066`). The first frame requires only the rows in the
@@ -1136,6 +1145,11 @@ first viewport.
 | Analyse 500 characters | 60 ms | 120 ms | 250 ms |
 | Tap a character to sheet populated | 30 ms | 60 ms | 120 ms |
 | Step to adjacent covered character (`GLB-058`) | 20 ms | 45 ms | 100 ms |
+
+`PERF-051` `[MUST]` **Long texts.** A pasted text costs what is on the screen, not what it holds: each
+paragraph, a long one some lines at a time, is laid out on its own when it comes into view, and an edit
+lays out its part alone.
+Underlines and readings are placed once per layout, never on every draw.
 
 ---
 
@@ -1347,6 +1361,16 @@ stroke sequence, and voice replay of a recorded fixture through `AudioCapture`'s
 
 `PERF-102` `[SHOULD]` Also track the **candidate-set sizes** per query class in the report (for example
 33817 candidates for `to`), because a ranking regression usually shows up there first.
+
+`PERF-110` `[MUST]` **Speed benchmark of the whole app.** `tools/benchmark.py ios` or `android` builds
+the release app with `-Pbenchmark=true`, starts it once uncounted and then five times. The app goes through every screen and
+its actions by itself and prints the time of each, from the action until the content is there and the
+screen draws on time again, with its longest frame; for a scroll, the time lost to late frames. The
+medians are compared with the times saved in `benchmarks/` for that device: a step that is over 20 % and
+20 ms slower, and slower than its slowest saved run, fails the run, as does one that never ends. Run it before every release on the
+same device, and save the new times (`--save`) only when a change of speed is meant. A released app
+holds none of it: the hooks are empty there. A new screen gets a step in
+`composeApp/src/benchmark/on`.
 
 ## Release and Repository Practice
 

@@ -47,12 +47,15 @@ object AppGraph {
     private fun build(activity: ComponentActivity): AppSession {
         val context = activity.applicationContext
         val clip = AndroidClipboard(context).also { clipboard = it }
+        // The user's own data (USER-001): the folder the backup rules name.
+        val userStore = com.szdict.core.user.FileUserStore(java.io.File(context.filesDir, "user").path, com.szdict.core.user.JavaUserFiles, { com.szdict.app.user.today() })
         val env = AppEnv(
             openDictionary = { mode ->
                 val dir = DatasetInstaller.ensureInstalled(context, mode)
                 DictionaryFactory.open(dir.absolutePath, mode)
             },
-            settingsStorage = DataStoreSettingsStorage(context),
+            settingsStorage = com.szdict.app.user.SettingsWithUserData(DataStoreSettingsStorage(context), userStore),
+            userStore = userStore,
             audio = AndroidAudioPlayer(context),
             speaker = AndroidSpeaker(context),
             clipboard = clip,

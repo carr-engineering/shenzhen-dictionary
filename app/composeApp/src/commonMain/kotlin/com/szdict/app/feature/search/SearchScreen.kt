@@ -1,5 +1,15 @@
 package com.szdict.app.feature.search
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.szdict.app.feature.pronunciation.practiceAvailable
+import com.szdict.app.benchmark.ProbeScroll
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -8,11 +18,9 @@ import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -26,7 +34,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.layout.Arrangement
+import com.szdict.app.LocalPageRoom
+import com.szdict.app.TwoColumnMinWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -108,8 +124,12 @@ private const val PREFETCH = 12
 fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val holder = remember(session) { SearchStateHolder.of(session) }
-    val resultList = rememberLazyListState()
-    val emptyList = rememberLazyListState()
+    val resultList = rememberLazyStaggeredGridState()
+    ProbeScroll("search", resultList)
+    val emptyList = rememberLazyStaggeredGridState()
+    // Two columns where the page has the width for them, and one as soon as a word opens beside it.
+    val room = LocalPageRoom.current
+    val columns = if (twoPane && room.restWidth >= TwoColumnMinWidth && !room.sideOpen) 2 else 1
     var requestedCell by remember { mutableStateOf<Int?>(null) }
     DisposableEffect(holder) {
         holder.onScrollToTop = {
@@ -156,6 +176,13 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
         withFrameNanos { }
         keyboard?.show()
     }
+    // The sheet may be shown without the field having been tapped (the window turned, a word sheet closed): whatever
+    // is chosen in it then goes to this field, with or without focus, as long as no other field has claimed the sheet.
+    LaunchedEffect(session.handwritingVisible, session.handwritingSink, session.destination) {
+        if (session.handwritingVisible && session.handwritingSink == null && session.destination == Destination.SEARCH) {
+            session.handwritingSink = holder.handwritingSink
+        }
+    }
     val showHandwriting = {
         session.handwritingSink = holder.handwritingSink
         keyboard?.hide()
@@ -170,11 +197,13 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
     }
     val openEntry: (EntryCard) -> Unit = { card ->
         holder.cancelCombinationLookup()
+        holder.finishSearch()
         leaveField()
         session.openEntry(card.id, holder.linkMode ?: session.mode)
     }
     val openEnglish: (String) -> Unit = { word ->
         holder.cancelCombinationLookup()
+        holder.finishSearch()
         leaveField()
         session.openEnglish(word, mode = holder.linkMode ?: session.mode)
     }
@@ -195,7 +224,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
 
     val hasError = holder.error != null
     val plan = remember(shown, hasError, cantonese) { shown?.let { buildJoinedPlan(it, hasError, cantonese) } }
-    val activeList: () -> LazyListState = { if (holder.displayed != null) resultList else emptyList }
+    val activeList: () -> LazyStaggeredGridState = { if (holder.displayed != null) resultList else emptyList }
     // SRCH-091: the selected cell follows the list (the last section whose start is at or above the
     // top); a tapped cell stays selected while the list cannot scroll any further.
     val cells = plan?.cells.orEmpty()
@@ -270,6 +299,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                         shown = shown,
                         plan = plan,
                         listState = resultList,
+                        columns = columns,
                         contentPadding = contentPadding,
                         error = holder.error,
                         context = context,
@@ -287,10 +317,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                     )
                 }
             } else {
-                EmptyStatePage(holder, emptyList, contentPadding, cantonese, context, onSettings = {
-                    leaveField()
-                    session.openSettings()
-                })
+                EmptyStatePage(holder, emptyList, columns, contentPadding, cantonese, context, onLeave = leaveField)
             }
         }
 
@@ -333,7 +360,7 @@ fun SearchScreen(session: AppSession, twoPane: Boolean, modifier: Modifier = Mod
                     keyboardShowTick++
                 }
             },
-            onImeSearch = { keyboard?.hide() },   // SRCH-120
+            onImeSearch = { holder.finishSearch(); keyboard?.hide() },   // SRCH-120
             onCell = { index ->
                 val cell = cells.getOrNull(index)
                 if (cell != null) {
@@ -582,7 +609,8 @@ private fun sectionTitle(block: Block.Header, shown: DisplayedSearch): String {
 private fun ResultPage(
     shown: DisplayedSearch,
     plan: JoinedPlan,
-    listState: LazyListState,
+    listState: LazyStaggeredGridState,
+    columns: Int,
     contentPadding: PaddingValues,
     error: SearchError?,
     context: CardContext,
@@ -592,19 +620,25 @@ private fun ResultPage(
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val session = context.session
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+    // A sentence reads in one column; the lists of cards in as many as there are.
+    val lane = if (plan.sentence) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane
+    val full = StaggeredGridItemSpan.FullLine
+    LazyVerticalStaggeredGrid(
+        StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), listState, contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         plan.blocks.forEach { block ->
             when (block) {
-                Block.NoMatches -> item(key = "none", contentType = "message") {
+                Block.NoMatches -> item(key = "none", contentType = "message", span = full) {
                     // SRCH-113: the error text if any, otherwise `No matches`; nothing about the other page.
-                    Box(Modifier.fillParentMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                         Text(
                             error?.let { errorLine(strings, it) } ?: strings.text("No matches"),
                             style = MaterialTheme.typography.titleMedium, color = palette.muted, textAlign = TextAlign.Center,
                         )
                     }
                 }
-                Block.Error -> item(key = "error", contentType = "message") {
+                Block.Error -> item(key = "error", contentType = "message", span = full) {
                     // SRCH-172: the previous results stay; the failure is stated inline above them.
                     Text(
                         error?.let { errorLine(strings, it) }.orEmpty(),
@@ -612,7 +646,7 @@ private fun ResultPage(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                Block.Passage -> item(key = "passage", contentType = "passage") {
+                Block.Passage -> item(key = "passage", contentType = "passage", span = full) {
                     val passage = shown.chinese.result.passage ?: return@item
                     val text = passage.text
                     PassageCard(
@@ -627,25 +661,25 @@ private fun ResultPage(
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                Block.Capped -> item(key = "capped", contentType = "message") {
+                Block.Capped -> item(key = "capped", contentType = "message", span = full) {
                     Text(
                         strings.text("Showing the first {0} results", shown.chinese.result.sections.sumOf { it.refs.size.coerceAtLeast(it.cards.size) }),
                         style = MaterialTheme.typography.bodySmall, color = palette.muted,
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 }
-                is Block.Top -> item(key = "top:" + block.key, contentType = "top") {
+                is Block.Top -> item(key = "top:" + block.key, contentType = "top", span = full) {
                     Column {
                         Spacer(Modifier.height(12.dp))
                         com.szdict.app.ui.kit.SectionHeading(strings.text(block.label, block.arg), block.total.takeIf { it >= 0 })
                         Spacer(Modifier.height(4.dp))
                     }
                 }
-                is Block.English -> items(count = block.cards.size, key = { "en:" + block.cards[it].id }, contentType = { "english" }) { index ->
+                is Block.English -> items(count = block.cards.size, key = { "en:" + block.cards[it].id }, contentType = { "english" }, span = { lane }) { index ->
                     val card = block.cards[index]
                     EnglishCardView(card, context.english, selected = card.headword == context.selectedEnglish)
                 }
-                is Block.Header -> item(key = "h:${block.state.side.ordinal}:${block.state.section.key}", contentType = "header") {
+                is Block.Header -> item(key = "h:${block.state.side.ordinal}:${block.state.section.key}", contentType = "header", span = full) {
                     Column {
                         Spacer(Modifier.height(12.dp))
                         SectionLabel(
@@ -657,14 +691,17 @@ private fun ResultPage(
                 }
                 is Block.Groups -> {
                     val groups = block.state.section.groups
-                    items(count = groups.size, key = { "g:${block.state.section.key}:$it" }, contentType = { "group" }) { index ->
+                    items(
+                        count = groups.size, key = { "g:${block.state.section.key}:$it" }, contentType = { "group" },
+                        span = { if (groups[it].compact || groups[it].inert || groups[it].cards.isEmpty()) full else lane },
+                    ) { index ->
                         GroupRow(groups[index], plan.sentence, context)
                     }
                 }
                 is Block.Combinations -> {
                     val combinations = block.state.section.combinations
                     if (context.holder.combinationChoicesFailed) {
-                        item(key = "combination-choices-error", contentType = "message") {
+                        item(key = "combination-choices-error", contentType = "message", span = full) {
                             Text(
                                 strings.text("Unable to load word choices"),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -673,19 +710,19 @@ private fun ResultPage(
                             )
                         }
                     }
-                    items(count = combinations.size, key = { "c:${block.state.section.key}:$it" }, contentType = { "combination" }) { index ->
+                    items(count = combinations.size, key = { "c:${block.state.section.key}:$it" }, contentType = { "combination" }, span = { lane }) { index ->
                         CombinationCard(combinations[index], context.selectedId, onCombinationTap)
                     }
                 }
-                is Block.Rows -> sectionRows(block.state, context)
+                is Block.Rows -> sectionRows(block.state, context, lane)
             }
         }
     }
 }
 
 /** Ranked rows of one section, hydrated in windows as the list scrolls (SRCH-073, SRCH-152). */
-private fun LazyListScope.sectionRows(state: SectionState, context: CardContext) {
-    items(count = state.total, key = { state.key(it) }, contentType = { "card" }) { index ->
+private fun LazyStaggeredGridScope.sectionRows(state: SectionState, context: CardContext, lane: StaggeredGridItemSpan) {
+    items(count = state.total, key = { state.key(it) }, contentType = { "card" }, span = { lane }) { index ->
         val loaded = state.cards.size
         if (loaded < state.total && index + PREFETCH >= loaded) {
             LaunchedEffect(state, loaded) { context.holder.loadMore(state) }
@@ -761,19 +798,37 @@ private fun translateTag(mode: DictMode, script: Script): String = when {
 @Composable
 private fun EmptyStatePage(
     holder: SearchStateHolder,
-    listState: LazyListState,
+    listState: LazyStaggeredGridState,
+    columns: Int,
     contentPadding: PaddingValues,
     cantonese: Boolean,
     context: CardContext,
-    onSettings: () -> Unit,
+    onLeave: () -> Unit,
 ) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
     val wordOfDay = holder.wordOfDay
     val popular = holder.popular
     val error = holder.error ?: holder.emptyError
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item(key = "hint", contentType = "hint") {
+    val session = context.session
+    val practice = session.practiceAvailable()
+    val pages = remember(session, practice, onLeave) {
+        fun page(icon: ImageVector, name: String, open: () -> Unit) = PageCard(icon, name) { onLeave(); open() }
+        buildList {
+            add(page(Icons.Outlined.School, "HSK") { session.openHsk(session.mode) })
+            add(page(Icons.Outlined.GridView, "Radicals") { session.openRadicals(session.mode) })
+            if (session.desk.keepsLearning) add(page(Icons.Outlined.StarBorder, "Saved", session::openSaved))
+            add(page(Icons.Outlined.History, "History") { session.openHistory() })
+            if (practice) add(page(Icons.Outlined.GraphicEq, "Pronunciation", session::openPronunciation))
+            if (!session.env.settingsIsDestination) add(page(Icons.Outlined.Settings, "Settings", session::openSettings))
+        }
+    }
+    val full = StaggeredGridItemSpan.FullLine
+    LazyVerticalStaggeredGrid(
+        StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), listState, contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "hint", contentType = "hint", span = full) {
             Column {
                 Text(
                     strings.text(
@@ -793,26 +848,30 @@ private fun EmptyStatePage(
                 }
             }
         }
-        if (wordOfDay != null) {
-            item(key = "wotd", contentType = "wotd") {
-                Column {
-                    EmptyHeading("Word of the Day")
-                    EntryCardView(
-                        card = wordOfDay,
-                        onClick = { context.open(wordOfDay) },
-                        selected = wordOfDay.id == context.selectedId,
-                        audio = context.audio(wordOfDay),
-                        inside = context.inside(wordOfDay),
-                    )
-                }
-            }
-        }
-        if (!context.session.env.settingsIsDestination) {
-            item(key = "settings", contentType = "settings") { SettingsCard(onSettings, Modifier.padding(top = 8.dp)) }
+        // The word of the day and the pages: side by side, each with half the width, and one above the other as a word opens.
+        item(key = "home", contentType = "home", span = full) {
+            HomeTop(
+                sideBySide = columns > 1,
+                hasWord = wordOfDay != null,
+                word = {
+                    if (wordOfDay != null) Column {
+                        EmptyHeading("Word of the Day")
+                        EntryCardView(
+                            card = wordOfDay,
+                            onClick = { context.open(wordOfDay) },
+                            selected = wordOfDay.id == context.selectedId,
+                            audio = context.audio(wordOfDay),
+                            inside = context.inside(wordOfDay),
+                        )
+                    }
+                },
+                pages = { PageCards(pages, Modifier) },
+            )
         }
         if (popular.isNotEmpty()) {
-            item(key = "popular", contentType = "heading") { EmptyHeading("Popular words") }
-            items(popular, key = { "p:${it.id}" }, contentType = { "card" }) { card ->
+            item(key = "popular", contentType = "heading", span = full) { EmptyHeading("Popular words") }
+            items(count = popular.size, key = { "p:${popular[it].id}" }, contentType = { "card" }, span = { StaggeredGridItemSpan.SingleLane }) { index ->
+                val card = popular[index]
                 EntryCardView(
                     card = card,
                     onClick = { context.open(card) },

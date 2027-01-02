@@ -38,6 +38,14 @@ val Block.texts: List<BookText>
         is Block.Formula, is Block.Code, Block.Rule -> emptyList()
     }
 
+/** Characters of its texts. */
+private val Block.length: Int
+    get() = when (this) {
+        is Block.Heading -> text.text.length
+        is Block.Paragraph -> text.text.length
+        else -> texts.sumOf { it.text.length }
+    }
+
 /** The block with every text replaced, in the order of [texts] (script conversion). */
 fun Block.withTexts(change: (BookText) -> BookText): Block = when (this) {
     is Block.Heading -> copy(text = change(text))
@@ -48,17 +56,23 @@ fun Block.withTexts(change: (BookText) -> BookText): Block = when (this) {
     is Block.Formula, is Block.Code, Block.Rule -> this
 }
 
-class Chapter(val title: String, val blocks: List<Block>) {
+/** [length]: characters of its texts. [read] gives its blocks; those of a prepared book are taken out of the copy only then. */
+class Chapter internal constructor(val title: String, val length: Int, private val read: () -> List<Block>) {
+    constructor(title: String, blocks: List<Block>) : this(title, blocks.sumOf { it.length }, { blocks })
+
+    /** Whoever needs them more than once keeps them: a prepared book reads them again each time. */
+    val blocks: List<Block> get() = read()
+
     /** Where each block's text starts in the chapter, in characters of the original text; the last value is its length. */
-    val starts: IntArray = IntArray(blocks.size + 1).also { out ->
-        blocks.forEachIndexed { i, b -> out[i + 1] = out[i] + b.texts.sumOf { it.text.length } }
+    val starts: IntArray by lazy {
+        val blocks = blocks
+        IntArray(blocks.size + 1).also { out -> blocks.forEachIndexed { i, b -> out[i + 1] = out[i] + b.length } }
     }
-    val length: Int get() = starts.last()
 
     /** The block holding character [offset] of the chapter: of blocks without text at that place, the one with text. */
     fun blockAt(offset: Int): Int {
-        if (blocks.isEmpty()) return 0
-        var i = starts.indexOfLast { it <= offset }.coerceIn(0, blocks.lastIndex)
+        if (starts.size == 1) return 0
+        var i = starts.indexOfLast { it <= offset }.coerceIn(0, starts.size - 2)
         while (i > 0 && starts[i] > offset) i--
         return i
     }
@@ -74,9 +88,11 @@ class BookContent(
     /** Raw bytes of the cover picture, when the file has one. */
     val cover: ByteArray? = null,
     /** Raw bytes of a picture of the book. */
-    val image: (String) -> ByteArray? = { null },
+    val image: suspend (String) -> ByteArray? = { null },
     /** The table of contents, in the order of the text (TXT-138). */
     val contents: List<ContentsEntry> = chapters.mapIndexed { i, c -> ContentsEntry(c.title, 0, i) },
+    /** The name [image] knows the cover by, when the file has one. */
+    val coverPath: String? = null,
 ) {
     /** Characters before each chapter; the last value is the book's length. */
     val starts: IntArray = IntArray(chapters.size + 1).also { out -> chapters.forEachIndexed { i, c -> out[i + 1] = out[i] + c.length } }

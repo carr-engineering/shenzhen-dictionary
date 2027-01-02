@@ -2,7 +2,6 @@ package com.szdict.app.integration
 
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
-import com.szdict.app.feature.hsk.HskSection
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.reading.ReadingInbox
 import com.szdict.core.api.DictMode
@@ -166,15 +165,21 @@ object IncomingRouter {
                 session.openEnglish(route.headword)
             }
             is Route.Hsk -> {
-                show(session, Destination.HSK)
+                show(session, Destination.SEARCH)
                 HskStates.of(session).openRoute(route.mode, route.level)
             }
+            is Route.History -> {
+                session.selectDestination(Destination.SEARCH)
+                session.openHistory(route.mode)
+            }
+            is Route.Radicals -> {
+                show(session, Destination.SEARCH)
+                session.openRadicals(route.mode)
+                route.number?.let { session.openRadical(it, mode = route.mode) }
+            }
             is Route.Lesson -> {
-                show(session, Destination.HSK)
-                HskStates.of(session).apply {
-                    openRoute(route.mode, null)
-                    section = HskSection.GRAMMAR
-                }
+                show(session, Destination.SEARCH)
+                HskStates.of(session).openLessons(route.mode, route.id)
                 session.openLesson(route.id, route.slug, mode = route.mode)
             }
             Route.Reading -> show(session, Destination.READING)

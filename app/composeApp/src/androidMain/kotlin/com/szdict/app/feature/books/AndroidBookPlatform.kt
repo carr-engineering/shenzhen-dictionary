@@ -53,6 +53,7 @@ private class AppFolder(private val dir: File) : BookFolder {
         part.renameTo(File(dir, name))
     } ?: false
     override suspend fun delete(name: String): Boolean = io { File(dir, name).delete() } ?: false
+    override suspend fun stamp(name: String): String? = io { File(dir, name).takeIf { it.isFile }?.let { "${it.length()}:${it.lastModified()}" } }
 
     private suspend fun <T> io(block: () -> T): T? = withContext(Dispatchers.IO) { runCatching(block).getOrNull() }
 }
@@ -102,6 +103,15 @@ internal class TreeFolder(private val context: Context, val tree: Uri) : BookFol
         val id = find(name) ?: return@withContext false
         runCatching { DocumentsContract.deleteDocument(resolver, uri(id)) }.getOrDefault(false).also { ids = null }
     }
+
+    override suspend fun stamp(name: String): String? = withContext(Dispatchers.IO) {
+        val id = find(name) ?: return@withContext null
+        runCatching {
+            resolver.query(uri(id), arrayOf(Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(1)) "${if (c.isNull(0)) -1 else c.getLong(0)}:${c.getLong(1)}" else null
+            }
+        }.getOrNull()
+    }
 }
 
 class AndroidBookPlatform(context: Context, private val activities: ActivityTracker) : BookPlatform {
@@ -113,6 +123,8 @@ class AndroidBookPlatform(context: Context, private val activities: ActivityTrac
 
     override val hasUserFolders: Boolean = true
     override suspend fun folder(): BookFolder = chosen ?: inside
+    private val spare = AppFolder(File(app.cacheDir, "books"))
+    override suspend fun spare(): BookFolder = spare
 
     private suspend fun <I, O> ask(contract: ActivityResultContract<I, O>, input: I): O? {
         val activity = activities.current ?: return null
@@ -142,6 +154,9 @@ class AndroidBookPlatform(context: Context, private val activities: ActivityTrac
     override suspend fun pickBooks(): List<PickedFile> =
         ask(ActivityResultContracts.OpenMultipleDocuments(), arrayOf("application/epub+zip", "text/*", "application/octet-stream")).orEmpty().mapNotNull { readPickedFile(app, it) }
 
+    // Some file apps know no type for JSON and call it a plain file.
+    override suspend fun pickData(): PickedFile? = ask(ActivityResultContracts.OpenDocument(), arrayOf("application/json", "text/*", "application/octet-stream"))?.let { readPickedFile(app, it) }
+
     override suspend fun pickPicture(): ByteArray? =
         ask(ActivityResultContracts.PickVisualMedia(), PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))?.let { readPickedFile(app, it)?.bytes }
 
@@ -162,6 +177,8 @@ class AndroidBookPlatform(context: Context, private val activities: ActivityTrac
             "epub" -> "application/epub+zip"
             "md", "markdown" -> "text/markdown"
             "apkg" -> "application/vnd.anki"
+            "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            "csv" -> "text/csv"
             else -> "text/plain"
         }
     }

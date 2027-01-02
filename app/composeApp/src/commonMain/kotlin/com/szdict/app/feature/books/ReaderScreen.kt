@@ -1,5 +1,6 @@
 package com.szdict.app.feature.books
 
+import com.szdict.app.benchmark.ProbeScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -100,8 +101,11 @@ import com.szdict.app.ui.kit.WithTooltip
 import com.szdict.app.ui.kit.focusReturnsHere
 import com.szdict.app.ui.theme.BlendingTheme
 import com.szdict.app.ui.theme.BookPageTheme
+import com.szdict.app.ui.theme.LocalAppearanceFade
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.BOOK_TEXT_SIZES
+import com.szdict.core.api.BookLook
+import com.szdict.core.api.BookPage
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.offset
@@ -125,7 +129,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ReaderScreen(session: AppSession, file: String, onBack: () -> Unit) {
     val settings by session.settings.collectAsState()
-    BookPageTheme(settings.bookPage) {
+    BookPageTheme(session.bookLook(settings)) {
         CompositionLocalProvider(LocalDisplayPrefs provides LocalDisplayPrefs.current.with(settings.bookPassages)) { OpenBook(session, file, onBack) }
     }
 }
@@ -156,6 +160,15 @@ private fun OpenBook(session: AppSession, file: String, onBack: () -> Unit) {
 
     var bar by remember(file) { mutableStateOf(true) }
     var menu by remember { mutableStateOf<ReaderSheet?>(null) }
+    // The page wears the colour that is being chosen (SET-045), and the old one again when the sheet closes without it.
+    val fade = LocalAppearanceFade.current
+    fun tryLook(look: BookLook?) {
+        val now = session.settings.value
+        val set = { session.triedLook = look }
+        if (fade == null || session.bookLook(now) == (look ?: now.bookLook)) set() else fade.change(set)
+    }
+    LaunchedEffect(menu) { if (menu != ReaderSheet.PAGE_COLOR && session.triedLook != null) tryLook(null) }
+    DisposableEffect(Unit) { onDispose { session.triedLook = null } }
     val player = reader.player
 
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
@@ -245,8 +258,9 @@ private fun OpenBook(session: AppSession, file: String, onBack: () -> Unit) {
         when (menu) {
             ReaderSheet.CONTENTS -> ContentsSheet(library, reader, wide) { menu = null }
             ReaderSheet.OPTIONS -> BlendingTheme(inPage = LocalPageLayers.current != null, still = reduceMotion) {
-                ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }) { menu = null }
+                ReaderMenu(session, library, reader, wide, onVoices = { menu = ReaderSheet.VOICES }, onPageColor = { menu = ReaderSheet.PAGE_COLOR; tryLook(settings.bookLook.copy(page = BookPage.CUSTOM)) }) { menu = null }
             }
+            ReaderSheet.PAGE_COLOR -> PageColorSheet(session, wide) { menu = null }
             ReaderSheet.VOICES -> VoiceSheet(session, player, reader.chinese, wide) { menu = null }
             null -> Unit
         }
@@ -258,7 +272,7 @@ private fun softFade(color: Color, curve: Float): Brush = Brush.verticalGradient
     *Array(13) { i -> val x = i / 12f; val left = 1f - x.pow(curve); x to color.copy(alpha = 0.96f * left * left) },
 )
 
-internal enum class ReaderSheet { CONTENTS, OPTIONS, VOICES }
+internal enum class ReaderSheet { CONTENTS, OPTIONS, VOICES, PAGE_COLOR }
 
 /** Pressing play (MED-101): from the paused place or the tapped word if it can still be seen, else from the first line on screen. */
 private fun BookReader.startReading() {
@@ -430,6 +444,7 @@ private fun ChapterPage(
         }
     }
     val next = reader.titles.getOrNull(chapter.index + 1)
+    ProbeScroll("book", list)
     LazyColumn(
         Modifier.fillMaxSize().onPlaced { view.root = it }.nestedScroll(connection), state = list,
         contentPadding = PaddingValues(start = side, end = side, top = contentTop, bottom = bottom),

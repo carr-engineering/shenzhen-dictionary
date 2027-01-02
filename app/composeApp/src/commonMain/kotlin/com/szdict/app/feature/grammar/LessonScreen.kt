@@ -1,5 +1,6 @@
 package com.szdict.app.feature.grammar
 
+import com.szdict.app.benchmark.ProbeReady
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -157,12 +158,13 @@ fun LessonScreen(session: AppSession, route: DetailRoute.Lesson, twoPane: Boolea
             session, route, script,
             scope,
             onLink = { session.env.links.open(it) },
-            onPoint = { HskStates.of(session).showGrammarPoint(it.id, route.mode, keepLesson = twoPane) },
+            onPoint = { HskStates.of(session).showGrammarPoint(it, route.mode, beside = twoPane) },
         )
     }
     val list = rememberLazyListState()
     val titlePx = with(LocalDensity.current) { 40.dp.toPx() }
     val titleVisible by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titlePx } }
+    ProbeReady("lesson", lesson != null)
     val title = lesson?.ref?.title?.plainText(script)
     EntryFrame(
         title = title,

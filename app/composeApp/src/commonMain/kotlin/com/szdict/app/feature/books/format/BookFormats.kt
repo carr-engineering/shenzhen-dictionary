@@ -33,8 +33,11 @@ object BookFormats {
         if (content.chapters.isEmpty()) throw BookException(BookProblem.EMPTY)
         val name = fileName.substringBeforeLast('.').replace('_', ' ').trim()
         return if (content.title.isNotBlank()) content
-        else BookContent(name, content.author, content.chapters, content.notes, content.cover, content.image, content.contents)
+        else BookContent(name, content.author, content.chapters, content.notes, content.cover, content.image, content.contents, content.coverPath)
     }
+
+    /** The cover picture alone, without reading the text. */
+    fun cover(bytes: ByteArray): ByteArray? = if (!startsWith(bytes, 0, "PK\u0003\u0004")) null else Zip.open(bytes)?.let { runCatching { Epub.cover(it) }.getOrNull() }
 
     private fun startsWith(bytes: ByteArray, at: Int, mark: String) =
         bytes.size >= at + mark.length && mark.indices.all { bytes[at + it].toInt() == mark[it].code }

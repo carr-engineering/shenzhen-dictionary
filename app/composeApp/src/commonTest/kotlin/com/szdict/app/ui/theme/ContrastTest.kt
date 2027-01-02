@@ -2,7 +2,9 @@ package com.szdict.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.szdict.core.api.BookLook
 import com.szdict.core.api.BookPage
+import com.szdict.core.api.PageColor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,8 +24,8 @@ class ContrastTest {
     @Test
     fun everyPageColourHasItsOwnAccent() {
         for ((dark, app) in listOf(false to LightDictionaryPalette, true to DarkDictionaryPalette)) {
-            assertEquals(app, app.onPage(BookPage.PAPER, dark))
-            val pages = BookPage.entries.map { app.onPage(it, dark) }
+            assertEquals(app, app.onPage(BookLook(BookPage.PAPER), dark))
+            val pages = BookPage.entries.map { app.onPage(BookLook(it), dark) }
             assertEquals(pages.size, pages.map { it.accent }.toSet().size)
             assertEquals(pages.size, pages.map { it.bg }.toSet().size)
         }
@@ -31,7 +33,7 @@ class ContrastTest {
 
     @Test
     fun aBlendStartsAndEndsAtItsPalettes() {
-        val (from, to) = LightDictionaryPalette to LightDictionaryPalette.onPage(BookPage.SEPIA, dark = false)
+        val (from, to) = LightDictionaryPalette to LightDictionaryPalette.onPage(BookLook(BookPage.SEPIA), dark = false)
         assertEquals(from, from.towards(to, 0f))
         assertEquals(to, from.towards(to, 1f))
         val half = from.towards(to, 0.5f)
@@ -39,11 +41,26 @@ class ContrastTest {
         assertEquals(6, from.towards(to.forCantonese(dark = false), 0.5f).tones.size)
     }
 
+    /** Every page colour, and the user's own from one end of each slider to the other. */
+    private val looks = BookPage.entries.filter { it != BookPage.CUSTOM }.map { BookLook(it) } +
+        (0..345 step 15).flatMap { hue -> listOf(0, 50, 100).flatMap { strength -> listOf(0, 50, 100).map { contrast -> BookLook(BookPage.CUSTOM, PageColor(hue, strength, contrast)) } } }
+
+    @Test
+    fun theCustomColourMakesALightAndADarkPage() {
+        for (look in looks.filter { it.page == BookPage.CUSTOM }) {
+            val (light, dark) = LightDictionaryPalette.onPage(look, false) to DarkDictionaryPalette.onPage(look, true)
+            assertTrue(light.bg.luminance() > 0.5f && dark.bg.luminance() < 0.08f, "$look ${light.bg.luminance()} ${dark.bg.luminance()}")
+        }
+        // Known values of OKLCH: white, and the red of sRGB.
+        assertEquals(0xFFFFFFFF, oklch(1f, 0f, 0f))
+        assertEquals(0xFFFF0000, oklch(0.62796f, 0.25768f, 29.234f))
+    }
+
     @Test
     fun textMeetsAA() {
         for ((theme, base) in listOf("light" to LightDictionaryPalette, "dark" to DarkDictionaryPalette)) {
             val dark = theme == "dark"
-            for (app in listOf(base, base.forCantonese(dark))) for (page in BookPage.entries) {
+            for (app in listOf(base, base.forCantonese(dark))) for (page in looks) {
                 val p = app.onPage(page, dark)
                 val theme = "$theme $page"
                 for ((surface, on) in listOf("bg" to p.bg, "bgSoft" to p.bgSoft, "panel" to p.panel)) {

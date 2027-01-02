@@ -915,7 +915,7 @@ list), top to bottom, on every platform:
 - the hint `Type English, Pinyin (nihao, nh or nǐ hǎo), Hanzi, or paste a sentence.` (Cantonese mode
   substitutes `Jyutping (neihou, nh or nei5 hou2)`), mentioning abbreviated input;
 - the **Word of the Day** card (`SRCH-115`);
-- the **Settings** card (`SRCH-116`);
+- the cards of the app's pages (`SRCH-116`);
 - a `Popular words` heading followed by the popular result cards (`SRCH-111`).
 
 `SRCH-111` `[MUST]` Popular words are the most frequent **multi-character** words in the active
@@ -941,10 +941,12 @@ as on result cards (`SRCH-095`), and a speaker button that plays the word's pron
 without opening the entry. Tapping the card anywhere else opens the word's entry (`SRCH-130`). The word
 changes when the local date changes while the screen is visible.
 
-`SRCH-116` `[MUST]` **Settings card.** Below the Word of the Day card: a settings icon, the label
-`Settings` and a chevron. Tapping it pushes the Settings route (`SET-005`); back returns to this
-empty state. Because the last query is restored on launch (`SRCH-140`), Settings is reached by clearing
-the query.
+`SRCH-116` `[MUST]` **Page cards.** Below the Word of the Day card, two in a row (up to four from 560 dp): `HSK` (`HSK-001`),
+`Radicals` (`RAD-001`), `Pronunciation` (`VOICE-110`, where practice is offered, `VOICE-100`) and, where Settings is no
+destination, `Settings` (`SET-005`). Each has an icon in the accent colour and its name, beside
+each other or, in a narrow card, one above the other; in very large text there is one card per row. A tap opens the page over Search; back returns to this
+empty state. Because the last query is restored on launch (`SRCH-140`), the cards are reached by clearing
+the query. Cards for saved words, the search history and flashcards are planned here (technical brief of 2027-01-02, not yet approved).
 
 ### 7.7 No-result state
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -58,7 +59,9 @@ import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.EntryCard
 import com.szdict.core.api.InsideWord
+import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.PassageSettings
+import com.szdict.core.user.Knowledge
 
 /**
  * Display preferences every card and passage needs (GLB-066, GLB-120). Provided once by the app
@@ -69,21 +72,32 @@ data class DisplayPrefs(
     val toneColors: Boolean = true,
     val showPronunciation: Boolean = true,
     val showBoundaries: Boolean = true,
-    /** SET-030: words up to this HSK level go without a reading in passages; 0 shows every reading. */
-    val pronunciationAbove: Int = 0,
+    /** SET-030: in passages, words the user knows go without a reading. */
+    val onlyUnknown: Boolean = false,
+    /** KNOW-006: and words outside HSK whose characters are all from the user's level. */
+    val byCharacters: Boolean = true,
+    /** What the user knows, by the ordinal of the mode. */
+    val knowledge: List<Knowledge> = emptyList(),
 ) {
-    fun with(passages: PassageSettings) =
-        copy(showPronunciation = passages.showPronunciation, showBoundaries = passages.showBoundaries, pronunciationAbove = passages.pronunciationAbove)
+    fun with(passages: PassageSettings) = copy(
+        toneColors = passages.toneColors, showPronunciation = passages.showPronunciation, showBoundaries = passages.showBoundaries,
+        onlyUnknown = passages.onlyUnknown, byCharacters = passages.byCharacters,
+    )
 
-    /** Whether a passage shows the reading of a word of HSK [level] (null: outside HSK). */
-    fun showsReading(level: Int?): Boolean = showPronunciation && showsReading(level, pronunciationAbove)
+    /** Whether a passage in [mode] shows the reading of [word]. */
+    fun showsReading(word: PassageSegment, mode: DictMode): Boolean =
+        showPronunciation && !(onlyUnknown && knowledge.getOrNull(mode.ordinal)?.knowsInText(word, byCharacters) == true)
 
-    /** A word the reader is taken to know is plain ink: a tone colour would only draw the eye to it. */
-    fun showsTone(level: Int?): Boolean = toneColors && (!showPronunciation || showsReading(level, pronunciationAbove))
+    /** A word the reader knows is plain ink: a tone colour would only draw the eye to it. */
+    fun showsTone(word: PassageSegment, mode: DictMode): Boolean = toneColors && (!showPronunciation || showsReading(word, mode))
 }
 
-/** Words outside HSK always show their reading. */
-fun showsReading(level: Int?, above: Int): Boolean = above == 0 || level == null || level > above
+/** Whether [word] of a text goes without its reading: it is known, or ([byCharacters]) it is made of characters the user's level covers and nothing else is said about it. */
+fun Knowledge.knowsInText(word: PassageSegment, byCharacters: Boolean): Boolean {
+    val verdict = verdict(word.entryId, word.hskLevel.takeIf { word.hskWord })
+    val hardest = word.hskLevel
+    return verdict.known || (verdict.by == null && byCharacters && hardest != null && hardest <= level)
+}
 
 val LocalDisplayPrefs = androidx.compose.runtime.compositionLocalOf { DisplayPrefs() }
 
@@ -238,13 +252,22 @@ private fun EntryCardContent(card: EntryCard, compact: Boolean, audio: CardAudio
                 style = MaterialTheme.typography.bodyMedium, color = palette.muted, maxLines = maxDefinitionLines, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (card.hskCharacterLevel != null || card.hskLevels.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            HskBadge(
-                levels = card.hskLevels,
-                compact = compact,
-                characterLevel = card.hskCharacterLevel,
-            )
+        val marks = LocalSession.current.desk.keepsLearning
+        if (marks || card.hskCharacterLevel != null || card.hskLevels.isNotEmpty()) {
+            // The marks bring room of their own; they stand under the sound button, in the card's corner.
+            if (!marks) Spacer(Modifier.height(8.dp))
+            Row(
+                if (marks) Modifier.fillMaxWidth().offset(x = 8.dp, y = if (compact) 4.dp else 8.dp).padding(top = 0.dp) else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HskBadge(
+                    levels = card.hskLevels,
+                    compact = compact,
+                    characterLevel = card.hskCharacterLevel,
+                    modifier = if (marks) Modifier.offset(x = (-8).dp) else Modifier,
+                )
+                if (marks) { Spacer(Modifier.weight(1f)); CardMarks(card) }
+            }
         }
     }
 }

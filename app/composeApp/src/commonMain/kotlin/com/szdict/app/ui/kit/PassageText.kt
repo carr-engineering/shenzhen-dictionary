@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.PassageSegment
+import kotlin.math.roundToInt
 
 /**
  * Hanzi size of the passage surfaces (Search sentence card, Reading, OCR text, Voice): one size
@@ -134,11 +137,16 @@ fun PassageText(
     style: TextStyle = passageTextStyle(),
     ruby: Boolean = true,
     book: BookTextLook? = null,
+    doubtful: List<IntRange> = emptyList(),
 ) {
     val palette = LocalDictionaryPalette.current
     val prefs = LocalDisplayPrefs.current
     val text = passage.text
-    var layoutResult by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    // The layout on screen. It stays until the one of a changed text is there: a text that grows while
+    // someone speaks has a word under the finger at every moment (VOICE-036).
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    fun current(): TextLayoutResult? = layoutResult?.takeIf { it.layoutInput.text.text == text }
+    val shownPassage by rememberUpdatedState(passage)
     val onCurrentTap by rememberUpdatedState(onTap)
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val annotated = remember(passage, selectedOffset, prefs, palette, ruby, book?.styles) {
@@ -159,13 +167,20 @@ fun PassageText(
     val showBoundaries = prefs.showBoundaries
     val toneColors = prefs.toneColors
     val density = LocalDensity.current
-    // Readings are measured and placed once per layout, not on every draw.
-    val rubyPlan = remember(passage, layoutResult, rubyStyle, showRuby, prefs.pronunciationAbove, density) {
-        val layout = layoutResult
-        if (!showRuby || layout == null || layout.layoutInput.text.length != text.length) null
-        else with(density) {
-            val trailing = if (letterSpacingTrails) metrics.letterSpacingEm * metrics.fontSize.sp.toPx() else 0f
-            rubyPlan(passage, text, layout, measurer, rubyStyle, 2.dp.toPx(), trailing) { prefs.showsReading(it) }
+    // Underlines and readings are measured and placed once per layout, when it is first drawn: not on
+    // every draw, and not a frame after the letters.
+    val marksOf = remember(passage, rubyStyle, showRuby, showBoundaries, prefs, density, doubtful) {
+        var made: PassageMarks? = null
+        { layout: TextLayoutResult ->
+            made?.takeIf { it.layout === layout } ?: with(density) {
+                val boxes = LetterBoxes(layout)
+                val trailing = if (letterSpacingTrails) metrics.letterSpacingEm * metrics.fontSize.sp.toPx() else 0f
+                PassageMarks(
+                    layout,
+                    if (showBoundaries || doubtful.isNotEmpty()) wordLines(passage, layout, boxes, showBoundaries, doubtful) else emptyList(),
+                    if (showRuby) rubyPlan(passage, text, layout, measurer, rubyStyle, 2.dp.toPx(), trailing, boxes) { prefs.showsReading(it, passage.mode) } else null,
+                )
+            }.also { made = it }
         }
     }
 
@@ -183,8 +198,8 @@ fun PassageText(
         }
     }
     val intoView = remember { BringIntoViewRequester() }
-    val cursorBox = remember(layoutResult, targets, cursor) {
-        val layout = layoutResult?.takeIf { it.layoutInput.text.length == text.length }
+    val cursorBox = remember(layoutResult, targets, cursor, focused) {
+        val layout = if (focused) current() else null
         targets.getOrNull(cursor)?.let { layout?.firstLineBox(it.start, it.end) }
     }
     LaunchedEffect(focused, cursor) { if (focused) cursorBox?.let { intoView.bringIntoView(it.inflate(it.height)) } }
@@ -226,74 +241,101 @@ fun PassageText(
             modifier = Modifier
                 .then(book?.modifier ?: Modifier)
                 .drawWithContent {
-                    layoutResult?.takeIf { it.layoutInput.text.length == text.length }?.let { book?.behind?.invoke(this, it) }
+                    val layout = current()
+                    if (layout != null) book?.behind?.invoke(this, layout)
                     drawContent()
-                    val layout = layoutResult ?: return@drawWithContent
-                    if (layout.layoutInput.text.length != text.length) return@drawWithContent
-                    val inset = 1.25.dp.toPx()
-                    val strokeWidth = 1.6.dp.toPx()
-                    var shade = 0
-                    if (showBoundaries) for (segment in passage.segments) {
-                        if (!segment.matched || segment.length <= 0 || segment.end > text.length) continue
-                        var i = segment.start
-                        while (i < segment.end) {
-                            val len = codePointLength(text, i)
-                            val box = layout.getBoundingBox(i)
-                            val first = i == segment.start
-                            val last = i + len >= segment.end
-                            val left = box.left + if (first) inset else 0f
-                            val right = box.right - if (last) inset else 0f
-                            if (right > left) {
-                                val y = (box.bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
-                                drawLine(
-                                    color = (if (shade == 0) palette.segA else palette.segB).let {
-                                        it.copy(alpha = if (shade == 0) 0.82f else 0.48f)
-                                    },
-                                    start = Offset(left, y), end = Offset(right, y), strokeWidth = strokeWidth, cap = StrokeCap.Round,
-                                )
-                            }
-                            i += len
-                        }
-                        shade = 1 - shade
-                    }
-                    // TXT-090: every matched English word carries its own amber underline.
-                    if (showBoundaries) for (segment in passage.english) for (word in segment.words) {
-                        if (word.end > text.length || word.length <= 0) continue
-                        var i = word.start
-                        while (i < word.end) {
-                            val line = layout.getLineForOffset(i)
-                            var left = Float.MAX_VALUE
-                            var right = -1f
-                            var bottom = 0f
-                            while (i < word.end && layout.getLineForOffset(i) == line) {
-                                val box = layout.getBoundingBox(i)
-                                left = minOf(left, box.left)
-                                right = maxOf(right, box.right)
-                                bottom = maxOf(bottom, box.bottom)
-                                i++
-                            }
-                            if (right - left > 2 * inset) {
-                                val y = (bottom - 1.dp.toPx()).coerceAtMost(size.height - strokeWidth)
-                                drawLine(palette.amber.copy(alpha = 0.85f), Offset(left + inset, y), Offset(right - inset, y), strokeWidth, StrokeCap.Round)
-                            }
-                        }
-                    }
-                    rubyPlan?.let { drawRuby(it, toneColors, palette) }
+                    if (layout == null) return@drawWithContent
+                    val marks = marksOf(layout)
+                    drawWordLines(marks.lines, palette)
+                    marks.ruby?.let { drawRuby(it, toneColors, palette) }
                 }
-                .wordHover(passage) { position ->
-                    layoutResult?.takeIf { it.layoutInput.text.length == text.length }?.let { wordHoverHit(it, passage, position) }
-                }
-                .pointerInput(passage) {
-                    detectTapGestures { position ->
-                        val layout = layoutResult ?: return@detectTapGestures
-                        passageOffsetAt(layout, passage, position, allowNearest = true)?.let(onCurrentTap)
+                .wordHover(passage) { position -> current()?.let { wordHoverHit(it, passage, position) } }
+                .pointerInput(Unit) {
+                    // The word is the one under the finger when it came down: the text may grow, or move up, before it lifts.
+                    var pressed: Pair<Int, String>? = null
+                    fun hit(position: Offset): Int? {
+                        val layout = layoutResult ?: return null
+                        val shown = shownPassage.takeIf { it.text == layout.layoutInput.text.text } ?: return null
+                        return passageOffsetAt(layout, shown, position, allowNearest = true)
                     }
+                    detectTapGestures(
+                        onPress = { position -> pressed = hit(position)?.let { it to shownPassage.text } },
+                        onTap = { position ->
+                            val held = pressed?.takeIf { (at, before) -> shownPassage.text.let { it.length > at && it[at] == before[at] } }?.first
+                            (held ?: hit(position))?.let(onCurrentTap)
+                        },
+                    )
                 },
             onTextLayout = { layoutResult = it; book?.onLayout?.invoke(it) },
         )
-        TextTargets(layoutResult?.takeIf { it.layoutInput.text.length == text.length }, targets, Modifier.matchParentSize(), selectedOffset ?: -1) {
+        // Between a new text and its layout the words before stay reachable.
+        val reached = remember { arrayOfNulls<Pair<TextLayoutResult, List<TextTarget>>>(1) }
+        current()?.let { reached[0] = it to targets }
+        TextTargets(reached[0]?.first, reached[0]?.second.orEmpty(), Modifier.matchParentSize(), selectedOffset ?: -1) {
             onCurrentTap(it.start)
         }
+    }
+}
+
+/** What is drawn over the letters of one [layout]. */
+private class PassageMarks(val layout: TextLayoutResult, val lines: List<WordLine>, val ruby: RubyPlan?)
+
+/** The cells of the letters, asked for once: the text engine searches the whole text for each. */
+internal class LetterBoxes(private val layout: TextLayoutResult) {
+    private val known = HashMap<Int, Rect>()
+    operator fun get(offset: Int): Rect = known.getOrPut(offset) { layout.getBoundingBox(offset) }
+}
+
+/** The underline of a word, or of its part on one line. [shade]: 0 and 1 alternate, [ENGLISH] is an English word, [DOUBTFUL] one that may be another. */
+private class WordLine(val left: Float, val right: Float, val bottom: Float, val shade: Int)
+
+private const val ENGLISH = 2
+private const val DOUBTFUL = 3
+
+private fun wordLines(passage: AnalysedPassage, layout: TextLayoutResult, boxes: LetterBoxes, boundaries: Boolean, doubtful: List<IntRange>): List<WordLine> {
+    val text = passage.text
+    val out = ArrayList<WordLine>()
+    fun add(start: Int, end: Int, shade: Int) {
+        var i = start
+        while (i < end) {
+            val line = layout.getLineForOffset(i)
+            val stop = minOf(end, layout.getLineEnd(line)).coerceAtLeast(i + 1)
+            val first = boxes[i]
+            var last = stop - 1
+            if (last > i && text[last].isLowSurrogate()) last--
+            val end = boxes[last]
+            out += WordLine(first.left, end.right, maxOf(first.bottom, end.bottom), shade)
+            i = stop
+        }
+    }
+    var shade = 0
+    for (segment in passage.segments) {
+        if (!segment.matched || segment.length <= 0 || segment.end > text.length) continue
+        if (doubtful.any { it.first == segment.start }) add(segment.start, segment.end, DOUBTFUL)
+        else if (boundaries) add(segment.start, segment.end, shade)
+        shade = 1 - shade
+    }
+    // TXT-090: every matched English word carries its own amber underline.
+    if (boundaries) for (segment in passage.english) for (word in segment.words) if (word.length > 0 && word.end <= text.length) add(word.start, word.end, ENGLISH)
+    return out
+}
+
+private fun DrawScope.drawWordLines(lines: List<WordLine>, palette: DictionaryPalette) {
+    val inset = 1.25.dp.toPx()
+    val width = 1.6.dp.toPx()
+    val colors = listOf(palette.segA.copy(alpha = 0.82f), palette.segB.copy(alpha = 0.48f), palette.amber.copy(alpha = 0.85f), palette.accent)
+    for (line in lines) {
+        if (line.right - line.left <= 2 * inset) continue
+        val y = (line.bottom - 1.dp.toPx()).coerceAtMost(size.height - width)
+        if (line.shade == DOUBTFUL) {
+            // Dots, evenly spread from one end of the word to the other (VOICE-045).
+            val from = line.left + inset + width / 2
+            val length = line.right - inset - width / 2 - from
+            val gaps = (length / (width * 2.4f)).roundToInt().coerceAtLeast(1)
+            for (i in 0..gaps) drawCircle(palette.accent, width * 0.7f, Offset(from + length * i / gaps, y))
+            continue
+        }
+        drawLine(colors[line.shade], Offset(line.left + inset, y), Offset(line.right - inset, y), width, StrokeCap.Round)
     }
 }
 
@@ -345,20 +387,21 @@ internal fun rubyPlan(
     rubyStyle: TextStyle,
     gapPx: Float,
     trailingSpacingPx: Float,
-    shows: (Int?) -> Boolean = { true },
+    boxes: LetterBoxes = LetterBoxes(layout),
+    shows: (PassageSegment) -> Boolean = { true },
 ): RubyPlan {
     val measuredByReading = HashMap<String, TextLayoutResult>()
     fun measure(reading: String) = measuredByReading.getOrPut(reading) { measurer.measure(reading, rubyStyle, softWrap = false, maxLines = 1) }
     val items = ArrayList<RubyItem>()
     for (segment in passage.segments) {
-        if (!segment.matched || segment.reading.isEmpty || segment.end > text.length || !shows(segment.hskLevel)) continue
+        if (!segment.matched || segment.reading.isEmpty || segment.end > text.length || !shows(segment)) continue
         if (segment.toneColourable) {
             val syllables = segment.reading.display.split(' ').filter { it.isNotEmpty() }
             val tones = segment.reading.tones
             var i = segment.start
             var n = 0
             while (i < segment.end && n < syllables.size) {
-                val box = layout.getBoundingBox(i)
+                val box = boxes[i]
                 val measured = measure(syllables[n])
                 val slot = RubySlot(layout.getLineForOffset(i), box.center.x - trailingSpacingPx / 2f, measured.size.width.toFloat())
                 items += RubyItem(measured, box.top, tones.getOrElse(n) { 0 }, slot)
@@ -366,12 +409,12 @@ internal fun rubyPlan(
                 n++
             }
         } else {
-            val firstBox = layout.getBoundingBox(segment.start)
+            val firstBox = boxes[segment.start]
             val line = layout.getLineForOffset(segment.start)
             var right = firstBox.right
             var i = segment.start
             while (i < segment.end && layout.getLineForOffset(i) == line) {
-                right = layout.getBoundingBox(i).right
+                right = boxes[i].right
                 i += codePointLength(text, i)
             }
             val measured = measure(segment.reading.display)
@@ -431,6 +474,9 @@ internal fun placeRuby(slots: List<RubySlot>, lineLeft: Float, lineRight: Float,
     }
 }
 
+/** The room between the letters of a word that has its reading above. */
+internal val PassageSpacing = SpanStyle(letterSpacing = PASSAGE_LETTER_SPACING_EM.em)
+
 internal fun passageAnnotatedString(
     passage: AnalysedPassage,
     selectedOffset: Int?,
@@ -450,7 +496,7 @@ internal fun passageAnnotatedString(
         if (start == end || !segment.matched) continue
         // Constant spacing in ruby passages keeps room for readings and never reflows on toggle (GLB-120).
         addStyle(SpanStyle(color = palette.fg, letterSpacing = if (ruby) PASSAGE_LETTER_SPACING_EM.em else androidx.compose.ui.unit.TextUnit.Unspecified), start, end)
-        if (prefs.showsTone(segment.hskLevel) && segment.toneColourable) {
+        if (prefs.showsTone(segment, passage.mode) && segment.toneColourable) {
             var i = start
             var n = 0
             while (i < end) {

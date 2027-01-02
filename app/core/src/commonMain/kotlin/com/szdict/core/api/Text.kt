@@ -21,12 +21,25 @@ data class PassageSegment(
      * character; 1–7, 7 being the 7–9 band. Null for a word with a character outside HSK.
      */
     val hskLevel: Int? = null,
+    /** Whether [hskLevel] is that of the word itself, and not of its hardest character (KNOW-006). */
+    val hskWord: Boolean = false,
 ) {
     val end: Int get() = start + length
 }
 
+/** Where the words of a text begin and end; [Dictionary.wordSplitter]. For one thread at a time. */
+interface WordSplitter {
+    /** Calls [word] for each piece of [text] in order; one that the dictionary does not have is not matched. */
+    fun split(text: String, word: (start: Int, end: Int, matched: Boolean) -> Unit)
+}
+
 /** The entries a spelling may stand for, the likeliest first, and the lowest of their levels ([PassageSegment.hskLevel]); null outside HSK. */
-data class WordForms(val entryIds: List<Int>, val hskLevel: Int?)
+data class WordForms(
+    val entryIds: List<Int>,
+    val hskLevel: Int?,
+    /** The level of the word itself; null when it is not a word of HSK. */
+    val wordLevel: Int? = null,
+)
 
 /**
  * Immutable analysis of a text (ARCH-070, TXT-016/017): passed by value, never by engine-side id.

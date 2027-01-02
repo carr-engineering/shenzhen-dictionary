@@ -42,13 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -360,8 +363,8 @@ private fun DefinitionText(
     val tagStyle = MaterialTheme.typography.labelSmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val built = remember(lines, termSize, highlighted, palette, strings) {
-        buildDefinitions(lines, termSize, highlighted, palette, strings) { current(it) }
+    val built = remember(lines, termSize, palette, strings) {
+        buildDefinitions(lines, termSize, palette, strings) { current(it) }
     }
     // The terms alone, at their offsets: markers, numbers and notes carry no reading.
     val termsOnly = remember(built) {
@@ -421,6 +424,8 @@ private fun DefinitionText(
         textModifier = Modifier.drawBehind {
             val l = layout ?: return@drawBehind
             if (l.layoutInput.text.length != built.text.length) return@drawBehind
+            // Under the reading: the background of a span would be painted with the letters, over it.
+            built.termRanges.getOrNull(built.termIndexes.indexOf(highlighted))?.let { highlightRange(l, it, palette.hlBg, trailing) }
             dottedUnderlines(l, built.termRanges, dotColor, 1.5.dp.toPx(), 4.dp.toPx(), trailing)
             ruby?.let { drawRuby(it, prefs.toneColors, palette) }
         },
@@ -430,18 +435,18 @@ private fun DefinitionText(
 /** Stands for a marker in the text; screen readers get its label instead. */
 private const val MARKER_SLOT = "\uFFFC"
 
-private class BuiltDefinitions(val text: AnnotatedString, val markers: Map<String, String>, val termRanges: List<IntRange>)
+private class BuiltDefinitions(val text: AnnotatedString, val markers: Map<String, String>, val termRanges: List<IntRange>, val termIndexes: List<Int>)
 
 private fun buildDefinitions(
     lines: List<Pair<Int, EnglishLine>>,
     termSize: TextUnit,
-    highlighted: Int?,
     palette: DictionaryPalette,
     strings: AppStrings,
     onTerm: (EnglishPart.Term) -> Unit,
 ): BuiltDefinitions {
     val markers = LinkedHashMap<String, String>()
     val ranges = ArrayList<IntRange>()
+    val indexes = ArrayList<Int>()
     val text = buildAnnotatedString {
         lines.forEachIndexed { n, (index, line) ->
             if (n > 0) append("   ")
@@ -461,12 +466,12 @@ private fun buildDefinitions(
                             color = palette.fg, fontSize = termSize,
                             // As in passages: constant, so showing the readings reflows nothing (GLB-120).
                             letterSpacing = PASSAGE_LETTER_SPACING_EM.em,
-                            background = if (part.index == highlighted) palette.hlBg else Color.Unspecified,
                         )
                         withStyle(style) { append(part.text) }
                         addLink(// An explicit empty style keeps the tone colours.
                         LinkAnnotation.Clickable("term-${part.index}", TextLinkStyles(SpanStyle())) { onTerm(part) }, start, length)
                         ranges.add(start until length)
+                        indexes.add(part.index)
                     }
                     is EnglishPart.Separator -> withStyle(SpanStyle(color = palette.fg, fontSize = termSize)) { append(part.text) }
                     is EnglishPart.Plain -> append(part.text)
@@ -474,7 +479,7 @@ private fun buildDefinitions(
             }
         }
     }
-    return BuiltDefinitions(text, markers, ranges)
+    return BuiltDefinitions(text, markers, ranges, indexes)
 }
 
 /** The tone colour of each character of [passage]'s tone-colourable words. */
@@ -495,7 +500,7 @@ private fun toneStyles(passage: AnalysedPassage, palette: DictionaryPalette): Li
 }
 
 /** Dotted underlines under [ranges] of [layout], one stroke per line of each range, [trailing] px of letter spacing left out. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.dottedUnderlines(
+internal fun DrawScope.dottedUnderlines(
     layout: TextLayoutResult,
     ranges: List<IntRange>,
     color: Color,
@@ -504,29 +509,31 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.dottedUnderlines(
     trailing: Float = 0f,
 ) {
     val effect = PathEffect.dashPathEffect(floatArrayOf(stroke, gap * 0.5f), 0f)
+    for (range in ranges) linesOf(layout, range, trailing) { box ->
+        val y = box.bottom - stroke
+        drawLine(color, Offset(box.left + 1f, y), Offset(box.right - 1f, y), strokeWidth = stroke, cap = StrokeCap.Round, pathEffect = effect)
+    }
+}
+
+/** Fills the room of [range], its reading included, on each of its lines. */
+private fun DrawScope.highlightRange(layout: TextLayoutResult, range: IntRange, color: Color, trailing: Float) {
+    linesOf(layout, range, trailing) { box -> drawRoundRect(color, box.topLeft, box.size, CornerRadius(4.dp.toPx())) }
+}
+
+/** The box of [range] on each line it is on. */
+private inline fun linesOf(layout: TextLayoutResult, range: IntRange, trailing: Float, line: (Rect) -> Unit) {
     val textLength = layout.layoutInput.text.length
-    for (range in ranges) {
-        if (range.first >= textLength || range.isEmpty()) continue
-        var i = range.first
-        while (i <= range.last && i < textLength) {
-            val line = layout.getLineForOffset(i)
-            if (line >= layout.lineCount || layout.isLineEllipsized(line) && i >= layout.getLineEnd(line, visibleEnd = true)) break
-            var left = Float.MAX_VALUE
-            var right = -1f
-            var bottom = 0f
-            while (i <= range.last && i < textLength && layout.getLineForOffset(i) == line) {
-                val box = layout.getBoundingBox(i)
-                left = minOf(left, box.left)
-                right = maxOf(right, box.right)
-                bottom = maxOf(bottom, box.bottom)
-                i++
-            }
-            right -= trailing
-            if (right > left) {
-                val y = bottom - stroke
-                drawLine(color, Offset(left + 1f, y), Offset(right - 1f, y), strokeWidth = stroke, cap = StrokeCap.Round, pathEffect = effect)
-            }
+    if (range.first >= textLength) return
+    var i = range.first
+    while (i <= range.last && i < textLength) {
+        val n = layout.getLineForOffset(i)
+        if (n >= layout.lineCount || layout.isLineEllipsized(n) && i >= layout.getLineEnd(n, visibleEnd = true)) return
+        var box = layout.getBoundingBox(i++)
+        while (i <= range.last && i < textLength && layout.getLineForOffset(i) == n) {
+            val next = layout.getBoundingBox(i++)
+            box = Rect(minOf(box.left, next.left), minOf(box.top, next.top), maxOf(box.right, next.right), maxOf(box.bottom, next.bottom))
         }
+        if (box.right - trailing > box.left) line(box.copy(right = box.right - trailing))
     }
 }
 

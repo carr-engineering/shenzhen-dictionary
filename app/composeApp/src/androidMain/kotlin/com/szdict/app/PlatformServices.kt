@@ -16,6 +16,7 @@ object PlatformServices {
             com.szdict.app.feature.handwriting.HandwritingPlatform { com.szdict.recognition.Recognizers.handwriting(context) },
         )
         put(com.szdict.app.feature.voice.VoiceServices.KEY, com.szdict.app.feature.voice.AndroidVoice.services(context, activities, delivery, debug))
+        put(com.szdict.app.feature.pronunciation.PronunciationServices.KEY, com.szdict.app.platform.androidPronunciation(context, activities, debug))
         put(com.szdict.app.feature.books.BookPlatform.KEY, com.szdict.app.feature.books.AndroidBookPlatform(context, activities))
         put(com.szdict.app.feature.books.BookSpeech.KEY, com.szdict.app.feature.books.AndroidBookSpeech(context, activities, delivery))
         put(com.szdict.app.feature.books.NowPlaying.KEY, com.szdict.app.feature.books.AndroidNowPlaying(context, activities))

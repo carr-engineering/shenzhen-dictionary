@@ -1,5 +1,8 @@
 package com.szdict.app.feature.entry
 
+import com.szdict.app.feature.pronunciation.SayItCard
+import com.szdict.app.feature.pronunciation.practiceAvailable
+import com.szdict.app.feature.pronunciation.practiceOf
 import com.szdict.app.ui.kit.orFade
 import engineering.carr.strokes.core.StrokeOrder
 import com.szdict.app.ui.kit.bleedHorizontally
@@ -81,6 +84,7 @@ internal fun LazyListScope.dictTabItems(
         Column(Modifier.padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(12.dp))
             MemberSections(detail, actions)
+            if (actions.session.practiceAvailable(actions.route.mode)) SayItCard(actions.session, actions.route.key, detail.card, actions.script, Modifier.padding(top = 14.dp))
         }
     }
     item(key = "dict-grammar") { GrammarSection(derived, actions, Modifier.padding(horizontal = 16.dp)) }
@@ -315,5 +319,7 @@ internal fun SentenceActionsRow(text: String, key: Any, actions: EntryActions, m
         onTranslate = { session.env.translator.translate(text.trim(), translateSourceTag(actions.route.mode, actions.script)) },
         onCopy = { session.env.clipboard.writeText(text.trim()) },
         modifier = modifier,
+        onPractise = session.practiceOf(text, actions.route.mode),
+        saving = com.szdict.app.ui.kit.sentenceToSave(text, actions.route.mode),
     )
 }

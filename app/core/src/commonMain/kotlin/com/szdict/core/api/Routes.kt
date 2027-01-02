@@ -21,8 +21,13 @@ sealed interface Route {
     /** `/en/word/{headword}`: an English headword (ENT-154), the same in both modes. */
     data class EnglishWord(val headword: String) : Route
 
-    /** `/{mode}/hsk` or `/{mode}/hsk/{level}` (1–7). */
+    /** `/{mode}/hsk`, `/{mode}/hsk/{level}` (1–7) or `/{mode}/hsk/more` ([Routes.BEYOND_HSK]): the grammar lessons outside HSK. */
     data class Hsk(val mode: DictMode, val level: Int? = null) : Route
+
+    /** `/{mode}/radicals` or `/{mode}/radicals/{number}` (1–214). */
+    /** Past searches and opened words (HIST-006). */
+    data class History(val mode: DictMode) : Route
+    data class Radicals(val mode: DictMode, val number: Int? = null) : Route
 
     /**
      * `/{mode}/grammar/{slug}-{id}`: a grammar lesson (GLB-117). [id] alone names it; [slug] is for
@@ -41,6 +46,10 @@ sealed interface Route {
 /** Route parser/builder (GLB-110…112). Parsing never fails: anything unknown falls back to Search. */
 object Routes {
     const val HOST = "szdict.com"
+
+    /** The level of [Route.Hsk] for the grammar lessons that belong to none. */
+    const val BEYOND_HSK = 0
+    private const val BEYOND_SEGMENT = "more"
 
     /**
      * Parses a path (`/zh/word/…`), a path with query, or a full URL. Unknown paths under a valid
@@ -106,9 +115,16 @@ object Routes {
             "word" -> if (segs.size == 3 && isNaturalKey(segs[2])) Route.Word(mode, segs[2]) else Route.Home(mode)
             "hsk" -> when (segs.size) {
                 2 -> Route.Hsk(mode, null)
-                3 -> segs[2].toIntOrNull()?.takeIf { it in 1..7 && segs[2].length == 1 }?.let { Route.Hsk(mode, it) } ?: Route.Home(mode)
+                3 -> if (segs[2] == BEYOND_SEGMENT) Route.Hsk(mode, BEYOND_HSK)
+                    else segs[2].toIntOrNull()?.takeIf { it in 1..7 && segs[2].length == 1 }?.let { Route.Hsk(mode, it) } ?: Route.Home(mode)
                 else -> Route.Home(mode)
             }
+            "radicals" -> when (segs.size) {
+                2 -> Route.Radicals(mode)
+                3 -> segs[2].toIntOrNull()?.takeIf { it in 1..214 && segs[2] == "$it" }?.let { Route.Radicals(mode, it) } ?: Route.Home(mode)
+                else -> Route.Home(mode)
+            }
+            "history" -> if (segs.size == 2) Route.History(mode) else Route.Home(mode)
             "grammar" -> {
                 val id = segs.last().substringAfterLast('-')
                 if (segs.size == 3 && isLessonId(id)) {
@@ -129,7 +145,9 @@ object Routes {
         is Route.WordRef -> "/${scriptSegment(route.mode, route.script)}/word/${encode(route.headword)}/${encode(route.reading)}"
         is Route.Word -> "/${route.mode.routeSegment}/word/${route.naturalKey}"
         is Route.EnglishWord -> "/en/word/${encode(route.headword)}"
-        is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { "/$it" } ?: "")
+        is Route.Hsk -> "/${route.mode.routeSegment}/hsk" + (route.level?.let { if (it == BEYOND_HSK) "/$BEYOND_SEGMENT" else "/$it" } ?: "")
+        is Route.History -> "/${route.mode.routeSegment}/history"
+        is Route.Radicals -> "/${route.mode.routeSegment}/radicals" + (route.number?.let { "/$it" } ?: "")
         is Route.Lesson -> "/${route.mode.routeSegment}/grammar/" + (if (route.slug.isEmpty()) "" else encode(route.slug) + "-") + route.id
         Route.Reading -> "/reading"
         Route.Ocr -> "/ocr"

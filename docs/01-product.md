@@ -188,16 +188,16 @@ dictionary entries (`ENT-126`, `SRCH-079`, `DATA-190`).
 ## 6. Navigation model
 
 `PROD-050` `[MUST]` A **flat primary navigation**, in this order:
-- Android and iOS — five destinations: `Search`, `OCR`, `Voice`, `Reading`, `HSK`;
-- Web — five destinations: `Search`, `OCR`, `Reading`, `HSK`, `Settings` (`PROD-022`).
+- Android and iOS — four destinations: `Search`, `OCR`, `Subtitles` (the transcript of speech, `VOICE-001`), `Reading`;
+- Web — four destinations: `Search`, `OCR`, `Reading`, `Settings` (`PROD-022`).
 
 Compact widths (< 600 dp / < 600 px) use a bottom navigation bar; medium and expanded widths use a
 navigation rail on the leading edge. Both animate the destination icons when the selection changes.
 
-**Settings is not a destination** on Android and iOS. It is reached from the Settings card on the empty Search screen
-(`SRCH-116`, `SET-005`); as a full-screen route it hides the compact bottom bar while open. On Web, Settings is a top-level destination of the navigation.
+**HSK, Radicals and Pronunciation are pages**, opened from their cards on the empty Search screen (`SRCH-116`; user decision
+2027-01-02). **Settings is not a destination** on Android and iOS either; it has a card there too (`SET-005`); as a full-screen route it hides the compact bottom bar while open. On Web, Settings is a top-level destination of the navigation.
 
-`PROD-051` `[MUST]` The same destinations are shown in both dictionary modes; HSK is present in
+`PROD-051` `[MUST]` The same destinations are shown in both dictionary modes; HSK and Radicals are present in
 Cantonese mode too (`HSK-090`…).
 
 `PROD-052` `[MUST]` **OCR is a primary destination** on every platform (`CAM-006`…`CAM-009`,
@@ -212,9 +212,9 @@ leaves the destination. The launcher shortcut and, on Android, a shared image se
 destination (`SET-050`, `SET-054`).
 
 `PROD-053` `[MUST]` Tapping the already-selected primary destination scrolls that destination's
-list/grid to the top (animated). OCR and Voice have no list to scroll: re-tapping OCR while a
-capture is being reviewed returns to its input screen (the camera feed); re-tapping Voice has no
-effect.
+list/grid to the top (animated). OCR and Subtitles have no list to scroll: re-tapping OCR while a
+capture is being reviewed returns to its input screen (the camera feed); re-tapping Subtitles has no
+effect. With a page such as HSK open over Search (`GLB-127`), re-tapping Search returns to its first page.
 
 `PROD-054` `[MUST]` **Entry detail is a stack**, not a destination. Selecting a word pushes a
 detail route. Tapping a word inside a detail pushes another route. Back pops one route. At expanded
@@ -413,16 +413,16 @@ recognised lines as tappable, segmented passages, which can be converted between
 destination, and on Android sharing an image to the app from another app opens it there for review
 (`SET-054`).
 
-`PROD-104` **Browse HSK.** HSK destination, in either dictionary mode → level chips → a level-tinted
+`PROD-104` **Browse HSK.** The HSK card on the first page, in either dictionary mode → the level in the title's menu → a level-tinted
 masonry grid of word cards in pronunciation order (Jyutping in Cantonese mode) → tap a card → the
 canonical dictionary entry. A word can have several HSK levels, each with its own grammatical class
 (e.g. 动, 名) from the syllabus: the entry detail shows every level with its class, while cards
 (search results, the HSK grid, related rows, sheets, Word of the Day) show only the level badges,
 never the class. Every HSK word is linked to a CC-CEDICT entry (in Cantonese mode, the Cantonese
 dataset's copy of it) by the pinned HSK parser (`PROD-095`); the pipeline fails the build on any row
-that does not resolve to a dataset entry (`HSK-056`, `HSK-090`; decided: `Q-118`, `Q-121`). A
-Words / Characters switch in the destination opens the **Characters** section: the recognition
-characters grouped by HSK character level, as normal cards with reading and definition but no HSK
+that does not resolve to a dataset entry (`HSK-056`, `HSK-090`; decided: `Q-118`, `Q-121`). The
+**Characters** tab of a level lists its recognition
+characters, as normal cards with reading and definition but no HSK
 level badge (decided: `Q-120`). Character levels appear nowhere else — no entry detail shows one and
 no card carries a character badge; the writing-character list is kept as data only. Variants of an HSK word
 (plain, old and erhua variants, up to two hops, in either direction) show the same HSK badge wherever
@@ -465,9 +465,9 @@ cursor and results update exactly as for typed input → keep drawing, or tap a 
 detail. Tapping the button again switches back to the keyboard; the choice persists
 (`input_method`, `SET-019`; `HW-001`…).
 
-`PROD-110` **Self-test.** Tap the pronunciation toggle → readings disappear for every hanzi in the
-app, their space kept and tone colours unchanged → open the HSK destination and browse a level,
-recalling each reading → tap a card; the entry's reading stays hidden but the play button still
+`PROD-110` **Self-test.** Tap the pronunciation toggle → readings disappear above every sentence and passage in the
+app, their space kept and tone colours unchanged → read a passage,
+recalling each reading → tap a word; its card has the reading and the play button
 plays it → tap the toggle again to check. The setting persists across launches (`GLB-120`,
 `SET-017`).
 

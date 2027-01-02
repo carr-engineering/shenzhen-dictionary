@@ -1,5 +1,7 @@
 package com.szdict.app.feature.settings
 
+import com.szdict.app.benchmark.ProbeScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.szdict.app.ui.kit.focusReturnsHere
 import com.szdict.app.ui.kit.bleedHorizontally
 import com.szdict.app.ui.kit.WithTooltip
@@ -64,7 +66,7 @@ import com.szdict.app.feature.books.ReadAloudSettings
 import com.szdict.app.feature.voice.DownloadedModelsSection
 import com.szdict.app.feature.voice.voiceModels
 import com.szdict.app.feature.books.BoundariesToggle
-import com.szdict.app.feature.books.PronunciationLevel
+import com.szdict.app.feature.books.PronunciationSettings
 import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.kit.SegmentedPillRow
 import com.szdict.app.ui.theme.LocalAppearanceFade
@@ -112,7 +114,10 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
     val hasVoiceModels = remember(session) { session.voiceModels().isNotEmpty() }
 
     RouteScaffold(strings.text("Settings"), onBack, modifier) { side ->
+        val list = rememberLazyListState()
+        ProbeScroll("settings", list)
         LazyColumn(
+            state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = side, end = side, top = 20.dp, bottom = 20.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -197,29 +202,33 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
                     )
                 }
             }
+            section("known", strings.text("Words you know")) { KnownWordsSettings(session) }
+            section("history", strings.text("Search history")) { com.szdict.app.feature.history.KeepHistoryToggle(session); DeleteHistoryRow(session) }
             section("texts", strings.text("Sentences and texts")) {
                 example?.let { SentencePreviewCard(session, it, mode) }
                 // SET-017: the same key as the inline toggle buttons; it is about passages only.
-                PronunciationLevel(
-                    settings.passages,
+                PronunciationSettings(
+                    session, settings.passages,
                     onShow = { on -> session.updateSettings { it.copy(showPronunciation = on) } },
-                    onLevel = { level -> session.updateSettings { it.copy(pronunciationAbove = level) } },
-                    description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Voice. Word cards and entries always show theirs."),
+                    onUnknown = { on -> session.updateSettings { it.copy(onlyUnknown = on) } },
+                    onCharacters = { on -> session.updateSettings { it.copy(byCharacters = on) } },
+                    description = strings.text("Readings above the characters of sentences and passages: Search, OCR text, Reading, books and Subtitles. Word cards and entries always show theirs."),
                 )
                 BoundariesToggle(settings.showBoundaries) { on -> session.updateSettings { it.copy(showBoundaries = on) } }
             }
             if (readsAloud) section("read-aloud", strings.text("Reading aloud")) { ReadAloudSettings(session) }
             val voice = session.env.voiceAvailable
-            if (gallery || voice) section("input", strings.text(if (gallery && voice) "Camera and voice" else if (gallery) "Camera" else "Voice")) {
+            if (gallery || voice) section("input", strings.text(if (gallery && voice) "Camera and subtitles" else if (gallery) "Camera" else "Subtitles")) {
                 if (gallery) SettingToggle(strings.text("Save photos to gallery"), settings.cameraAutoSave) { on ->
                     session.updateSettings { it.copy(cameraAutoSave = on) }
                 }
-                if (voice) SettingToggle(strings.text("Start listening when Voice opens"), settings.voiceAutoStart) { on ->
+                if (voice) SettingToggle(strings.text("Start listening when Subtitles opens"), settings.voiceAutoStart) { on ->
                     session.updateSettings { it.copy(voiceAutoStart = on) }
                 }
             }
             if (dictionaries != null) item("dictionaries") { DictionariesSection(dictionaries) }
             if (hasVoiceModels) item("models") { DownloadedModelsSection(session) }
+            if (session.desk.keepsLearning) section("data", strings.text("Your data")) { YourDataSettings(session) }
             section("about", strings.text("About & Attribution")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(strings.text("Version {0}", session.env.appVersion.ifBlank { "—" }),
@@ -241,6 +250,44 @@ fun SettingsScreen(session: AppSession, onBack: (() -> Unit)?, modifier: Modifie
             }
         }
     }
+}
+
+/** SET-047: the HSK level, which marks whole levels as known, and how often a word is read before it counts as known (KNOW-010). */
+@Composable
+private fun KnownWordsSettings(session: AppSession) {
+    val strings = appStrings()
+    val palette = LocalDictionaryPalette.current
+    val settings by session.settings.collectAsState()
+    SettingBlock(strings.text("Your HSK level")) {
+        SegmentedPillRow(
+            listOf(strings.text("None"), "1", "2", "3", "4", "5", "6", "7–9"), settings.hskLevel.coerceIn(0, 7),
+            { level -> session.updateSettings { it.copy(hskLevel = level) } }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
+        )
+        Text(
+            strings.text(if (session.desk.keepsLearning) "Words up to this level count as known. What you marked yourself stays as you marked it." else "Words up to this level count as known."),
+            style = MaterialTheme.typography.bodySmall, color = palette.muted,
+        )
+    }
+    if (session.desk.keepsLearning) SettingBlock(strings.text("Known from reading after")) {
+        val choices = com.szdict.core.user.Knowledge.ENOUGH_CHOICES
+        SegmentedPillRow(
+            choices.map { if (it == 0) strings.text("Never") else strings.text("{0} times", "$it") }, choices.indexOf(settings.pointsToKnow).coerceAtLeast(0),
+            { i -> session.updateSettings { it.copy(pointsToKnow = choices[i]) } }, Modifier.fillMaxWidth(), equalWidth = true, minHeight = 48.dp,
+        )
+        Text(strings.text("A word counts once for every chapter you finish."), style = MaterialTheme.typography.bodySmall, color = palette.muted)
+    }
+}
+
+/** HIST-003: "Delete all" without going to the page. */
+@Composable
+private fun DeleteHistoryRow(session: AppSession) {
+    val history = session.desk.history
+    if (history.searches.isEmpty() && history.opened.isEmpty()) return
+    var asking by remember { mutableStateOf(false) }
+    LinkRow(appStrings().text("Delete all")) { asking = true }
+    if (asking) com.szdict.app.feature.history.DeleteHistoryDialog(
+        "Delete the search history?", "Every search and every opened word is removed from this device.", "Delete", onDismiss = { asking = false },
+    ) { history.clear(); asking = false }
 }
 
 private fun LazyListScope.section(key: String, title: String, content: @Composable ColumnScope.() -> Unit) = item(key) { SettingsSection(title, content = content) }

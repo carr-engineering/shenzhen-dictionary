@@ -365,8 +365,10 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
         val seen = HashSet<String>()
         val redirects = ArrayList<String>()
         val notes = ArrayList<NoteLine>()
+        val variants = HashSet<Int>()
         for (m in members) {
             val view = memberView(m, memberIds, entries)
+            if (view.suppressed) variants += m.id
             if (view.showRedirect) m.body.redirect?.text?.takeIf { it.isNotEmpty() }?.let { if (it !in redirects) redirects.add(it) }
             if (!view.suppressed && (view.source !== m || m.body.redirect == null || m.body.senses.isNotEmpty())) {
                 for (s in view.source.body.senses) {
@@ -412,6 +414,7 @@ internal class CardBuilder(private val store: DictionaryStore, private val audio
             insideCount = insideCount, memberIds = ordered.map { it.id }, matchedAlt = matchedAlt, mandarinRow = mandarinRow,
             audio = audio.plan(e, script),
             hskCharacterLevel = e.hskCharacterLevel,
+            wordIds = ordered.map { it.id }.let { all -> all.filter { it !in variants }.ifEmpty { all } },
         )
     }
 }

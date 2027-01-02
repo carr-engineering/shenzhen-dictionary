@@ -1,5 +1,9 @@
 package com.szdict.app.ui.kit
 
+import com.szdict.app.feature.pronunciation.practiceBarHeight
+import com.szdict.app.feature.pronunciation.PracticeSheet
+import com.szdict.app.feature.pronunciation.PracticeSheetBar
+import com.szdict.app.benchmark.ProbeReady
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -22,6 +26,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -101,9 +107,11 @@ fun WordSheet(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val maxPx = with(density) { maxHeight.toPx() }.coerceAtLeast(0f)
-    val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }
+    // A practised sentence opens high enough for its result to show.
+    val peekPx = with(density) { wordSheetPeekHeight(maxHeight).toPx() }.let { if (request.practice != null) maxOf(it, maxPx * .82f) else it }
     val height = remember { Animatable(0f) }
     val reduceMotion = LocalReduceMotion.current
+    val lowWindow = maxHeight < 480.dp
     if (!asDialog) {
         // The available height changes on every frame of the bottom bar's exit. Clamp to it
         // without restarting the sheet's opening animation when the peek height is unchanged.
@@ -124,6 +132,7 @@ fun WordSheet(
         WordLookupKey.of(request.passage, request.offset, request.mode, script)
     }
     var resolvedLookup by remember { mutableStateOf(lookup.takeIf { initialChoices != null }) }
+    ProbeReady("wordsheet", shown != null && resolvedLookup == lookup)
     // ENT-155: the term sheet runs the ordinary Chinese lookup on the term's text.
     val sheetTerm = request.term?.term
     var termShown by remember(request.mode, script) { mutableStateOf<Pair<SheetTerm, TermLookup>?>(null) }
@@ -242,6 +251,7 @@ fun WordSheet(
                 }
                 val term = request.term
                 val title = when {
+                    request.practice != null -> strings.text(if (request.practice.pinyin.isEmpty()) "Say this sentence" else "Say this word")
                     term != null -> strings.text("Words at 「{0}」", term.term?.text.orEmpty())
                     else -> request.fixedTitle ?: shown?.let { wordChoicesTitle(strings, it) }.orEmpty()
                 }
@@ -278,7 +288,7 @@ fun WordSheet(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, nextLabel)
                             }
                         }
-                    } else if (request.fixedCards == null) {
+                    } else if (request.fixedCards == null && request.practice == null) {
                         // From the current passage, so stepping reaches text added after the lookup.
                         val prev = request.passage.previousCovered(request.offset)
                         val next = request.passage.nextCovered(request.offset)
@@ -324,17 +334,19 @@ fun WordSheet(
             )
             val sentence = remember(request.passage, request.offset, request.sentence) { request.sentence?.invoke(request.offset) }
             val scrollModifier = if (asDialog) Modifier else Modifier.nestedScroll(listConnection).scrollsApartFromSheet()
+            Box(if (asDialog) Modifier else Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxWidth().then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
+                Modifier.fillMaxWidth().then(if (asDialog) Modifier else Modifier.fillMaxHeight()).then(scrollModifier).alpha(if (loading && request.fixedCards == null) 0.55f else 1f),
                 contentPadding = headerHeight,
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
+                request.practice?.let { practice -> item(key = "practice") { PracticeSheet(session, practice, Modifier.padding(horizontal = 4.dp, vertical = 6.dp), lowWindow) } }
                 error?.let { message -> item { Text(message, color = palette.muted, modifier = Modifier.padding(12.dp)) } }
                 if (request.term != null) {
                     if (termLookup != null && termLookup.exact.isEmpty() && termLookup.groups.all { it.cards.isEmpty() } && error == null) {
                         item { Text(strings.text("No entry for 「{0}」", termLookup.term), color = palette.muted, modifier = Modifier.padding(12.dp)) }
                     }
-                } else if (englishCards.isEmpty() && cards != null && cards.isEmpty() && !loading && error == null) {
+                } else if (request.practice == null && englishCards.isEmpty() && cards != null && cards.isEmpty() && !loading && error == null) {
                     item { Text(strings.text("No dictionary entry"), color = palette.muted, modifier = Modifier.padding(12.dp)) }
                 }
                 items(englishCards, key = { "en:" + it.id }) { card ->
@@ -382,8 +394,19 @@ fun WordSheet(
                 // TXT-046: the bottom safe inset is a trailing item, not sheet padding.
                 item {
                     val bottomInset = if (asDialog) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    Spacer(Modifier.height(bottomInset + 12.dp))
+                    Spacer(Modifier.height(bottomInset + if (request.practice != null) practiceBarHeight(lowWindow) else 12.dp))
                 }
+            }
+            // In reach while the sentence above it scrolls.
+            request.practice?.let { practice ->
+                val bottomInset = if (asDialog) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                PracticeSheetBar(
+                    session, practice,
+                    Modifier.align(Alignment.BottomCenter).background(palette.panel.copy(alpha = CHIP_BAR_ALPHA)).pointerInput(Unit) {}
+                        .padding(bottom = bottomInset),
+                    lowWindow,
+                )
+            }
             }
         }
     }

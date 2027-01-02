@@ -109,6 +109,11 @@ class GrammarPackTest {
     }
 
     @Test
+    fun lessonsBeyondHskComeByTitle() = with { dict, _ ->
+        assertEquals(listOf("bbbbb2", "ccccc3"), dict.grammarBeyondHsk().map { it.id })
+    }
+
+    @Test
     fun aLessonHasItsBlocksPointsAndRelatedLessons() = with { dict, _ ->
         val lesson = assertNotNull(dict.grammarLesson("aaaaa1"))
         assertEquals("Subject + 把 + Object + Verb", lesson.patterns.single().plainText(Script.SIMPLIFIED))

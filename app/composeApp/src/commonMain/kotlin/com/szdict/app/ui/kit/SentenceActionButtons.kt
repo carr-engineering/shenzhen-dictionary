@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
@@ -78,6 +79,10 @@ internal fun SentenceActionButtons(
     modifier: Modifier = Modifier,
     /** Bare icons, side by side, for a row that is no higher than they are. */
     plain: Boolean = false,
+    /** Say it and see how it went (VOICE-121); null where that is not possible. */
+    onPractise: (() -> Unit)? = null,
+    /** What the star saves (LIST-003); null for a text that is no sentence. */
+    saving: com.szdict.app.user.Saving? = null,
 ) {
     val strings = appStrings()
     val playLabel = strings.text(if (playing) "Stop sentence playback" else "Play sentence")
@@ -98,8 +103,13 @@ internal fun SentenceActionButtons(
                 )
             }
         }
+        if (onPractise != null) OutlinedActionButton(strings.text("Practise saying it"), enabled, onPractise, plain = plain) {
+            Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(21.dp))
+        }
         TranslateActionButton(strings.text("Translate sentence"), enabled, plain, onTranslate)
         CopyActionButton(strings.text("Copy sentence"), enabled, onCopy, plain)
+        val session = LocalSession.current
+        if (saving != null && session.desk.keepsLearning) SaveStar(session, saving, if (plain) 48 else 40)
     }
 }
 

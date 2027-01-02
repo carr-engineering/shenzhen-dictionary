@@ -1,5 +1,6 @@
 package com.szdict.app
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -23,7 +24,7 @@ internal fun usesTwoPanes(
     entryOpen: Boolean,
 ): Boolean = fitsTwoPanes(width) && when (destination) {
     Destination.OCR -> width > height && entryOpen
-    Destination.SEARCH, Destination.READING, Destination.VOICE, Destination.HSK -> true
+    Destination.SEARCH, Destination.READING, Destination.VOICE -> true
     Destination.SETTINGS -> false
 }
 
@@ -56,8 +57,40 @@ fun paneLayout(contentWidth: Dp): PaneLayout {
     return PaneLayout(start = available / 2 - pane, list = pane, detail = pane)
 }
 
-/** How the detail host moves from one stack to the next (ENT-016). */
-enum class RouteMotion { FORWARD, BACK, FADE }
+/** What stands where in a wide window with a list page open: [list], and [beside] it what was opened from it, if anything. */
+data class ListPanes(val list: DetailRoute, val beside: DetailRoute?)
+
+/**
+ * The pages of [routes] to show side by side in a [wide] window (GLB-127): a list has the whole width until something is
+ * opened from it. A radical opened from the radicals stands beside them, and moves over when one of its characters is opened.
+ * Null without a list, in a narrow window and over a book: one page at a time.
+ */
+fun listPanes(routes: List<DetailRoute>, wide: Boolean): ListPanes? {
+    val at = routes.indexOfLast { it.isList }
+    if (!wide || at < 0 || routes.any { it.isBook }) return null
+    val under = routes.getOrNull(at - 1)
+    return when {
+        at < routes.lastIndex -> ListPanes(routes[at], routes.last().takeIf { it.isWord })
+        routes[at] is DetailRoute.RadicalCharacters && under is DetailRoute.Radicals -> ListPanes(under, routes[at])
+        else -> ListPanes(routes[at], null)
+    }
+}
+
+/**
+ * The word the side pane of a destination holds: the last one of the pages before any list page. Those after a list page
+ * stand beside that list instead. Null when there is none.
+ */
+internal fun destinationWord(routes: List<DetailRoute>): DetailRoute? {
+    val list = routes.indexOfFirst { it.isList }
+    return (if (list < 0) routes else routes.subList(0, list)).lastOrNull { it.isWord }
+}
+
+/**
+ * How the detail host moves from one stack to the next (ENT-016); [NONE]: the window was turned or resized, nothing was opened.
+ * [SHIFT_FORWARD] and [SHIFT_BACK]: the two panes move over by one place, the page that stood beside the list taking the list's
+ * place (or the reverse), and what was opened from it coming in from (or leaving to) the right.
+ */
+enum class RouteMotion { FORWARD, BACK, FADE, NONE, SHIFT_FORWARD, SHIFT_BACK }
 
 /**
  * Navigation inside the stack slides: forward when the route that was on top is still under the
@@ -68,7 +101,8 @@ enum class RouteMotion { FORWARD, BACK, FADE }
 fun routeMotion(before: List<DetailRoute>, after: List<DetailRoute>, twoPane: Boolean): RouteMotion {
     val old = before.lastOrNull()
     val new = after.lastOrNull()
-    val sidePane = twoPane && (old == null || old.isWord) && (new == null || new.isWord)
+    fun beside(route: DetailRoute?) = route == null || route.isWord || route is DetailRoute.RadicalCharacters
+    val sidePane = twoPane && beside(old) && beside(new)
     return when {
         old != null && new != null && old.key != new.key && after.any { it.key == old.key } -> RouteMotion.FORWARD
         new != null && old?.key != new.key && before.any { it.key == new.key } -> RouteMotion.BACK
@@ -77,3 +111,11 @@ fun routeMotion(before: List<DetailRoute>, after: List<DetailRoute>, twoPane: Bo
         else -> RouteMotion.FORWARD
     }
 }
+
+/** What a page knows of the side pane that may open beside it: the width it has while none is open, and whether one is open or opening. */
+data class PageRoom(val restWidth: Dp, val sideOpen: Boolean)
+
+val LocalPageRoom = compositionLocalOf { PageRoom(0.dp, false) }
+
+/** A page at least this wide, with nothing beside it, shows its cards in two columns. */
+val TwoColumnMinWidth: Dp = 560.dp

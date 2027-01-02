@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rules of data_extraction_rules.xml for Android 11 and earlier. -->
+<full-backup-content>
+    <include domain="file" path="user/user.db" />
+</full-backup-content>

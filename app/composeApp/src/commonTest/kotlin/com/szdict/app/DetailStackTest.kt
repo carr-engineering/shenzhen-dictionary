@@ -107,26 +107,26 @@ class DetailStackTest {
     @Test
     fun twoPaneDestinationsRestoreSeparateStacksWithTheSameVisitKeys() = runTest {
         val session = session()
-        val sidePanes = setOf(Destination.HSK, Destination.READING)
-        session.selectDestination(Destination.HSK, sidePanes)
+        val sidePanes = setOf(Destination.SEARCH, Destination.READING)
+        session.selectDestination(Destination.SEARCH, sidePanes)
         session.openEntry(1)
         session.openEntry(2, nested = true)
-        val hskRoutes = session.routes.toList()
+        val searchRoutes = session.routes.toList()
         val passage = AnalysedPassage.empty("你好", DictMode.MANDARIN, SegmentationMode.HANZI, 0L)
-        session.openWordSheet(WordSheetRequest("hsk", passage, 0, DictMode.MANDARIN))
+        session.openWordSheet(WordSheetRequest("search", passage, 0, DictMode.MANDARIN))
 
         session.selectDestination(Destination.READING, sidePanes)
         assertTrue(session.routes.isEmpty())
         assertNull(session.wordSheet)
-        assertEquals(hskRoutes.map { it.key }.toSet(), session.liveRouteKeys())
+        assertEquals(searchRoutes.map { it.key }.toSet(), session.liveRouteKeys())
         session.openEntry(3)
         val readingRoute = session.routes.single()
 
-        session.selectDestination(Destination.HSK, sidePanes)
-        assertSame(hskRoutes[1], session.routes.last())
-        assertTrue(session.popRoute(hskRoutes[1].key))
-        assertSame(hskRoutes[0], session.routes.single())
-        assertEquals(setOf(hskRoutes[0].key, readingRoute.key), session.liveRouteKeys())
+        session.selectDestination(Destination.SEARCH, sidePanes)
+        assertSame(searchRoutes[1], session.routes.last())
+        assertTrue(session.popRoute(searchRoutes[1].key))
+        assertSame(searchRoutes[0], session.routes.single())
+        assertEquals(setOf(searchRoutes[0].key, readingRoute.key), session.liveRouteKeys())
 
         session.selectDestination(Destination.READING, sidePanes)
         assertSame(readingRoute, session.routes.single())
@@ -135,11 +135,11 @@ class DetailStackTest {
     @Test
     fun compactNavigationAndModeChangesDoNotRestoreSavedDetails() = runTest {
         val session = session()
-        val sidePanes = setOf(Destination.HSK, Destination.READING)
-        session.selectDestination(Destination.HSK, sidePanes)
+        val sidePanes = setOf(Destination.SEARCH, Destination.READING)
+        session.selectDestination(Destination.SEARCH, sidePanes)
         session.openEntry(1)
         session.selectDestination(Destination.READING, sidePanes)
-        session.selectDestination(Destination.HSK)
+        session.selectDestination(Destination.SEARCH)
         assertTrue(session.liveRouteKeys().isEmpty())
 
         session.openEntry(2)
@@ -147,8 +147,81 @@ class DetailStackTest {
         session.openEntry(3)
         session.updateSettings { it.copy(dictionaryMode = DictMode.CANTONESE) }
         assertTrue(session.liveRouteKeys().isEmpty())
-        session.selectDestination(Destination.HSK, sidePanes)
+        session.selectDestination(Destination.SEARCH, sidePanes)
         assertTrue(session.routes.isEmpty())
+    }
+
+    /** GLB-127: what is chosen in a list replaces what was chosen in it before; the list stays. */
+    @Test
+    fun aSelectionInAListPageLeavesTheListOpen() = runTest {
+        val session = session()
+        session.openHsk()
+        val list = session.routes.single()
+        session.openEntry(1)
+        session.openEntry(2, nested = true)
+        assertTrue(session.showsBack(session.routes.last(), twoPane = true))
+        session.openEntry(3)
+        assertEquals(listOf(list, session.routes.last()), session.routes.toList())
+        assertEquals(3, (session.routes.last() as DetailRoute.Entry).entryId)
+        // Beside its list a lone selection has the close button alone.
+        assertFalse(session.showsBack(session.routes.last(), twoPane = true))
+        assertTrue(session.showsBack(session.routes.last(), twoPane = false))
+        session.openLesson("ao4j4x", "using-ba")
+        session.openEntry(4, nested = true)
+        session.closeDetail()
+        assertSame(list, session.routes.single())
+        // The list again, from a page opened in it: one list.
+        session.openEntry(1)
+        session.openHsk(DictMode.CANTONESE)
+        assertEquals(DictMode.CANTONESE, (session.routes.single() as DetailRoute.Hsk).mode)
+        assertEquals(list.key, session.routes.single().key)
+    }
+
+    @Test
+    fun aListOpenedFromAWordReturnsToIt() = runTest {
+        val session = session()
+        session.openEntry(1)
+        val word = session.routes.single()
+        session.openHsk()
+        session.openEntry(2)
+        session.leaveList(session.routes[1].key)
+        assertSame(word, session.routes.single())
+    }
+
+    @Test
+    fun anotherRadicalTakesThePlaceOfTheOneOpen() = runTest {
+        val session = session()
+        session.openRadicals()
+        val list = session.routes.single()
+        session.openRadical(85, found = "没")
+        session.openEntry(1)
+        session.openRadical(9)
+        assertEquals(2, session.routes.size)
+        assertSame(list, session.routes.first())
+        assertEquals(9, (session.routes.last() as DetailRoute.RadicalCharacters).number)
+        session.openEntry(1)
+        session.closeDetail()
+        assertTrue(session.routes.last() is DetailRoute.RadicalCharacters)
+        session.selectDestination(Destination.SEARCH)
+        assertTrue(session.routes.isEmpty())
+    }
+
+    @Test
+    fun listPagesStandBesideWhatIsOpenedFromThem() {
+        val hsk = DetailRoute.Hsk(1, DictMode.MANDARIN)
+        val word = DetailRoute.Entry(2, 7, DictMode.MANDARIN, 0)
+        val deeper = DetailRoute.Entry(3, 8, DictMode.MANDARIN, 0)
+        val radicals = DetailRoute.Radicals(4, DictMode.MANDARIN)
+        val water = DetailRoute.RadicalCharacters(5, 85, DictMode.MANDARIN)
+        assertNull(listPanes(listOf(word), wide = true))
+        assertNull(listPanes(listOf(hsk, word), wide = false))
+        assertEquals(ListPanes(hsk, null), listPanes(listOf(hsk), wide = true))
+        assertEquals(ListPanes(hsk, null), listPanes(listOf(word, hsk), wide = true))
+        assertEquals(ListPanes(hsk, deeper), listPanes(listOf(hsk, word, deeper), wide = true))
+        assertEquals(ListPanes(radicals, null), listPanes(listOf(radicals), wide = true))
+        // The characters move over once one of them is open.
+        assertEquals(ListPanes(radicals, water), listPanes(listOf(radicals, water), wide = true))
+        assertEquals(ListPanes(water, word), listPanes(listOf(radicals, water, word), wide = true))
     }
 
     @Test

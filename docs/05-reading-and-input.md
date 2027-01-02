@@ -207,7 +207,7 @@ passage card, OCR text-view lines and the Voice transcript render readings above
   or `Show original` — `TXT-084`) replaces readings in the same frame as segmentation and tone
   colours;
 - screen-reader labels follow `GLB-122`;
-- the Reading and Voice destinations show the pronunciation toggle button (`GLB-120`).
+- the Reading and Subtitles destinations show the pronunciation toggle button (`GLB-120`).
 
 ---
 
@@ -460,6 +460,15 @@ them. Hard-wrapped lines are joined into paragraphs. Chapters come from numbered
 is not added. The message names the lock where it is known (Adobe, Apple, Readium LCP, Kindle). Encrypted fonts
 alone do not keep a book out. The app never tries to get round a lock.
 
+`TXT-114` `[MUST]` **Opening at once.** A long book opens as fast as a short one. A book of 60,000 characters or
+more is kept a second time, in the form the app reads it into, in space the system may clear (iOS caches, Android
+cache, a database of its own on the web), never in the user's folder. Opening it reads the list of chapters; the
+text of a chapter is taken out when it is shown or counted. The copy counts only for the same version of the app and
+the same size and date of the file; without one the book is read from its file and the copy is made again. It goes
+with the book. The first page never waits for the cover, the contents list or the titles of other chapters. A
+novel of 4.5 million characters in 1,400 chapters (optimised build, iPhone simulator, 2026-12-30): first page after
+15–47 ms, before that 1.4–1.5 s as text and 0.4 s as EPUB each time; read without a copy 0.25 s and 0.4 s.
+
 `TXT-120` `[MUST]` **Shelf.** The Reading page opens with `Library`: a Material carousel of the books, last read
 first, each with its cover, author and progress; `+` adds a book and `See all` opens the library. One tap opens a
 book where it was left. Conversion to the shown script (`TXT-123`) keeps bold, notes and other styles on their characters.
@@ -510,13 +519,12 @@ reads and the bar is hidden a round pause button stays; after pausing it stays f
 `TXT-131` `[MUST]` **Place.** The place is a block and a character of a chapter, saved while reading, so it survives
 a new text size, script, window size or restart.
 
-`TXT-132` `[MUST]` **Words.** Readings, their HSK level (`SET-030`) and boundaries follow the books' settings (`SET-039`), tone colours
-the app's. A tap opens the word sheet of `TXT-040`…; it never skips the choice between several words. Text is
+`TXT-132` `[MUST]` **Words.** Readings, their HSK level (`SET-030`) boundaries and tone colours follow the books' settings (`SET-039`). A tap opens the word sheet of `TXT-040`…; it never skips the choice between several words. Text is
 analysed a few paragraphs ahead of the page, never the whole book.
 
 `TXT-133` `[MUST]` **Notes** open over the page, and their words can be tapped too.
 
-`TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme and page colour (`SET-040`), text size, script, `Show pronunciation` with its HSK level, `Reading boundaries` (`SET-039`),
+`TXT-134` `[MUST]` **Three dots:** progress, `Edit`, theme and page colour (`SET-040`), text size, script, `Show pronunciation` with its HSK level, `Reading boundaries`, `Tone coloring` (`SET-039`),
 voice speed (`SET-033`), pauses (`SET-035`), voice (`SET-032`) and `Words to study` (`TXT-140`).
 
 `TXT-135` `[SHOULD]` **Scroll mark.** While the reader scrolls, a slim mark on the right edge shows the place in the chapter,
@@ -561,20 +569,37 @@ reading opens its entry.
 `TXT-143` `[MUST]` **Chapter.** The button at the top names the part that is shown. Its sheet lists the whole book and every
 chapter, each with its number of words to study, and marks where the user is.
 
-`TXT-144` `[MUST]` **Export**, of the most used 100, 300 or all words of the list: a deck for Anki (`.apkg`, user decision 2026-12-27:
-opening it adds the cards with nothing to set; one card per word, the pronunciation with accents and a space between syllables and every reading
-on the back, tone numbers in a field that is not shown; a word exported again updates its card and keeps its progress), a text file for Pleco (one line per reading,
-with numbered pinyin, the only kind its import reads), or lines copied for Quizlet's import (1,000 at most). Files go to the system's share sheet, on Web to the downloads.
+`TXT-144` `[MUST]` **Export** has a page of its own, opened from the list and from the card of `TXT-147` (user decision 2026-12-30: "Build your card").
+It is for Anki, Pleco, Quizlet or Excel, and shows the first card, front and back, or the first lines of the table as they will come out.
+- *Anki and Quizlet:* character, pronunciation, meaning and HSK level each go on the front, on the back or nowhere; at first character and pronunciation
+  on the front, the meaning on the back. A card needs something on both sides.
+- *Excel:* one column each, switched on or off, under a line of names; as `.xlsx` or `.csv`.
+- *Pleco:* one line per reading with numbered pinyin, the only kind its import reads; Pleco makes the cards itself.
+- *Pinyin* with accents (at first) or tone numbers. Not asked for Pleco, nor for Jyutping, which has numbers anyway.
+- *Order:* as the words first come up in the book (at first, so that they are learned just before they are read), most used, by HSK level, or alphabetical
+  by syllable and tone. *How many:* the first 100, 300 or all of them in that order.
 
-`TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read first, and kept beside the book in the books folder
-(`<book>.words`), so that a book is counted once (user decision 2026-12-27). It is counted again after an update of the app or its
-dictionary, or when the script of the book is changed; the file goes with the book when that is deleted. Meanings are
-looked up for the words near the screen only.
+All choices but the number are kept (`word_export`). A word with several readings brings all of them, each before its own meaning, unless the card leaves the
+pronunciation out or asks for it. An Anki deck (`.apkg`) opens with nothing to set; a word exported again with the same layout updates its card and keeps its
+progress, another layout is a note type of its own. Quizlet has no import of files: its lines are copied, 1,000 at most. Files go to the system's
+share sheet, on Web to the downloads.
+
+`TXT-145` `[MUST]` Words are counted a chapter at a time, the one being read or chosen first. The page shows what there is after every chapter:
+the numbers and the list of the whole book grow about twice a second, with how many chapters are counted (user decision 2026-12-30);
+`Export` waits for the end. The text is cut up in memory, without a question to the database for each paragraph, into exactly the words
+the reader shows. A novel of 4.5 million characters must neither run out of memory nor keep a phone busy for minutes, so each word is kept once and chapters
+point at it. The result is kept beside the book in the books folder (`<book>.words`), so that a book is counted once (user decision 2026-12-27). It is
+counted again after an update of the app or its dictionary, or when the script of the book is changed; the file goes with the book when that is
+deleted. Meanings are looked up for the words near the screen only.
 
 `TXT-146` `[MUST]` **In the library.** Under the progress of every Chinese book, in the list and under the covers, a line in the accent
 colour opens its words, whole book (user decision 2026-12-29: a line, no cards). It says how many there are to study, the number the page
 shows when it opens: words above the level of `TXT-140` that the book uses more than once. The number is kept with the book in `library.json`. Books that were
 never counted are counted while the app is open after a visit to the library, one at a time and once each; until then, and for a book without such words, the line says `Words to study`.
+
+`TXT-147` `[MUST]` **Flashcards card.** At the bottom of the numbers, under everything else, a card in the accent colour says `Flashcards for this book` (or chapter)
+with the number of words, beside three little cards with words from the list; it opens the export (user decision 2026-12-30). The button to the list stays as it is.
+Without words to study there is no card.
 
 ---
 
@@ -1474,7 +1499,7 @@ transcript into an interactive passage: segmented, tone-coloured, with readings,
 
 ### 1. Destination
 
-`VOICE-001` `[MUST]` Voice is a primary destination (`PROD-050`) on Android and on every supported
+`VOICE-001` `[MUST]` Voice, named **Subtitles** in the app (user decision 2027-01-02), is a primary destination (`PROD-050`) on Android and on every supported
 iOS version (the iOS minimum is 26, `PROD-025`). On Web the destination, its route and any entry
 point are absent; its route falls back per `GLB-112`.
 
@@ -1488,7 +1513,7 @@ The transcript scrolls below the toolbar. Voice shows preparation, download, or 
 when necessary and preserves the existing transcript while a new language is prepared.
 
 `VOICE-003` `[MUST]` On iOS and Android, Voice starts listening when opened by default.
-Settings offers `Start listening when Voice opens`. With the preference off, the microphone
+Settings offers `Start listening when Subtitles opens`. With the preference off, the microphone
 button starts listening. Stop ends the current recording. The control has an accessible
 `Start listening` or `Stop listening` label. Leaving Voice or backgrounding the app stops capture.
 
@@ -1562,7 +1587,13 @@ installed model nevertheless fails at runtime, the destination shows
 Speech can revise live text before it commits, so invalidate the affected live analysis and
 selection when the underlying text changes.
 
-`VOICE-025` `[MUST]` Android commits after about 1.2 s of trailing silence or 20 s of speech.
+`VOICE-025` `[MUST]` Android commits after about 1.2 s of trailing silence. Speech that goes on is divided
+at the first pause of 0.2 s after 15 s, so that no cut falls into a word; 25 s is the limit.
+The last character must not be lost with the end of the utterance: the streaming model writes a character once enough sound has been
+weighed for it, which at the end of an utterance is mostly not reached. Before the utterance is
+closed the recogniser hears a short quiet hum and silence, which completes that character; an
+interjection the hum itself brings about is left out. (Of 50 test sentences 44 lost their last
+character without this, 6 or 7 with it.) `Stop` keeps the microphone open 0.3 s more.
 iOS commits at Apple Speech’s final result boundaries. Stopping runs the recognizer to the end
 of the captured audio and commits any final text.
 
@@ -1588,10 +1619,10 @@ transcript conversion (`VOICE-096`) or data generation changes (`GLB-044`), in w
 utterance is re-analysed.
 
 `VOICE-033` `[MUST]` The live utterance is re-segmented, re-coloured and given readings on **every**
-recogniser update and is **shown immediately** with segmentation underlines, tone colours and
-interlinear readings — no muted or tentative styling — updating as new tokens arrive. Analyses are
-latest-only (`GLB-040`); while a newer analysis is pending, the previous one stays applied to its
-prefix and newly appended characters render unmatched until it arrives (`GLB-030`).
+recogniser update and shown with segmentation underlines, tone colours and interlinear readings, never
+muted or tentative. The line changes **once** per update: new characters appear together with their
+analysis, and until then the line stays as it is, whole. An analysis that has begun is finished and
+shown; of the updates that arrive meanwhile only the newest is analysed next.
 
 `VOICE-034` `[MUST]` **Script.** The transcript keeps the recognizer’s output as its original. What is displayed is either the original or
 its script conversion (`VOICE-096`), and analysis (segmentation, readings, tone colours, boundaries,
@@ -1631,6 +1662,11 @@ every committed utterance and the live one:
 
 ### 5. Interaction
 
+`VOICE-036` `[MUST]` **Steady words.** A word that did not change keeps its place, its reading and its
+underline while text arrives, with no frame without them. A tap opens the word that was under the
+finger when it came down, whatever arrived before it lifted; the transcript does not scroll by itself
+while a finger is on it.
+
 `VOICE-040` `[MUST]` Each utterance is rendered with the shared passage renderer
 (`TXT-030`, `TXT-032`) and interlinear readings (`TXT-034`, `TXT-035`). The list of utterances is
 virtualised so long sessions scroll smoothly. Tapping any character, in a committed or the live utterance, opens the
@@ -1656,7 +1692,26 @@ scrolled toward the start or has opened the word sheet — then nothing moves un
 `Jump to latest` control appears. Following resumes, with the sheet open or closed, when the user's
 own scroll moves toward the end or comes to rest within about one line (48 dp) of the end, on
 `Jump to latest`, and on every start of listening. Only the user's scrolling changes this, never
-the transcript's own scrolling to the end.
+the transcript's own scrolling to the end. One quiet line with a beating dot stands under the last
+line, or where the first one will be, from the tap on the microphone until it is off. Only its words change, `Preparing…`, `Listening…`,
+`Stopping…`; then it fades away in its place. Nothing else says so elsewhere on the page.
+
+`VOICE-044` `[MUST]` **Could also be.** Speech leaves open which of several words with one sound was
+meant. The word sheet of a transcript has the same row as the camera's text: the word as
+recognised, then up to eight others with the same syllables, tones aside, in the spoken language, of the
+same length and at most four characters. They are ordered by how well the sentence reads with each (the
+language model of `TXT-012`), the same tone counting for more; those that make no sense there are left
+out, and with none left the row is hidden. A choice replaces the word in the transcript, which is
+analysed again with the sheet open; the recognised word, marked with a dot, undoes it. A choice in
+the live utterance holds as long as the recogniser hears the same there, and through conversion
+(`VOICE-096`); `Clear` drops all.
+
+`VOICE-045` `[MUST]` **Doubtful words.** A word of one or two characters in whose place a word of the same
+sound reads clearly better has a dotted underline in the accent colour in place of its own: the sentence,
+not the recogniser, which reports no doubt, says so. It is told of finished utterances only, so that no
+mark comes and goes while someone speaks, and not of rare characters side by side, which are a name, nor in
+a number, nor without the language model. Of right words about 1 in 30 is marked, of misheard ones 2 in 3. A choice of the user removes the mark. It hides nothing: the row
+of `VOICE-044` is there for every word that has others.
 
 ---
 
@@ -1735,3 +1790,94 @@ utterance's start.
 | Audio capture | `AudioRecord` | `AVAudioEngine` | n/a |
 | Model delivery | on-demand Play Asset Delivery pack, fetched on first open (Play) / inside APK (direct) | Speech framework assets prepared for the selected language through `AssetInventory` | n/a |
 | Permission | `RECORD_AUDIO` | `NSMicrophoneUsageDescription` | n/a |
+
+---
+
+## Pronunciation practice
+
+The learner says a word or a sentence, and the app tells which tone, consonant or vowel to work on, on the
+device and without a network. Design: `design/pronunciation/PLAN.md` and its design page (2026-12-31).
+
+### 1. Where it is
+
+`VOICE-100` `[MUST]` Practice is offered on Android and iOS while the dictionary is the Mandarin one. On the Web and with
+Cantonese nothing of it shows.
+
+`VOICE-110` `[MUST]` The **Pronunciation** page has three parts, chosen at its top: `Sounds`, `Tones` and `Sentences`. It is a
+detail route (`GLB-125`), opened from its card on the first page (`SRCH-116`).
+
+`VOICE-111` *Removed 2027-01-02:* the transcript has the whole Subtitles page again; practice has a page of its own (`VOICE-110`).
+
+`VOICE-112` `[MUST]` The **chart** has the consonants down and the vowels across, their names in view while it scrolls. It shows one
+of the groups `a o e`, `i`, `u` and `ü` at a time, or the whole table from 1100 dp. A practised cell has the state of its last
+reading as a colour **and** a mark. A syllable the app has no recording of (`lu` and `nu`, whose recordings were withdrawn) has no
+cell. A tap plays the syllable and opens **the sound**: below 720 dp in a panel over the lower part of the chart, whose head drags it
+up to the whole page or down to close it, and which Back closes (a result opens the whole page); from 720 dp, or from 560 dp in a window below 480 dp high, beside the chart. The chosen cell stays in view, and
+another one changes the sound. The sound has its tones as tabs (a tap says it) on a ground in the colour of the open tone, the mouth,
+how to say it in two lines beside up to two characters (a tap opens the word sheet), and a common word to say it in with the
+parts of `VOICE-105`. The whole page and a high window add the lips from the front and, under the word, the strip of `VOICE-113` and how to say each
+part in full.
+
+`VOICE-113` `[MUST]` The **mouth** is drawn from the side and moves with the recording: its clock follows the position the
+player reports, not the time since the tap. A strip under it shows the consonant, the vowel and the pitch in time and can be dragged.
+`Slow` plays at half speed at the same pitch. With reduced motion two still positions stand for the movement. It is a cut
+through a head in neutral colours, without an eye or a skin colour. The syllables of a recorded word follow each other without
+closing the mouth.
+
+`VOICE-115` `[MUST]` **Tones** shows each tone as a band for seven of ten recordings with one line in it; a tap plays the next of four
+syllables and draws its line. Under it stands a word for each pair of tones, which a tap plays and opens in the sheet (`VOICE-121`).
+
+`VOICE-114` `[MUST]` **Sentences** keeps the last 50 sentences the learner typed (`SET-046`), each of which can be removed, above a few
+of the app's own.
+
+`VOICE-120` `[MUST]` The word page has a card under the definitions with the parts of `VOICE-105`. It records and shows its result
+in place. The page of a single
+character says it in a common word that has the character, or has no card.
+
+`VOICE-121` `[MUST]` The actions of a sentence (`MED-020`, `TXT-136`) have `Practise saying it` where the sentence has 1 to 40 Hanzi. It opens
+the practice sheet, the same for search, OCR, reading, own sentences and pairs of tones, and records at once; a pair of tones is
+played first. Opened from the word sheet, Back returns to that.
+
+### 2. Recording and scoring
+
+`VOICE-101` `[MUST]` A recording ends by itself: after a short pause once the whole text was heard, else after a long one, or by
+a tap. Nothing records until the learner taps a microphone.
+
+`VOICE-102` `[MUST]` A text is scored **as it is spoken**: the changed tones of 不, 一 and of third tones in a row, light second syllables,
+and readings of which either is accepted (这, 期, 谁). The usual one is shown.
+
+`VOICE-108` `[MUST]` **Light syllables are forgiven.** In a word the light and the full tone are both right, also where the dictionary writes
+the light one (the yǒu of 朋友, `speech.full` of `pronunciation.json`). The little words that are always light (的 了 着 吗 呢 吧 们 么 子 得 地)
+are never called wrong for their tone. Said with a clear full tone they get a tip, `de can be lighter`, and still count as `Good`.
+
+`VOICE-103` `[MUST]` A syllable is never judged alone, only in a word of two or more: alone, the scorer is not fair.
+
+`VOICE-104` `[MUST]` A syllable is judged on three things, and all three are always shown: its **consonant**, its **vowel** and its
+**tone**, each `Good` or `Work on it`; there is nothing in between. A syllable without a consonant has two. Under each character of a word stands `Good`, or the
+parts that were not; in a sentence of five syllables or more a mark. It talks about one syllable at a time, first the surest mistake, then one that was not
+said, then a light word said heavily; a tap on another shows that one. The headline names what was heard instead, the three parts of
+that syllable follow, then how to make that sound or tone. A tap on a part is about that part. There are no scores. A clear reading is called clear, not perfect.
+A remark needs a **chance of a real mistake** above a limit (40% for tones, 20% for consonants and vowels) and another sound that was heard. The
+chance comes from how clearly the sound was heard, the other parts of its syllable and the rest of the text (`judge` in `model.txt`, learned by
+`train/judge.py` of the shenzhen-pronunciation repository): one doubtful sound alone is seldom a mistake, and native speakers have them too. Doubt
+that comes back counts towards practice only (`SET-046`).
+
+`VOICE-109` `[MUST]` Where hardly anything fits a text of four syllables or more (a mean chance above 30%), something else was said: `That didn't
+sound like this text` asks for a new recording, without a list of mistakes, and nothing is noted.
+
+`VOICE-105` `[MUST]` **Speaking comes first.** Everywhere the parts are the same and in this order: the picture, what to know, the word
+or sentence with the tone of each character, and the **dock**: the microphone in the middle, the only shape filled with the accent
+colour, `Listen` on its left and `Slow` on its right (only where there is a recording). The dock is always in view, in one row
+where the window is lower than 480 dp; what is above it scrolls if it does not fit. The result appears in those same places. A
+**mixed-up sound** shows the mouth saying the wanted sound, slowly and by itself, with the heard tongue as a dotted line; where
+the tongues are the same (b and p, j and q) the air is what to look at. A **tone** that was wrong shows the voice of the learner over the
+native line, large, in place of the mouth. Each character gets its state. A tap on a character plays it, and `You` plays the learner's
+own voice.
+
+`VOICE-107` `[MUST]` Tones are drawn as **native speakers say them**, never as straight lines: the pitch of the recording of the text
+itself, or without one the usual line of the tone between its neighbours (`design/pronunciation/curves.mjs`). The tone drawn is the
+spoken one: a third tone before a third is a second.
+
+`VOICE-106` `[MUST]` The microphone has one user: practice ends listening in Voice and waits until it is closed; playback, leaving the page and
+the background end a recording (`VOICE-062`, `VOICE-063`). A recording stays in memory while its page is open and is never written
+(`VOICE-070`).

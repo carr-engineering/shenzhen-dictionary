@@ -36,6 +36,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,40 +96,43 @@ fun ScriptConversionButton(
     val content = if (enabled) palette.accent else palette.accent.copy(alpha = 0.38f)
     val border = BorderStroke(1.dp, if (enabled) palette.border else palette.border.copy(alpha = 0.6f))
 
-    Row(modifier.height(40.dp.growingWithText()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val actionLabel = strings.text(action.label)
-        SplitSegment(
-            onClick = onMainAction,
-            enabled = enabled,
-            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-            border = border,
-            contentColor = content,
-            contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 16.dp, end = 12.dp),
-            // The options segment always keeps its place.
-            modifier = Modifier.weight(1f, fill = false),
-        ) {
-            if (compact) {
-                WithTooltip(actionLabel) {
-                    Text(
-                        "简繁",
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = actionLabel },
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            } else {
-                FittingLabels(listOf(actionLabel), MaterialTheme.typography.labelLarge, taken = 0.dp) { Text(actionLabel, style = it, maxLines = 1) }
-            }
-        }
-        WithTooltip(strings.text("Conversion options"), Modifier.focusReturnsHere(dialogOpen && enabled)) {
+    // The room Material keeps around small buttons would tear the two halves apart.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Row(modifier.height(40.dp.growingWithText()), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            val actionLabel = strings.text(action.label)
             SplitSegment(
-                onClick = { dialogOpen = true },
+                onClick = onMainAction,
                 enabled = enabled,
-                shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
+                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
                 border = border,
                 contentColor = content,
-                contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 8.dp, end = 12.dp),
+                contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 16.dp, end = 12.dp),
+                // The options segment always keeps its place.
+                modifier = Modifier.weight(1f, fill = false),
             ) {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = strings.text("Conversion options"), modifier = Modifier.size(22.dp))
+                if (compact) {
+                    WithTooltip(actionLabel) {
+                        Text(
+                            "简繁",
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = actionLabel },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    FittingLabels(listOf(actionLabel), MaterialTheme.typography.labelLarge, taken = 0.dp) { Text(actionLabel, style = it, maxLines = 1) }
+                }
+            }
+            WithTooltip(strings.text("Conversion options"), Modifier.focusReturnsHere(dialogOpen && enabled)) {
+                SplitSegment(
+                    onClick = { dialogOpen = true },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
+                    border = border,
+                    contentColor = content,
+                    contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 8.dp, end = 12.dp),
+                ) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = strings.text("Conversion options"), modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
@@ -162,7 +168,7 @@ private fun SplitSegment(
         color = Color.Transparent,
         contentColor = contentColor,
         border = border,
-        modifier = modifier.height(40.dp.growingWithText()).defaultMinSize(minWidth = 40.dp),
+        modifier = modifier.height(40.dp.growingWithText()).defaultMinSize(minWidth = 36.dp),
     ) {
         Box(Modifier.padding(contentPadding), contentAlignment = Alignment.Center) { content() }
     }

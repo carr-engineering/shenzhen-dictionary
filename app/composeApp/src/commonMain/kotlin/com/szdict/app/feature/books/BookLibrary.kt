@@ -7,10 +7,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.szdict.app.AppEnv
 import com.szdict.app.AppSession
+import com.szdict.app.user.DataFile
+import com.szdict.app.user.mark
+import com.szdict.app.user.withPlace
 import com.szdict.app.feature.books.format.BookContent
 import com.szdict.app.feature.books.format.BookException
 import com.szdict.app.feature.books.format.BookFormats
 import com.szdict.app.feature.books.format.BookProblem
+import com.szdict.app.feature.books.format.PreparedBook
+import com.szdict.app.feature.books.format.Zip
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.books.format.texts
 import com.szdict.app.feature.conversion.ScriptConverters
@@ -19,9 +24,11 @@ import com.szdict.core.api.SegmentationMode
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -92,8 +99,14 @@ class BookLibrary(private val session: AppSession) {
                 val bytes = folder.read(name) ?: continue
                 val book = runCatching { inspect(PickedFile(name, bytes)) }.getOrNull() ?: continue
                 if (books.none { it.file == name }) books += book.record.copy(file = name)
+                prepare(name, book.content)
             }
             save()
+        }
+        if (!folderMissing) session.scope.launch {
+            // Copies of books that were taken away while the app was closed.
+            val spare = platform?.spare() ?: return@launch
+            for (name in spare.list()) if (name.endsWith(PREPARED) && name.removeSuffix(PREPARED) !in names) spare.delete(name)
         }
     }
 
@@ -204,12 +217,30 @@ class BookLibrary(private val session: AppSession) {
         val name = freeFileName(wanted, taken)
         if (!folder.write(name, book.file.bytes)) return null
         if (picture != null) folder.write(pictureName(name), picture)
-        val stored = record.copy(file = name, added = now())
+        val stored = placed(record.copy(file = name, added = now()))
         books += stored
         saveNow()
         BookCovers.forget(name)
+        // It is usually opened next.
+        lastContent = name to book.content
+        prepare(name, book.content)
         stored
     }
+
+    /** USER-010: takes over where the user was in the books of an imported file; a book that is not here yet gets its place when it is added. */
+    suspend fun takePlaces(places: List<com.szdict.core.user.BookPlace>) {
+        val byMark = places.associateBy { it.fingerprint }
+        for (b in books.toList()) byMark[b.mark]?.let { p -> update(b.file) { it.withPlace(p) } }
+        val here = books.mapTo(HashSet()) { it.mark }
+        val waiting = places.filter { it.fingerprint !in here }
+        if (waiting.isEmpty()) return
+        val folder = platform?.folder() ?: return
+        val old = DataFile.decodePlaces(folder.read(PLACES_FILE)?.decodeToString()).filter { o -> waiting.none { it.fingerprint == o.fingerprint } }
+        folder.write(PLACES_FILE, DataFile.encodePlaces(old + waiting).encodeToByteArray())
+    }
+
+    private suspend fun placed(book: BookRecord): BookRecord =
+        DataFile.decodePlaces(platform?.folder()?.read(PLACES_FILE)?.decodeToString()).firstOrNull { it.fingerprint == book.mark }?.let(book::withPlace) ?: book
 
     // ---- changing ----
 
@@ -286,6 +317,8 @@ class BookLibrary(private val session: AppSession) {
                 folder?.delete(file)
                 if (book.cover == CoverKind.PICTURE) folder?.delete(pictureName(file.replace(':', '_')))
                 folder?.delete(wordsName(file))
+                platform?.spare()?.delete(file + PREPARED)
+                if (lastContent?.first == file) lastContent = null
                 saveNow()
             }
         }
@@ -312,17 +345,46 @@ class BookLibrary(private val session: AppSession) {
     /** The book's content, or null when its file is gone or damaged. The last one is kept for the reader's next visit. */
     suspend fun content(file: String): BookContent? {
         lastContent?.takeIf { it.first == file }?.let { return it.second }
-        val bytes = bytesOf(file) ?: return null
-        val content = runCatching { withContext(Dispatchers.Default) { BookFormats.read(bytes, if (file.startsWith(BookRecord.SAMPLE_PREFIX)) BookSamples.fileName(file) else file) } }.getOrNull() ?: return null
+        // The reader and the count of its words may ask for the same book at once: it is read for both.
+        val reading = readings.getOrPut(file) { session.scope.async { runCatching { load(file) }.getOrNull() } }
+        val content = try { reading.await() } finally { if (reading.isCompleted) readings.remove(file) } ?: return null
         lastContent = file to content
         return content
     }
 
     private var lastContent: Pair<String, BookContent>? = null
+    private val readings = HashMap<String, Deferred<BookContent?>>()
+
+    /** From its prepared copy when there is one (TXT-114), else from the file itself. */
+    private suspend fun load(file: String): BookContent? {
+        if (file.startsWith(BookRecord.SAMPLE_PREFIX)) return bytesOf(file)?.let { withContext(Dispatchers.Default) { BookFormats.read(it, BookSamples.fileName(file)) } }
+        val stamp = stampOf(file)
+        if (stamp != null) platform?.spare()?.read(file + PREPARED)?.let { copy ->
+            var zip: Zip? = null
+            val image: suspend (String) -> ByteArray? = { path -> (zip ?: bytesOf(file)?.let(Zip::open)?.also { zip = it })?.read(path) }
+            withContext(Dispatchers.Default) { PreparedBook.read(copy, stamp, image) }?.let { return it }
+        }
+        val bytes = bytesOf(file) ?: return null
+        return withContext(Dispatchers.Default) { BookFormats.read(bytes, file) }.also { prepare(file, it, stamp) }
+    }
+
+    private suspend fun stampOf(file: String): String? = platform?.folder()?.stamp(file)?.let { "${env.appVersion}|$it" }
+
+    /** Keeps [content] in the form it opens from at once. A short book is read as fast from its file. */
+    private fun prepare(file: String, content: BookContent, known: String? = null) {
+        if (content.length < PREPARED_FROM) return
+        session.scope.launch {
+            val spare = platform?.spare() ?: return@launch
+            val stamp = known ?: stampOf(file) ?: return@launch
+            val copy = withContext(Dispatchers.Default) { PreparedBook.write(content, stamp) }
+            if (find(file) != null) spare.write(file + PREPARED, copy)
+        }
+    }
 
     /** The picture that comes with a book, or null. */
     internal suspend fun fileCover(file: String): ByteArray? =
-        if (file.startsWith(BookRecord.SAMPLE_PREFIX)) BookSamples.cover(file) else content(file)?.cover
+        if (file.startsWith(BookRecord.SAMPLE_PREFIX)) BookSamples.cover(file)
+        else lastContent?.takeIf { it.first == file }?.second?.cover ?: bytesOf(file)?.let { withContext(Dispatchers.Default) { BookFormats.cover(it) } }
 
     /** The bytes of the picture [book] shows, or null for a cover with only the title. */
     internal suspend fun coverBytes(book: BookRecord): ByteArray? = when (book.cover) {
@@ -411,6 +473,11 @@ class BookLibrary(private val session: AppSession) {
 
     companion object {
         const val LIBRARY_FILE = "library.json"
+        /** Places of an imported file whose books are not here (yet). */
+        private const val PLACES_FILE = "places.json"
+        private const val PREPARED = ".pages"
+        /** Characters from which on a book is worth a prepared copy. */
+        private const val PREPARED_FROM = 60_000
         private const val SAMPLE_LENGTH = 20_000
         private const val SAMPLE_PLACES = 40
         internal fun pictureName(file: String) = "$file.cover"

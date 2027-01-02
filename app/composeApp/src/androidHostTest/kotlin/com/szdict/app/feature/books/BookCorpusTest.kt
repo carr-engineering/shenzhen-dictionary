@@ -2,12 +2,14 @@ package com.szdict.app.feature.books
 
 import com.szdict.app.feature.books.format.BookException
 import com.szdict.app.feature.books.format.BookFormats
+import com.szdict.app.feature.books.format.PreparedBook
 import com.szdict.app.feature.books.format.decodeText
 import com.szdict.app.feature.books.format.looksChinese
 import com.szdict.app.feature.books.format.texts
 import java.io.File
 import java.nio.charset.Charset
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -30,6 +32,7 @@ class BookCorpusTest {
         for ((name, expected) in chapters) {
             val file = BookSamples.fileName(BookRecord.SAMPLE_PREFIX + name)
             val book = BookFormats.read(File("src/commonMain/composeResources/files/books/$file").readBytes(), file)
+            assertSameBook(book, PreparedBook.read(PreparedBook.write(book, "s"), "s", book.image)!!)
             val count = book.chapters.size
             println("$name: $count chapters, ${book.length} characters")
             if (expected is IntRange) assertTrue(count in expected, "$name: $count") else assertEquals(expected, count, name)
@@ -41,6 +44,7 @@ class BookCorpusTest {
         val credits = stories.chapters.last().blocks.flatMap { it.texts }.joinToString(" ") { it.text }
         for (name in listOf("Vicky Liu", "Wiehan de Jager", "creativecommons.org/licenses/by")) assertTrue(name in credits, name)
         assertEquals(BookSamples.all.first().title, stories.title)
+        assertContentEquals(stories.cover, BookFormats.cover(File("src/commonMain/composeResources/files/books/zhiminiao.epub").readBytes()))
         // The file says "African Storybook Project", which a cover cuts off.
         assertTrue(stories.author.startsWith(BookSamples.all.first().author), stories.author)
         println(stories.chapters.joinToString { "${it.title} (${it.blocks.size})" })

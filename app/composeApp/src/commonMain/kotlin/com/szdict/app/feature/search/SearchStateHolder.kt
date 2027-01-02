@@ -27,6 +27,7 @@ import com.szdict.core.api.SearchSide
 import com.szdict.core.api.Settings
 import com.szdict.core.api.SettingsCodec
 import com.szdict.core.api.SideResult
+import com.szdict.core.user.SearchHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -284,6 +285,8 @@ class SearchStateHolder(
         }
         val changed = text != input.text
         input = next
+        // HIST-002: what an input method has not put into characters yet is no text of its own.
+        if (user) session.desk.history.edited(text, next.composition?.min)
         if (!changed) return
         if (user) {
             linkMode = null
@@ -373,6 +376,34 @@ class SearchStateHolder(
         )
         awaitingTop = false
         if (toTop) onScrollToTop?.invoke()
+        settle(request, result)
+    }
+
+    private var settling: Job? = null
+    /** HIST-001: a search counts once its results have been on screen for a second. */
+    private fun settle(request: SearchRequest, result: SearchResult) {
+        settling?.cancel()
+        if (!result.hasResults) return
+        settling = scope.launch {
+            delay(SearchHistory.SETTLE_MS)
+            if (request.seq == seq && session.destination == Destination.SEARCH) session.desk.history.settled(request.mode, request.query)
+        }
+    }
+
+    /** One of the results was opened, or Search was pressed: that search is over (HIST-002). */
+    fun finishSearch() {
+        val shown = displayed ?: return
+        if (countsCurrent && shown.result.hasResults) session.desk.history.finished(shown.mode, shown.result.query)
+    }
+
+    /** A search from the history, run again in the dictionary it was made in. */
+    fun searchAgain(search: com.szdict.core.user.PastSearch) {
+        session.clearRoutes()
+        setField(TextFieldValue(search.text, TextRange(search.text.length)), user = true)
+        if (search.mode != session.mode) {
+            linkMode = search.mode
+            submit(newQuery = true)
+        }
     }
 
     /** Hydrated windows survive a refresh of the same response (combinations arriving, SRCH-066). */
@@ -546,3 +577,7 @@ class SearchStateHolder(
         const val POPULAR_COUNT = 50
     }
 }
+
+/** Whether the dictionary found anything: a text it knows nothing of is never kept (HIST-004). */
+internal val SearchResult.hasResults: Boolean
+    get() = !isBlank && (englishExact.isNotEmpty() || listOf(chinese, english).any { side -> side.passage != null || side.sections.any { it.cards.isNotEmpty() || it.refs.isNotEmpty() || it.groups.any { g -> g.cards.isNotEmpty() || g.englishCard != null } || it.combinations.isNotEmpty() } })

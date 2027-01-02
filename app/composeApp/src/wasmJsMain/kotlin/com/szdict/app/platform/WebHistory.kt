@@ -7,6 +7,8 @@ import androidx.compose.runtime.snapshotFlow
 import com.szdict.app.AppSession
 import com.szdict.app.Destination
 import com.szdict.app.DetailRoute
+import com.szdict.app.WordsPage
+import com.szdict.app.isList
 import com.szdict.app.feature.hsk.HskStates
 import com.szdict.app.feature.search.SearchStateHolder
 import com.szdict.app.integration.IncomingAction
@@ -51,13 +53,17 @@ class WebHistory(private val session: AppSession) {
         data class Entry(val entryId: Int, val mode: DictMode, val generation: Long) : Spec
         data class English(val headword: String, val mode: DictMode) : Spec
         data class Lesson(val lessonId: String, val slug: String, val mode: DictMode) : Spec
+        data class Hsk(val mode: DictMode) : Spec
+        data class Radicals(val mode: DictMode) : Spec
+        data class History(val mode: DictMode) : Spec
+        data class RadicalCharacters(val number: Int, val mode: DictMode, val found: String?) : Spec
         data object Settings : Spec
         data object Privacy : Spec
         data object Attribution : Spec
         data object Library : Spec
         data class Book(val file: String) : Spec
         data class BookDetails(val file: String?) : Spec
-        data class BookWords(val file: String, val list: Boolean) : Spec
+        data class BookWords(val file: String, val page: WordsPage) : Spec
     }
 
     private val shapes = HashMap<Int, Shape>()
@@ -96,10 +102,16 @@ class WebHistory(private val session: AppSession) {
         }
         is DetailRoute.English -> Routes.build(Route.EnglishWord(top.headword))
         is DetailRoute.Lesson -> Routes.build(Route.Lesson(top.lessonId, top.slug, top.mode))
+        is DetailRoute.Hsk -> Routes.build(Route.Hsk(top.mode, HskStates.of(session).level))
+        is DetailRoute.History -> Routes.build(Route.History(top.mode))
+        is DetailRoute.Radicals -> Routes.build(Route.Radicals(top.mode))
+        is DetailRoute.RadicalCharacters -> Routes.build(Route.Radicals(top.mode, top.number))
         is DetailRoute.Privacy -> Routes.build(Route.Privacy)
         is DetailRoute.SettingsRoute, is DetailRoute.Attribution -> Routes.build(Route.Settings)
         // The books are on this device only: their address is the page they belong to.
         is DetailRoute.Library, is DetailRoute.Book, is DetailRoute.BookDetails, is DetailRoute.BookWords -> Routes.build(Route.Reading)
+        // Never open on the web (VOICE-100).
+        is DetailRoute.Pronunciation -> Routes.build(Route.Home(null))
         null -> when (session.destination) {
             Destination.SEARCH -> {
                 val holder = SearchStateHolder.of(session)
@@ -111,9 +123,6 @@ class WebHistory(private val session: AppSession) {
                 val passage = query.length > MAX_QUERY || '\n' in query || holder.displayed?.result?.chinese?.isSentence == true
                 if (query.isBlank() || passage) Routes.build(Route.Home(mode))
                 else Routes.build(Route.Search(mode, query.trim()))
-            }
-            Destination.HSK -> HskStates.of(session).let { hsk ->
-                Routes.build(Route.Hsk(hsk.linkMode ?: session.mode, hsk.pendingLevel ?: hsk.shownLevel))
             }
             Destination.READING -> Routes.build(Route.Reading)
             Destination.OCR -> Routes.build(Route.Ocr)
@@ -150,7 +159,8 @@ class WebHistory(private val session: AppSession) {
             // Another entry selected in the list: it takes the place of the detail's history entries.
             replacesSelection(shown, state.shape) -> {
                 var base = index
-                while (base > 0 && shapes[base - 1]?.let { it.destination == shown.destination && it.routeKeys.isNotEmpty() } == true) base--
+                val kept = shared(shown, state.shape)
+                while (base > 0 && shapes[base - 1]?.let { it.destination == shown.destination && it.routeKeys.size > kept && shared(it, shown) >= kept } == true) base--
                 if (base == index) jsReplace(index, url)
                 else {
                     val steps = base - index
@@ -176,23 +186,30 @@ class WebHistory(private val session: AppSession) {
         stacks[index] = specs()
     }
 
-    /** The stack was replaced from its first route on, rather than grown or popped. */
-    private fun replacesSelection(shown: Shape, next: Shape): Boolean =
-        shown.destination == next.destination && shown.routeKeys.isNotEmpty() && next.routeKeys.isNotEmpty() &&
-            shown.routeKeys.first() != next.routeKeys.first()
+    /** How many routes two stacks have in common from the bottom. */
+    private fun shared(a: Shape, b: Shape): Int = a.routeKeys.zip(b.routeKeys).takeWhile { (x, y) -> x == y }.size
 
-    private fun specs(): List<Spec> = session.routes.map { route ->
+    /** The stack was replaced from its first route on, or from the one over the list it was chosen in, rather than grown or popped. */
+    private fun replacesSelection(shown: Shape, next: Shape): Boolean =
+        shown.destination == next.destination && shared(shown, next).let { it < shown.routeKeys.size && it < next.routeKeys.size }
+
+    private fun specs(): List<Spec> = session.routes.mapNotNull { route ->
         when (route) {
             is DetailRoute.Entry -> Spec.Entry(route.entryId, route.mode, route.generation)
             is DetailRoute.English -> Spec.English(route.headword, route.mode)
             is DetailRoute.Lesson -> Spec.Lesson(route.lessonId, route.slug, route.mode)
+            is DetailRoute.Hsk -> Spec.Hsk(route.mode)
+            is DetailRoute.History -> Spec.History(route.mode)
+            is DetailRoute.Radicals -> Spec.Radicals(route.mode)
+            is DetailRoute.RadicalCharacters -> Spec.RadicalCharacters(route.number, route.mode, route.found)
             is DetailRoute.SettingsRoute -> Spec.Settings
             is DetailRoute.Privacy -> Spec.Privacy
             is DetailRoute.Attribution -> Spec.Attribution
             is DetailRoute.Library -> Spec.Library
             is DetailRoute.Book -> Spec.Book(route.file)
             is DetailRoute.BookDetails -> Spec.BookDetails(route.file)
-            is DetailRoute.BookWords -> Spec.BookWords(route.file, route.list)
+            is DetailRoute.BookWords -> Spec.BookWords(route.file, route.page)
+            is DetailRoute.Pronunciation -> null   // never open on the web
         }
     }
 
@@ -209,17 +226,22 @@ class WebHistory(private val session: AppSession) {
         while (shared < current.size && shared < target.size && current[shared] == target[shared]) shared++
         while (session.routes.size > shared) session.popRoute(session.routes.last().key)
         for (spec in target.drop(shared)) {
+            // What lies right over a list, or at the bottom, is a selection; the ones over it were opened from inside it.
+            val nested = session.routes.lastOrNull()?.isList == false
             when (spec) {
-                // The first entry of a stack is a selection; the ones over it were opened from inside it.
-                is Spec.Entry -> session.openEntry(spec.entryId, spec.mode, nested = session.routes.isNotEmpty())
-                is Spec.English -> session.openEnglish(spec.headword, nested = session.routes.isNotEmpty(), mode = spec.mode)
-                is Spec.Lesson -> session.openLesson(spec.lessonId, spec.slug, nested = session.routes.isNotEmpty(), mode = spec.mode)
+                is Spec.Hsk -> session.openHsk(spec.mode)
+                is Spec.History -> session.openHistory(spec.mode)
+                is Spec.Radicals -> session.openRadicals(spec.mode)
+                is Spec.RadicalCharacters -> session.openRadical(spec.number, spec.found, spec.mode)
+                is Spec.Entry -> session.openEntry(spec.entryId, spec.mode, nested = nested)
+                is Spec.English -> session.openEnglish(spec.headword, nested = nested, mode = spec.mode)
+                is Spec.Lesson -> session.openLesson(spec.lessonId, spec.slug, nested = nested, mode = spec.mode)
                 Spec.Settings -> session.openSettings()
                 Spec.Privacy -> session.openPrivacy()
                 Spec.Attribution -> session.openAttribution()
                 Spec.Library -> session.openLibrary()
                 is Spec.Book -> session.openBook(spec.file)
-                is Spec.BookWords -> session.pushBookWords(spec.file, spec.list)
+                is Spec.BookWords -> session.pushBookWords(spec.file, spec.page)
                 is Spec.BookDetails -> spec.file?.let(session::openBookDetails)
             }
         }

@@ -1,5 +1,6 @@
 package com.szdict.core.api
 
+import com.szdict.core.user.UserWord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
@@ -124,6 +125,16 @@ interface Dictionary {
     /** Entry id for a natural key, or null. */
     suspend fun idForKey(naturalKey: String): Int?
 
+    /** The entries [ids] as the user's data keeps them (USER-004); unknown ids are left out. */
+    suspend fun userWords(ids: Collection<Int>): Map<Int, UserWord> = emptyMap()
+
+    /**
+     * The entry of each of [words], by its key (USER-004). For a key that a correction of the dictionary changed: the one
+     * entry with the same characters and a reading that differs only in its tones, else the one with the same characters, else the
+     * one with the same reading and the same characters in one script. A word without exactly one such entry is not in the answer.
+     */
+    suspend fun findWords(words: Collection<UserWord>): Map<String, Int> = emptyMap()
+
     /**
      * The entries a word route names (GLB-110): headword [headword] in [script] and reading segment
      * [reading] ([Routes.readingSlug]), in id order. Several when entries share both.
@@ -165,6 +176,18 @@ interface Dictionary {
     /** Unicode radical lookup, including secondary headings and written forms. Independent of direct components. */
     suspend fun charactersByRadical(radical: String, script: Script, offset: Int = 0, limit: Int = 30): AppearsInPage
 
+    /** The 214 radicals in order of their number (RAD-001). Throws [DictError.AssetMissing] without the pack or its index. */
+    suspend fun radicals(script: Script): List<Radical> = emptyList()
+
+    /** Every character filed under radical [number] that the dictionary has, by strokes beside the radical, the most used first (RAD-010). */
+    suspend fun radicalCharacters(number: Int, script: Script): List<RadicalCharacter> = emptyList()
+
+    /** For each character of [text] that is filed somewhere: the numbers of its radicals (RAD-004). */
+    suspend fun radicalsOf(text: String, script: Script): Map<String, List<Int>> = emptyMap()
+
+    /** Like [entryCards], each entry by itself: variants are not merged into it. */
+    suspend fun plainCards(ids: List<Int>, script: Script): List<EntryCard> = entryCards(ids, script)
+
     /** Candidates for a tapped definition link (ENT-054, ENT-046 tiering). */
     suspend fun resolveReference(traditional: String, simplified: String, readingCanonical: String?, script: Script): ReferenceCandidates
 
@@ -174,6 +197,12 @@ interface Dictionary {
     // ---- Text analysis (docs/05) ----
 
     suspend fun analyse(text: String, segmentation: SegmentationMode = SegmentationMode.HANZI): AnalysedPassage
+
+    /**
+     * Cuts a whole book into the words of [analyse] in [SegmentationMode.HANZI], many times faster (TXT-145). Reading
+     * what it needs takes a moment and some 15 MB: keep it for the book, then let it go. Null without a language model.
+     */
+    suspend fun wordSplitter(): WordSplitter? = null
 
     /**
      * What the dictionary knows of [words] of a text by their spelling alone (TXT-142): every entry that may be
@@ -206,6 +235,9 @@ interface Dictionary {
 
     /** Every HSK grammar point with its lessons, by level and syllabus order; throws [DictError.AssetMissing] without the pack. */
     suspend fun grammarPoints(): List<GrammarPoint> = emptyList()
+
+    /** The lessons that belong to no HSK level (HSK-104), by title. */
+    suspend fun grammarBeyondHsk(): List<GrammarLessonRef> = emptyList()
 
     /** The lessons about [entry]'s word (ENT-127); reads nothing unless [EntryDetail.grammarKeys] says there are some. */
     suspend fun grammarOf(entry: EntryDetail): List<GrammarLessonRef> = emptyList()
@@ -246,6 +278,19 @@ interface Dictionary {
      * photos that moved the right one back three times as often as forward.
      */
     suspend fun characterAlternatives(alternatives: List<ScoredText>): List<ScoredText>
+
+    /**
+     * Words with the sound of the word from [start] to [end] of [text], tones aside, that could stand
+     * in its place, best first by how well the sentence reads with them (VOICE-044). Simplified, as speech
+     * recognition writes; without the word itself. Empty for a word nothing else sounds like.
+     */
+    suspend fun soundAlikes(text: String, start: Int, end: Int, limit: Int = 8): List<String>
+
+    /**
+     * The words of [text], as ranges of it, that may have been misheard (VOICE-045): short ones in whose
+     * place one of the [soundAlikes] reads clearly better.
+     */
+    suspend fun doubtfulWords(text: String): List<IntRange>
 
     /** Releases the dataset handles. Further calls fail with [DictError.DatasetUnavailable]. */
     fun close()

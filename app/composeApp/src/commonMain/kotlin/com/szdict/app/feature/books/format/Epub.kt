@@ -27,8 +27,10 @@ internal object Epub {
 
     private class Item(val path: String, val type: String, val properties: String)
 
-    suspend fun read(zip: Zip): BookContent {
-        lock(zip)?.let { throw BookException(it) }
+    /** What the package file says: what is in the book, and in which order. */
+    private class Package(val opf: Element, val base: String, val metadata: Element?, val metas: List<Element>, val items: Map<String, Item>)
+
+    private fun open(zip: Zip): Package {
         val container = zip.text("META-INF/container.xml")?.let(Markup::parse) ?: throw BookException(BookProblem.DAMAGED)
         val opfPath = container.first("rootfile")?.get("full-path") ?: throw BookException(BookProblem.DAMAGED)
         val opf = zip.text(opfPath)?.let(Markup::parse) ?: throw BookException(BookProblem.DAMAGED)
@@ -43,10 +45,21 @@ internal object Epub {
             val id = e["id"] ?: return@forEach
             items[id] = Item(resolvePath(base, e["href"] ?: return@forEach), e["media-type"].orEmpty(), e["properties"].orEmpty())
         }
+        return Package(opf, base, metadata, metas, items)
+    }
+
+    fun cover(zip: Zip): ByteArray? = open(zip).run { coverPath(items, metas, opf, base, zip) }?.let(zip::read)
+
+    suspend fun read(zip: Zip): BookContent {
+        lock(zip)?.let { throw BookException(it) }
+        val book = open(zip)
+        val opf = book.opf
+        val metadata = book.metadata
+        val items = book.items
         val spine = opf.first("spine")
         val order = spine?.all("itemref").orEmpty().filter { it["linear"] != "no" }.mapNotNull { items[it["idref"]] }
         val nav = items.values.firstOrNull { "nav" in it.properties.split(' ') }
-        val coverPath = coverPath(items, metas, opf, base, zip)
+        val coverPath = coverPath(items, book.metas, opf, book.base, zip)
 
         // Every reading file becomes blocks in one run; the contents list then says where chapters begin.
         val blocks = ArrayList<Block>()
@@ -85,8 +98,9 @@ internal object Epub {
             chapters = plain?.chapters ?: divided.chapters,
             notes = notes(zip, documents, noteRefs),
             cover = coverPath?.let(zip::read),
-            image = zip::read,
+            image = { zip.read(it) },
             contents = plain?.contents ?: divided.contents,
+            coverPath = coverPath,
         )
     }
 

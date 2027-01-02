@@ -4,34 +4,34 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import com.szdict.app.AppSession
-import com.szdict.app.Destination
+import com.szdict.app.DetailRoute
 import com.szdict.core.api.DictMode
+import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.Script
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Session-scoped HSK state: the chosen view (HSK-016), one cached grid model and scroll position
- * per view (HSK-061, HSK-070), and latest-only loading (HSK-062). It lives as long as the session,
- * so leaving and returning to the destination — or a configuration change — rebuilds nothing.
+ * Session-scoped HSK state: the chosen level and list (HSK-011, HSK-016), one cached list and scroll position for each
+ * (HSK-061, HSK-070), and latest-only loading (HSK-062). It lives as long as the session, so leaving and
+ * returning to the page — or a configuration change — rebuilds nothing.
  * Nothing here is persisted across launches (HSK-071, SET-014).
  */
 class HskState internal constructor(private val session: AppSession) {
     var section by mutableStateOf(HskSection.WORDS)
 
-    /** Mode of a link-opened HSK screen (`/{mode}/hsk`, GLB-110); null = the persisted mode. */
-    var linkMode by mutableStateOf<DictMode?>(null)
+    /** 1–7 (HSK 7–9), or [BEYOND_HSK]. */
+    var level by mutableStateOf(1)
+
+    /** The levels with their counts; null until they are read. */
+    var levels by mutableStateOf<List<HskLevelCount>?>(null)
         private set
 
-    /** A level to bring to the top once its header exists (deep link, or a chip tapped while loading). */
-    val pendingLevel: Int? get() = slot(HskSection.WORDS).pendingLevel
-
-    /** The level at the top of the Words grid once it is scrolled — the `{level}` of the route (GLB-110); null at the top. */
-    var shownLevel by mutableStateOf<Int?>(null)
+    /** How many lessons belong to no level; null until known, or without the grammar pack. */
+    var beyond by mutableStateOf<Int?>(null)
+        private set
 
     class Slot internal constructor() {
         var model by mutableStateOf<HskGridModel?>(null)
@@ -43,49 +43,70 @@ class HskState internal constructor(private val session: AppSession) {
         val grid = LazyStaggeredGridState()
         /** Cards whose "words within" footer (ENT-073) or list of lessons (HSK-101) is open, by grid key. */
         val insideExpanded = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
-        internal var pendingLevel by mutableStateOf<Int?>(null)
         /** An item to bring to the top once the grid has it. */
         internal var pendingKey by mutableStateOf<String?>(null)
         internal var wanted: HskIdentity? = null
         internal var job: Job? = null
     }
 
-    private val slots = HskSection.entries.associateWith { Slot() }
-    private var linkWatch: Job? = null
+    private val slots = HashMap<Pair<HskSection, Int>, Slot>()
+    private var counted: Pair<DictMode, Int>? = null
 
-    fun slot(section: HskSection): Slot = slots.getValue(section)
+    fun slot(section: HskSection = this.section, level: Int = this.level): Slot =
+        slots.getOrPut((if (level == BEYOND_HSK) HskSection.GRAMMAR else section) to level) { Slot() }
 
-    /**
-     * Opens the destination's view for a route (`/{mode}/hsk[/{level}]`). The mode is route-scoped:
-     * it lasts until the user leaves the HSK destination and never touches the persisted mode.
-     */
+    /** Opens the page for a route (`/{mode}/hsk[/{level}]`, GLB-110); without a level it stays at the one chosen last. */
     fun openRoute(mode: DictMode, level: Int?) {
-        linkMode = mode.takeIf { it != session.mode }
+        session.openHsk(mode)
+        if (level == null) return
+        this.level = level
         section = HskSection.WORDS
-        slot(HskSection.WORDS).pendingLevel = level
-        linkWatch?.cancel()
-        linkWatch = if (linkMode == null) null else session.scope.launch {
-            snapshotFlow { session.destination to session.mode }.first { (destination, persisted) ->
-                destination != Destination.HSK || persisted == linkMode
-            }
-            linkMode = null
+    }
+
+    /** The list that lesson [lessonId] is in (GLB-110): the grammar of its level, or the lessons outside HSK. */
+    fun openLessons(mode: DictMode, lessonId: String) {
+        session.openHsk(mode)
+        section = HskSection.GRAMMAR
+        session.scope.launch {
+            val points = runCatching { session.dictionary(mode).grammarPoints() }.getOrNull() ?: return@launch
+            val point = points.firstOrNull { p -> p.lessons.any { it.id == lessonId } }
+            level = point?.level ?: BEYOND_HSK
+            slot().pendingKey = if (point != null) HskGridItem.Point.keyOf(point.id) else HskGridItem.Lesson.keyOf(lessonId)
         }
     }
 
-    /** Shows [pointId] in the Grammar view of [mode] (HSK-102); [keepLesson]: the lesson stays open beside it. */
-    fun showGrammarPoint(pointId: Int, mode: DictMode, keepLesson: Boolean) {
-        if (session.destination != Destination.HSK) {
-            session.selectDestination(Destination.HSK)
-        } else if (!keepLesson) session.clearRoutes()
-        openRoute(mode, null)
+    /** Shows [point] among the grammar of its level (HSK-102); [beside]: in the list the lesson stands beside. */
+    fun showGrammarPoint(point: GrammarPoint, mode: DictMode, beside: Boolean) {
+        val stays = beside && session.routes.getOrNull(session.selectionBase() - 1) is DetailRoute.Hsk
+        if (!stays) session.openHsk(mode)
+        level = point.level
         section = HskSection.GRAMMAR
-        slot(HskSection.GRAMMAR).pendingKey = HskGridItem.Point.keyOf(pointId)
+        slot().pendingKey = HskGridItem.Point.keyOf(point.id)
+    }
+
+    /** Reads how much there is of everything: the words and characters first, the page can be used with these. */
+    suspend fun count(mode: DictMode, generation: Int) {
+        if (counted == mode to generation && levels != null && beyond != null) return
+        counted = mode to generation
+        val dictionary = session.dictionary(mode)
+        try {
+            val known = hskLevelCounts(dictionary.hskLevels())
+            levels = known
+            if (known.none { it.level == level } && level != BEYOND_HSK) known.firstOrNull()?.let { level = it.level }
+            levels = withGrammar(known, dictionary.grammarPoints())
+            beyond = dictionary.grammarBeyondHsk().size
+        } catch (e: CancellationException) {
+            counted = null
+            throw e
+        } catch (e: Exception) {
+            counted = null   // without the grammar pack there are no numbers for it; its list says what is wrong
+        }
     }
 
     /** Starts (or keeps) the load for this identity; a newer identity supersedes an in-flight one. */
-    fun ensure(section: HskSection, mode: DictMode, script: Script) {
-        val slot = slot(section)
-        val identity = HskIdentity(mode, script, section, session.dataGeneration)
+    fun ensure(section: HskSection, level: Int, mode: DictMode, script: Script) {
+        val slot = slot(section, level)
+        val identity = HskIdentity(mode, script, section, level, session.dataGeneration)
         if (slot.wanted == identity && (slot.job?.isActive == true || slot.model?.identity == identity)) return
         slot.job?.cancel()
         slot.wanted = identity
@@ -93,7 +114,8 @@ class HskState internal constructor(private val session: AppSession) {
         slot.error = null
         slot.job = session.scope.launch {
             try {
-                load(slot, identity)
+                val items = items(identity)
+                if (slot.wanted == identity) slot.model = buildHskGrid(identity, items)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -104,32 +126,14 @@ class HskState internal constructor(private val session: AppSession) {
         }
     }
 
-    private suspend fun load(slot: Slot, identity: HskIdentity) {
+    private suspend fun items(identity: HskIdentity): List<HskGridItem> {
         val dictionary = session.dictionary(identity.mode)
-        val points = if (identity.section == HskSection.GRAMMAR) dictionary.grammarPoints() else emptyList()
-        val levels = if (identity.section == HskSection.GRAMMAR) grammarLevelCounts(points) else hskLevelCounts(dictionary.hskLevels(), identity.section)
-        val loaded = LinkedHashMap<Int, List<HskGridItem>>()
-        val previous = slot.model
-        // First visit: publish level by level so the first frame needs level 1 only (PERF-041).
-        // A rebuild (mode or script change) keeps the previous grid until the new one is whole (GLB-030).
-        val progressive = previous == null || previous.items.isEmpty()
-        for (level in levels) {
-            val range = level.level..level.level
-            loaded[level.level] = when (identity.section) {
-                HskSection.WORDS -> hskWordItems(dictionary.hsk(range, identity.script))
-                HskSection.CHARACTERS -> hskCharItems(dictionary.hskChars(range, identity.script))
-                HskSection.GRAMMAR -> grammarItems(points.filter { it.level == level.level })
-            }
-            if (slot.wanted != identity) return
-            if (progressive) slot.model = buildHskGrid(identity, levels, HashMap(loaded))
-        }
-        if (slot.wanted != identity) return
-        val model = buildHskGrid(identity, levels, loaded)
-        val topLevel = previous?.levelAt(slot.grid.firstVisibleItemIndex)
-        slot.model = model
-        // HSK-085: after a mode switch, show the level that was at the top before it.
-        if (!progressive && previous != null && previous.identity.mode != identity.mode && topLevel != null) {
-            slot.grid.requestScrollToItem(model.headerIndexByLevel[topLevel] ?: 0)
+        val range = identity.level..identity.level
+        return when {
+            identity.level == BEYOND_HSK -> dictionary.grammarBeyondHsk().map { HskGridItem.Lesson(it) }
+            identity.section == HskSection.WORDS -> hskWordItems(dictionary.hsk(range, identity.script))
+            identity.section == HskSection.CHARACTERS -> hskCharItems(dictionary.hskChars(range, identity.script))
+            else -> grammarItems(dictionary.grammarPoints().filter { it.level == identity.level })
         }
     }
 }

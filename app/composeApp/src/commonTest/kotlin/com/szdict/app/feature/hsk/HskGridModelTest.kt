@@ -1,5 +1,6 @@
 package com.szdict.app.feature.hsk
 
+import com.szdict.app.ui.kit.RailStop
 import com.szdict.core.api.DailyPick
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.FakeDictionary
@@ -17,99 +18,50 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HskGridModelTest {
-    private val identity = HskIdentity(DictMode.MANDARIN, Script.SIMPLIFIED, HskSection.WORDS, 0)
+    private val identity = HskIdentity(DictMode.MANDARIN, Script.SIMPLIFIED, HskSection.WORDS, 1, 0)
 
     private suspend fun entries(level: Int) = hskWordItems(FakeDictionary().hsk(level..level, Script.SIMPLIFIED))
+    private fun label(text: String) = Label(text, text, text, text)
+    private fun point(id: Int, level: Int, category: String) = GrammarPoint(id, level, label(category), "把", "把", label("g"), emptyList())
 
     @Test
-    fun levelCountsUseTheSectionCountAndDropEmptyLevels() {
+    fun theMenuCountsEachListAndDropsEmptyLevels() {
         val infos = listOf(HskLevelInfo(2, 200, 198, 0), HskLevelInfo(1, 300, 300, 246), HskLevelInfo(7, 5600, 5590, 1148), HskLevelInfo(3, 0, 0, 0))
-        assertEquals(listOf(HskLevelCount(1, 300), HskLevelCount(2, 200), HskLevelCount(7, 5600)), hskLevelCounts(infos, HskSection.WORDS))
-        assertEquals(listOf(HskLevelCount(1, 246), HskLevelCount(7, 1148)), hskLevelCounts(infos, HskSection.CHARACTERS))
+        val levels = hskLevelCounts(infos)
+        assertEquals(listOf(HskLevelCount(1, 300, 246), HskLevelCount(2, 200, 0), HskLevelCount(7, 5600, 1148)), levels)
+        assertNull(levels[0].of(HskSection.GRAMMAR))
+        // HSK-021: the syllabus count, not the number of cards.
+        assertEquals(300, levels[0].of(HskSection.WORDS))
+        assertEquals(246, levels[0].of(HskSection.CHARACTERS))
+        val counted = withGrammar(levels, listOf(point(1, 1, "Nouns"), point(2, 1, "Verbs"), point(3, 7, "Verbs")))
+        assertEquals(listOf(2, 0, 1), counted.map { it.of(HskSection.GRAMMAR) })
     }
 
     @Test
-    fun groupsCardsUnderAscendingLevelHeadersInStorageOrder() = runTest {
-        val levels = listOf(HskLevelCount(1, 300), HskLevelCount(2, 200), HskLevelCount(3, 500))
-        val loaded = mapOf(1 to entries(1), 2 to entries(2), 3 to entries(3))
-        val model = buildHskGrid(identity, levels, loaded)
-        assertTrue(model.complete)
-        assertEquals(listOf(1, 2, 3), model.headerIndexByLevel.keys.toList())
-        assertEquals(0, model.headerIndexByLevel[1])
-        for ((level, index) in model.headerIndexByLevel) {
-            val header = model.items[index] as HskGridItem.LevelHeader
-            assertEquals(level, header.level)
-            // HSK-021: the header reports the syllabus count, not the number of cards.
-            assertEquals(levels.first { it.level == level }.count, header.count)
-        }
-        // Levels ascend and each card sits under its own level's header, in the given order.
-        assertEquals(model.items.map { it.level }, model.items.map { it.level }.sorted())
-        val levelOne = model.items.filterIsInstance<HskGridItem.Entry>().filter { it.level == 1 }
-        assertEquals(loaded.getValue(1).map { it.key }, levelOne.map { it.key })
-        assertEquals(1 + loaded.getValue(1).size, model.headerIndexByLevel[2])
-        assertEquals(2, model.levelAt(model.headerIndexByLevel.getValue(2)))
-    }
-
-    @Test
-    fun letterStopsListOnlyPresentInitialsPerLevel() = runTest {
+    fun letterStopsListOnlyPresentInitials() = runTest {
         val base = entries(1).first()
-        fun row(n: Int, level: Int, reading: String) = base.copy(
-            key = "k$n", level = level,
-            card = base.card.copy(reading = base.card.reading.copy(canonical = reading), noReading = reading.isEmpty()),
+        fun row(n: Int, reading: String) = base.copy(
+            key = "k$n", card = base.card.copy(reading = base.card.reading.copy(canonical = reading), noReading = reading.isEmpty()),
         )
-        val one = listOf(row(1, 1, "ai4"), row(2, 1, "ba1"), row(3, 1, "bei1 zi5"), row(4, 1, "zai4"), row(5, 1, ""))
-        val two = listOf(row(6, 2, "ba3"), row(7, 2, "Chang2 Cheng2"))
-        val model = buildHskGrid(identity, listOf(HskLevelCount(1, 5), HskLevelCount(2, 2)), mapOf(1 to one, 2 to two))
-        // The first letter of a level leads to its header, the others to their first card.
-        assertEquals(listOf(HskLetterStop('A', 0), HskLetterStop('B', 2), HskLetterStop('Z', 4), HskLetterStop('#', 5)), model.lettersByLevel[1])
-        assertEquals(listOf(HskLetterStop('B', 6), HskLetterStop('C', 8)), model.lettersByLevel[2])
+        val model = buildHskGrid(identity, listOf(row(1, "ai4"), row(2, "ba1"), row(3, "bei1 zi5"), row(4, "zai4"), row(5, "")))
+        assertEquals(listOf(RailStop("A", 0), RailStop("B", 1), RailStop("Z", 3), RailStop("#", 4)), model.letters)
     }
 
     @Test
     fun grammarPointsSitUnderTheirCategoryWithoutLetters() {
-        fun label(text: String) = Label(text, text, text, text)
-        fun point(id: Int, level: Int, category: String) = GrammarPoint(id, level, label(category), "把", "把", label("g"), emptyList())
-        val points = listOf(point(1, 1, "Nouns"), point(2, 1, "Nouns"), point(3, 1, "Verbs"), point(4, 2, "Verbs"))
-        val levels = grammarLevelCounts(points)
-        assertEquals(listOf(HskLevelCount(1, 3), HskLevelCount(2, 1)), levels)
-        val model = buildHskGrid(identity.copy(section = HskSection.GRAMMAR), levels, points.groupBy { it.level }.mapValues { grammarItems(it.value) })
+        val model = buildHskGrid(identity.copy(section = HskSection.GRAMMAR), grammarItems(listOf(point(1, 1, "Nouns"), point(2, 1, "Nouns"), point(3, 1, "Verbs"))))
         assertEquals(
-            listOf("header", "Nouns", "1", "2", "Verbs", "3", "header", "Verbs", "4"),
-            model.items.map {
-                when (it) {
-                    is HskGridItem.LevelHeader -> "header"
-                    is HskGridItem.Category -> it.name.en
-                    is HskGridItem.Point -> it.point.id.toString()
-                    is HskGridItem.Entry -> "entry"
-                }
-            },
+            listOf("Nouns", "1", "2", "Verbs", "3"),
+            model.items.map { if (it is HskGridItem.Category) it.name.en else (it as HskGridItem.Point).point.id.toString() },
         )
-        assertEquals(6, model.headerIndexByLevel[2])
-        assertTrue(model.lettersByLevel.values.all { it.isEmpty() })
+        assertTrue(model.letters.isEmpty())
     }
 
     @Test
     fun keysAreUniqueAndDuplicateRowsAreDropped() = runTest {
         val one = entries(1)
-        val model = buildHskGrid(identity, listOf(HskLevelCount(1, 300)), mapOf(1 to one + one.take(2)))
-        val keys = model.items.map { it.key }
-        assertEquals(keys.size, keys.toSet().size)
-        assertEquals(1 + one.size, model.items.size)
-    }
-
-    @Test
-    fun emptyOrUnloadedLevelsGetNoHeader() = runTest {
-        val levels = listOf(HskLevelCount(1, 300), HskLevelCount(2, 200), HskLevelCount(4, 1000))
-        val partial = buildHskGrid(identity, levels, mapOf(1 to entries(1)))
-        assertFalse(partial.complete)
-        assertEquals(listOf(1), partial.headerIndexByLevel.keys.toList())
-        // Unloaded levels stay in the selector; a level loaded with no rows is omitted (HSK-081).
-        assertEquals(listOf(1, 2, 4), partial.levels.map { it.level })
-        val whole = buildHskGrid(identity, levels, mapOf(1 to entries(1), 2 to emptyList(), 4 to entries(4)))
-        assertTrue(whole.complete)
-        assertEquals(listOf(1, 4), whole.levels.map { it.level })
-        assertEquals(listOf(1, 4), whole.headerIndexByLevel.keys.toList())
-        assertTrue(buildHskGrid(identity, emptyList(), emptyMap()).items.isEmpty())
+        val model = buildHskGrid(identity, one + one.take(2))
+        assertEquals(one.map { it.key }, model.items.map { it.key })
     }
 
     @Test
@@ -121,22 +73,18 @@ class HskGridModelTest {
     }
 
     @Test
-    fun secondColumnNeedsA580DpListPaneInSplitLayout() {
-        assertEquals(1, hskColumnCount(759f, twoPane = false))
-        assertEquals(1, hskColumnCount(339f, twoPane = true))
-        assertEquals(1, hskColumnCount(579.9f, twoPane = true))
-        assertEquals(2, hskColumnCount(580f, twoPane = true))
-        assertEquals(2, hskColumnCount(600f, twoPane = true))
+    fun columnsOfAtLeast270Dp() {
+        assertEquals(listOf(1, 1, 2, 3, 4, 4), listOf(360f, 590f, 592f, 870f, 1148f, 2000f).map(::hskColumnCount))
         assertEquals(listOf(138, 164, 124, 178, 146, 156, 132, 172), HskSkeletonHeights)
     }
 
     @Test
     fun phaseShowsSkeletonOnlyBeforeFirstContent() = runTest {
-        val model = buildHskGrid(identity, listOf(HskLevelCount(1, 300)), mapOf(1 to entries(1)))
+        val model = buildHskGrid(identity, entries(1))
         assertEquals(HskPhase.LOADING, hskPhase(loading = true, model = null))
         assertEquals(HskPhase.CONTENT, hskPhase(loading = true, model = model))
         assertEquals(HskPhase.EMPTY, hskPhase(loading = false, model = null))
-        assertEquals(HskPhase.EMPTY, hskPhase(loading = false, model = buildHskGrid(identity, emptyList(), emptyMap())))
+        assertEquals(HskPhase.EMPTY, hskPhase(loading = false, model = buildHskGrid(identity, emptyList())))
     }
 
     // ---- widget projection and daily pick (SET-063, SET-066) ----

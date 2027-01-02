@@ -18,6 +18,7 @@ val webStaticDir = layout.buildDirectory.dir("web/static")
 // (.github/workflows/release.yml); local builds use the one in gradle.properties.
 val appVersionName = providers.gradleProperty("appVersionName").get()
 val strokesVersion = providers.gradleProperty("strokesVersion").get()
+val benchmark = providers.gradleProperty("benchmark").orNull == "true"
 val webStaticRoots = listOf("data", "opencc", "strokes", "sqlite3", "fonts", "models", "pwa", "cjk").map { name -> webStaticDir.map { it.dir(name) } }
 
 plugins {
@@ -98,6 +99,8 @@ kotlin {
     }
 
     sourceSets {
+        // The speed benchmark (PERF-110) drives the app from inside; releases compile empty hooks instead.
+        commonMain { kotlin.srcDir("src/benchmark/${if (benchmark) "on" else "off"}/kotlin") }
         commonMain.dependencies {
             implementation(project(":core"))
             // OCR with per-character alternatives and handwriting recognition (bundled models).
@@ -264,7 +267,7 @@ val stageIosAssets by tasks.registering(Sync::class) {
     from(stageStrokeNotices)
     // All platforms read with the same ONNX OCR models (ocr2/).
     from(project(":recognition").file("src/androidMain/assets/models")) {
-        include("ocr2/*.onnx", "ocr2/rec-labels.txt", "ink/*.tflite", "ink/labels.txt", "ink/script-classes.txt")
+        include("ocr2/*.onnx", "ocr2/rec-labels.txt", "ink/*.tflite", "ink/labels.txt", "ink/script-classes.txt", "pronunciation/*")
         into("models")
     }
     // The interface font with the rare characters is bundled when staged; without it they show as boxes.

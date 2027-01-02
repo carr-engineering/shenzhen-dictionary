@@ -17,7 +17,7 @@ lists the syllabus **recognition characters** by character level (`HSK-098`). Th
 from the HSK syllabus parser (`HSK-003`, `PROD-095`); the app's pipeline does not re-parse the syllabus or
 re-implement the word-to-CC-CEDICT join.
 
-`HSK-002` `[MUST]` HSK is available in **both dictionary modes**. The HSK destination (`PROD-050`)
+`HSK-002` `[MUST]` HSK is available in **both dictionary modes**. The HSK page (`SRCH-116`)
 and HSK badges (`HSK-040`) appear in Mandarin and in Cantonese mode alike; the syllabus, its levels
 and its per-level row counts are the same in both. Cantonese-mode specifics (readings, definitions,
 ordering, linking): `HSK-090`…`HSK-094`, `HSK-096`. *(Decided: `Q-030`.)*
@@ -58,61 +58,43 @@ means moving the pin; corrections are made in the parser repository, never patch
 
 ### 2. Level navigation
 
-`HSK-010` `[MUST]` In the **Words** view (`HSK-016`), a single continuously scrolling grid holds **all** levels in ascending order, each
-introduced by a full-width level header. There is no per-level page or tab.
+`HSK-010` `[MUST]` The page shows **one level at a time** (user decision 2027-01-02; before, all levels followed each other in one grid).
 
-`HSK-011` `[MUST]` A floating, horizontally scrolling **level selector** is pinned below the status
-bar: one rounded chip per level, labelled `HSK 1` ... `HSK 7-9`, coloured in the level colour
-(`GLB-065`). The chip for the level currently at the top of the viewport is shown selected (2 dp
-border in the level colour, level-tinted fill); others are `panel` with a hairline border.
+`HSK-011` `[MUST]` **Level menu.** The page's title is the level, `HSK 2`, with an arrow, in the bar beside the back arrow. It opens a menu of the
+levels, each in its colour (`GLB-065`) with the number of its words at the end, the chosen one on its tint; then, under a line, `More grammar` with its number (`HSK-104`).
 
-`HSK-012` `[MUST]` Tapping a chip animates the grid to that level's header. While the animation runs,
-that chip stays selected regardless of what scrolls past; when it finishes, selection reverts to
-"whatever is at the top". A newer tap supersedes an in-flight one.
+`HSK-012` `[MUST]` Choosing a level keeps the tab and shows that level's list where it was left.
 
-`HSK-013` `[MUST]` The selector surface is translucent (`GLB-074`) with a bottom gradient shadow that
-fades in only when the grid can scroll up.
+`HSK-014` `[MUST]` The grid starts 8 dp below the bar; its bottom padding is the bottom safe inset plus 16 dp.
 
-`HSK-014` `[MUST]` The grid's top content padding equals the selector height plus 4 dp; bottom padding
-is the bottom safe inset plus 16 dp.
+`HSK-015` `[MUST]` Cards always show their readings; the pronunciation toggle (`GLB-120`) is for passages and is not on this page.
 
-`HSK-015` `[MUST]` The selector surface carries the **pronunciation-visibility toggle button**
-(`GLB-120`) at its trailing end, outside the scrolling chip row. Toggling it shows or hides the
-readings on every HSK card at once without reloading the grid, without changing card heights (space
-stays reserved, `GLB-120`) and without moving the scroll position.
+`HSK-016` `[MUST]` Each level has three tabs, **Words**, **Characters** (`HSK-098`) and **Grammar** (`HSK-100`), in both modes,
+each with the number of its items in a round badge (`HSK-021`). A swipe changes the tab too. The tabs are as wide as what they say, with the rest of the
+width shared out evenly; where that is not enough the text shrinks, to 70 % at most. Words is the default on a cold
+start. Every list of every level keeps its own scroll position; level, tab and positions last
+for the session (`GLB-050`) and are not persisted across launches (`HSK-070`). A line with the words known at the left and the total
+at the right follows with the known words (technical brief of 2027-01-02, not yet approved); the page never repeats the level's name.
 
-`HSK-016` `[MUST]` The HSK destination has three views, **Words** (the syllabus word grid, `HSK-010`…),
-**Characters** (the recognition characters, `HSK-098`) and **Grammar** (`HSK-100`), in both modes,
-chosen with a `Words` / `Characters` / `Grammar`
-segmented switch on the selector surface, leading the level chips. Words is the default on a cold
-start. The level selector (`HSK-011`, `HSK-012`) and the pronunciation toggle (`HSK-015`) act on the
-view shown. Each view keeps its own scroll position; the chosen view survives configuration change
-within a session (`GLB-050`) but is not persisted across launches (`HSK-070`).
-
-`HSK-017` `[MUST]` **A–Z rail.** The Words and Characters views have a vertical rail of letters in the grid's end margin
-(28 dp, so it covers no card): the initials of the readings present in the level at the top of the
-viewport, and only those; `#` last for Cantonese rows without a reading. Pressing or dragging on it, by
-touch or mouse, jumps the grid to the first card of the letter (the level's header for its first letter)
-and shows the letter in a bubble beside the finger; the level does not change during a drag. The letter at
-the top of the grid is marked in the level colour as the grid scrolls. When the height is too small for
-every letter, some are left undrawn but stay reachable. To assistive technology it is one slider.
+`HSK-017` `[MUST]` **A–Z rail.** The words and characters have a vertical rail of letters in the grid's end margin
+(28 dp, so it covers no card): the initials of the readings present in the list, and only those; `#` last for Cantonese rows
+without a reading. Pressing or dragging on it, by touch or mouse, jumps the grid to the first card of the letter and shows the
+letter in a bubble beside the finger. The letter at the top of the grid is marked in the level colour as the grid scrolls. When
+the height is too small for every letter, some are left undrawn but stay reachable. To assistive technology it is one slider.
 
 ---
 
 ### 3. Grid and cards
 
-`HSK-020` `[MUST]` A staggered (masonry) vertical grid in the list-detail layout (`GLB-125`).
-Use one column in single-pane layouts and two columns when the list pane is at least 580 dp wide.
-The threshold leaves two 270 dp cards, an 8 dp horizontal gap and the margins (16 dp, and 28 dp on the rail side, `HSK-017`).
-Level headers span the grid. Cards contribute 4 dp of vertical padding above and below for an
+`HSK-020` `[MUST]` A staggered (masonry) vertical grid with as many columns as fit, one to four: each at least 270 dp wide, 8 dp
+apart, beside the margins (16 dp, and 28 dp on the rail side, `HSK-017`). A phone has one, a phone held sideways two, a large tablet
+four, and one while something is open beside it (`GLB-127`). Cards contribute 4 dp of vertical padding above and below for an
 8 dp gap between successive cards.
 
-`HSK-021` `[MUST]` A level header is a section heading like Search's: `HSK 3 words` or `HSK 3 characters`
-in small capitals, then the level's syllabus membership count in the neutral count pill (`507`).
+`HSK-021` `[MUST]` The numbers of the menu and of the tabs are the syllabus membership counts (`507`), not the number of cards.
 
 `HSK-022` `[MUST]` Each word card is the shared entry card (`ENT-070`) with:
-- the linked canonical dictionary entry's content, its reading shown or hidden per the
-  pronunciation-visibility setting (`GLB-120`);
+- the linked canonical dictionary entry's content, its reading always shown (`HSK-015`);
 - container colour = the level's paper tint (`GLB-065`);
 - merge grouping **not** applied (each syllabus row is its own card);
 - an HSK badge footer showing the levels the entry belongs to, its character level included —
@@ -124,7 +106,7 @@ Character cards (`HSK-098`) have the same structure.
 `HSK-024` `[MUST]` Tapping a card opens its linked entry's detail (`ENT-010`).
 
 `HSK-025` `[MUST]` Each card's play button reflects the real availability of pronunciation
-audio for the canonical entry. Hiding readings (`GLB-120`) does not affect the play button.
+audio for the canonical entry.
 
 `HSK-026` `[MUST]` Grid item keys must be unique and stable across scrolling. **The tuple
 (level, word, reading) is not unique** in the source data — the reference HSK data contains 14
@@ -138,7 +120,7 @@ per syllabus word (word + pinyin + homograph index, `HSK-003`) per level, with t
 for that level merged into that level's entry-detail badge (`HSK-041`, `HSK-043`). The reference app
 still renders two identical cards for 局 in level 6. Homograph rows of one level that link to the same
 dictionary entry render as **one** card (their parts of speech merge in the entry-detail badge); the
-level header (`HSK-021`) still reports the
+count in the menu and on the tab (`HSK-021`) still reports the
 syllabus word count.
 
 ---
@@ -274,13 +256,13 @@ row unlinked.
 
 `HSK-060` `[MUST]` The HSK data loads **on first navigation** to the destination, not at app start.
 
-`HSK-061` `[MUST]` The built grid model is cached for the lifetime of the dataset generation. Leaving
+`HSK-061` `[MUST]` Each list (one of a level) loads when it is first shown, and is cached for the lifetime of the dataset generation. Leaving
 and returning to the destination must not reload or rebuild it.
 
 `HSK-062` `[MUST]` Replacing the dataset (mode switch, dataset replacement) invalidates the cache and
 any in-flight load.
 
-`HSK-063` `[MUST]` Loading state: the level selector renders as three grey chip placeholders and the
+`HSK-063` `[MUST]` Loading state: the title, the menu and the tabs are there at once, the counts as soon as they are read, and the
 grid renders shape-matched placeholder cards of varied heights (138/164/124/178/146/156/132/172 dp)
 with `bgSoft` bars, non-scrollable. It cross-fades (200 ms in) into the real content; the placeholder
 is not re-shown for a warm return.
@@ -321,19 +303,18 @@ level 1 on a cold start.
 
 `HSK-080` A word belonging to several levels shows one badge per level, ascending.
 
-`HSK-081` A level with zero rows after de-duplication is omitted from both the grid and the selector.
+`HSK-081` A level with zero rows after de-duplication is omitted from the menu.
 
 `HSK-082` A syllabus row with an empty part of speech contributes no part-of-speech label.
 
 `HSK-083` A syllabus row whose two `/`-separated readings resolve to different dictionary entries must
 resolve to one card in the pipeline (preferring the more frequent reading) and record the alternative.
 
-`HSK-084` Tapping a card while the entry-detail stack already has routes pushes onto it as usual.
+`HSK-084` Tapping a card replaces what was opened from the list before; the list stays under it (`GLB-127`).
 
-`HSK-085` Switching dictionary mode while the HSK destination is active keeps the user on HSK. The
+`HSK-085` Switching dictionary mode while the HSK page is open keeps the user on it. The
 grid is rebuilt from the new mode's dataset (`HSK-062`); the previous grid stays visible but inert
-until the new one replaces it (`GLB-030`), and the view then shows the level that was at the top
-before the switch.
+until the new one replaces it (`GLB-030`); the level and the tab stay.
 
 ---
 
@@ -385,10 +366,8 @@ character's level equals the first word level containing it for 3,085 of the 3,0
 different from the character level (白: character level 1, word level 5), and 1,585 occur only
 inside longer words. *(Decided: `Q-120`.)*
 
-- **Characters view.** The HSK destination's **Characters** view (`HSK-016`) lists the recognition
-  characters **grouped by character level**, in the layout of the Words grid: level headers with
-  their character count (`HSK 3 characters` `284`, `HSK-021`), the masonry grid of `HSK-020`, the level selector
-  and the pronunciation toggle. Each card is the shared entry card (`ENT-070`) of the character's
+- **Characters list.** The **Characters** tab of a level (`HSK-016`) lists its recognition
+  characters in the layout of the words. Each card is the shared entry card (`ENT-070`) of the character's
   single-character entry in the active mode's dataset (the pipeline picks one deterministically when
   there are several, most frequent first, and records it), with its reading and definitions as on any
   card, ordered by the `HSK-030` comparator (Jyutping in Cantonese mode, `HSK-093`), precomputed. The
@@ -404,25 +383,56 @@ inside longer words. *(Decided: `Q-120`.)*
 
 ### 12. Grammar
 
-`HSK-099` *Replaced by* `HSK-100`…`HSK-103` (built 2026-12).
+`HSK-099` *Replaced by* `HSK-100`…`HSK-104`.
 
-`HSK-100` `[MUST]` **Grammar view** (decided 2026-12-23). The third view of the HSK destination (`HSK-016`) lists
+`HSK-100` `[MUST]` **Grammar view** (decided 2026-12-23). The third list of each level (`HSK-016`) has
 the 593 grammar points of the HSK 3.0, 2026 update syllabus (L1 70, L2 78, L3 96, L4 95, L5 70, L6 50, L7–9 134)
 in syllabus order, from `packs/grammar.db`. The syllabus and its lessons are Mandarin, but the view is there in
-both modes, like the syllabus words (user decision 2026-12-23). The level chips count the points of each level.
+both modes, like the syllabus words (user decision 2026-12-23). The list's tab counts the points of its level.
 
-`HSK-101` `[MUST]` **List.** Each level has the section heading of the other views (`HSK 1 grammar` with its
-count chip). Under it, each run of one syllabus category has a small label (Morphemes, Word classes …), and
+`HSK-101` `[MUST]` **List.** Each run of one syllabus category has a small label (Morphemes, Word classes …), and
 each point one card: the point in the active script and its description in the interface language on the
 level's tint, then its lessons, one row each. Three lessons show, the rest behind `{0} more lessons`; a
 single extra row is shown instead of the button. A lesson may belong to several points. A point without a
 lesson (175 of the 593, `PIPE-083`) is only its Chinese and description. The grid's columns are those of the other views. There is no A–Z rail.
 
-`HSK-102` `[MUST]` A lesson row opens the lesson (`ENT-160`). A point tapped on a lesson shows the Grammar view
-at that point, beside the lesson when the side pane is open.
+`HSK-102` `[MUST]` A lesson row opens the lesson (`ENT-160`). A point tapped on a lesson shows the grammar of its level
+at that point, beside the lesson when the list is open beside it.
 
 `HSK-103` `[MUST]` **Website.** `/zh/hsk/{level}` has the same list after the characters (`#grammar`; each point
 at `#g{id}`), all lessons shown, with its count among the page's figures.
+
+`HSK-104` `[MUST]` **More grammar** (user decision 2027-01-02). The lessons that belong to no grammar point of the syllabus (138) are the
+last choice of the level menu, under a line: one list without tabs, by title, each lesson a row with its title. There is no grammar page outside HSK.
+
+---
+
+## Radicals
+
+Built 2027-01 (user decisions 2026-12-31 and 2027-01-02). The 214 radicals of the Kangxi dictionary with every character of the
+dictionary that is filed under them, in both modes. The radical of a character and its strokes come from the stroke library's
+table, like those of the entry page; the characters with an entry are 24,244, the other 972 of the table are left out.
+
+`RAD-001` `[MUST]` **The radicals.** One page (`SRCH-116`, `GLB-127`) with a row for each radical: the form most of its characters have
+(氵, not 水), its reading, the other forms in `muted`, its name in English, and the number of its characters. The reading is always shown.
+
+`RAD-002` `[MUST]` **Order.** A switch in the bar: `A to Z` (the default, by reading, then tone; radicals without a reading last
+under `#`) with a heading per letter, or `Strokes` with a heading per number of strokes. 艹 and 辶 count 3 strokes, 阝 2.
+
+`RAD-003` `[MUST]` The rail of `HSK-017` stands at the side of both lists, with the letters or the numbers of strokes.
+
+`RAD-004` `[MUST]` **Search.** A field above the list finds radicals by the beginning of a word of their name, by their reading without the tone
+(`ü` or `v`), by any of their forms, and by **any character**: then the radical it is filed under is shown with `没 is filed here`, and opens at that
+character. The field is empty on every new visit.
+
+`RAD-010` `[MUST]` **One radical.** Its form, reading, other forms, name, strokes and number of characters, with a play button; under it
+every character filed under it, by the number of strokes beside the radical: `The radical itself`, `+1 stroke`, `+2 strokes` …, each with how many
+there are, most used first. A row has the character and its reading in tone colours, its meaning on one line and, where it differs, the form of the other
+script at the end. A tap opens the character's entry. The rail has the numbers of strokes.
+
+`RAD-011` `[MUST]` The characters follow the script setting: a character is listed in the viewer's script, under that form's radical.
+
+`RAD-012` `[MUST]` A list of a thousand characters opens at once: the cards are read as their rows come into view.
 
 ---
 
@@ -456,8 +466,8 @@ that belongs to it. A new setting goes into the section of its subject, never be
 | | Only for words above HSK level | segmented | `All` / 1 … 6 / 7–9 — default All (`SET-030`) |
 | | Reading boundaries | switch | default on |
 | Reading aloud | Speed, pauses, voices | | `SET-032`, `SET-033`, `SET-035`; voices only where there are some to choose |
-| Camera and voice | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
-| | Start listening when Voice opens | switch | where Voice is available; the section is named after what it has |
+| Camera and subtitles | Save photos to gallery | switch | default off (`CAM-080`) — Android/iOS only |
+| | Start listening when Subtitles opens | switch | where Subtitles is available; the section is named after what it has |
 | Downloaded dictionaries | Mandarin, Cantonese, English | button | whether it is stored in the browser (`SET-038`) — Web only |
 | Downloaded models | each model | button | whether it is on the device (`SET-036`) — Android/iOS only |
 | About & Attribution | | | `SET-004` |
@@ -498,7 +508,12 @@ every platform, including Web.
 | `show_pronunciation` | bool | `true` | global reading visibility (`SET-017`, `GLB-120`) |
 | `pronunciation_above` | int | `0` | 0–7 (`SET-030`) |
 | `book_show_pronunciation`, `book_pronunciation_above`, `book_show_boundaries` | as the app's | blank | blank follows the app (`SET-039`) |
-| `book_page` | enum | `paper` | `paper` / `white` / `sepia` / `green` / `grey` (`SET-040`) |
+| `book_page` | enum | `paper` | `paper` / `white` / `sepia` / `green` / `custom` (`SET-040`) |
+| `book_page_color` | `hue,strength,contrast` | blank | the custom page colour (`SET-045`); blank until one was chosen |
+| `practice_results` | text | blank | how practised sounds and syllables went (`SET-046`) |
+| `practice_sentences` | lines | blank | the learner's own sentences to say (`VOICE-114`) |
+| `book_tone_colors` | as the app's | blank | blank follows `tone_colors` (`SET-039`) |
+| `word_export` | the choices of `TXT-144`, joined by commas | blank | blank until words were exported once |
 | `book_text_size` | int | `3` | step of the reader's text size, 18–38 sp (`SET-031`) |
 | `book_voice_chinese`, `book_voice_english` | string | first voice | `SET-032` |
 | `book_speed` | int | `100` | 70 … 200 in steps of 10 (`SET-033`) |
@@ -523,7 +538,7 @@ mode's last query.
 
 `SET-014` `[MUST]` Not persisted across launches: the entry-detail stack, OCR destination state,
 reading draft, voice transcript, script-conversion view state (`TXT-081`…, `CAM-130`…,
-`VOICE-096`), HSK scroll position and Words / Characters view (`HSK-016`), sheet state (word-candidate and handwriting sheets), flash mode,
+`VOICE-096`), HSK level, list and scroll positions (`HSK-016`), the state of the radicals (`RAD-001`), sheet state (word-candidate and handwriting sheets), flash mode,
 and whether Settings or the privacy policy was open.
 
 `SET-015` `[MUST]` A settings change that affects widget appearance (dictionary mode, script, tone
@@ -544,16 +559,26 @@ the syllabus has its own level; any other word has the level of its hardest char
 character outside the syllabus always shows its reading. Tone colours stay on the words that show a
 reading, so that an easy word looks like plain text. Hiding the readings keeps the level: it is the same when they are shown again.
 
-`SET-039` `[MUST]` **Books have their own passage settings.** `Show pronunciation`, its HSK level and `Reading boundaries` are in the
+`SET-039` `[MUST]` **Books have their own passage settings.** `Show pronunciation`, its HSK level, `Reading boundaries` and `Tone coloring` are in the
 reader's three dots too (`TXT-134`). Each follows the app's setting until it is changed in a book; from then on that one is separate, for
 every book, and neither side changes the other (user decision 2026-12-29).
 
-`SET-040` `[MUST]` **Books have a page colour:** `Paper` (the app's own colours), `White`, `Sepia`, `Green` or `Grey`, chosen from a row of
+`SET-040` `[MUST]` **Books have a page colour:** `Paper` (the app's own colours), `White`, `Sepia`, `Green` or `Custom` (`SET-045`), chosen from a row of
 little book pages, each in its own paper, ink and accent, under the theme in the reader's three dots, for every book (user decision 2026-12-29). Each has a light and a dark version that
-follows the theme; `White` is `Black` in the dark. Each has its own accent (red, blue, brown, green, slate) for the controls, sheets, word sheet and word window
+follows the theme; `White` is `Black` in the dark. Each has its own accent (red, blue, brown, green, and the hue of the custom page) for the controls, sheets, word sheet and word window
 of the open book; tone and HSK colours are adjusted to be legible on it (`GLB-086`). The rest of the app keeps its colours.
 A new page colour blends in: the page fades as in `GLB-069`, the colours of the menu blend for as long, and the outline of the chosen little page fades
 in while the one before fades out (user decision 2026-12-29); at once with reduced motion.
+
+`SET-045` `[MUST]` **The custom page colour** opens a sheet every time it is tapped, with the colour as it was last chosen (user decision
+2026-12-30, in place of `Grey`). Three sliders set it: color, color strength and contrast. That one choice makes both a light and a dark page,
+which are shown side by side as they change. The open book and the sheet wear the colour while it is being set, and no veil lies over the page
+meanwhile, so that it is seen as it will be (user decision 2026-12-30). The book keeps it with `Use this color`; when the sheet is closed otherwise the old colour comes back. Both pages, their
+accent and all text on them meet `GLB-086` wherever the sliders stand.
+
+`SET-046` `[MUST]` **Practice results** stay on the device: the last verdict on each syllable and the last eight on each sound and tone (`q`, `ü`,
+3rd tone). A sound or tone is something to keep working on once its last three to eight were doubtful on average: at 40% or more of the limit for a
+remark (`VOICE-104`). No recording and no text of a reading is kept.
 
 `SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 
@@ -692,6 +717,7 @@ Models, recognition and conversion engines (mobile only unless stated):
 | Streaming Paraformer bilingual model (Mandarin / English), [`csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en`](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en) | Android voice recognition model; the only separately downloaded asset on Android: an on-demand Play asset pack in the Play build, packaged in the direct APK (`VOICE-095`); not listed on iOS or Web | Apache-2.0 |
 | PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
+| XLS-R 300M, a speech model by Meta, which the networks of the pronunciation scorer learned from | pronunciation practice, Android and iOS (`ARCH-215`) | Apache-2.0 |
 | NeuTTS Mini 1 and its engine | voices that read books aloud, Android and iOS (`ARCH-210`) | NeuTTS Open License 1.1 (© Neuphonic Limited); licence text ships with the voices |
 | ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with ONNX Runtime (Android) or LiteRT (iOS, Web), not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
 
@@ -721,7 +747,7 @@ licence and URL, generated from the same attribution source as `SET-040`.
 `SET-050` `[MUST]` Static shortcuts:
 - `Read clipboard` (阅读剪贴板) — opens the Reading destination and pastes (`TXT-057`);
 - `Scan Chinese` (扫描中文) — opens the OCR destination with its live camera feed (`CAM-006`);
-- `[SHOULD]` `Listen and transcribe` (听写语音) — opens the Voice destination (`VOICE-001`…); Android and iOS;
+- `[SHOULD]` `Listen and transcribe` (听写语音) — opens the Subtitles destination (`VOICE-001`…); Android and iOS;
 - `Random word` (随机词语) — opens a random entry of the whole dictionary (`SET-071`); Android and iOS.
 
 Each shortcut has its title only, the same on Android and iOS: no subtitle on iOS, and on Android

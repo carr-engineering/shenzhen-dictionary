@@ -152,6 +152,11 @@ data class EntryCard(
     /** HSK recognition level of this single-character headword, independent of its readings and word levels. */
     val hskCharacterLevel: Int? = null,
     val dictionaryMode: DictMode = DictMode.MANDARIN,
+    /**
+     * The members of [memberIds] that are words of their own (KNOW-005): one that the dictionary only calls a variant of
+     * another member is that word in another spelling. Never empty.
+     */
+    val wordIds: List<Int> = memberIds,
 ) {
     val canPlayPronunciation: Boolean
         get() = !noReading && !reading.isEmpty && (audio.hasRecording || audio.ttsText.isNotBlank())

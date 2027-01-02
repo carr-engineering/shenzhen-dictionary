@@ -18,6 +18,8 @@ interface BookFolder {
     suspend fun read(name: String): ByteArray?
     suspend fun write(name: String, bytes: ByteArray): Boolean
     suspend fun delete(name: String): Boolean
+    /** Changes when the file does, by its size and date; null when that cannot be told. Costs far less than reading it. */
+    suspend fun stamp(name: String): String? = null
 }
 
 /** What the library needs from the platform; service key [KEY]. */
@@ -26,12 +28,16 @@ interface BookPlatform {
     val hasUserFolders: Boolean
     /** Whether books are seen in the system's own file app without choosing a folder. */
     suspend fun folder(): BookFolder
+    /** Space for what can be made again from the books (TXT-114); the system may clear it at any time. */
+    suspend fun spare(): BookFolder? = null
     /** Asks for a folder; null when the user turned back. */
     suspend fun pickFolder(): BookFolder?
     /** Uses [folder] from now on, also after a restart; null goes back to the space inside the app. */
     suspend fun useFolder(folder: BookFolder?)
     suspend fun pickBooks(): List<PickedFile>
     suspend fun pickPicture(): ByteArray?
+    /** A file this app exported (USER-011); null when the user turned back. */
+    suspend fun pickData(): PickedFile? = null
     suspend fun share(name: String, bytes: ByteArray)
 
     companion object { const val KEY = "books" }

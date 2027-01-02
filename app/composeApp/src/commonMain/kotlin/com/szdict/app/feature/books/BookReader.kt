@@ -23,7 +23,8 @@ import com.szdict.app.feature.conversion.ConversionPair
 import com.szdict.app.feature.conversion.ScriptConverters
 import com.szdict.app.feature.conversion.ScriptVariant
 import com.szdict.app.feature.conversion.analyseChunked
-import com.szdict.app.ui.kit.showsReading
+import com.szdict.app.ui.kit.DisplayPrefs
+import com.szdict.core.api.DictMode
 import com.szdict.core.api.AnalysedPassage
 import com.szdict.core.api.SegmentationMode
 import kotlinx.coroutines.CancellationException
@@ -69,6 +70,8 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
     private var openJob: Job? = null
     private var sentenceCache: Pair<ShownChapter, List<SentenceRef>>? = null
     private var pair: ConversionPair? = null
+    /** [titles] and [contents] are there, in the script of [pair]. */
+    private var named = false
     /** Counts openings, so that an analysis of a chapter left meanwhile is dropped. */
     private var visit by mutableIntStateOf(0)
     var place = BookPlace()
@@ -90,8 +93,9 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
             if (loaded == null) { failed = true; return@launch }
             content = loaded
             library.update(file) { it.copy(opened = library.now()) }
-            BookCovers.load(library, book)
             open(book.place)
+            // For the player's card; the page does not wait for it.
+            BookCovers.load(library, book)
         }
     }
 
@@ -109,11 +113,8 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val conversion = book.conversion(session.script, session.mode)
         val blocks = if (conversion == null) chapter.blocks else convert(chapter.blocks, conversion)
         val block = target.block.coerceIn(0, maxOf(0, blocks.lastIndex))
-        if (conversion != pair || titles.isEmpty()) {
-            titles = convertLines(content.chapters.map { it.title }, conversion)
-            contents = ContentsTree(content.contents.zip(convertLines(content.contents.map { it.title }, conversion)) { e, title -> e.copy(title = title) })
-            convertLines(listOf(book.title, book.author), conversion).let { displayTitle = it[0]; displayAuthor = it[1] }
-        }
+        if (conversion != pair) named = false
+        val title = if (named) titles[index] else convertLines(listOf(chapter.title, book.title, book.author), conversion).let { displayTitle = it[1]; displayAuthor = it[2]; it[0] }
         pair = conversion
         shownScript = conversion?.target ?: book.source
         if (!keepPlaying) player.reset()
@@ -124,7 +125,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         sentenceCache = null
         wordCount = null
         place = BookPlace(index, block, target.offset)
-        val next = ShownChapter(index, titles[index], blocks, place)
+        val next = ShownChapter(index, title, blocks, place)
         // What is seen first arrives with its readings, not after them.
         var length = 0
         for (b in block until blocks.size) {
@@ -133,10 +134,16 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         }
         shown = next
         savePlace(place)
+        // A long novel has thousands of titles: the page does not wait for them.
+        if (!named) {
+            titles = convertLines(content.chapters.map { it.title }, conversion)
+            contents = ContentsTree(content.contents.zip(convertLines(content.contents.map { it.title }, conversion)) { e, name -> e.copy(title = name) })
+            named = true
+        }
     }
 
     /** The title or author was edited, or the script changed: the same place in the new form. */
-    fun refresh() { if (content != null) { titles = emptyList(); open(place) } }
+    fun refresh() { if (content != null) { named = false; open(place) } }
 
     /** The app's script or dictionary changed under the open book. */
     fun settingsChanged() {
@@ -215,12 +222,13 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         chapter.blocks.forEachIndexed { b, block -> block.texts.forEachIndexed { t, text -> analyse(TextKey(b, t), text, at) } }
         if (at != visit) return
         val shown = session.settings.value.bookPassages
+        val prefs = DisplayPrefs(knowledge = DictMode.entries.map { session.desk.knowledge(it) }).with(shown)
         var all = 0
         var read = 0
         for (p in passages.values) for (s in p.segments) {
             if (!s.matched) continue
             all++
-            if (shown.showPronunciation && showsReading(s.hskLevel, shown.pronunciationAbove)) read++
+            if (prefs.showsReading(s, p.mode)) read++
         }
         wordCount = read to all
     }
@@ -294,7 +302,7 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         if (shown?.index != new.chapter && shown != null) return
         place = new
         val chapter = content.chapters[new.chapter]
-        val before = chapter.starts[new.block.coerceIn(0, chapter.blocks.size)] + new.offset
+        val before = chapter.starts[new.block.coerceIn(0, chapter.starts.size - 1)] + new.offset
         val progress = if (atEnd && new.chapter == content.chapters.lastIndex) 1f else content.progress(new.chapter, before.coerceAtMost(chapter.length))
         library.update(file) { it.copy(place = new, progress = progress) }
     }

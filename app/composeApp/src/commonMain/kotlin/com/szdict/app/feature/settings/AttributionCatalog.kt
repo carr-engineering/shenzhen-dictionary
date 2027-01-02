@@ -157,6 +157,11 @@ internal val ModelCredits: List<Credit> = listOf(
         listOf(CreditLink("NeuTTS", "https://github.com/neuphonic/neutts"), CreditLink("Model", "https://huggingface.co/neuphonic/neutts-mini-1")),
         platforms = setOf(AppPlatform.ANDROID, AppPlatform.IOS),
     ),
+    Credit(
+        "XLS-R", "Speech model by Meta that the pronunciation scorer of SZ Dict was trained from", "Apache-2.0",
+        listOf(CreditLink("Model", "https://huggingface.co/facebook/wav2vec2-xls-r-300m")),
+        platforms = setOf(AppPlatform.ANDROID, AppPlatform.IOS),
+    ),
     // iOS transcribes with the system's on-device speech models; only Android ships these.
     Credit(
         "sherpa-onnx", "Voice recognition runtime", "Apache-2.0", listOf(CreditLink("sherpa-onnx", "https://github.com/k2-fsa/sherpa-onnx")),

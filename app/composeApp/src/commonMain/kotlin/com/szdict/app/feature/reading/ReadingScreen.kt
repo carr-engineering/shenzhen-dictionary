@@ -1,5 +1,11 @@
 package com.szdict.app.feature.reading
 
+import com.szdict.app.feature.pronunciation.practiceOf
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.szdict.app.benchmark.ProbeScroll
 import com.szdict.app.ui.kit.LocalReduceMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -8,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -81,7 +88,12 @@ import com.szdict.app.ui.kit.InputMethodGate
 import com.szdict.app.ui.kit.InputMethodIcon
 import com.szdict.app.ui.kit.LocalSheetInset
 import com.szdict.app.ui.kit.OutlinedActionButton
+import com.szdict.app.ui.kit.MeasuredLineEnds
+import com.szdict.app.ui.kit.PassagePart
 import com.szdict.app.ui.kit.PassageText
+import com.szdict.app.ui.kit.cardSlice
+import com.szdict.app.ui.kit.passageParts
+import com.szdict.app.ui.kit.passageTextStyle
 import com.szdict.app.ui.kit.PronunciationToggle
 import com.szdict.app.ui.kit.SentenceActionButtons
 import com.szdict.app.ui.theme.LocalDictionaryPalette
@@ -103,7 +115,8 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
     val draft = holder.draft
     val handwriting = settings.inputMethod == InputMethod.HANDWRITING
 
-    val scroll = rememberScrollState()
+    val scroll = rememberLazyListState()
+    ProbeScroll("reading", scroll)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val interactions = remember { MutableInteractionSource() }
@@ -114,7 +127,7 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
     val initialReselect = remember { reselect.first }
     val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(reselect) {
-        if (reselect.second == Destination.READING && reselect.first != initialReselect) if (reduceMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0)
+        if (reselect.second == Destination.READING && reselect.first != initialReselect) if (reduceMotion) scroll.scrollToItem(0) else scroll.animateScrollToItem(0)
     }
 
     fun showInputMethod(method: InputMethod) {
@@ -144,16 +157,23 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
     val bottomInset = WindowInsets.ime.union(WindowInsets.navigationBars).asPaddingValues().calculateBottomPadding()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier
-                .widthIn(max = 900.dp)   // GLB-067
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .padding(top = topInset + 8.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val parts = remember { arrayOf(emptyList<PassagePart>()) }
+        val passage = conversion.passage
+        val measurer = rememberTextMeasurer(cacheSize = 64)
+        val textStyle = passageTextStyle()
+        // The width of a paragraph: the page less its margins and those of the card.
+        val textWidth = with(LocalDensity.current) { minOf(maxWidth, 900.dp).roundToPx() - 2 * 16.dp.roundToPx() - 2 * 16.dp.roundToPx() }
+        val lineEnds = remember(measurer, textStyle, textWidth) { MeasuredLineEnds(measurer, textStyle, textWidth) }
+        val paragraphs = remember(passage, lineEnds) { (passage?.let { passageParts(it, parts[0], lineEnds) } ?: emptyList()).also { parts[0] = it } }
+        val side = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        LazyColumn(
+            Modifier.widthIn(max = 900.dp).fillMaxSize(),   // GLB-067
+            state = scroll,
+            contentPadding = PaddingValues(top = topInset + 8.dp, bottom = 24.dp + bottomInset + LocalSheetInset.current),
         ) {
-            LibraryShelf(session)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
+            item("shelf") { LibraryShelf(session) }
+            item("text") { Column(side.padding(top = 20.dp)) {
             Text(
                 strings.text("Text"), Modifier.padding(bottom = 8.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.fg,
@@ -251,37 +271,38 @@ fun ReadingScreen(session: AppSession, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(12.dp))
 
-            val passage = conversion.passage
+            } }
             if (passage != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = palette.bgSoft,
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box {
+                // A paragraph each, in one card: a long text costs what is on the screen (PERF-051).
+                itemsIndexed(paragraphs, key = { i, _ -> i }, contentType = { _, _ -> "paragraph" }) { i, part ->
+                    val first = i == 0
+                    val last = i == paragraphs.lastIndex
+                    Box(side.cardSlice(first, last, palette.bgSoft, palette.border)) {
                         PassageText(
-                            passage = passage,
-                            selectedOffset = holder.selectedOffset,
-                            onTap = holder::onPassageTap,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            passage = part.passage,
+                            selectedOffset = holder.selectedOffset?.takeIf { it in part.start until part.end }?.let { it - part.start },
+                            onTap = { holder.onPassageTap(it + part.start) },
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (first) 12.dp else 0.dp, bottom = if (last) 12.dp else 0.dp),
                         )
-                        InPlaceProgress(
+                        if (first) InPlaceProgress(
                             active = conversion.busy,
                             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                val text = passage.text
-                SentenceActionButtons(
-                    enabled = text.isNotBlank(),
-                    playing = playing != null && playing == holder.playbackKey(),
-                    onPlay = holder::togglePlayback,
-                    onTranslate = holder::translate,
-                    onCopy = holder::copy,
-                )
-            }
+                item("actions") {
+                    Box(side.padding(top = 8.dp)) {
+                        SentenceActionButtons(
+                            enabled = passage.text.isNotBlank(),
+                            playing = playing != null && playing == holder.playbackKey(),
+                            onPlay = holder::togglePlayback,
+                            onTranslate = holder::translate,
+                            onCopy = holder::copy,
+                            onPractise = session.practiceOf(passage.text),
+                            saving = com.szdict.app.ui.kit.sentenceToSave(passage.text, passage.mode),
+                        )
+                    }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import com.szdict.voice.VoiceEngine
 import com.szdict.voice.VoiceEngineConfig
 import com.szdict.voice.VoiceEngines
 import com.szdict.voice.VoiceModelFiles
+import com.szdict.voice.VoiceStream
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,7 @@ import kotlinx.coroutines.withContext
  */
 class SherpaSpeechRecognizer(
     private val files: () -> VoiceModelFiles?,
-    private val config: VoiceEngineConfig = VoiceEngineConfig(),
+    private val config: VoiceEngineConfig = VoiceEngineConfig(maxUtteranceSeconds = 25f),
 ) : SpeechRecognizer {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "voice-recognizer").apply { isDaemon = true } }
     private val dispatcher = executor.asCoroutineDispatcher()
@@ -44,13 +45,19 @@ class SherpaSpeechRecognizer(
         val stream = engine.createStream()
         try {
             var last = ""
+            val long = LongUtterance()
             audio.collect { frame ->
                 stream.accept(frame)
                 val text = stream.text()
-                if (stream.isEndpoint()) {
-                    if (text.isNotBlank()) emit(SpeechEvent.Committed(text))
+                val divided = long.hear(frame) && text.isNotBlank()
+                if (divided || stream.isEndpoint()) {
+                    // The recogniser's own limit may fall into a word: what was said until here comes first.
+                    if (divided) stream.accept(UtteranceEnd.PAUSE)
+                    val whole = if (text.isBlank() && !divided) text else stream.close()
+                    if (whole.isNotBlank()) emit(SpeechEvent.Committed(whole))
                     emit(SpeechEvent.Endpoint)
                     stream.reset()
+                    long.reset()
                     last = ""
                 } else if (text != last) {
                     last = text
@@ -58,8 +65,8 @@ class SherpaSpeechRecognizer(
                 }
             }
             // Stopping commits a non-empty live utterance (VOICE-025).
-            stream.finish()
-            val text = stream.text()
+            stream.accept(UtteranceEnd.PAUSE)
+            val text = stream.close()
             if (text.isNotBlank()) emit(SpeechEvent.Committed(text))
         } finally {
             stream.release()
@@ -67,6 +74,13 @@ class SherpaSpeechRecognizer(
             if (releasePending && sessions == 0) releaseOnThread()
         }
     }.flowOn(dispatcher)
+
+    /** The text of the utterance that ends here, with its last character (see [UtteranceEnd]). */
+    private fun VoiceStream.close(): String {
+        val before = text()
+        accept(UtteranceEnd.SOUND)
+        return UtteranceEnd.text(before, text())
+    }
 
     private fun loadOnThread(): VoiceEngine {
         releasePending = false

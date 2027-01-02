@@ -20,13 +20,18 @@ internal class Analysis(val passage: AnalysedPassage, val hits: Map<String, List
 
 /** The difficulty of a word (SET-030): the syllabus knows its reading, or its hardest character decides. */
 internal class HskDifficulty(private val words: Map<Int, Int>, private val characters: Map<String, Int>) {
-    fun of(entry: EntryRow): Int? {
-        words[entry.id]?.let { return it }
+    fun of(entry: EntryRow): Int? = of(entry.id, entry.simp)
+
+    fun of(id: Int, simplified: String): Int? {
+        words[id]?.let { return it }
         var hardest = 0
         // HSK lists simplified characters only, whatever script the text is in.
-        for (cp in entry.simp.cps()) hardest = maxOf(hardest, characters[cpToString(cp)] ?: return null)
+        for (cp in simplified.cps()) hardest = maxOf(hardest, characters[cpToString(cp)] ?: return null)
         return hardest.takeIf { it > 0 }
     }
+
+    /** The level of an entry that is a word of HSK, by its reading; null for every other. */
+    fun ofWord(id: Int): Int? = words[id]
 
     fun ofCharacter(character: String): Int? = characters[character]
 }
@@ -59,13 +64,15 @@ internal class Segmenter(private val store: DictionaryStore) {
         for (part in words.toSet().chunked(1500)) {
             currentCoroutineContext().ensureActive()
             val hits = store.headwordExact(part.map(::lookupKey))
-            val entries = store.entries(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
+            val spellings = store.spellings(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
             for (word in part) {
-                val own = hits[lookupKey(word)]?.sortedWith(headComparator)?.mapNotNull { entries[it.proj.id] }?.distinctBy { it.id } ?: continue
+                val own = hits[lookupKey(word)]?.sortedWith(headComparator)?.map { it.proj }?.filter { it.id in spellings }?.distinctBy { it.id } ?: continue
                 // 后 in a Simplified text is 后 and 後, in a Traditional one only 后.
-                val spelled = own.filter { e -> (simplified != false && e.simp == word) || (simplified != true && e.trad == word) }.ifEmpty { own }
+                val spelled = own.filter { e -> spellings.getValue(e.id).let { (trad, simp) -> (simplified != false && simp == word) || (simplified != true && trad == word) } }.ifEmpty { own }
                 val known = spelled.filter { !it.isUnihan }.ifEmpty { spelled }
-                out[word] = WordForms(known.map { it.id }, known.mapNotNull(levels::of).minOrNull())
+                out[word] = WordForms(
+                    known.map { it.id }, known.mapNotNull { levels.of(it.id, spellings.getValue(it.id).second) }.minOrNull(), known.mapNotNull { levels.ofWord(it.id) }.minOrNull(),
+                )
             }
         }
         return out
@@ -79,8 +86,8 @@ internal class Segmenter(private val store: DictionaryStore) {
         // HSK lists simplified characters: a traditional one has the level of what it is simplified to.
         for (part in rest.chunked(1500)) {
             val hits = store.headwordExact(part)
-            val entries = store.entries(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
-            for (c in part) hits[c]?.mapNotNull { h -> entries[h.proj.id]?.takeIf { it.trad == c }?.let { levels.ofCharacter(it.simp) } }?.minOrNull()?.let { out[c] = it }
+            val spellings = store.spellings(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
+            for (c in part) hits[c]?.mapNotNull { h -> spellings[h.proj.id]?.takeIf { it.first == c }?.let { levels.ofCharacter(it.second) } }?.minOrNull()?.let { out[c] = it }
         }
         return out
     }
@@ -360,6 +367,7 @@ internal class Segmenter(private val store: DictionaryStore) {
                     reading = readingOf(e),
                     toneColourable = e.syllables.isNotEmpty() && e.syllables.size == text.substring(seg.start, seg.end).cpCount(),
                     hskLevel = levels.of(e),
+                    hskWord = levels.ofWord(e.id) != null,
                 )
             }
         }
@@ -373,7 +381,7 @@ internal class Segmenter(private val store: DictionaryStore) {
         /** Key of a span that may not be a word (it starts or ends inside a foreign word); never looked up. */
         private val NO_KEY = charArrayOf(0.toChar()).concatToString()
         private const val BATCH_KEYS = 6000
-        private const val LATTICE_BEAM = 40.0
+        const val LATTICE_BEAM = 40.0
 
         /**
          * Per-word penalty of the passage lattice (TXT-026 caller penalty): a near tie between a

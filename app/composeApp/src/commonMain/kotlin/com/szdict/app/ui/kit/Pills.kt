@@ -215,3 +215,6 @@ fun CountChip(count: Int) {
         )
     }
 }
+
+/** 1001 as 1,001. */
+internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()

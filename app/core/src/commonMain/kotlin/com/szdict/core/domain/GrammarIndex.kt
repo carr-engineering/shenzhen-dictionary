@@ -9,6 +9,8 @@ import com.szdict.core.api.GrammarLessonRef
 import com.szdict.core.api.GrammarPoint
 import com.szdict.core.api.GrammarRun
 import com.szdict.core.api.GrammarWord
+import com.szdict.core.api.Script
+import com.szdict.core.api.plainText
 import com.szdict.core.store.Codec
 import com.szdict.core.store.DictionaryStore
 import com.szdict.core.store.EntryRow
@@ -49,6 +51,10 @@ internal class GrammarIndex(private val store: DictionaryStore, private val cant
     }
 
     suspend fun points(): List<GrammarPoint> = catalogue().points
+
+    /** By title, whatever quotation mark it begins with. */
+    suspend fun beyondHsk(): List<GrammarLessonRef> = catalogue().lessons.values.filter { it.levels.isEmpty() }
+        .sortedBy { ref -> ref.title.plainText(Script.SIMPLIFIED).lowercase().filter { it.isLetterOrDigit() || it == ' ' } }
 
     /**
      * Lessons of these dictionary entries, each once: by HSK level, those outside the syllabus last, and

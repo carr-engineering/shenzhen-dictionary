@@ -24,9 +24,9 @@ import org.khronos.webgl.Int8Array
 
 // ---- the books, in the browser's own database ----
 
-private fun jsStore(mode: String, act: (JsAny) -> JsAny?): Promise<JsAny?> = js(
+private fun jsStore(database: String, mode: String, act: (JsAny) -> JsAny?): Promise<JsAny?> = js(
     """new Promise(function (resolve, reject) {
-        var open = indexedDB.open('szdict-books', 1);
+        var open = indexedDB.open(database, 1);
         open.onupgradeneeded = function () { open.result.createObjectStore('files'); };
         open.onerror = function () { reject(open.error); };
         open.onsuccess = function () {
@@ -46,26 +46,32 @@ private fun jsGet(store: JsAny, name: String): JsAny? = js("store.get(name)")
 private fun jsPut(store: JsAny, name: String, bytes: Int8Array): JsAny? = js("store.put(bytes, name)")
 private fun jsDelete(store: JsAny, name: String): JsAny? = js("store.delete(name)")
 
-private object BrowserFolder : BookFolder {
+private class BrowserFolder(private val database: String) : BookFolder {
     override val label: String? = null
     override suspend fun reachable(): Boolean = true
 
     @Suppress("UNCHECKED_CAST")
     override suspend fun list(): List<String> = runCatching {
-        val keys = jsStore("readonly", ::jsKeys).await<JsAny?>() as? JsArray<JsString> ?: return emptyList()
+        val keys = jsStore(database, "readonly", ::jsKeys).await<JsAny?>() as? JsArray<JsString> ?: return emptyList()
         (0 until keys.length).mapNotNull { keys[it]?.toString() }
     }.getOrDefault(emptyList())
 
     override suspend fun read(name: String): ByteArray? =
-        runCatching { (jsStore("readonly") { jsGet(it, name) }.await<JsAny?>() as? Int8Array)?.toBytes() }.getOrNull()
+        runCatching { (jsStore(database, "readonly") { jsGet(it, name) }.await<JsAny?>() as? Int8Array)?.toBytes() }.getOrNull()
 
     override suspend fun write(name: String, bytes: ByteArray): Boolean {
         val data = bytes.toJsBytes()
-        return runCatching { jsStore("readwrite") { jsPut(it, name, data) }.await<JsAny?>() }.isSuccess
+        return runCatching { jsStore(database, "readwrite") { jsPut(it, name, data) }.await<JsAny?>() }.isSuccess
     }
 
-    override suspend fun delete(name: String): Boolean = runCatching { jsStore("readwrite") { jsDelete(it, name) }.await<JsAny?>() }.isSuccess
+    override suspend fun delete(name: String): Boolean = runCatching { jsStore(database, "readwrite") { jsDelete(it, name) }.await<JsAny?>() }.isSuccess
+
+    // Nobody but the app writes here, and it never changes a book.
+    override suspend fun stamp(name: String): String? = "kept"
 }
+
+private val books = BrowserFolder("szdict-books")
+private val spare = BrowserFolder("szdict-books-prepared")
 
 // ---- files ----
 
@@ -111,7 +117,8 @@ private fun jsSave(name: String, bytes: Int8Array): Unit = js(
 
 class WebBookPlatform : BookPlatform {
     override val hasUserFolders: Boolean = false
-    override suspend fun folder(): BookFolder = BrowserFolder
+    override suspend fun folder(): BookFolder = books
+    override suspend fun spare(): BookFolder = spare
     override suspend fun pickFolder(): BookFolder? = null
     override suspend fun useFolder(folder: BookFolder?) {}
     override suspend fun pickBooks(): List<PickedFile> = read(jsPick(".epub,.md,.markdown,.txt,application/epub+zip,text/plain,text/markdown", true).await<JsArray<JsFile>>())

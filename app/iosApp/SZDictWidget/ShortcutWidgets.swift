@@ -26,7 +26,7 @@ enum ShortcutAction: String, CaseIterable {
         switch self {
         case .readClipboard: "Read clipboard"
         case .openCamera: "Scan Chinese"
-        case .openVoice: "Voice"
+        case .openVoice: "Subtitles"
         case .randomWord: "Random word"
         }
     }

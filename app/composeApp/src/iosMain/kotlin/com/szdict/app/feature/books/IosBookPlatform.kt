@@ -18,6 +18,11 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSFileCoordinator
+import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSDate
+import platform.Foundation.NSFileModificationDate
+import platform.Foundation.NSFileSize
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
@@ -44,6 +49,7 @@ import platform.UniformTypeIdentifiers.UTType
 import platform.UniformTypeIdentifiers.UTTypeEPUB
 import platform.UniformTypeIdentifiers.UTTypeFolder
 import platform.UniformTypeIdentifiers.UTTypeImage
+import platform.UniformTypeIdentifiers.UTTypeJSON
 import platform.UniformTypeIdentifiers.UTTypePlainText
 import platform.darwin.NSObject
 
@@ -108,6 +114,12 @@ private class UrlFolder(val url: NSURL, private val scoped: Boolean) : BookFolde
     }
 
     override suspend fun delete(name: String): Boolean = use { child(name)?.let { files.removeItemAtURL(it, null) } ?: false }
+
+    override suspend fun stamp(name: String): String? = use {
+        val about = child(name)?.path?.let { files.attributesOfItemAtPath(it, null) } ?: return@use null
+        val changed = about[NSFileModificationDate] as? NSDate ?: return@use null
+        "${about[NSFileSize]}:${(changed.timeIntervalSince1970 * 1000).toLong()}"
+    }
 }
 
 class IosBookPlatform : BookPlatform {
@@ -122,6 +134,12 @@ class IosBookPlatform : BookPlatform {
 
     override val hasUserFolders: Boolean = true
     override suspend fun folder(): BookFolder = chosen ?: inside
+
+    private val spare: UrlFolder by lazy {
+        val caches = NSFileManager.defaultManager.URLsForDirectory(NSCachesDirectory, NSUserDomainMask).first() as NSURL
+        UrlFolder(caches.URLByAppendingPathComponent("books", isDirectory = true)!!, scoped = false)
+    }
+    override suspend fun spare(): BookFolder = spare
 
     /** The pickers hold their delegate weakly, so it is kept here while one is open. */
     private var delegate: NSObject? = null
@@ -159,6 +177,11 @@ class IosBookPlatform : BookPlatform {
     override suspend fun pickBooks(): List<PickedFile> {
         val urls = documents(listOfNotNull(UTTypeEPUB, UTTypePlainText, markdownType), asCopy = true, several = true)
         return withContext(Dispatchers.IO) { urls.mapNotNull(::readBookFile) }
+    }
+
+    override suspend fun pickData(): PickedFile? {
+        val url = documents(listOf(UTTypeJSON), asCopy = true, several = false).firstOrNull() ?: return null
+        return withContext(Dispatchers.IO) { readBookFile(url) }
     }
 
     override suspend fun pickPicture(): ByteArray? = present<NSData?>(null) { cont ->

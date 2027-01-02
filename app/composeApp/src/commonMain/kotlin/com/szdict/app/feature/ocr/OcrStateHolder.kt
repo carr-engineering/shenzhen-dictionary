@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.szdict.app.AppSession
+import com.szdict.app.ui.kit.AltChoice
 import com.szdict.app.SheetSentence
 import com.szdict.app.chineseTag
 import com.szdict.app.feature.books.BookPlayer
@@ -58,14 +59,6 @@ class OcrCapture(val id: Long, val image: WorkingImage, val origin: ImageOrigin,
     val source: CaptureSource get() = origin.source
 }
 
-/** One chip of the alternatives bar. */
-data class AltChoice(
-    val text: String,
-    /** Shown at this position now. */
-    val current: Boolean,
-    /** What the recogniser read here; picking it undoes a correction. */
-    val recognised: Boolean,
-)
 
 /** Asks the views to bring a character into view after stepping (CAM-067, CAM-070). */
 data class OcrFocusRequest(val id: Int, val line: Int, val ref: CharRef?, val zoomIn: Boolean = false)

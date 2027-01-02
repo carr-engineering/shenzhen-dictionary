@@ -1,5 +1,6 @@
 package com.szdict.app.feature.ocr
 
+import com.szdict.app.ui.kit.AltChoice
 import com.szdict.app.Destination
 import com.szdict.app.feature.conversion.CountingDictionary
 import com.szdict.app.feature.conversion.ScriptVariant
