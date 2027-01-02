@@ -355,7 +355,7 @@ private fun FlashcardsCard(study: BookStudy, numbers: StudyNumbers, onExport: ()
                         RoundedCornerShape(9.dp), palette.panel, contentColor = palette.fg, shadowElevation = 3.dp,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            val text = study.known[word.text]?.headword ?: word.text
+                            val text = study.known[word.key]?.headword ?: word.text
                             // A picture of a card: it does not grow with the text size.
                             Text(text, fontSize = with(LocalDensity.current) { (if (text.length <= 2) 22 else 15).dp.toSp() }, maxLines = 1)
                         }
@@ -398,7 +398,7 @@ private fun WordsPane(
         else LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(top = with(density) { bar.toDp() }, bottom = navigationBottom() + 24.dp)) {
             if (!study.complete && !study.failed) item { StillCounting(study, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             if (words.isEmpty()) item { Text(strings.text("No words like this"), Modifier.padding(16.dp), color = palette.muted) }
-            itemsIndexed(words, key = { _, w -> w.text }) { i, word ->
+            itemsIndexed(words, key = { _, w -> w.key }) { i, word ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = palette.border)
                 StudyWordRow(session, study, word) { id -> session.openEntry(id, nested = true) }
             }
@@ -435,8 +435,8 @@ private fun LookUpVisible(study: BookStudy, words: List<StudyWord>, state: LazyL
 private fun StudyWordRow(session: AppSession, study: BookStudy, word: StudyWord, onOpen: (Int) -> Unit) {
     val strings = appStrings()
     val palette = LocalDictionaryPalette.current
-    val info = study.known[word.text]
-    var open by rememberSaveable(word.text) { mutableStateOf(false) }
+    val info = study.known[word.key]
+    var open by rememberSaveable(word.key) { mutableStateOf(false) }
     val readings = info?.readings.orEmpty()
     val several = readings.size > 1
     Column(Modifier.fillMaxWidth().animateContentSize()) {

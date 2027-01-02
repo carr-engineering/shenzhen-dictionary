@@ -281,7 +281,7 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
         return AnalysedPassage(text, mode, segmentation, generation, segs, covered)
     }
 
-    override suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> =
+    override suspend fun wordForms(words: Collection<String>, written: Script?, oneReading: Boolean): Map<String, WordForms> =
         words.mapNotNull { w -> matchHead(w).takeIf { it.isNotEmpty() }?.let { m -> w to WordForms(m.map { it.id }, m.mapNotNull { it.hsk.minOrNull() }.minOrNull(), m.mapNotNull { it.hsk.minOrNull() }.minOrNull()) } }.toMap()
 
     override suspend fun characterLevels(characters: Collection<String>): Map<String, Int> =

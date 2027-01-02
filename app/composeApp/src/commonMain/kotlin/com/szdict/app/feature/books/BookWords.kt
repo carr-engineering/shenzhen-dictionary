@@ -55,6 +55,8 @@ internal class PartWords(val words: IntArray, val characters: IntArray, val sent
  */
 internal class BookWords(val titles: List<String>) {
     val words = ArrayList<String>()
+    /** By word: the entries its sentences chose where the spelling has several words (TXT-149), so 还 may be there twice; otherwise empty. Not kept in the file. */
+    val chosen = ArrayList<List<Int>>()
     val characters = ArrayList<String>()
     /** By word, as far as they were looked up: what the dictionary knows of it; null for nothing. */
     val forms = ArrayList<WordForms?>()
@@ -150,7 +152,7 @@ internal class BookWords(val titles: List<String>) {
     }
 
     companion object {
-        private const val MAGIC = "SZ words 3"
+        private const val MAGIC = "SZ words 4"
 
         /** What [write] wrote for the same [stamp]; null for anything else, and the book is counted again. */
         fun read(bytes: ByteArray, stamp: String): BookWords? = runCatching {
@@ -199,6 +201,8 @@ internal class Counted(
 internal class BookCounter(
     private val content: BookContent, private val dictionary: Dictionary, private val written: Script?,
     private val between: Duration = 500.milliseconds,
+    /** Whether the sentences decide between words of one spelling, where the dictionary can tell. */
+    private val choose: Boolean = true,
 ) {
     val book = BookWords(content.chapters.map { it.title.replace('\n', ' ') })
 
@@ -209,6 +213,7 @@ internal class BookCounter(
     @Volatile var judge: Judge = { WordState.NEW }
 
     private val wordIds = HashMap<String, Int>()
+    private val chosenIds = HashMap<Pair<String, List<Int>>, Int>()
     /** By code unit: number of the character + 1. The ones beyond the first 65,536 are looked up by name. */
     private val characterIds = IntArray(1 shl 16)
     private val rareIds = HashMap<String, Int>()
@@ -230,7 +235,7 @@ internal class BookCounter(
 
     /** Counts on for a while. */
     suspend fun advance(): Counted {
-        if (!opened) { splitter = dictionary.wordSplitter(); opened = true }
+        if (!opened) { splitter = dictionary.wordSplitter(choose); opened = true }
         val started = TimeSource.Monotonic.markNow()
         var breath = started
         // The first chapter is shown at once. What is shown of a long book takes long to put together: that is done less often.
@@ -273,15 +278,16 @@ internal class BookCounter(
         length += text.length
         if (text.isBlank()) return
         val splitter = splitter
-        if (splitter != null) splitter.split(text) { start, end, matched -> word(text, start, end, matched) }
-        else for (s in dictionary.analyseChunked(text, SegmentationMode.HANZI).segments) word(text, s.start, s.end, s.matched)
+        if (splitter != null) splitter.split(text) { start, end, matched, entries -> word(text, start, end, matched, entries) }
+        else for (s in dictionary.analyseChunked(text, SegmentationMode.HANZI).segments) word(text, s.start, s.end, s.matched, emptyList())
         characters(text)
     }
 
-    private fun word(text: String, start: Int, end: Int, matched: Boolean) {
+    private fun word(text: String, start: Int, end: Int, matched: Boolean, entries: List<Int>) {
         val word = text.substring(start, end)
         if (!matched && word.none(::isHan)) return
-        val id = wordIds.getOrPut(word) { book.words += word; book.words.lastIndex }
+        val id = if (entries.isEmpty()) wordIds.getOrPut(word) { book.words += word; book.chosen += entries; book.words.lastIndex }
+        else chosenIds.getOrPut(word to entries) { book.words += word; book.chosen += entries; book.words.lastIndex }
         partWords.add(id)
         wholeWords.add(id)
     }
@@ -314,9 +320,11 @@ internal class BookCounter(
         val started = TimeSource.Monotonic.markNow()
         val finished = part < 0 && done == book.parts.size
         while (book.forms.size < book.words.size) {
-            val next = book.words.subList(book.forms.size, minOf(book.words.size, book.forms.size + LOOKED_UP)).toList()
-            val forms = dictionary.wordForms(next, written)
-            for (w in next) book.addForms(forms[w])
+            val next = book.forms.size until minOf(book.words.size, book.forms.size + LOOKED_UP)
+            val (usual, chosen) = next.partition { book.chosen[it].isEmpty() }
+            val forms = dictionary.wordForms(usual.map(book.words::get), written, oneReading = splitter?.chooses == true)
+            val own = if (chosen.isEmpty()) emptyMap() else dictionary.chosenForms(chosen.map(book.chosen::get))
+            for (i in next) book.addForms(if (book.chosen[i].isEmpty()) forms[book.words[i]] else own[book.chosen[i]])
         }
         if (book.levels.size < book.characters.size) {
             val next = book.characters.subList(book.levels.size, book.characters.size).toList()

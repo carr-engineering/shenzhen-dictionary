@@ -28,8 +28,31 @@ class BookSplitterTest {
 
     private suspend fun assertSame(dictionary: Dictionary, splitter: WordSplitter, text: String) {
         val pieces = ArrayList<String>()
-        splitter.split(text) { start, end, matched -> pieces += text.substring(start, end) + if (matched) "" else "?" }
+        splitter.split(text) { start, end, matched, _ -> pieces += text.substring(start, end) + if (matched) "" else "?" }
         assertEquals(dictionary.analyse(text, SegmentationMode.HANZI).segments.map { text.substring(it.start, it.end) + if (it.matched) "" else "?" }, pieces, text)
+    }
+
+    /** TXT-149: and where a spelling stands for several words, the one the reader shows; the time it takes for a novel. */
+    @Test
+    fun theSentenceChoosesAsInTheReader() = real(DictMode.MANDARIN) { dictionary, _ ->
+        val splitter = assertNotNull(dictionary.wordSplitter(choose = true))
+        if (!splitter.chooses) return@real println("SKIPPED: no word choice model")
+        val lines = book.readLines().filter { it.isNotBlank() }
+        var asked = 0
+        for (text in lines.filterIndexed { i, _ -> i % 8 == 0 && lines[i].length <= 400 } + listOf("𠮷野家还没还我钱。他长大了，头发很长！", "“后来呢？”皇后问。")) {
+            val want = dictionary.analyse(text, SegmentationMode.HANZI).segments.associate { (it.start to it.end) to if (it.options.isEmpty()) emptySet() else it.options[0].entryIds.toSet() }
+            val got = HashMap<Pair<Int, Int>, Set<Int>>()
+            splitter.split(text) { start, end, _, entries -> got[start to end] = entries.toSet(); if (entries.isNotEmpty()) asked++ }
+            assertEquals(want, got, text)
+        }
+        val form = dictionary.wordForms(listOf("行", "的"), null, oneReading = true)
+        for (f in form.values) assertEquals(1, dictionary.entryCards(f.entryIds, com.szdict.core.api.Script.SIMPLIFIED).map { it.reading.canonical.lowercase() }.distinct().size)
+        for (choose in listOf(false, true)) {
+            val s = assertNotNull(dictionary.wordSplitter(choose))
+            val from = System.nanoTime()
+            for (l in lines) s.split(l) { _, _, _, _ -> }
+            println("RESULT choose $choose: ${(System.nanoTime() - from) / 1_000_000} ms for ${lines.sumOf { it.length }} characters, $asked asked")
+        }
     }
 
     private val book = File("../composeApp/src/commonMain/composeResources/files/books/hulanhezhuan.md")

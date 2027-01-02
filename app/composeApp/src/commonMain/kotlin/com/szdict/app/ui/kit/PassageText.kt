@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.szdict.app.i18n.appStrings
 import com.szdict.app.ui.theme.DictionaryPalette
 import com.szdict.app.ui.theme.LocalDictionaryPalette
 import com.szdict.core.api.AnalysedPassage
@@ -184,7 +185,8 @@ fun PassageText(
         }
     }
 
-    val targets = remember(passage, prefs.showPronunciation) { passageTargets(passage, prefs.showPronunciation) }
+    val strings = appStrings()
+    val targets = remember(passage, prefs.showPronunciation, strings) { passageTargets(passage, prefs.showPronunciation) { strings.text("{0}, reading not certain", it) } }
     var cursor by remember(text) { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
     val inputMode = LocalInputModeManager.current
@@ -368,8 +370,17 @@ internal fun passageOffsetAt(
     return passage.normaliseOffset(hit).takeUnless { text[it].isWhitespace() }
 }
 
-/** A reading to draw: one syllable over its character ([tone] set) or a whole word's reading ([tone] null). */
-internal class RubyItem(val measured: TextLayoutResult, val top: Float, val tone: Int?, val slot: RubySlot)
+/**
+ * A reading to draw: one syllable over its character ([tone] set) or a whole word's reading ([tone] null).
+ * [mark]: the small question mark behind a reading the sentence does not settle (TXT-036); [slot] has room for it.
+ */
+internal class RubyItem(val measured: TextLayoutResult, val top: Float, val tone: Int?, val slot: RubySlot, val mark: TextLayoutResult? = null)
+
+/** Whether the sentence leaves the reading of this word open (TXT-036). */
+internal val com.szdict.core.api.PassageSegment.unsure: Boolean get() = matched && readingProbability < SURE_READING
+
+/** Of the readings under this probability about one in four is wrong (pipeline/word_choice/RESULTS.md). */
+private const val SURE_READING = 0.9f
 
 /** [baseline]: of the readings, below the top of their line's band. */
 internal class RubyPlan(val items: List<RubyItem>, val placements: List<RubyPlacement>, val baseline: Float)
@@ -392,6 +403,12 @@ internal fun rubyPlan(
 ): RubyPlan {
     val measuredByReading = HashMap<String, TextLayoutResult>()
     fun measure(reading: String) = measuredByReading.getOrPut(reading) { measurer.measure(reading, rubyStyle, softWrap = false, maxLines = 1) }
+    val question by lazy { measurer.measure("?", rubyStyle.copy(fontSize = rubyStyle.fontSize * 0.8f), softWrap = false, maxLines = 1) }
+    /** The reading stays over its glyph; the mark behind it takes its own room. */
+    fun slot(line: Int, center: Float, measured: TextLayoutResult, mark: TextLayoutResult?): RubySlot {
+        val extra = mark?.size?.width?.toFloat() ?: 0f
+        return RubySlot(line, center + extra / 2f, measured.size.width + extra)
+    }
     val items = ArrayList<RubyItem>()
     for (segment in passage.segments) {
         if (!segment.matched || segment.reading.isEmpty || segment.end > text.length || !shows(segment)) continue
@@ -403,8 +420,8 @@ internal fun rubyPlan(
             while (i < segment.end && n < syllables.size) {
                 val box = boxes[i]
                 val measured = measure(syllables[n])
-                val slot = RubySlot(layout.getLineForOffset(i), box.center.x - trailingSpacingPx / 2f, measured.size.width.toFloat())
-                items += RubyItem(measured, box.top, tones.getOrElse(n) { 0 }, slot)
+                val mark = if (segment.unsure && n == syllables.lastIndex) question else null
+                items += RubyItem(measured, box.top, tones.getOrElse(n) { 0 }, slot(layout.getLineForOffset(i), box.center.x - trailingSpacingPx / 2f, measured, mark), mark)
                 i += codePointLength(text, i)
                 n++
             }
@@ -418,8 +435,8 @@ internal fun rubyPlan(
                 i += codePointLength(text, i)
             }
             val measured = measure(segment.reading.display)
-            val slot = RubySlot(line, (firstBox.left + right - trailingSpacingPx) / 2f, measured.size.width.toFloat())
-            items += RubyItem(measured, firstBox.top, null, slot)
+            val mark = if (segment.unsure) question else null
+            items += RubyItem(measured, firstBox.top, null, slot(line, (firstBox.left + right - trailingSpacingPx) / 2f, measured, mark), mark)
         }
     }
     val baseline = measure("a").firstBaseline
@@ -441,6 +458,7 @@ internal fun DrawScope.drawRuby(plan: RubyPlan, toneColors: Boolean, palette: Di
         val y = item.top + 1.dp.toPx() + plan.baseline - item.measured.firstBaseline * scale
         withTransform({ translate(placement.left, y); scale(scale, scale, pivot = Offset.Zero) }) {
             drawText(item.measured, color = color)
+            item.mark?.let { drawText(it, color = palette.amber, topLeft = Offset(item.measured.size.width.toFloat(), item.measured.firstBaseline - it.firstBaseline)) }
         }
     }
 }

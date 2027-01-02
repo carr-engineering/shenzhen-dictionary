@@ -627,6 +627,12 @@ of about 4 KB keyed by the first context of the page — each quantity with its 
 (`DATA-154`). Segmentation (`TXT-012`) never reads them; a companion without them (Cantonese, an older
 file) is scored with `DATA-152`/`DATA-153`. Physical layout: `contract/SCHEMA.md` note 25.
 
+`DATA-157` `[MUST]` **Word choice model** (Mandarin; used by `TXT-027`): the companion table `word_choice` with a
+small neural network (1.4 MB) and the list of written forms with several entries, each with the entries its answers
+stand for. The network comes from `pipeline/word_choice/model/c.bin`; every dataset build makes the list anew from
+its own entries (`pipeline/szdict/word_choice.py`), since entry ids change. Written and tested by the research in `pipeline/word_choice`.
+Physical layout: `contract/SCHEMA.md` note 26.
+
 ---
 
 ### 8. HSK data
@@ -810,6 +816,7 @@ Language-model companion file:
 - `abbr_idx(key TEXT PRIMARY KEY, postings BLOB)` — `DATA-151`; postings from alternative readings
   carry the `alt` kind (`DATA-192`)
 - `bigram(left INTEGER PRIMARY KEY, block BLOB)` — `DATA-153`
+- `word_choice(name TEXT PRIMARY KEY, data BLOB)` — `DATA-157`, Mandarin
 
 `DATA-142` `[REC]` Indexes: exactly the ones the queries need, and **no reverse indexes**. Required:
 `headword(key, entry_id)`, `reading(key, entry_id)`, `hsk_row(level, sort_key, row_id)`,

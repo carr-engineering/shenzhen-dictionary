@@ -78,7 +78,7 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
         try {
             if (choice.order == WordOrder.READING && study.complete) study.lookUp(all)
             val known = study.known.toMap()
-            val sorted = withContext(Dispatchers.Default) { WordExport.ordered(all, choice.order) { known[it.text] } }
+            val sorted = withContext(Dispatchers.Default) { WordExport.ordered(all, choice.order) { known[it.key] } }
             study.lookUp(sorted.take(LINES))
             value = sorted
         } catch (e: CancellationException) { throw e } catch (_: Exception) { value = all }
@@ -172,7 +172,7 @@ private fun Preview(study: BookStudy, words: List<StudyWord>, choice: ExportChoi
     val back = if (pleco) listOf(WordField.READING, WordField.MEANING) else choice.on(CardSide.BACK)
     val shown = if (pleco) choice.copy(numbers = false) else choice
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
-        for (side in listOf(front, back)) CardFace(side, first, study.known[first.text], shown, names, Modifier.weight(1f).fillMaxHeight())
+        for (side in listOf(front, back)) CardFace(side, first, study.known[first.key], shown, names, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
@@ -218,7 +218,7 @@ private fun Lines(study: BookStudy, words: List<StudyWord>, choice: ExportChoice
             line("1", fields.map { names.columns[it.ordinal] }, head = true)
             words.forEachIndexed { i, word ->
                 HorizontalDivider(color = palette.border)
-                line("${i + 2}", fields.map { WordExport.value(it, word, study.known[word.text], choice, names) })
+                line("${i + 2}", fields.map { WordExport.value(it, word, study.known[word.key], choice, names) })
             }
         }
     }

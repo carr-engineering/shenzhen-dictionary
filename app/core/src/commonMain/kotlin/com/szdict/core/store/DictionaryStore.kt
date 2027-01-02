@@ -1084,6 +1084,18 @@ internal class DictionaryStore private constructor(
         return out
     }
 
+    /** The reading of entries; a name is read like the word it is made of. */
+    suspend fun readings(ids: Collection<Int>): Map<Int, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val out = HashMap<Int, String>(ids.size * 2)
+        read { c ->
+            c.query("SELECT id, reading_canonical FROM entry WHERE id IN (SELECT value FROM json_each(?))", { it.bindText(1, Codec.jsonIntArray(ids)) }) {
+                out[it.getLong(0).toInt()] = it.getText(1).lowercase()
+            }
+        }
+        return out
+    }
+
     /** Traditional and simplified spelling of entries, without the rest. */
     suspend fun spellings(ids: Collection<Int>): Map<Int, Pair<String, String>> {
         if (ids.isEmpty()) return emptyMap()
@@ -1094,6 +1106,32 @@ internal class DictionaryStore private constructor(
             }
         }
         return out
+    }
+
+    private val wordChoiceLock = kotlinx.coroutines.sync.Mutex()
+    private var wordChoice: com.szdict.core.engine.WordChoice? = null
+    private var wordChoiceFrom: Db? = null
+
+    /** The model that picks among the entries of a word (`word_choice` of the companion), or null where the companion has none. */
+    suspend fun wordChoice(): com.szdict.core.engine.WordChoice? {
+        val db = lm ?: return null
+        return wordChoiceLock.withLock {
+            if (wordChoiceFrom !== db) {
+                wordChoice = withContext(io) {
+                    try {
+                        val parts = HashMap<String, ByteArray>()
+                        db.use { c -> c.query("SELECT name, data FROM word_choice", {}) { parts[it.getText(0)] = it.getBlob(1) } }
+                        com.szdict.core.engine.WordChoice(parts.getValue("model"), parts.getValue("forms").decodeToString())
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                wordChoiceFrom = db
+            }
+            wordChoice
+        }
     }
 
     // ---- English pack (SCHEMA `packs/english.db`) ----

@@ -82,7 +82,7 @@ class ReadingDesk(private val session: AppSession, private val desk: UserDesk) {
                 val rows = found.mapNotNull { (cards, entries) ->
                     val marks = cards.map { it.marked() }
                     val known = marks.any { before.verdict(it.words, it.level).known }
-                    // KNOW-013: a spelling with several readings gets no point, for nobody knows which one was read.
+                    // KNOW-013: a spelling with several readings gets no point where nobody knows which one was read: in Cantonese, or without the model.
                     if (cards.size > 1 && !known) return@mapNotNull null
                     val m = marks[0]
                     MetWord(cards[0], entries, met(known, after.verdict(m.words, m.level).known, m.words.minOfOrNull(before::points) ?: 0))

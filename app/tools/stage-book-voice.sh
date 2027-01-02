@@ -5,8 +5,9 @@
 #   tools/stage-book-voice.sh <neutts checkout> <folder with the two .gguf files> [--pack <folder for the archives>]
 #
 # The checkout is NeuTTS 2.0.1 (commit 508ae30) with app/bookvoice/neutts-pinyin.patch applied (git apply): it adds typed
-# pinyin (ARCH-211). In it, before: runtime/scripts/build_android.sh and, for iOS, runtime/scripts/build_apple.sh --slices
-# "ios ios-sim", both with NEUTTS_TELEMETRY_URL= NEUTTS_TELEMETRY_DEFAULT=-1, so the library can send nothing.
+# pinyin (ARCH-211) and the switch NEUTTS_ZH_EN_ONLY. In it, before: runtime/scripts/build_android.sh and, for iOS, runtime/scripts/build_apple.sh --slices
+# "ios ios-sim", both with NEUTTS_ZH_EN_ONLY=ON (no other languages) and
+# NEUTTS_TELEMETRY_URL= NEUTTS_TELEMETRY_DEFAULT=-1, so the library can send nothing.
 #
 #   app/bookvoice/libs/                              the Android library and its header
 #   app/bookvoice/ios-frameworks/                    NeuTTS.xcframework
@@ -26,17 +27,20 @@ rm -f "$OUT"/*.neutts-*   # caches NeuTTS writes beside the model when it runs o
 cp "$MODELS"/neutts-{backbone,decoder}-q8_0.gguf "$OUT/"
 # The text front-end's data: only the two languages the app reads.
 rm -rf "$OUT/neutts-data"; mkdir -p "$OUT/neutts-data"
-cp "$DIST/android/neutts-data/zh_g2p.bin" "$OUT/neutts-data/"
+# The app says how every character is read: without the phrase pinyin and the word cutting 0.3 MB instead of 14.
+python3 "$APP/tools/trim-voice-pinyin.py" "$DIST/android/neutts-data/zh_g2p.bin" "$OUT/neutts-data/zh_g2p.bin"
 cp -R "$DIST/android/neutts-data/base" "$DIST/android/neutts-data/english" "$OUT/neutts-data/"
 cp "$SRC/LICENSE" "$OUT/licenses/NeuTTS-LICENSE.txt"
 # Clause 4 (b): the library is a changed version, and says so.
-printf 'NeuTTS 2.0.1 by Neuphonic, changed for SZ Dict in December 2026: Chinese text can carry typed pinyin.\nThe change: app/bookvoice/neutts-pinyin.patch in the source code of the app.\n' > "$OUT/licenses/NeuTTS-CHANGES.txt"
+printf 'NeuTTS 2.0.1 by Neuphonic, changed for SZ Dict in December 2026: Chinese text can carry typed pinyin, and the library has no languages but Chinese and English.\nThe change: app/bookvoice/neutts-pinyin.patch in the source code of the app. The Chinese pinyin data (zh_g2p.bin) is shortened by app/tools/trim-voice-pinyin.py.\n' > "$OUT/licenses/NeuTTS-CHANGES.txt"
 cp "$SRC/THIRD_PARTY_NOTICES.md" "$OUT/licenses/NeuTTS-THIRD_PARTY_NOTICES.txt"
 python3 - "$SRC/neutts/voices" "$OUT/voices" <<'PY'
 import json, shutil, sys
 src, out = sys.argv[1:]
 voices = {k: v for k, v in json.load(open(f"{src}/voices.json")).items() if v["language"] in ("zh", "en")}
 for name in voices: shutil.copy(f"{src}/{name}.mtv", out)
+# The one reading in these samples that the shortened pinyin data has otherwise.
+voices["wei"]["transcript"] = voices["wei"]["transcript"].replace("原子", "原子{zi3}")
 json.dump(voices, open(f"{out}/voices.json", "w"), ensure_ascii=False, indent=1)
 PY
 if [[ -d "$DIST/apple/NeuTTS.xcframework" ]]; then

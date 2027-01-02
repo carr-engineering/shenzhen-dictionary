@@ -182,7 +182,8 @@ regardless of script mode.
 2. **Segmented groups** — otherwise, the display text is segmented in `FULL` mode (`TXT-010`,
    `TXT-011`, `TXT-018`) and **every non-whitespace character belongs to exactly one group**, in text
    order; only whitespace is skipped:
-   - a matched segment is a group carrying its entries — a headword covering a foreign word whole
+   - a matched segment is a group carrying its entries, those of a word with several in the order the sentence
+     makes probable (`TXT-027`; a query that is one word keeps the usual order) — a headword covering a foreign word whole
      included (`T恤`, `B超`, `卡拉OK`, `AA制`, `3C`);
    - inside unmatched segments, each **foreign word** (`TXT-018`) is a group of its own (`SRCH-028`);
    - each maximal run of **punctuation and symbols** — anything that is neither Hanzi (nor another

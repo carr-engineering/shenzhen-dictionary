@@ -68,7 +68,7 @@ class AndroidBookSpeech(context: Context, activities: ActivityTracker, delivery:
             _voices.value = emptyList()
         }
         val began = System.nanoTime()
-        if (!system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
+        if (!system.speak(sentence.withoutReadings(), languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
         val quiet = pause.real(speed, ((System.nanoTime() - began) / 1_000_000).toInt())
         onSilence(quiet)
         delay(quiet.toLong())
@@ -181,7 +181,7 @@ private class NeuTtsReader(private val files: BookVoiceFiles) {
             }.also { lock.notifyAll() }
         }
         if (out == null || item == null) return@withContext null
-        val units = SpokenUnits(text)
+        val units = SpokenUnits(text.withoutReadings())
         val rate = NeuTts.SAMPLE_RATE
         var last = -1
         var silent = false

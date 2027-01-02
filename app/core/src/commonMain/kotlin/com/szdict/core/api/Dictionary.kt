@@ -201,15 +201,25 @@ interface Dictionary {
     /**
      * Cuts a whole book into the words of [analyse] in [SegmentationMode.HANZI], many times faster (TXT-145). Reading
      * what it needs takes a moment and some 15 MB: keep it for the book, then let it go. Null without a language model.
+     * [choose]: where the dictionary has the model for it, the sentence also picks among the words of one spelling (TXT-027).
      */
-    suspend fun wordSplitter(): WordSplitter? = null
+    suspend fun wordSplitter(choose: Boolean = false): WordSplitter? = null
+
+    /** What the dictionary knows of words a [WordSplitter] chose, by their entries. */
+    suspend fun chosenForms(entries: Collection<List<Int>>): Map<List<Int>, WordForms> = emptyMap()
+
+    /**
+     * The same [parts] with the entries chosen from the sentences that run on from one part to the next (TXT-027): the
+     * lines of a paragraph in a photo. The words and their places stay. [parts] come from this dictionary's [analyse].
+     */
+    suspend fun readTogether(parts: List<AnalysedPassage>): List<AnalysedPassage> = parts
 
     /**
      * What the dictionary knows of [words] of a text by their spelling alone (TXT-142): every entry that may be
      * meant, and how easy the easiest of them is. [written]: the script of the text; null when it is not known.
-     * A word without an entry is not in the answer.
+     * A word without an entry is not in the answer. [oneReading]: only the entries read like the likeliest one, as a text shows it.
      */
-    suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> = emptyMap()
+    suspend fun wordForms(words: Collection<String>, written: Script?, oneReading: Boolean = false): Map<String, WordForms> = emptyMap()
 
     /** The HSK level of each of [characters], in either script; the ones outside HSK are not in the answer. */
     suspend fun characterLevels(characters: Collection<String>): Map<String, Int> = emptyMap()

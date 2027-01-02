@@ -2,6 +2,7 @@ package com.szdict.core.engine
 
 import com.szdict.core.api.WordForms
 import com.szdict.core.api.AnalysedPassage
+import com.szdict.core.api.EntryOption
 import com.szdict.core.api.PassageSegment
 import com.szdict.core.api.Reading
 import com.szdict.core.api.SegmentationMode
@@ -58,24 +59,37 @@ internal class Segmenter(private val store: DictionaryStore) {
 
     private suspend fun levels() = hskLevels ?: HskDifficulty(store.hskEntryLevels(), store.hskCharacterLevels()).also { hskLevels = it }
 
-    suspend fun wordForms(words: Collection<String>, simplified: Boolean?): Map<String, WordForms> {
+    suspend fun wordForms(words: Collection<String>, simplified: Boolean?, oneReading: Boolean = false): Map<String, WordForms> {
         val levels = levels()
         val out = HashMap<String, WordForms>(words.size * 2)
         for (part in words.toSet().chunked(1500)) {
             currentCoroutineContext().ensureActive()
             val hits = store.headwordExact(part.map(::lookupKey))
             val spellings = store.spellings(hits.values.flatMap { list -> list.map { it.proj.id } }.toSet())
+            val found = ArrayList<Pair<String, List<Int>>>(part.size)
             for (word in part) {
                 val own = hits[lookupKey(word)]?.sortedWith(headComparator)?.map { it.proj }?.filter { it.id in spellings }?.distinctBy { it.id } ?: continue
                 // 后 in a Simplified text is 后 and 後, in a Traditional one only 后.
                 val spelled = own.filter { e -> spellings.getValue(e.id).let { (trad, simp) -> (simplified != false && simp == word) || (simplified != true && trad == word) } }.ifEmpty { own }
                 val known = spelled.filter { !it.isUnihan }.ifEmpty { spelled }
-                out[word] = WordForms(
-                    known.map { it.id }, known.mapNotNull { levels.of(it.id, spellings.getValue(it.id).second) }.minOrNull(), known.mapNotNull { levels.ofWord(it.id) }.minOrNull(),
-                )
+                found += word to known.map { it.id }
             }
+            val readings = if (oneReading) store.readings(found.filter { it.second.size > 1 }.flatMap { it.second }.toSet()) else emptyMap()
+            for ((word, ids) in found) out[word] = forms(ids.filter { readings[it] == readings[ids[0]] }, levels, spellings)
         }
         return out
+    }
+
+    private fun forms(ids: List<Int>, levels: HskDifficulty, spellings: Map<Int, Pair<String, String>>) =
+        WordForms(ids, ids.mapNotNull { id -> spellings[id]?.let { levels.of(id, it.second) } }.minOrNull(), ids.mapNotNull(levels::ofWord).minOrNull())
+
+    /** A choice may stand for two entries that differ in a neutral tone: the one that is shown decides how the word is read. */
+    suspend fun chosenForms(choices: Collection<List<Int>>): Map<List<Int>, WordForms> {
+        val levels = levels()
+        val ids = choices.flatten().toSet()
+        val spellings = store.spellings(ids)
+        val readings = store.readings(ids)
+        return choices.toSet().associateWith { choice -> forms(choice.filter { readings[it] == readings[choice[0]] }, levels, spellings) }
     }
 
     suspend fun characterLevels(characters: Collection<String>): Map<String, Int> {
@@ -177,6 +191,7 @@ internal class Segmenter(private val store: DictionaryStore) {
         val defaultLp = -ln(store.totalFrequency)
         val segments = ArrayList<PassageSegment>()
         val chosen = ArrayList<IntArray>() // (segment index, entry id)
+        val spans = ArrayList<IntArray>() // per segment: first code point, number of code points
         val covered = BooleanArray(cps.size)
 
         fun wordHits(i: Int, len: Int): List<HeadHit>? {
@@ -337,11 +352,13 @@ internal class Segmenter(private val store: DictionaryStore) {
                         ?: hs.minWithOrNull(headComparator)!!
                     chosen.add(intArrayOf(segments.size, pick.proj.id))
                     segments.add(PassageSegment(offsets[rs + p], offsets[rs + p + len] - offsets[rs + p], true, pick.proj.id, Reading.EMPTY, false))
+                    spans.add(intArrayOf(rs + p, len))
                     p += len
                 } else {
                     var q = p + maxOf(1, -len)
                     while (q < n && wordLen[q] < 0) q += -wordLen[q]
                     segments.add(PassageSegment(offsets[rs + p], offsets[rs + q] - offsets[rs + p], false, -1, Reading.EMPTY, false))
+                    spans.add(intArrayOf(rs + p, q - p))
                     p = q
                 }
             }
@@ -357,27 +374,115 @@ internal class Segmenter(private val store: DictionaryStore) {
             }
         }
 
-        if (chosen.isNotEmpty()) {
-            val entries = store.entries(chosen.map { it[1] }.toSet())
-            val levels = levels()
-            for ((idx, id) in chosen.map { it[0] to it[1] }) {
-                val e = entries[id] ?: continue
-                val seg = segments[idx]
-                segments[idx] = seg.copy(
-                    reading = readingOf(e),
-                    toneColourable = e.syllables.isNotEmpty() && e.syllables.size == text.substring(seg.start, seg.end).cpCount(),
-                    hskLevel = levels.of(e),
-                    hskWord = levels.ofWord(e.id) != null,
-                )
-            }
-        }
+        if (lattice && chosen.isNotEmpty()) store.wordChoice()?.let { chooseEntries(it, cps, segments, spans, chosen) }
+        describe(segments, chosen) { text }
         val coveredOffsets = ArrayList<Int>()
         for (i in cps.indices) if (covered[i]) coveredOffsets.add(offsets[i])
         return Analysis(AnalysedPassage(text, store.mode, mode, generation, segments, coveredOffsets), allHits)
     }
 
+    /** The reading, tones and level of the [chosen] entries: pairs of a segment's index and its entry. [textOf]: the text a segment belongs to. */
+    private suspend fun describe(segments: MutableList<PassageSegment>, chosen: List<IntArray>, textOf: (Int) -> String) {
+        if (chosen.isEmpty()) return
+        val ids = HashSet<Int>()
+        for ((index, id) in chosen.map { it[0] to it[1] }) {
+            ids += id
+            if (isUnsure(segments[index])) for (o in segments[index].options) ids += o.entryIds.first()
+        }
+        val entries = store.entries(ids)
+        val levels = levels()
+        for ((index, id) in chosen.map { it[0] to it[1] }) {
+            val e = entries[id] ?: continue
+            val seg = segments[index]
+            segments[index] = seg.copy(
+                reading = readingOf(e),
+                toneColourable = e.syllables.isNotEmpty() && e.syllables.size == textOf(index).substring(seg.start, seg.end).cpCount(),
+                hskLevel = levels.of(e),
+                hskWord = levels.ofWord(e.id) != null,
+                readingProbability = if (!isUnsure(seg)) seg.options.firstOrNull()?.probability ?: 1f else {
+                    // 后 (behind) and 后 (empress) sound the same: the reading is as sure as both together.
+                    seg.options.filter { o -> entries[o.entryIds.first()]?.let { it.id == e.id || it.syllables == e.syllables && it.tones.contentEquals(e.tones) } == true }
+                        .fold(0f) { sum, o -> sum + o.probability }.coerceAtMost(1f)
+                },
+            )
+        }
+    }
+
+    private fun isUnsure(segment: PassageSegment) = (segment.options.firstOrNull()?.probability ?: 1f) < SURE
+
+    /** [Dictionary.readTogether]: the choice again, over the joined text of [parts]. */
+    suspend fun readTogether(parts: List<AnalysedPassage>): List<AnalysedPassage> {
+        val model = (if (forceStrategy == 0 && store.lmReady()) store.wordChoice() else null) ?: return parts
+        val cps = parts.joinToString("") { it.text }.cps()
+        val segments = ArrayList<PassageSegment>()
+        val spans = ArrayList<IntArray>()
+        val chosen = ArrayList<IntArray>()
+        var at = 0
+        for (part in parts) {
+            var offset = 0
+            for (s in part.segments) {
+                at += part.text.substring(offset, s.start).cpCount()
+                val length = part.text.substring(s.start, s.end).cpCount()
+                if (s.matched) chosen.add(intArrayOf(segments.size, s.entryId))
+                segments.add(s)
+                spans.add(intArrayOf(at, length))
+                at += length
+                offset = s.end
+            }
+            at += part.text.substring(offset).cpCount()
+        }
+        val before = segments.toList()
+        chooseEntries(model, cps, segments, spans, chosen)
+        val owner = parts.flatMap { p -> List(p.segments.size) { p.text } }
+        val changed = chosen.filter { segments[it[0]] !== before[it[0]] }
+        describe(segments, changed) { owner[it] }
+        var next = 0
+        return parts.map { p -> p.copy(segments = segments.subList(next, next + p.segments.size).toList()).also { next += p.segments.size } }
+    }
+
+    /** The cut stays; the sentence picks the entry of each word that has several. One sentence at a time, as the model was trained. */
+    private suspend fun chooseEntries(model: WordChoice, cps: IntArray, segments: ArrayList<PassageSegment>, spans: List<IntArray>, chosen: List<IntArray>) {
+        val rowOf = HashMap<Int, IntArray>()
+        for (c in chosen) rowOf[c[0]] = c
+        var next = 0
+        for ((from, to) in sentences(cps)) {
+            val first = next
+            while (next < spans.size && spans[next][0] < to) next++
+            // A word on its own has no context: the dictionary's usual reading stays.
+            if (next - first < 2) continue
+            currentCoroutineContext().ensureActive()
+            val pieces = List(next - first) { WordChoice.Piece(spans[first + it][0] - from, spans[first + it][1], segments[first + it].matched) }
+            for ((i, options) in model.choose(cps.copyOfRange(from, to), pieces).withIndex()) {
+                if (options == null) continue
+                val id = options.first().entryId
+                rowOf.getValue(first + i)[1] = id
+                segments[first + i] = segments[first + i].copy(entryId = id, options = options.map { EntryOption(it.entryIds.asList(), it.probability) })
+            }
+        }
+    }
+
     companion object {
+        private val SENTENCE_END = "。！？!?；;…\n".map { it.code }.toSet()
+        private val CLOSING = "”’」』）)》】\"'".map { it.code }.toSet()
+
+        /** Sentences as half-open code-point ranges that cover the whole text; closing quotes stay with their sentence. */
+        fun sentences(cps: IntArray): List<Pair<Int, Int>> {
+            val out = ArrayList<Pair<Int, Int>>()
+            var start = 0
+            var i = 0
+            while (i < cps.size) {
+                if (cps[i++] !in SENTENCE_END) continue
+                while (i < cps.size && (cps[i] in SENTENCE_END || cps[i] in CLOSING)) i++
+                out.add(start to i)
+                start = i
+            }
+            if (start < cps.size) out.add(start to cps.size)
+            return out
+        }
+
         const val UNKNOWN_SCORE = -20.0
+        /** Below this probability the other readings are looked at too. */
+        private const val SURE = 0.9f
         /** Key of a span that may not be a word (it starts or ends inside a foreign word); never looked up. */
         private val NO_KEY = charArrayOf(0.toChar()).concatToString()
         private const val BATCH_KEYS = 6000

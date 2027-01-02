@@ -44,15 +44,15 @@ internal expect val customActionsReachUsers: Boolean
 /**
  * The targets of [passage]: one per matched word, one per English word, and one per covered
  * character outside both. A word's sheet steps to its other characters. The reading is part of the
- * label only [withReadings] (GLB-122).
+ * label only [withReadings] (GLB-122); [unsure] adds to it that the sentence leaves the reading open (TXT-036).
  */
-internal fun passageTargets(passage: AnalysedPassage, withReadings: Boolean): List<TextTarget> {
+internal fun passageTargets(passage: AnalysedPassage, withReadings: Boolean, unsure: (String) -> String = { it }): List<TextTarget> {
     val text = passage.text
     val out = ArrayList<TextTarget>()
     for (s in passage.segments) {
         if (!s.matched || s.length <= 0 || s.end > text.length) continue
         val word = text.substring(s.start, s.end)
-        out += TextTarget(s.start, s.end, if (withReadings && !s.reading.isEmpty) "$word, ${s.reading.display}" else word)
+        out += TextTarget(s.start, s.end, if (withReadings && !s.reading.isEmpty) "$word, ${s.reading.display}".let { if (s.unsure) unsure(it) else it } else word)
     }
     val words = out.toList()
     fun taken(offset: Int): Boolean {

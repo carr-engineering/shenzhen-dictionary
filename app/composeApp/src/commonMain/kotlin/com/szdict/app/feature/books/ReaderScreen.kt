@@ -153,6 +153,7 @@ private fun OpenBook(session: AppSession, file: String, onBack: () -> Unit) {
     val generation = session.dataGeneration
     val firstGeneration = remember { generation }
     LaunchedEffect(generation) { if (generation != firstGeneration) reader.dictionaryChanged() }
+    LaunchedEffect(reader) { session.companionArrivals.drop(1).collect { reader.modelArrived() } }
     // The sheet of a tapped word was closed: the voice goes on (MED-101).
     val sheetOpen = session.wordSheet?.owner === reader
     var sheetWasOpen by remember { mutableStateOf(false) }

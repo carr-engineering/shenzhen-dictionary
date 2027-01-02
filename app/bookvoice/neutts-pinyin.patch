@@ -1,3 +1,28 @@
+diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
+index 32dfd3d..1ea4222 100644
+--- a/runtime/CMakeLists.txt
++++ b/runtime/CMakeLists.txt
+@@ -14,6 +14,10 @@ file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" NEUTTS_VERSION LIMIT_COUNT 1)
+ option(NEUTTS_CHINESE "Chinese text front-end" ON)
+ option(NEUTTS_JAPANESE "Japanese text front-end (its dictionary comes with the model files)" ON)
+ option(NEUTTS_CLI "the neutts command-line tool" ON)
++option(NEUTTS_ZH_EN_ONLY "SZ Dict (2026-12): no text front-ends but the Chinese and the English one" OFF)
++if(NEUTTS_ZH_EN_ONLY)
++    set(NEUTTS_JAPANESE OFF)
++endif()
+ option(NEUTTS_TESTS "the usage report's tests (tests/)" OFF)
+ option(NEUTTS_SHARED "libneutts as a shared library that exports only the neutts_* API" OFF)
+ set(NEUTTS_CPU_TIERS "" CACHE STRING
+@@ -216,6 +220,9 @@ endif()
+ if(NEUTTS_JAPANESE)
+     target_compile_definitions(neutts PRIVATE NEUTTS_HAVE_JAPANESE)
+ endif()
++if(NEUTTS_ZH_EN_ONLY)
++    target_compile_definitions(neutts PRIVATE NEUTTS_ZH_EN_ONLY)
++endif()
+ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GGML_CPU_ARM_ARCH MATCHES "dotprod" AND NOT NEUTTS_CPU_TIERS)
+     target_compile_definitions(neutts PRIVATE NEUTTS_NEEDS_DOTPROD)   # checked before the engine runs
+ endif()
 diff --git a/runtime/include/neutts.h b/runtime/include/neutts.h
 index f670a21..2670c86 100644
 --- a/runtime/include/neutts.h
@@ -24,12 +49,38 @@ index f670a21..2670c86 100644
  } neutts_options;
  
  NEUTTS_API const char *   neutts_version(void);
+diff --git a/runtime/scripts/build_android.sh b/runtime/scripts/build_android.sh
+index 80d3326..5aa68b2 100755
+--- a/runtime/scripts/build_android.sh
++++ b/runtime/scripts/build_android.sh
+@@ -157,7 +157,7 @@ for abi in $ABIS; do
+     log "$abi: libneutts.so"
+     list="$(IFS=';'; echo "${tiers[*]+"${tiers[*]}"}")"
+     configure "$dir" "$abi" -DNEUTTS_SHARED=ON -DNEUTTS_CLI=ON -DNEUTTS_CPU_TIERS="$list" \
+-        -DNEUTTS_OFFICIAL_BUILD="$OFFICIAL" ${TELEMETRY_SET[@]+"${TELEMETRY_SET[@]}"}
++        -DNEUTTS_ZH_EN_ONLY="${NEUTTS_ZH_EN_ONLY:-OFF}" -DNEUTTS_OFFICIAL_BUILD="$OFFICIAL" ${TELEMETRY_SET[@]+"${TELEMETRY_SET[@]}"}
+     run "$dir.build.log" cmake --build "$dir" --target neutts neutts_telemetry neutts-cli -j "$JOBS"
+     TELEMETRY_DEFAULT="$(sed -n 's/^NEUTTS_TELEMETRY_DEFAULT:STRING=//p' "$dir/CMakeCache.txt")"
+     TELEMETRY_FIELDS="$(sed -n 's/^NEUTTS_TELEMETRY_FIELDS:STRING=//p' "$dir/CMakeCache.txt")"
+diff --git a/runtime/scripts/build_apple.sh b/runtime/scripts/build_apple.sh
+index fc47dcf..533b077 100755
+--- a/runtime/scripts/build_apple.sh
++++ b/runtime/scripts/build_apple.sh
+@@ -192,7 +192,7 @@ for slice in $SLICES; do
+     log "$slice: $NAME.framework"
+     list="$(IFS=';'; echo "${tiers[*]+"${tiers[*]}"}")"
+     configure "$dir" -g -DNEUTTS_SHARED=ON -DNEUTTS_CLI=OFF -DNEUTTS_CPU_TIERS="$list" \
+-        -DNEUTTS_OFFICIAL_BUILD="$OFFICIAL" \
++        -DNEUTTS_ZH_EN_ONLY="${NEUTTS_ZH_EN_ONLY:-OFF}" -DNEUTTS_OFFICIAL_BUILD="$OFFICIAL" \
+         ${TELEMETRY_SET[@]+"${TELEMETRY_SET[@]}"}
+     run "$dir.build.log" cmake --build "$dir" --target neutts -j "$JOBS"
+     bin="$dir/$NAME"
 diff --git a/runtime/src/neutts.cpp b/runtime/src/neutts.cpp
-index fde2c43..3798527 100644
+index fde2c43..4d6703b 100644
 --- a/runtime/src/neutts.cpp
 +++ b/runtime/src/neutts.cpp
 @@ -1,3 +1,4 @@
-+// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin.
++// Changed for SZ Dict (2026-12): typed pinyin, neutts_options.pinyin; NEUTTS_ZH_EN_ONLY leaves out the other languages.
  #include "neutts.h"
  
  #include "neutts_mini.h"
@@ -41,7 +92,34 @@ index fde2c43..3798527 100644
  #endif
  #ifdef NEUTTS_HAVE_JAPANESE
  #include "normaliser/frontend/JaFrontend.h"
-@@ -148,6 +150,7 @@ struct neutts_model {
+@@ -96,12 +98,14 @@ bool is_british(const char * language) {
+ std::unique_ptr<normaliser::Normaliser> make_normaliser(const std::string & iso, bool british) {
+     using namespace normaliser;
+     if (iso == "en") return std::make_unique<english::EnglishNormaliser>(british ? "en-GB" : "en-US");
++#ifndef NEUTTS_ZH_EN_ONLY
+     if (iso == "fr") return std::make_unique<french::FrenchNormaliser>();
+     if (iso == "de") return std::make_unique<german::GermanNormaliser>();
+     if (iso == "es") return std::make_unique<spanish::SpanishNormaliser>();
+     if (iso == "pt") return std::make_unique<portuguese::PortugueseNormaliser>();
+     if (iso == "ko") return std::make_unique<korean::KoreanNormaliser>();
+     if (iso == "it") return light::MakeNormaliser("it");
++#endif
+ #ifdef NEUTTS_HAVE_CHINESE
+     if (iso == "zh") return std::make_unique<chinese::ChineseNormaliser>();
+ #endif
+@@ -112,7 +116,10 @@ std::unique_ptr<normaliser::Normaliser> make_normaliser(const std::string & iso,
+ }
+ 
+ bool front_end_has(const std::string & iso) {
+-    static const char * const langs[] = {"en", "fr", "de", "es", "pt", "ko", "it",
++    static const char * const langs[] = {"en",
++#ifndef NEUTTS_ZH_EN_ONLY
++                                         "fr", "de", "es", "pt", "ko", "it",
++#endif
+ #ifdef NEUTTS_HAVE_CHINESE
+                                          "zh",
+ #endif
+@@ -148,6 +155,7 @@ struct neutts_model {
      bool          counted = false;  // telemetry: this model's use goes into the usage report
      mutable std::mutex mu;
      mutable std::map<std::string, std::unique_ptr<normaliser::Normaliser>> normalisers;
@@ -49,7 +127,7 @@ index fde2c43..3798527 100644
      std::string data_dir, files_dir;   // the text front-end's data, the model files
  
      // Japanese needs a dictionary of 107 MB, which comes separately.
-@@ -186,7 +189,11 @@ struct neutts_model {
+@@ -186,7 +194,11 @@ struct neutts_model {
                  if (!slot) slot = make_normaliser(iso, british);
                  n = slot.get();
              }
@@ -62,7 +140,7 @@ index fde2c43..3798527 100644
  #ifdef NEUTTS_HAVE_JAPANESE
              if (iso == "ja") {   // word by word: the engine's units, and their timings
                  for (const std::string & word : normaliser::frontend::JaFrontend().Units(n->Process(written, false))) {
-@@ -349,6 +356,7 @@ static neutts_status model_open(const char * backbone_path, const char * decoder
+@@ -349,6 +361,7 @@ static neutts_status model_open(const char * backbone_path, const char * decoder
      if (s != MTTS_OK) return from_engine(s);
      m->data_dir = dir;
      m->files_dir = files_dir;

@@ -98,7 +98,7 @@ class IosBookSpeech : BookSpeech {
             _voices.value = emptyList()   // the model does not run here: the system's voice reads
         }
         val mark = TimeSource.Monotonic.markNow()
-        if (!system.speak(sentence, languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
+        if (!system.speak(sentence.withoutReadings(), languageTag, speed * BookSpeech.SYSTEM_NORMAL, onRange)) return false
         val quiet = pause.real(speed, mark.elapsedNow().inWholeMilliseconds.toInt())
         onSilence(quiet)
         waitAwake(quiet.toLong())
@@ -201,7 +201,7 @@ private class NeuTtsReader(private val engine: NeuTtsEngine, private val files: 
         val coming = following.mapNotNull { piece -> piece.voice?.let { clip(piece.text, it) } }
         // What nobody will hear any more is dropped.
         clips.values.removeAll { old -> (old !== clip && old !in coming).also { if (it) old.wanted = false } }
-        val units = SpokenUnits(text)
+        val units = SpokenUnits(text.withoutReadings())
         // Other headphones or a phone call take the output away; then the sentence starts again on a new one.
         repeat(3) {
             val out = audio?.takeIf { it.usable } ?: Output.open().also { audio = it } ?: return@withContext false

@@ -3,8 +3,10 @@ package com.szdict.app.feature.books
 import com.szdict.app.AppSession
 import com.szdict.app.feature.conversion.ScriptConverters
 import com.szdict.app.feature.conversion.ScriptVariant
+import com.szdict.app.feature.conversion.analyseChunked
 import com.szdict.core.api.DictMode
 import com.szdict.core.api.Script
+import kotlin.coroutines.cancellation.CancellationException
 
 // What every voice that reads sentences has in common (MED-111): the voice, the speed and the pauses of the settings.
 
@@ -45,10 +47,13 @@ internal suspend fun AppSession.readSentences(text: String, mode: DictMode, lang
     val speech = env.service<BookSpeech>(BookSpeech.KEY) ?: return env.speaker.speak(text, if (english) "en-US" else languageTag)
     val traditional = languageTag == "zh-TW" || mode == DictMode.CANTONESE && settings.value.script(mode) == Script.TRADITIONAL
     val parts = if (english) sentencesOf(text, false).map { SpokenPart(it, false) } else spokenParts(text)
+    // The readings of the whole text, as the screen shows them.
+    val readings = if (parts.any { it.chinese } && voice(true, mode) != null) spokenReadings(text, mode) else null
     val pieces = parts.map { (r, chinese) ->
         val part = text.substring(r.first, r.last + 1)
         val last = r.last >= text.trimEnd().lastIndex
-        SpokenPiece(if (chinese && traditional) simplifiedForVoice(part, ScriptVariant.TRADITIONAL) else part.forVoice(), if (last) Silence.NONE else silence(paragraph = text.getOrNull(r.last + 1) == '\n'), voice(chinese, mode))
+        val plain = if (chinese && traditional) simplifiedForVoice(part, ScriptVariant.TRADITIONAL) else part.forVoice()
+        SpokenPiece(if (chinese) readings?.mark(plain, r.first) ?: plain else plain, if (last) Silence.NONE else silence(paragraph = text.getOrNull(r.last + 1) == '\n'), voice(chinese, mode))
     }
     var heard = false
     pieces.forEachIndexed { i, piece ->
@@ -59,7 +64,17 @@ internal suspend fun AppSession.readSentences(text: String, mode: DictMode, lang
     return heard
 }
 
+private suspend fun AppSession.spokenReadings(text: String, mode: DictMode): SpokenReadings? = try {
+    SpokenReadings.of(dictionary(mode).analyseChunked(text))
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null   // The voice reads by itself.
+}
+
 /** Speaks a short sample with [voice] (MED-103). */
 internal suspend fun AppSession.sample(voice: BookVoice) {
-    env.service<BookSpeech>(BookSpeech.KEY)?.speak(sampleText(voice), emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", settings.value.voiceSpeed / 100f, Silence.NONE, {}) {}
+    val text = sampleText(voice)
+    val spoken = if (voice.chinese) spokenReadings(text, DictMode.MANDARIN)?.mark(text, 0) ?: text else text
+    env.service<BookSpeech>(BookSpeech.KEY)?.speak(spoken, emptyList(), voice, if (voice.chinese) "zh-CN" else "en-US", settings.value.voiceSpeed / 100f, Silence.NONE, {}) {}
 }

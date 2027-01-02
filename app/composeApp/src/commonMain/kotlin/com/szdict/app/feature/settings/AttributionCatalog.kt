@@ -153,6 +153,10 @@ internal val DataSourceCredits: List<Credit> = listOf(
 
 internal val ModelCredits: List<Credit> = listOf(
     Credit(
+        "Word choice model", "Picks the reading of a Mandarin word from its sentence; trained for SZ Dict on text of Wikipedia and its sister projects and of Project Gutenberg, with MacBERT as the teacher", "Texts: CC BY-SA and public domain; MacBERT: Apache-2.0",
+        listOf(CreditLink("Chinese Wikipedia", "https://zh.wikipedia.org/"), CreditLink("MacBERT", "https://github.com/ymcui/MacBERT")),
+    ),
+    Credit(
         "NeuTTS Mini 1", "Voices that read books aloud on Android and iOS, in a version changed for SZ Dict (© Neuphonic Limited)", "NeuTTS Open License 1.1",
         listOf(CreditLink("NeuTTS", "https://github.com/neuphonic/neutts"), CreditLink("Model", "https://huggingface.co/neuphonic/neutts-mini-1")),
         platforms = setOf(AppPlatform.ANDROID, AppPlatform.IOS),

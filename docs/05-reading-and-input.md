@@ -92,7 +92,8 @@ character is **covered** when this set is non-empty.
 
 `TXT-021` `[MUST]` Candidate ordering:
 1. the **default** candidate first — the segment the segmenter actually chose for this position;
-2. then longer spans before shorter;
+2. then longer spans before shorter; the entries of the chosen segment itself by their probability in the
+   sentence (`TXT-027`), where it has one;
 3. then frequency rank ascending (HSK-capped, `SRCH-070`);
 4. then common readings before proper-noun readings at otherwise equal rank (the single tie rule of
    `GLB-013`);
@@ -143,6 +144,17 @@ position lattice:
 
 Users: multi-word combinations on Search (`SRCH-060`…`SRCH-068`) and, optionally, passage
 segmentation (`TXT-012`).
+
+`TXT-027` `[MUST]` **The entry of a word is chosen from its sentence** where the companion file has a word choice
+model (`DATA-157`; Mandarin). The model never moves a word boundary: segmentation (`TXT-012`) comes first, and only
+words written the same as several entries are asked about (得 de, dé, děi).
+- Every entry of such a word gets a probability; the most probable one is the entry of the segment, and its reading
+  is what every screen shows, colours and reads aloud. The others follow in that order in the candidate sheet
+  (`TXT-021`) and in the groups of a sentence query (`SRCH-033`).
+- The text is read one sentence at a time. Lines of a photo that run on into each other (`MED-110`) are read together,
+  so the end of a line does not hide the context.
+- Without the model (Cantonese, a file not yet downloaded on Web) the order is by frequency as before. When the file
+  arrives, open passages are analysed again.
 
 ---
 
@@ -196,7 +208,8 @@ passage card, OCR text-view lines and the Voice transcript render readings above
   `muted`; ruby text is about half the base text size;
 - every line reserves a ruby band, so the line height does not depend on whether a given line has
   readings;
-- the OCR image view overlay has no ruby.
+- the OCR image view overlay has no ruby;
+- a reading that the sentence does not settle is marked (`TXT-036`).
 
 `TXT-035` `[MUST]` Ruby visibility and interaction:
 - when pronunciation is hidden (`GLB-120`) readings are not drawn but the ruby band stays reserved, so
@@ -208,6 +221,11 @@ passage card, OCR text-view lines and the Voice transcript render readings above
   colours;
 - screen-reader labels follow `GLB-122`;
 - the Reading and Subtitles destinations show the pronunciation toggle button (`GLB-120`).
+
+`TXT-036` `[MUST]` **An uncertain reading** — a probability under 90 % for the reading shown, entries with the same
+reading added together (`TXT-027`) — carries a small `?` in the warning colour behind the ruby text. It is drawn
+only where the reading is, takes its own room, and the screen-reader label adds "reading not certain". Tapping the word lists
+its readings, the most probable first.
 
 ---
 

@@ -87,7 +87,7 @@ interface BookSpeech {
     val pack: VoiceModelPack? get() = null
 
     /**
-     * Speaks [sentence] and returns when it was heard, false when nothing could be played. [following] is
+     * Speaks [sentence], which may carry readings ([SpokenReadings.mark]), and returns when it was heard, false when nothing could be played. [following] is
      * prepared meanwhile and may already be on its way to the sound card, so the next call goes on without a gap. [speed] 1 is the app's normal speed: every engine
      * slows its own to it ([NEUTTS_NORMAL], [SYSTEM_NORMAL]). [pause] is the silence after the sentence; [onSilence] tells
      * when it begins and how many milliseconds it lasts.

@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.seconds
  * novel that is millions of questions. Here the spellings (a trie), their model words and the word pairs are read once,
  * about 15 MB, and kept as long as the splitter is.
  */
-internal class BookSplitter private constructor(private val words: WordTrie, private val pairs: Array<BigramBlock?>, private val maxLen: Int) : WordSplitter {
+internal class BookSplitter private constructor(private val words: WordTrie, private val pairs: Array<BigramBlock?>, private val maxLen: Int, private val choice: WordChoice?) : WordSplitter {
     // The run being cut: its characters, where they are in the text, and the first hypothesis that ends before each.
     private var cps = IntArray(256)
     private var offsets = IntArray(257)
@@ -35,7 +35,53 @@ internal class BookSplitter private constructor(private val words: WordTrie, pri
     private val edgeLength = IntArray(2 * maxLen + 2)
     private var edges = 0
 
-    override fun split(text: String, word: (start: Int, end: Int, matched: Boolean) -> Unit) {
+    override val chooses: Boolean get() = choice != null
+
+    private class Cut(val start: Int, val end: Int, val matched: Boolean) { var entries: List<Int> = emptyList() }
+    /** The entries of each choice, once: a list is made for the first time it is met. */
+    private val lists = HashMap<Long, List<Int>>()
+
+    override fun split(text: String, word: (start: Int, end: Int, matched: Boolean, entries: List<Int>) -> Unit) {
+        if (choice == null) return cut(text) { start, end, matched -> word(start, end, matched, emptyList()) }
+        val cuts = ArrayList<Cut>()
+        var asked = false
+        cut(text) { start, end, matched ->
+            cuts += Cut(start, end, matched)
+            if (matched && !asked) asked = choice.asks(text.substring(start, end))
+        }
+        if (asked) choose(choice, text, cuts)
+        for (c in cuts) word(c.start, c.end, c.matched, c.entries)
+    }
+
+    /** As [Segmenter] does it: one sentence at a time, and a word on its own keeps its usual meaning. */
+    private fun choose(choice: WordChoice, text: String, cuts: List<Cut>) {
+        val cps = text.cps()
+        var next = 0
+        // Where a sentence begins in code units, for the cuts are counted in those.
+        var unit = 0
+        for ((from, to) in Segmenter.sentences(cps)) {
+            val first = next
+            val pieces = ArrayList<WordChoice.Piece>()
+            val begin = unit
+            for (i in from until to) unit += cpLen(cps[i])
+            var at = 0
+            var place = begin
+            while (next < cuts.size && cuts[next].start < unit) {
+                val c = cuts[next++]
+                while (place < c.start) place += cpLen(cps[from + at++])
+                val start = at
+                while (place < c.end) place += cpLen(cps[from + at++])
+                pieces += WordChoice.Piece(start, at - start, c.matched)
+            }
+            if (pieces.size < 2) continue
+            choice.choose(cps.copyOfRange(from, to), pieces).forEachIndexed { i, options ->
+                val best = options?.first() ?: return@forEachIndexed
+                cuts[first + i].entries = lists.getOrPut(best.entryIds[0] * 1000L + best.entryIds.size) { listOf(best.entryId) + best.entryIds.filter { it != best.entryId } }
+            }
+        }
+    }
+
+    private inline fun cut(text: String, word: (start: Int, end: Int, matched: Boolean) -> Unit) {
         var i = 0
         while (i < text.length) {
             var cp = text.codePointAtIndex(i)
@@ -55,7 +101,7 @@ internal class BookSplitter private constructor(private val words: WordTrie, pri
         }
     }
 
-    private fun run(n: Int, emit: (Int, Int, Boolean) -> Unit) {
+    private inline fun run(n: Int, emit: (Int, Int, Boolean) -> Unit) {
         first.fill(-1, 0, n + 1)
         used = 0
         reach(0, -1, 0, 0.0, -1)
@@ -157,7 +203,7 @@ internal class BookSplitter private constructor(private val words: WordTrie, pri
         private val LM_WAIT = 20.seconds
 
         /** Null when the dataset has no language model. On the Web the model comes a little later than the dictionary: it is waited for. */
-        suspend fun open(store: DictionaryStore): BookSplitter? {
+        suspend fun open(store: DictionaryStore, choose: Boolean): BookSplitter? {
             if (!store.hasFrequency || !store.hasBigram) return null
             if (!store.lmReady() && store.lmExpected) withTimeoutOrNull(LM_WAIT) { store.lmGeneration.first { store.hasLm } }
             if (!store.hasLm) return null
@@ -173,7 +219,7 @@ internal class BookSplitter private constructor(private val words: WordTrie, pri
                 val known = flags[id].toInt() and FLAG_UNIHAN == 0
                 trie.add(cps, if (known) model.words[id] else -1, model.unigrams[id])
             }
-            return BookSplitter(trie, store.allBigramBlocks(), maxLen)
+            return BookSplitter(trie, store.allBigramBlocks(), maxLen, if (choose) store.wordChoice() else null)
         }
     }
 }

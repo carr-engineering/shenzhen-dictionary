@@ -1,5 +1,7 @@
 # Context-aware segmentation and entry choice: findings and proposals
 
+**Proposals A and B have since been built and compared: see `RESULTS.md`. The labels are in `labels/`.**
+
 Labels: **[V]** = I read it at the source or measured it. **[I]** = my inference or estimate. **[?]** = not found.
 The measuring scripts are in `pipeline/word_choice/`.
 

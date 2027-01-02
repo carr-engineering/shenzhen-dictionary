@@ -597,7 +597,7 @@ asks for it.
 
 ### 9a. Voices for books
 
-`ARCH-210` `[MUST]` The NeuTTS model and voices (89 MB) reach the device without the app using the network: an on-demand
+`ARCH-210` `[MUST]` The NeuTTS model and voices (76 MB) reach the device without the app using the network: an on-demand
 Play Asset Delivery pack (`bookvoices`, fetched after `MED-113` or in Settings), inside the direct APK (unpacked before
 first use, since NeuTTS reads files), and inside the iOS app or, in store builds, as `ARCH-212` says. The native library is linked through the module
 `bookvoice` on Android and an embedded framework on iOS. `app/tools/stage-book-voice.sh` makes the files and
@@ -605,12 +605,20 @@ first use, since NeuTTS reads files), and inside the iOS app or, in store builds
 build without them works and reads with the system's voice. The caches NeuTTS writes beside its model are
 never packed.
 
-`ARCH-211` `[MUST]` The library is NeuTTS 2.0.1 with `app/bookvoice/neutts-pinyin.patch`. With `neutts_options.pinyin`
+`ARCH-211` `[MUST]` The library is NeuTTS 2.0.1 with `app/bookvoice/neutts-pinyin.patch`, built with
+`NEUTTS_ZH_EN_ONLY` (Chinese and English, no other language). With `neutts_options.pinyin`
 set, Chinese text may say how characters are read, in braces behind them: `还{huan2}书`, `银行{yin2 hang2}`. Tones are
 1 to 4; 5, 0 or no digit is the neutral tone; ü is `v`, `u:` or `ü`; `r5` is 儿. The other characters are read as
 before, and words are cut as if the braces were not there. A reading that does not exist is left out, never read
 aloud. Braces of a book's own text are replaced before the voice gets it. The licence asks that changed files and
 the app's notices say so (`licenses/NeuTTS-CHANGES.txt`).
+**The app chooses the readings**, so the voice says what the screen shows (`TXT-027`): every character with a
+dictionary reading carries it. 一 and 不 get their spoken tone first (yí gè, yì tiān, bú shì; 第一, 十一, 一月 and
+the end of a word keep yī); two third tones in a row are left to the voice. No reading is written on the signs beside digits that
+the voice's rules look for (年月日, 点分, 第…章), or it would no longer see the date. Rules for dates, times, numbers, units
+and English stay the library's. Its phrase pinyin and word cutting are therefore not shipped:
+`app/tools/trim-voice-pinyin.py` cuts `zh_g2p.bin` from 14.4 to 0.3 MB and leaves one reading per character, for the numbers the
+voice writes out and for characters without an entry. System voices cannot be told a reading.
 
 `ARCH-212` `[MUST]` Store builds for iOS may leave the voices out and get them as an asset pack that Apple hosts (Background
 Assets, `book-voice`, on demand; `app/iosApp/book-voice-pack.json`): the system downloads and stores it, the app makes no request. The app needs

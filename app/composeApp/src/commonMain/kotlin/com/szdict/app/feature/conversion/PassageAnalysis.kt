@@ -10,6 +10,8 @@ import kotlin.coroutines.coroutineContext
 /** Splits a long passage at natural boundaries so no single analysis exceeds its budget (TXT-015). */
 object PassageChunker {
     const val CHUNK = 400
+    private const val SENTENCE_ENDS = "。！？!?；;…\n"
+    private const val CLOSING = "”’」』）)》】\"'"
     private const val PUNCTUATION = "。！？；，、：…．.!?;,:\n\r"
 
     /** Half-open chunk ranges covering [text] in order; a single range when it is short. */
@@ -21,13 +23,19 @@ object PassageChunker {
             val hardEnd = minOf(text.length, start + limit)
             var end = hardEnd
             if (hardEnd < text.length) {
-                // Prefer the last punctuation mark, then the last whitespace, in the second half of the window.
+                // Prefer the end of the last sentence (the readings are chosen from whole sentences), then the last
+                // punctuation mark, then the last whitespace, in the second half of the window.
                 val floor = start + limit / 2
-                var cut = -1
-                var i = hardEnd - 1
-                while (i >= floor) {
-                    if (text[i] in PUNCTUATION) { cut = i + 1; break }
-                    i--
+                var i: Int
+                var cut = (hardEnd - 1 downTo floor).firstOrNull { text[it] in SENTENCE_ENDS }?.let { it + 1 } ?: -1
+                // The closing quote belongs to its sentence.
+                while (cut in 1 until hardEnd && text[cut] in CLOSING) cut++
+                if (cut < 0) {
+                    i = hardEnd - 1
+                    while (i >= floor) {
+                        if (text[i] in PUNCTUATION) { cut = i + 1; break }
+                        i--
+                    }
                 }
                 if (cut < 0) {
                     i = hardEnd - 1

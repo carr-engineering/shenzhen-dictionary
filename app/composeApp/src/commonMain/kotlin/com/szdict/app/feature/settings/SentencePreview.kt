@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,8 +34,9 @@ internal fun previewSentence(mode: DictMode, script: Script): String = when (mod
 
 /** The example of [mode] and [script] once the dictionary has read it. Kept by the screen, so that scrolling back does not read it again. */
 @Composable
-internal fun rememberPreviewPassage(session: AppSession, mode: DictMode, script: Script): State<AnalysedPassage?> =
-    produceState<AnalysedPassage?>(null, session, mode, script) {
+internal fun rememberPreviewPassage(session: AppSession, mode: DictMode, script: Script): State<AnalysedPassage?> {
+    val arrivals by session.companionArrivals.collectAsState()
+    return produceState<AnalysedPassage?>(null, session, mode, script, arrivals) {
         value = try {
             session.dictionary(mode).analyse(previewSentence(mode, script), SegmentationMode.HANZI)
         } catch (e: CancellationException) {
@@ -42,6 +45,7 @@ internal fun rememberPreviewPassage(session: AppSession, mode: DictMode, script:
             null   // The controls work without the example.
         }
     }
+}
 
 /** A live example at the head of Sentences and texts (SET-037): a passage like any other, so it follows the settings by itself. */
 @Composable

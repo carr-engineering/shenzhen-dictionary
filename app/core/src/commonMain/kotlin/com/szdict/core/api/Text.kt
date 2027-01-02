@@ -23,15 +23,31 @@ data class PassageSegment(
     val hskLevel: Int? = null,
     /** Whether [hskLevel] is that of the word itself, and not of its hardest character (KNOW-006). */
     val hskWord: Boolean = false,
+    /**
+     * Where the word has several dictionary entries: all of them with the probability the sentence gives them,
+     * most probable first. Empty where there was nothing to choose or no model.
+     */
+    val options: List<EntryOption> = emptyList(),
+    /** How probable [reading] is in this sentence (0 to 1): entries that sound the same count together. 1 where nothing was asked. */
+    val readingProbability: Float = 1f,
 ) {
     val end: Int get() = start + length
 }
 
 /** Where the words of a text begin and end; [Dictionary.wordSplitter]. For one thread at a time. */
 interface WordSplitter {
-    /** Calls [word] for each piece of [text] in order; one that the dictionary does not have is not matched. */
-    fun split(text: String, word: (start: Int, end: Int, matched: Boolean) -> Unit)
+    /** Whether the sentence decides which of the words with one spelling is meant: then every word of the text has one reading. */
+    val chooses: Boolean
+
+    /**
+     * Calls [word] for each piece of [text] in order; one that the dictionary does not have is not matched. [entries]: where the
+     * sentence chose among several words, the entries of its choice, the one to show first; otherwise empty.
+     */
+    fun split(text: String, word: (start: Int, end: Int, matched: Boolean, entries: List<Int>) -> Unit)
 }
+
+/** Entries that stand for one reading and meaning of a word, and how probable it is in this sentence (0 to 1). */
+data class EntryOption(val entryIds: List<Int>, val probability: Float)
 
 /** The entries a spelling may stand for, the likeliest first, and the lowest of their levels ([PassageSegment.hskLevel]); null outside HSK. */
 data class WordForms(

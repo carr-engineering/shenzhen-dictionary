@@ -123,7 +123,8 @@ import kotlinx.coroutines.launch
 internal fun NoteText(session: AppSession, reader: BookReader, text: BookText) {
     val chinese = remember(text) { looksChinese(text.text) }
     val empty = remember(text) { AnalysedPassage.empty(text.text, session.mode, SegmentationMode.HANZI, -1) }
-    val passage by produceState(empty, text, session.dataGeneration) {
+    val arrivals by session.companionArrivals.collectAsState()
+    val passage by produceState(empty, text, session.dataGeneration, arrivals) {
         value = runCatching { session.dictionary().analyseChunked(text.text, SegmentationMode.HANZI) }.getOrDefault(empty)
     }
     val look = remember { BookTextLook() }

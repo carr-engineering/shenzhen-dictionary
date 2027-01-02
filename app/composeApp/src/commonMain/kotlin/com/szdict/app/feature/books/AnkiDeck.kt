@@ -70,12 +70,15 @@ internal object AnkiDeck {
             "col", "id integer primary key, crt integer not null, mod integer not null, scm integer not null, ver integer not null, dty integer not null, usn integer not null, ls integer not null, conf text not null, models text not null, decks text not null, dconf text not null, tags text not null",
             listOf(1L to listOf(seconds, now, now, 11, 0, 0, 0, configuration(deck, type), model(deck, seconds, type, layout), decks(deck, name, seconds), options(), "{}")),
         )
+        val spelled = rows.groupingBy { it.word }.eachCount()
         // The same word keeps its card and its progress when it is exported again, from this book or another.
         file.table(
             "notes", "id integer primary key, guid text not null, mid integer not null, mod integer not null, usn integer not null, tags text not null, flds text not null, sfld integer not null, csum integer not null, flags integer not null, data text not null",
             rows.mapIndexed { i, n ->
+                // 还 hái and 还 huán are two cards.
+                val name = if (spelled.getValue(n.word) == 1) n.word else n.word + " " + n.numbered.ifEmpty { n.pronunciation }.let { r -> r + "+".repeat(rows.subList(0, i).count { it.word == n.word && it.pronunciation == n.pronunciation }) }
                 val fields = listOf(n.word, n.pronunciation, n.numbered, n.meaning, n.level).joinToString("\u001f")
-                now + i to listOf("szdict-$dictionary-$kind${n.word}", type, seconds, -1, " ${n.tag} ", fields, n.word, 0, 0, "")
+                now + i to listOf("szdict-$dictionary-$kind$name", type, seconds, -1, " ${n.tag} ", fields, n.word, 0, 0, "")
             },
         )
         file.table(

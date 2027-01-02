@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from . import lm as lmmod
+from . import word_choice
 from .config import PIPELINE, REPO, Config, git
 from .core import (SCHEMA_VERSION, MAX_WORD_LEN, Dataset, assign_frequency, audio_word_key, entry_sense_tags, entry_senses,
                    load_english_words, sha256_file,
@@ -25,7 +26,7 @@ def input_hash(cfg: Config) -> str:
         list((REPO / "refs").glob("*.u8")) + list((REPO / "refs").glob("*.txt")) + list((REPO / "refs").glob("*.tsv"))
         + [p for p in cfg.pinned.rglob("*") if p.is_file()]
         + [p for p in cfg.data.rglob("*") if p.is_file()]
-        + list((PIPELINE / "szdict").glob("*.py")) + [PIPELINE / "build.py", PIPELINE / "sources.lock.json"]
+        + [word_choice.MODEL] + list((PIPELINE / "szdict").glob("*.py")) + [PIPELINE / "build.py", PIPELINE / "sources.lock.json"]
         + [cfg.contract / "labels.json"])
     h = hashlib.sha256()
     for p in files:
@@ -114,6 +115,8 @@ def finish_dataset(ds: Dataset, lm, cfg: Config, report: dict) -> None:
     ds.body_dict = zdict.read_bytes() if zdict.exists() else None
     lm_path = out / f"{ds.id}-lm.db"
     lmmod.write_lm(ds, lm, lm_path)
+    if ds.id == "mandarin" and not cfg.fixture:      # the fixture has too few words for it
+        ds.report["word_choice"] = word_choice.add_to(lm_path, *word_choice.from_dataset(ds))
     ds.meta.update({
         "has_bigram_model": "1" if lm.has_bigrams else "0",
         "has_trigram_model": "1" if lm.ngram is not None else "0",

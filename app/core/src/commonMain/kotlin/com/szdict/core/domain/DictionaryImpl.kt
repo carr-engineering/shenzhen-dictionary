@@ -846,10 +846,16 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         }
     }
 
-    override suspend fun wordSplitter(): WordSplitter? = guard { BookSplitter.open(store) }
+    override suspend fun wordSplitter(choose: Boolean): WordSplitter? = guard { BookSplitter.open(store, choose) }
 
-    override suspend fun wordForms(words: Collection<String>, written: Script?): Map<String, WordForms> =
-        guard { segmenter.wordForms(words, written?.let { it == Script.SIMPLIFIED }) }
+    override suspend fun chosenForms(entries: Collection<List<Int>>): Map<List<Int>, WordForms> = guard { segmenter.chosenForms(entries) }
+
+    override suspend fun readTogether(parts: List<AnalysedPassage>): List<AnalysedPassage> = guard {
+        if (parts.size < 2 || parts.any { it.generation != generation || it.mode != mode }) parts else segmenter.readTogether(parts)
+    }
+
+    override suspend fun wordForms(words: Collection<String>, written: Script?, oneReading: Boolean): Map<String, WordForms> =
+        guard { segmenter.wordForms(words, written?.let { it == Script.SIMPLIFIED }, oneReading) }
 
     override suspend fun characterLevels(characters: Collection<String>): Map<String, Int> = guard { segmenter.characterLevels(characters) }
 
@@ -918,6 +924,8 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         val def = passage.segmentAt(at)?.takeIf { it.matched }
         class Cand(val span: Span, val hit: HeadHit, val cps: Int) {
             val isDefault = def != null && def.start == span.start && def.end == span.end && def.entryId == hit.proj.id
+            /** Probability in this sentence, for the other entries of the chosen word; 0 elsewhere. */
+            val probability = if (def == null || def.start != span.start || def.end != span.end) 0f else def.options.firstOrNull { hit.proj.id in it.entryIds }?.probability ?: 0f
         }
         val cands = ArrayList<Cand>()
         for (sp in spans) {
@@ -935,7 +943,7 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
         }
         // TXT-021 ordering; Unicode-only entries after dictionary entries at the same span.
         cands.sortWith(
-            compareBy<Cand>({ !it.isDefault }, { -(it.span.end - it.span.start) }, { it.hit.proj.isUnihan }, { cantonese && !it.hit.proj.hasCanto },
+            compareBy<Cand>({ !it.isDefault }, { -(it.span.end - it.span.start) }, { -it.probability }, { it.hit.proj.isUnihan }, { cantonese && !it.hit.proj.hasCanto },
                 { Ranking.effectiveRank(it.hit.proj) }, { it.hit.proj.freqRank }, { it.hit.proj.isProper }, { it.span.start }, { it.hit.proj.id }),
         )
         // TXT-024: merge variants keyed by (start, length, group).

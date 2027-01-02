@@ -150,6 +150,7 @@ class OcrStateHolder(
         override val page get() = spoken
         override fun sentences() = spoken?.sentences.orEmpty()
         override fun voiceText(key: TextKey) = spoken?.text
+        override suspend fun readings(key: TextKey) = spoken?.readings
         override fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean) {
             if (atEnd) return
             // The place that is read comes into view, unless it is there already.
@@ -320,6 +321,10 @@ class OcrStateHolder(
                 rankedAlternatives.clear()
                 if (capture != null && pendingLines.isNotEmpty()) rebuild()
             }
+        },
+        // The language model arrived (Web, ARCH-143): the lines are read again with it.
+        session.scope.launch {
+            session.companionArrivals.drop(1).collect { if (capture != null && pendingLines.isNotEmpty()) rebuild(fresh = true) }
         },
     )
 
@@ -600,15 +605,16 @@ class OcrStateHolder(
     /**
      * Brings the analyses in line with [pendingLines] and the conversion selection. Latest-only;
      * a line whose text, dataset and conversion are unchanged keeps its analysis, so correcting one
-     * character re-analyses that line alone.
+     * character re-analyses that line alone. Then the lines of a paragraph are read together (TXT-027). [fresh]: every
+     * line is analysed again.
      */
-    private fun rebuild() {
+    private fun rebuild(fresh: Boolean = false) {
         val generation = ++textGeneration
         val target = pendingLines
         val applied = conversion.applied
         // By text: a later partial result may have moved the lines.
-        val oldPassages = linePassages.filterNotNull().associateBy { it.text }
-        val oldConverted = convertedLines.filterNotNull().associateBy { it.source }
+        val oldPassages = if (fresh) emptyMap() else linePassages.filterNotNull().associateBy { it.text }
+        val oldConverted = if (fresh) emptyMap() else convertedLines.filterNotNull().associateBy { it.source }
         busy = true
         rebuildJob?.cancel()
         rebuildJob = session.scope.launch {
@@ -618,7 +624,7 @@ class OcrStateHolder(
                     val passages = target.map { line ->
                         oldPassages[line.text]?.takeIf { it.generation == dictionary.generation && it.mode == dictionary.mode }
                             ?: analyse(dictionary, line.text)
-                    }
+                    }.let { together(dictionary, target, it) }
                     val detected = try {
                         converter.detect(target.joinToString("\n") { it.text })
                     } catch (e: CancellationException) {
@@ -640,6 +646,9 @@ class OcrStateHolder(
                                     val text = converter.convert(line.text, applied.source, applied.target).text
                                     ConvertedLine(line.text, applied, text, analyse(dictionary, text))
                                 }
+                            }.let { lines ->
+                                val read = together(dictionary, target, lines.map { it.passage })
+                                lines.mapIndexed { i, line -> ConvertedLine(line.source, line.pair, line.text, read[i]) }
                             }
                             if (converted.indices.all { converted[it]?.text == target[it].text }) notice = ConversionNotice.NOTHING_TO_CONVERT
                         } catch (e: CancellationException) {
@@ -661,6 +670,25 @@ class OcrStateHolder(
             if (rebuilt == null) return@launch   // CAM-055: the lines stay as plain text
             apply(target, rebuilt)
         }
+    }
+
+    /** The [passages] of [target] with the words chosen from whole sentences, also where one runs over several lines. */
+    private suspend fun together(dictionary: Dictionary, target: List<CorrectedLine>, passages: List<AnalysedPassage?>): List<AnalysedPassage?> {
+        val out = passages.toMutableList()
+        var from = 0
+        while (from < target.size) {
+            var to = from + 1
+            while (to < target.size && passages[to - 1] != null && passages[to] != null && PhotoText.runsOn(target[to - 1].original, target[to].original)) to++
+            if (to - from > 1) try {
+                dictionary.readTogether(passages.subList(from, to).filterNotNull()).forEachIndexed { i, p -> out[from + i] = p }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Each line keeps its own reading.
+            }
+            from = to
+        }
+        return out
     }
 
     private suspend fun analyse(dictionary: Dictionary, text: String): AnalysedPassage? = try {

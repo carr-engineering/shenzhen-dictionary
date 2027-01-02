@@ -29,7 +29,10 @@ import kotlinx.coroutines.withContext
  * A word of a book: how often it is used, its level (8 outside HSK), the entries it may stand for, and its [place] among the words as they first come up.
  * [own]: the level of the word itself; null when only its characters give it one.
  */
-data class StudyWord(val text: String, val count: Int, val level: Int, val entryIds: List<Int>, val place: Int = 0, val own: Int? = null)
+data class StudyWord(val text: String, val count: Int, val level: Int, val entryIds: List<Int>, val place: Int = 0, val own: Int? = null) {
+    /** Tells apart two words of one spelling, 还 hái and 还 huán. */
+    val key: String get() = text + " " + (entryIds.firstOrNull() ?: "")
+}
 
 /** What the user knows of a word (TXT-148). Learning: met while reading or as a flashcard, but not known yet. */
 enum class WordState { NEW, LEARNING, KNOWN }
@@ -197,7 +200,7 @@ class BookStudy private constructor(private val session: AppSession, private val
     }
 
     suspend fun written(choice: ExportChoice, words: List<StudyWord>, title: String, names: ExportNames): ByteArray {
-        val all = words.map { it to known[it.text] }
+        val all = words.map { it to known[it.key] }
         val dictionary = session.mode.name.lowercase()
         return withContext(Dispatchers.Default) { WordExport.write(choice, title, all, dictionary, library.now(), names) }
     }
@@ -207,7 +210,7 @@ class BookStudy private constructor(private val session: AppSession, private val
             // The syllabus lists words of Mandarin, whichever mode the app is in.
             val dictionary = session.dictionary(DictMode.MANDARIN)
             // What the counts depend on: the text, how the app cuts it up, and the dictionary whose entries they name.
-            val stamp = listOf(1, session.env.appVersion, dictionary.info().datasetVersion, book.fingerprint, book.source?.name, book.section).joinToString("|")
+            val stamp = listOf(2, session.mode.name, session.env.appVersion, dictionary.info().datasetVersion, book.fingerprint, book.source?.name, book.section).joinToString("|")
             val kept = library.countedWords(file)?.let { bytes ->
                 withContext(Dispatchers.Default) { BookWords.read(bytes, stamp)?.let { words -> words to words.numbers(words.whole()) } }
             }
@@ -217,7 +220,7 @@ class BookStudy private constructor(private val session: AppSession, private val
                 return complete(kept.first)
             }
             val content: BookContent = library.content(file) ?: run { failed = true; return }
-            val counter = BookCounter(content, dictionary, book.source?.let { if (it.isSimplified) Script.SIMPLIFIED else Script.TRADITIONAL })
+            val counter = BookCounter(content, dictionary, book.source?.let { if (it.isSimplified) Script.SIMPLIFIED else Script.TRADITIONAL }, choose = session.mode == DictMode.MANDARIN)
             name(counter.book.titles)
             counter.wanted = chapter ?: here
             this.counter = counter
@@ -313,19 +316,19 @@ class BookStudy private constructor(private val session: AppSession, private val
     /** The words of the list. It stays as it is while words in it are ticked. */
     fun listed(numbers: StudyNumbers): List<StudyWord> = numbers.of(showing, uses, judge())
 
-    /** By the word as it is spelled in the book; null for one that is not in the dictionary. */
+    /** By [StudyWord.key]; null for one that is not in the dictionary. */
     val known = mutableStateMapOf<String, WordInfo?>()
 
     /** Readings and meanings of [words], in the user's script and the dictionary of the mode. */
     suspend fun lookUp(words: List<StudyWord>) {
-        val missing = words.filter { it.text !in known }
+        val missing = words.filter { it.key !in known }
         for (part in missing.chunked(150)) {
             val dictionary = session.dictionary()
             // Cantonese has entries of its own.
             val ids: (StudyWord) -> List<Int> = if (session.mode == DictMode.MANDARIN) ({ it.entryIds }) else dictionary.wordForms(part.map { it.text }, null).let { own -> { w -> own[w.text]?.entryIds.orEmpty() } }
             val cards = HashMap<Int, EntryCard>()
             for (card in dictionary.entryCards(part.flatMap(ids).distinct(), session.script)) for (id in card.memberIds + card.id) cards.getOrPut(id) { card }
-            for (w in part) known[w.text] = wordInfo(ids(w).mapNotNull { cards[it] }.distinctBy { it.id })
+            for (w in part) known[w.key] = wordInfo(ids(w).mapNotNull { cards[it] }.distinctBy { it.id })
         }
     }
 

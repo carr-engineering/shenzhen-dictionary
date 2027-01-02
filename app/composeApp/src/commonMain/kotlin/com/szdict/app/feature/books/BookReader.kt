@@ -225,6 +225,22 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         if (at == visit) passages[key] = result
     }
 
+    /** The language model arrived (Web, ARCH-143): the texts read so far are read again with it, in place. */
+    suspend fun modelArrived() {
+        val at = visit
+        for (key in passages.keys.toList()) {
+            val text = text(key) ?: continue
+            val again = try {
+                analysis.withLock { if (at != visit) return; session.dictionary().analyseChunked(text.text, SegmentationMode.HANZI) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            if (at == visit) passages[key] = again
+        }
+    }
+
     /** Counts the words that show their reading (SET-030) in the whole chapter. */
     suspend fun countWords() {
         val chapter = shown ?: return
@@ -331,6 +347,16 @@ class BookReader(private val session: AppSession, val library: BookLibrary, val 
         val chars = text.text.toCharArray()
         for (s in text.spans) if (s.kind == TextStyleKind.NOTE) for (i in s.start until s.end) chars[i] = ' '
         return chars.concatToString()
+    }
+
+    private var spokenReadings: Pair<AnalysedPassage, SpokenReadings>? = null
+
+    override suspend fun readings(key: TextKey): SpokenReadings? {
+        val text = text(key) ?: return null
+        analyse(key, text)
+        val passage = passages[key] ?: return null
+        spokenReadings?.takeIf { it.first === passage }?.let { return it.second }
+        return SpokenReadings.of(passage).also { spokenReadings = passage to it }
     }
 
     override fun card(current: SentenceRef?, playing: Boolean): NowPlaying.Info {

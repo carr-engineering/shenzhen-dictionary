@@ -733,6 +733,7 @@ Models, recognition and conversion engines (mobile only unless stated):
 | PP-OCR (PaddleOCR) models: PP-OCRv4 text detector, PP-OCRv6 recogniser, text-line orientation classifier (ONNX files from RapidOCR) | OCR destination on every platform (`CAM-006`…, `CAM-130`…, `ARCH-197`, `DATA-196`) | Apache-2.0 |
 | OpenCC KMP library (`opencc-kmp`, project-maintained, pinned version, `ARCH-196`) | runtime simplified/traditional conversion engine; all platforms | Apache-2.0 |
 | XLS-R 300M, a speech model by Meta, which the networks of the pronunciation scorer learned from | pronunciation practice, Android and iOS (`ARCH-215`) | Apache-2.0 |
+| Word choice model (`DATA-157`), trained for this project with MacBERT as the teacher | chooses the entry and reading of a word from its sentence, every platform | text from Wikimedia projects (CC BY-SA) and Project Gutenberg, chats under Apache-2.0; MacBERT Apache-2.0 |
 | NeuTTS Mini 1 and its engine | voices that read books aloud, Android and iOS (`ARCH-210`) | NeuTTS Open License 1.1 (© Neuphonic Limited); licence text ships with the voices |
 | ML Kit Digital Ink Recognition model (Chinese), taken from ML Kit's own download and run with ONNX Runtime (Android) or LiteRT (iOS, Web), not through the ML Kit SDK | handwriting recognition (`HW-001`…) on every platform | Google ML Kit terms |
 

@@ -207,6 +207,7 @@ CREATE TABLE bigram(left INTEGER PRIMARY KEY, block BLOB);
 CREATE TABLE unigram2(block INTEGER PRIMARY KEY, codes BLOB);
 -- block = lm_word >> 8; codes = 256 bytes (the last block shorter), one kind-7 code per word
 CREATE TABLE bigram2(left INTEGER PRIMARY KEY, block BLOB);
+CREATE TABLE word_choice(name TEXT PRIMARY KEY, data BLOB NOT NULL) WITHOUT ROWID;  -- Mandarin: 'model', 'forms' (note 26)
 -- block: the layout of `bigram` with codebooks 3 (values) and 4 (backoff)
 CREATE TABLE trigram(key INTEGER PRIMARY KEY, block BLOB);
 -- key = (w1 << 17) | w2 of the page's first context. block: the contexts of w1 in ascending w2, each:
@@ -533,6 +534,14 @@ change it. The app reads what is described here.
     `lm_entry` unigrams and does not rescore; note 22 applies either way. **Schema version:** the
     change is additive to the companion — an older reader ignores the tables and keeps the segmentation
     model, a newer one detects them at first use — so, as for notes 23 and 24, `schema_version` did not change.
+
+26. **Word choice** (`DATA-157`, `TXT-027`, 2026-12): the Mandarin companion carries a network that picks the entry of
+    a word from its sentence. Row `model` is `pipeline/word_choice/model/c.bin` as it is; row `forms` is JSON made for
+    this dataset by `pipeline/szdict/word_choice.py`: `forms` maps a written form to its choices, the usual one first,
+    each `[row in the model, flags, entry in Simplified text, entry otherwise, [all entries it stands for]]` with row
+    -1 for an answer the model does not know and flags 1 = the usual choice, 2 = written like a Traditional text.
+    `WordChoice.kt` reads both at the first analysis. The table is additive as in note 25: an older reader ignores
+    it, and without it the app orders entries by frequency. `schema_version` did not change.
 
 ## Schema version 3 (2026-12) — what changed from version 2
 

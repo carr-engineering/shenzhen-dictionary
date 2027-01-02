@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,15 +45,18 @@ internal fun SentenceText(
     highlights: List<TextRange> = emptyList(),
 ) {
     val palette = LocalDictionaryPalette.current
-    var passage by remember(text) { mutableStateOf(analysed[text]) }
-    LaunchedEffect(text) {
-        if (passage != null) return@LaunchedEffect
+    // Read again when the language model arrives (Web, ARCH-143): it chooses among the readings.
+    val arrivals by session.companionArrivals.collectAsState()
+    val key = if (arrivals == 0) text else "$arrivals\n$text"
+    var passage by remember(text) { mutableStateOf(analysed[key]) }
+    LaunchedEffect(key) {
+        analysed[key]?.let { passage = it; return@LaunchedEffect }
         passage = try {
-            session.dictionary(mode).analyse(text, SegmentationMode.HANZI).also { analysed[text] = it }
+            session.dictionary(mode).analyse(text, SegmentationMode.HANZI).also { analysed[key] = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null   // The sentence stays readable.
+            passage   // The sentence stays readable.
         }
     }
     val current = passage

@@ -24,6 +24,8 @@ interface SpokenText {
     fun sentences(): List<SentenceRef>
     /** The characters of [key] as the voice gets them, each in its place; null when there is no such text. */
     fun voiceText(key: TextKey): String?
+    /** The pinyin the screen shows for the characters of [voiceText], for a voice that can be told (ARCH-211). */
+    suspend fun readings(key: TextKey): SpokenReadings? = null
     /** The voice is at [offset] of [sentence]. */
     fun heard(sentence: SentenceRef, offset: Int, atEnd: Boolean = false) {}
     /** Goes on to the next part; false at the end. */
@@ -232,7 +234,8 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
                 position = (offset + (r.start + maxOf(r.start, r.end - 1)) / 2f).coerceIn(sentence.start.toFloat(), sentence.end - 1f)
             }
             // A browser without sound says at once that it has spoken: nobody heard that.
-            heard && (spoken.length < 4 || began.elapsedNow().inWholeMilliseconds > spoken.length * 25L)
+            val length = spoken.withoutReadings().length
+            heard && (length < 4 || began.elapsedNow().inWholeMilliseconds > length * 25L)
         } finally {
             guess.cancel()
         }
@@ -256,7 +259,7 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
             val text = prepared.getOrPut(s) { spokenText(s, s.start) } ?: continue
             val chinese = reader.chinese(s)
             out += SpokenPiece(text, pauseAfter(list, i), voice(chinese))
-            seconds += text.length / pace(chinese)
+            seconds += text.withoutReadings().length / pace(chinese)
         }
         return out
     }
@@ -264,12 +267,16 @@ class BookPlayer(private val session: AppSession, private val reader: SpokenText
     /** Characters a second at normal speed, about. */
     private fun pace(chinese: Boolean) = if (chinese) 3.6f else 12f
 
-    /** What the voice gets from [start] on: the same characters, without the numbers of notes, in Simplified where that changes no length. */
+    /** What the voice gets from [start] on: the same characters, without the numbers of notes, in Simplified where that changes no length,
+     *  and the readings of the screen in braces where the voice takes them. */
     private suspend fun spokenText(sentence: SentenceRef, start: Int): String? {
         val part = reader.voiceText(sentence.key)?.substring(start, sentence.end) ?: return null
         if (part.isBlank()) return null
         val script = reader.shownScript
-        return if (!reader.chinese(sentence) || script == null || script.isSimplified) part.forVoice() else session.simplifiedForVoice(part, script)
+        val chinese = reader.chinese(sentence)
+        val plain = if (!chinese || script == null || script.isSimplified) part.forVoice() else session.simplifiedForVoice(part, script)
+        // The system's voice reads by itself.
+        return if (!chinese || voice(true) == null) plain else reader.readings(sentence.key)?.mark(plain, start) ?: plain
     }
 
     private fun languageTag(chinese: Boolean): String = when {

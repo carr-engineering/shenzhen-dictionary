@@ -1,6 +1,7 @@
 package com.szdict.app.feature.ocr
 
 import com.szdict.app.feature.books.SentenceRef
+import com.szdict.app.feature.books.SpokenReadings
 import com.szdict.app.feature.books.TextKey
 import com.szdict.app.feature.books.isChinese
 import com.szdict.app.feature.books.spokenParts
@@ -47,6 +48,9 @@ class PhotoText(val review: ReviewText, lines: List<OcrLine>) {
         val i = places.asList().binarySearch(offset)
         return (if (i >= 0) i else -i - 1).coerceIn(0, maxOf(0, places.size - 1))
     }
+
+    /** The pinyin of the lines, for the characters of [text] (ARCH-211). */
+    val readings: SpokenReadings by lazy { SpokenReadings.of(review.passage).at(text.length) { places[it] } }
 
     fun offsetOf(index: Int): Int = places.getOrElse(index.coerceIn(0, maxOf(0, places.size - 1))) { 0 }
 

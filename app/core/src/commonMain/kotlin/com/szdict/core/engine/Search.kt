@@ -331,7 +331,12 @@ internal class SearchEngine(private val store: DictionaryStore, private val segm
             if (seg.matched) {
                 flushText()
                 val sub = text.substring(seg.start, seg.end)
-                val hits = analysis.hitsFor(sub).map { it.proj }.distinctBy { it.id }.sortedWith(projOrder)
+                // Where the sentence decided among the entries (TXT-027), its choice comes first, then the others by probability.
+                val probability = HashMap<Int, Float>()
+                for (o in seg.options) for (id in o.entryIds) probability[id] = o.probability
+                val order = if (probability.isEmpty()) projOrder
+                else compareBy<Proj>({ it.id != seg.entryId }, { -(probability[it.id] ?: 0f) }).then(projOrder)
+                val hits = analysis.hitsFor(sub).map { it.proj }.distinctBy { it.id }.sortedWith(order)
                 // A matched segment that is exactly one foreign word (a Latin headword such as `Q`, `OK`) is a foreign-word group too.
                 val word = (seg.start until seg.end).all { cls16[it] == TextClass.WORD }
                 out.add(GroupOut(sub, seg.start, seg.length, false, Ranking.dedupeMerged(hits, script) { it }.map { it.id }, foreign = word))
