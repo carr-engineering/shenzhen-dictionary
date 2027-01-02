@@ -289,12 +289,15 @@ async function session(chrome, base, { cpu = profile.cpu, stay = 0 } = {}) {
     await clear(page); await until(page, `(s) => s.query === ''`);
   }
   if (wants('hsk')) {
-    await step(page, 'open HSK, first time', `(s) => s.destination === 'HSK' && s.hskItems > 0`, () => tap(page, ...NAV.hsk));
+    const card = await placeOf(page, 'HSK');
+    await step(page, 'open HSK, first time', `(s) => s.topRoute === 'Hsk' && s.hskItems > 0`, () => tap(page, ...card));
     await until(page, `(s) => !s.hskLoading`);
     await shot(page, 'hsk');
     record('scroll HSK', await scroll(page));
-    await step(page, 'back to Search', `(s) => s.destination === 'SEARCH'`, () => tap(page, ...NAV.search));
-    await step(page, 'open HSK, again', `(s) => s.destination === 'HSK'`, () => tap(page, ...NAV.hsk));
+    await step(page, 'back to Search', `(s) => s.routes === 0`, () => tap(page, ...NAV.search));
+    await sleep(300);
+    await step(page, 'open HSK, again', `(s) => s.topRoute === 'Hsk'`, () => tap(page, ...card));
+    await tap(page, ...NAV.search); await until(page, `(s) => s.routes === 0`);
   }
   if (wants('read')) {
     await step(page, 'open Reading', `(s) => s.destination === 'READING'`, () => tap(page, ...NAV.reading));
@@ -308,6 +311,21 @@ async function session(chrome, base, { cpu = profile.cpu, stay = 0 } = {}) {
   }
   await sleep(stay);
   await leave(page);
+}
+
+/** The middle of what has this name on the first page: its cards stand below the word of the day, whose height changes daily. */
+async function placeOf(page, name) {
+  const place = await page.eval(`(() => {
+    const roots = [document];
+    while (roots.length) for (const e of roots.pop().querySelectorAll('*')) {
+      if (e.shadowRoot) roots.push(e.shadowRoot);
+      if (e.childElementCount || e.textContent !== ${JSON.stringify(name)}) continue;
+      const box = e.getBoundingClientRect();
+      if (box.width) return [box.x + box.width / 2, box.y + box.height / 2];
+    }
+  })()`);
+  if (!place) throw new Error(`no ${name} on the first page`);
+  return place;
 }
 
 /** Wheel or finger scrolling for about a second: how long the frames were. */
@@ -324,8 +342,8 @@ async function scroll(page) {
 
 const CARD = profile.mobile ? [120, 175] : [420, 160];
 const NAV = profile.mobile
-  ? { search: [41, 840], reading: [206, 840], hsk: [288, 840] }
-  : { search: [110, 172], reading: [110, 268], hsk: [110, 316] };
+  ? { search: [48, 840], reading: [258, 840] }
+  : { search: [110, 172], reading: [110, 268] };
 const DRAFT = profile.mobile ? [200, 75] : [440, 90];
 const TABS = profile.mobile ? { strokes: [206, 214], words: [345, 214] } : { strokes: [1015, 197], words: [1193, 197] };
 const PASSAGE_WORD = profile.mobile ? [147, 527] : [300, 500];

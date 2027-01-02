@@ -1,0 +1,497 @@
+{
+ "device": "iPhone18,3",
+ "runs": 5,
+ "date": "2026-12-31",
+ "steps": {
+  "search: start page": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 199.1,
+   "longestFrame": 20.3,
+   "runs": 5
+  },
+  "start the app": {
+   "ms": 2961.9,
+   "min": 2656.2,
+   "max": 4594.0,
+   "longestFrame": 0,
+   "runs": 5
+  },
+  "search: pinyin": {
+   "ms": 82.8,
+   "min": 0.2,
+   "max": 99.8,
+   "longestFrame": 32.5,
+   "runs": 5
+  },
+  "search: scroll results": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 31.7,
+   "longestFrame": 20.4,
+   "runs": 5
+  },
+  "search: characters": {
+   "ms": 81.6,
+   "min": 0.2,
+   "max": 82.7,
+   "longestFrame": 33.2,
+   "runs": 5
+  },
+  "search: English": {
+   "ms": 98.6,
+   "min": 0.4,
+   "max": 116.1,
+   "longestFrame": 32.8,
+   "runs": 5
+  },
+  "search: letters of words": {
+   "ms": 19.5,
+   "min": 18.2,
+   "max": 33.0,
+   "longestFrame": 20.0,
+   "runs": 5
+  },
+  "search: clear": {
+   "ms": 1.0,
+   "min": 0.4,
+   "max": 65.9,
+   "longestFrame": 24.9,
+   "runs": 5
+  },
+  "handwriting: open": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 225.9,
+   "longestFrame": 24.1,
+   "runs": 5
+  },
+  "handwriting: recognise": {
+   "ms": 18.6,
+   "min": 0.1,
+   "max": 98.1,
+   "longestFrame": 19.8,
+   "runs": 5
+  },
+  "handwriting: close": {
+   "ms": 66.8,
+   "min": 0.0,
+   "max": 67.1,
+   "longestFrame": 31.8,
+   "runs": 5
+  },
+  "reading: open": {
+   "ms": 74.2,
+   "min": 20.3,
+   "max": 232.2,
+   "longestFrame": 39.3,
+   "runs": 5
+  },
+  "reading: paste 300 characters": {
+   "ms": 49.4,
+   "min": 49.1,
+   "max": 104.0,
+   "longestFrame": 22.5,
+   "runs": 5
+  },
+  "reading: paste 2,000 characters": {
+   "ms": 19.2,
+   "min": 0.0,
+   "max": 21.1,
+   "longestFrame": 19.2,
+   "runs": 5
+  },
+  "reading: scroll 2,000 characters": {
+   "ms": 87.1,
+   "min": 0.0,
+   "max": 120.0,
+   "longestFrame": 32.9,
+   "runs": 5
+  },
+  "reading: tap a word in 2,000 characters": {
+   "ms": 22.2,
+   "min": 19.0,
+   "max": 117.7,
+   "longestFrame": 22.5,
+   "runs": 5
+  },
+  "reading: close the word in 2,000 characters": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 66.1,
+   "longestFrame": 22.4,
+   "runs": 5
+  },
+  "reading: type into 2,000 characters": {
+   "ms": 0.1,
+   "min": 0.0,
+   "max": 0.1,
+   "longestFrame": 18.6,
+   "runs": 5
+  },
+  "reading: hide pinyin in 2,000 characters": {
+   "ms": 81.6,
+   "min": 25.9,
+   "max": 81.7,
+   "longestFrame": 33.9,
+   "runs": 5
+  },
+  "reading: show pinyin in 2,000 characters": {
+   "ms": 0.7,
+   "min": 0.5,
+   "max": 82.2,
+   "longestFrame": 24.6,
+   "runs": 5
+  },
+  "reading: paste 2,000 unbroken characters": {
+   "ms": 98.4,
+   "min": 97.8,
+   "max": 99.6,
+   "longestFrame": 37.5,
+   "runs": 5
+  },
+  "reading: scroll 2,000 unbroken characters": {
+   "ms": 29.3,
+   "min": 8.4,
+   "max": 41.5,
+   "longestFrame": 33.3,
+   "runs": 5
+  },
+  "reading: tap a word in 2,000 unbroken characters": {
+   "ms": 22.4,
+   "min": 18.5,
+   "max": 23.5,
+   "longestFrame": 22.4,
+   "runs": 5
+  },
+  "reading: close the word in 2,000 unbroken characters": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 65.5,
+   "longestFrame": 19.2,
+   "runs": 5
+  },
+  "reading: type into 2,000 unbroken characters": {
+   "ms": 65.3,
+   "min": 25.4,
+   "max": 82.1,
+   "longestFrame": 30.4,
+   "runs": 5
+  },
+  "reading: hide pinyin in 2,000 unbroken characters": {
+   "ms": 81.4,
+   "min": 0.6,
+   "max": 82.4,
+   "longestFrame": 33.8,
+   "runs": 5
+  },
+  "reading: show pinyin in 2,000 unbroken characters": {
+   "ms": 66.1,
+   "min": 65.3,
+   "max": 81.9,
+   "longestFrame": 32.7,
+   "runs": 5
+  },
+  "reading: paste 10,000 characters": {
+   "ms": 59.5,
+   "min": 58.2,
+   "max": 59.8,
+   "longestFrame": 26.9,
+   "runs": 5
+  },
+  "reading: scroll 10,000 characters": {
+   "ms": 114.7,
+   "min": 90.9,
+   "max": 171.3,
+   "longestFrame": 33.0,
+   "runs": 5
+  },
+  "reading: tap a word in 10,000 characters": {
+   "ms": 21.9,
+   "min": 20.1,
+   "max": 23.5,
+   "longestFrame": 21.8,
+   "runs": 5
+  },
+  "reading: close the word in 10,000 characters": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 66.2,
+   "longestFrame": 23.5,
+   "runs": 5
+  },
+  "reading: type into 10,000 characters": {
+   "ms": 32.3,
+   "min": 17.5,
+   "max": 48.7,
+   "longestFrame": 18.4,
+   "runs": 5
+  },
+  "reading: hide pinyin in 10,000 characters": {
+   "ms": 64.6,
+   "min": 27.5,
+   "max": 64.8,
+   "longestFrame": 30.4,
+   "runs": 5
+  },
+  "reading: show pinyin in 10,000 characters": {
+   "ms": 65.3,
+   "min": 0.5,
+   "max": 82.4,
+   "longestFrame": 33.0,
+   "runs": 5
+  },
+  "reading: convert to Traditional": {
+   "ms": 165.7,
+   "min": 131.6,
+   "max": 248.5,
+   "longestFrame": 27.0,
+   "runs": 5
+  },
+  "reading: clear": {
+   "ms": 25.6,
+   "min": 0.0,
+   "max": 34.2,
+   "longestFrame": 25.6,
+   "runs": 5
+  },
+  "word: open": {
+   "ms": 103.2,
+   "min": 17.2,
+   "max": 118.3,
+   "longestFrame": 33.1,
+   "runs": 5
+  },
+  "word: scroll": {
+   "ms": 29.7,
+   "min": 17.1,
+   "max": 62.8,
+   "longestFrame": 33.8,
+   "runs": 5
+  },
+  "word: strokes tab": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 99.4,
+   "longestFrame": 23.1,
+   "runs": 5
+  },
+  "word: words tab": {
+   "ms": 97.8,
+   "min": 0.0,
+   "max": 115.4,
+   "longestFrame": 33.2,
+   "runs": 5
+  },
+  "word: open one with many meanings": {
+   "ms": 348.1,
+   "min": 53.4,
+   "max": 349.0,
+   "longestFrame": 35.1,
+   "runs": 5
+  },
+  "word: back": {
+   "ms": 348.0,
+   "min": 0.0,
+   "max": 364.3,
+   "longestFrame": 36.9,
+   "runs": 5
+  },
+  "word: close": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 0.1,
+   "longestFrame": 20.7,
+   "runs": 5
+  },
+  "word: English page": {
+   "ms": 167.7,
+   "min": 119.4,
+   "max": 385.6,
+   "longestFrame": 70.3,
+   "runs": 5
+  },
+  "HSK: words": {
+   "ms": 748.4,
+   "min": 666.2,
+   "max": 766.5,
+   "longestFrame": 56.2,
+   "runs": 5
+  },
+  "HSK: characters": {
+   "ms": 314.9,
+   "min": 299.0,
+   "max": 348.6,
+   "longestFrame": 47.7,
+   "runs": 5
+  },
+  "HSK: grammar": {
+   "ms": 82.2,
+   "min": 35.7,
+   "max": 116.1,
+   "longestFrame": 26.5,
+   "runs": 5
+  },
+  "HSK: scroll words": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 44.1,
+   "longestFrame": 18.5,
+   "runs": 5
+  },
+  "HSK: grammar lesson": {
+   "ms": 81.9,
+   "min": 51.8,
+   "max": 82.5,
+   "longestFrame": 31.2,
+   "runs": 5
+  },
+  "books: library": {
+   "ms": 80.5,
+   "min": 0.0,
+   "max": 82.7,
+   "longestFrame": 37.4,
+   "runs": 5
+  },
+  "books: open": {
+   "ms": 82.3,
+   "min": 66.1,
+   "max": 116.3,
+   "longestFrame": 44.6,
+   "runs": 5
+  },
+  "books: scroll": {
+   "ms": 35.6,
+   "min": 0.0,
+   "max": 45.1,
+   "longestFrame": 32.5,
+   "runs": 5
+  },
+  "books: another chapter": {
+   "ms": 92.5,
+   "min": 42.5,
+   "max": 115.0,
+   "longestFrame": 31.4,
+   "runs": 5
+  },
+  "books: words to study": {
+   "ms": 82.4,
+   "min": 18.8,
+   "max": 116.2,
+   "longestFrame": 32.5,
+   "runs": 5
+  },
+  "books: word list": {
+   "ms": 331.7,
+   "min": 68.6,
+   "max": 332.1,
+   "longestFrame": 37.1,
+   "runs": 5
+  },
+  "books: export page": {
+   "ms": 66.2,
+   "min": 25.9,
+   "max": 82.7,
+   "longestFrame": 30.4,
+   "runs": 5
+  },
+  "books: close": {
+   "ms": 0.0,
+   "min": 0.0,
+   "max": 82.8,
+   "longestFrame": 19.9,
+   "runs": 5
+  },
+  "voice: open": {
+   "ms": 83.7,
+   "min": 66.4,
+   "max": 165.6,
+   "longestFrame": 32.4,
+   "runs": 5
+  },
+  "voice: a minute of speech": {
+   "ms": 5467.1,
+   "min": 5450.1,
+   "max": 5675.8,
+   "longestFrame": 30.5,
+   "runs": 5
+  },
+  "voice: tap a word": {
+   "ms": 24.4,
+   "min": 23.6,
+   "max": 24.6,
+   "longestFrame": 24.3,
+   "runs": 5
+  },
+  "photo: open": {
+   "ms": 65.0,
+   "min": 63.1,
+   "max": 116.3,
+   "longestFrame": 32.8,
+   "runs": 5
+  },
+  "photo: read the text": {
+   "ms": 816.5,
+   "min": 699.9,
+   "max": 1431.8,
+   "longestFrame": 85.6,
+   "runs": 5
+  },
+  "photo: tap a character": {
+   "ms": 19.4,
+   "min": 17.9,
+   "max": 102.8,
+   "longestFrame": 19.5,
+   "runs": 5
+  },
+  "settings: open": {
+   "ms": 116.8,
+   "min": 116.2,
+   "max": 249.3,
+   "longestFrame": 65.3,
+   "runs": 5
+  },
+  "settings: scroll": {
+   "ms": 26.8,
+   "min": 0.0,
+   "max": 72.1,
+   "longestFrame": 31.8,
+   "runs": 5
+  },
+  "settings: dark theme": {
+   "ms": 82.6,
+   "min": 58.4,
+   "max": 449.8,
+   "longestFrame": 28.1,
+   "runs": 5
+  },
+  "settings: Traditional characters": {
+   "ms": 4.3,
+   "min": 1.7,
+   "max": 4.6,
+   "longestFrame": 17.4,
+   "runs": 5
+  },
+  "settings: Cantonese": {
+   "ms": 152.1,
+   "min": 140.0,
+   "max": 199.7,
+   "longestFrame": 89.2,
+   "runs": 5
+  },
+  "settings: attribution": {
+   "ms": 65.6,
+   "min": 0.0,
+   "max": 81.7,
+   "longestFrame": 30.4,
+   "runs": 5
+  },
+  "settings: privacy policy": {
+   "ms": 82.4,
+   "min": 33.9,
+   "max": 99.3,
+   "longestFrame": 34.5,
+   "runs": 5
+  }
+ }
+}
