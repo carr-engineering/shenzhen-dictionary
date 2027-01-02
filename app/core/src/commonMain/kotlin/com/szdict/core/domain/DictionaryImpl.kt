@@ -1,5 +1,6 @@
 package com.szdict.core.domain
 
+import com.szdict.core.user.NewWord
 import com.szdict.core.user.UserWord
 import com.szdict.core.api.WordForms
 import com.szdict.core.api.WordSplitter
@@ -986,6 +987,12 @@ internal class DictionaryImpl(private val store: DictionaryStore, override val g
 
     override suspend fun hskLevels(): List<HskLevelInfo> = guard {
         store.hskCounts().entries.sortedBy { it.key }.map { (level, c) -> HskLevelInfo(level, c[0], c[1], c[2]) }.filter { it.wordCount > 0 || it.charCount > 0 }
+    }
+
+    override suspend fun hskByUse(level: Int): List<NewWord> = guard { store.hskByUse(level).map { NewWord(it, level) } }
+
+    override suspend fun commonWords(): List<NewWord> = guard {
+        store.mostUsed(COMMON_WORDS).filter { (simplified, word) -> word.level != null || isWordOfItsOwn(simplified) }.map { it.second }
     }
 
     override suspend fun hsk(levels: IntRange, script: Script): List<HskCard> = guard {

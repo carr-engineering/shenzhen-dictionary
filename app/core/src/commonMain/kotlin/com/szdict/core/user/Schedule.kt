@@ -9,9 +9,9 @@ enum class Grade(val rating: Int) { AGAIN(1), HARD(2), GOOD(3), EASY(4) }
 
 /**
  * When a flashcard comes back (CARD-020): FSRS-6 with its published default parameters and whole days. Only the first
- * answer of a day is given to it. [retention]: how likely a word is still to be known on the day it comes back.
+ * answer of a day is given to it. [retention]: how likely a word is still to be known on the day it comes back; [longest]: the most days until then, 0 for no limit.
  */
-class Schedule(private val retention: Double = 0.9) {
+class Schedule(private val retention: Double = 0.9, private val longest: Int = 0) {
     fun after(memory: Memory?, grade: Grade, today: Int): Memory {
         val stability: Double
         val difficulty: Double
@@ -26,7 +26,7 @@ class Schedule(private val retention: Double = 0.9) {
         val wrong = grade == Grade.AGAIN
         val kept = stability.coerceIn(MIN_STABILITY, MAX_DAYS.toDouble())
         return Memory(
-            kept, difficulty, due = today + if (wrong) 1 else days(kept), last = today, lastWrong = wrong,
+            kept, difficulty, due = today + if (wrong) 1 else days(kept).let { if (longest > 0) minOf(it, longest) else it }, last = today, lastWrong = wrong,
             // A miss counts once the word had been learned; the misses of its first days are part of learning it.
             misses = (memory?.misses ?: 0) + if (wrong && memory != null && !memory.lastWrong) 1 else 0,
         )

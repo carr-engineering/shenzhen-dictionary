@@ -255,6 +255,15 @@ interface Dictionary {
     /** Word cards of the levels in [levels] (1..7), ordered by level and reading. Includes bracketed levels. */
     suspend fun hsk(levels: IntRange, script: Script): List<HskCard>
 
+    /** The words of HSK [level] as flashcards take them (CARD-003): the most used first. */
+    suspend fun hskByUse(level: Int): List<com.szdict.core.user.NewWord> = emptyList()
+
+    /**
+     * The most used words, in HSK or not (CARD-003). The list they come from counts film subtitles, so it also has names,
+     * and pairs of words like 一个 and 看到: those are left out, and single characters unless HSK lists them as words.
+     */
+    suspend fun commonWords(): List<com.szdict.core.user.NewWord> = emptyList()
+
     /** Recognition characters of the levels in [levels], in storage order (HSK-098). */
     suspend fun hskChars(levels: IntRange, script: Script): List<HskCharCard>
 

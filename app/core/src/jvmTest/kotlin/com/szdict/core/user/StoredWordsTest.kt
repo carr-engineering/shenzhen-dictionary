@@ -70,4 +70,17 @@ class StoredWordsTest {
         assertEquals(setOf("裏", "裡", "里"), dict.userWords(li.memberIds).values.map { it.traditional }.toSet())
         assertTrue(li.wordIds.size == 2 && li.memberIds.containsAll(li.wordIds), "${li.wordIds} of ${li.memberIds}")
     }
+
+    /** CARD-003: what the flashcards offer, with the real count of use. */
+    @Test
+    fun newWordsAreTheMostUsedAndNoPairsOfWords() = real { dict ->
+        suspend fun texts(words: List<NewWord>) = words.map { it.entry }.let { ids -> dict.userWords(ids).let { found -> ids.map { found.getValue(it).simplified } } }
+        for (level in 1..7) assertTrue(dict.hskByUse(level).let { words -> words.size > 150 && words.all { it.level == level } && words.distinctBy { it.entry }.size == words.size }, "HSK $level")
+        val common = dict.commonWords()
+        val outside = texts(common.filter { it.level == null }.take(3000))
+        println("common words outside HSK: ${outside.take(60)}")
+        assertTrue(common.size > 15_000 && common.any { it.level == 7 }, "${common.size}")
+        for (w in listOf("一个", "不是", "看到", "这种", "黑体")) assertTrue(w !in outside, w)
+        for (w in listOf("今晚", "屋顶", "降落伞")) assertTrue(w in texts(common), w)
+    }
 }

@@ -39,7 +39,8 @@ data class FinishedChapter(val text: String, val mode: DictMode, val start: Int,
 /** A deck of flashcards (CARD-001). [settings] and [round] are written by the flashcards themselves. */
 data class Deck(val id: Long, val name: String, val position: Int, val settings: String = "", val round: String = "")
 
-enum class CardPlace(val stored: String) { IN_REVIEW("review"), PUT_ASIDE("aside"), REMOVED("removed") }
+/** [FROM_LIST]: in review as long as a list that feeds its deck has the word; taken out of it, the card rests with its memory (CARD-004). */
+enum class CardPlace(val stored: String) { IN_REVIEW("review"), FROM_LIST("list"), PUT_ASIDE("aside"), REMOVED("removed") }
 
 /** What the schedule knows of a card that has been answered (CARD-020); [due] and [last] are days since 1970. */
 data class Memory(val stability: Double, val difficulty: Double, val due: Int, val last: Int, val lastWrong: Boolean = false, val misses: Int = 0)

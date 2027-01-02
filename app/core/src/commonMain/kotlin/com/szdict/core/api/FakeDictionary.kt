@@ -309,6 +309,9 @@ class FakeDictionary(override val mode: DictMode = DictMode.MANDARIN) : Dictiona
         entries.filter { l in it.hsk }.sortedBy { it.joined }.map { HskCard(l * 100000L + it.id, l, listOf(it.id), card(it, script)) }
     }
 
+    override suspend fun hskByUse(level: Int) = entries.filter { level in it.hsk }.sortedWith(rank).map { com.szdict.core.user.NewWord(it.id, level) }
+    override suspend fun commonWords() = entries.filter { it.simp.length > 1 }.sortedWith(rank).map { com.szdict.core.user.NewWord(it.id, it.hsk.minOrNull()) }
+
     override suspend fun hskChars(levels: IntRange, script: Script) = levels.flatMap { l ->
         entries.filter { l in it.hsk && it.simp.length == 1 }.distinctBy { it.simp }
             .map { HskCharCard(head(it, script), l, false, card(it, script).copy(hskLevels = emptyList())) }

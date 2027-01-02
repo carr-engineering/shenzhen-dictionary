@@ -1,5 +1,6 @@
 package com.szdict.core.store
 
+import com.szdict.core.user.NewWord
 import com.szdict.core.user.UserWord
 import com.szdict.core.user.WordKey
 import com.szdict.core.api.CharacterInfo
@@ -772,6 +773,29 @@ internal class DictionaryStore private constructor(
             out.add(HskRow(it.getLong(0).toInt(), it.getLong(1).toInt(), it.getLong(2).toInt()))
         }
         out
+    }
+
+    /** The entries of HSK [level], the most used first; words the count does not know come last in the order of the syllabus. */
+    suspend fun hskByUse(level: Int): List<Int> = read { c ->
+        val out = LinkedHashSet<Int>()
+        if ("hsk_row" in tables) c.query(
+            "SELECT h.entry_id FROM hsk_row h JOIN entry e ON e.id = h.entry_id WHERE h.level = ? ORDER BY e.freq_rank, h.ord",
+            { it.bindLong(1, level.toLong()) },
+        ) { out += it.getLong(0).toInt() }
+        out.toList()
+    }
+
+    /** The [limit] most used entries with their simplified spelling: no names, and of several readings only the first. */
+    suspend fun mostUsed(limit: Int): List<Pair<String, NewWord>> {
+        val levels = hskEntryLevels()
+        return read { c ->
+            val out = ArrayList<Pair<String, NewWord>>()
+            c.query(
+                "SELECT id, simp FROM entry WHERE freq_rank <= ? AND flags & ${FLAG_PROPER or FLAG_UNIHAN or (15 shl 4)} = 0 ORDER BY freq_rank, id",
+                { it.bindLong(1, limit.toLong()) },
+            ) { val id = it.getLong(0).toInt(); out += it.getText(1) to NewWord(id, levels[id]) }
+            out
+        }
     }
 
     suspend fun hskCharRows(levels: IntRange): List<HskCharRow> = read { c ->
