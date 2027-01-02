@@ -17,12 +17,13 @@ interface PronunciationNet {
 enum class SoundPart { TONE, INITIAL, FINAL }
 
 /** The order is from good to bad. */
-enum class SoundState { RIGHT, WRONG, MISSING }
+/** How a part went, from good to bad. [BETTER]: could be better, a hint and no mistake (VOICE-104). */
+enum class SoundState { RIGHT, BETTER, WRONG, MISSING }
 
 /**
  * The verdict on one tone, consonant or vowel. [heard] and [want] are places in [Syllables]' lists, for a tone the tone minus one.
- * [chance]: that a teacher would call it a mistake. [weight]: the same in parts of the limit for a remark, so that 1 is the limit
- * for every kind.
+ * [chance]: that a teacher would call it a mistake. [weight]: the same in parts of the limit in `model.txt`, so that it
+ * means the same for every kind and for what was stored earlier (SET-046).
  */
 class PartVerdict(val state: SoundState, val heard: Int, val want: Int, val chance: Double = 0.0, val weight: Double = 0.0)
 
@@ -177,7 +178,7 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
     }
 
     /**
-     * Whether a part deserves a remark: a chance from the part itself, the other [parts] of the syllable and the [rest] of the text,
+     * Whether a part deserves a remark, and which: a chance from the part itself, the other [parts] of the syllable and the [rest] of the text,
      * because a doubtful sound alone is seldom a mistake (VOICE-104). [strict]: false where it is never called wrong.
      */
     private fun verdict(kind: SoundPart, parts: List<Heard?>, rest: Double, strict: Boolean = true): PartVerdict? {
@@ -194,8 +195,12 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
         check(features.size == judge.size - 2)
         val chance = 1 / (1 + exp(-features.foldIndexed(judge[1]) { i, sum, x -> sum + x * judge[i + 2] }))
         // A remark says what was heard instead, so there has to be something else.
-        val wrong = strict && chance > judge[0] && part.heard !in part.accepted
-        return PartVerdict(if (wrong) SoundState.WRONG else SoundState.RIGHT, part.heard, want, chance, chance / judge[0])
+        val state = when {
+            !strict || part.heard in part.accepted || chance <= HINT[kind.ordinal] -> SoundState.RIGHT
+            chance > MISTAKE[kind.ordinal] -> SoundState.WRONG
+            else -> SoundState.BETTER
+        }
+        return PartVerdict(state, part.heard, want, chance, chance / judge[0])
     }
 
     /** The stretch each syllable is played and drawn from: it starts at the pause in the voice before it, if there is one. */
@@ -241,6 +246,9 @@ class PronunciationScorer(private val net: PronunciationNet, file: (String) -> B
         private val INI = Syllables.INITIALS.size
         private val FIN = Syllables.FINALS.size
         private const val TONES = 5
+        // The two lines of VOICE-104 for the tone, the consonant and the vowel, measured by eval/levels.py of shenzhen-pronunciation.
+        private val HINT = doubleArrayOf(.2, .1, .1)
+        private val MISTAKE = doubleArrayOf(.4, .25, .25)
         // As in train/judge.py.
         private const val LOWEST = -12.0
         private const val HIGHEST = 8.0

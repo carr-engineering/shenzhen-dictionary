@@ -312,6 +312,7 @@ private fun ColumnScope.RightPage(round: CardRound, card: EntryCard) {
         }
         Word(round, card, meanings = true)
         if (round.toneNote.isNotEmpty()) Note(toneNote(round, card, strings))
+        round.hint?.let { Note(it) }
         ExampleLine(round)
     }) {
         val due = round.due

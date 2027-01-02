@@ -192,6 +192,21 @@ class PronunciationPagesTest {
         assertNull(PronunciationResult(listOf(good, good), FloatArray(0)).first())
         val silent = SyllableVerdict("qi1", missing, missing, missing, -1, -1)
         assertEquals(1, PronunciationResult(listOf(good, silent), FloatArray(0)).first())
+        // What could be better comes after a mistake and a syllable that was not said, and is said more softly.
+        val close = verdict("qi1", initial = SoundState.BETTER to "ch")
+        val tone = verdict("xing1", tone = SoundState.BETTER to 2)
+        fun of(vararg all: SyllableVerdict) = PronunciationResult(all.toList(), FloatArray(0))
+        assertEquals(listOf(1, 1, 0, null), listOf(of(close, mixup), of(close, silent), of(close, heavy), of(good, good)).map { it.first() })
+        assertEquals(data.finding(mixup), data.finding(close))
+        val pair = data.practiceText("星期", listOf("xing1", "qi1"))
+        fun title(vararg all: SyllableVerdict, at: Int?) = data.advice(PracticeTake(pair, of(*all), FloatArray(0), null), at, en)
+        assertEquals("qī sounded a little like chī", title(good, close, at = 1).title)
+        assertEquals("xīng sounded a little like the 2nd tone", title(tone, good, at = 0).title)
+        // A sentence tells it only when asked, and a flashcard counts as right.
+        assertNull(of(good, good, close, good, good).first())
+        assertEquals(1, of(good, close).first())
+        assertNull(of(good, close).first(hints = false))
+        assertTrue("Nothing was wrong" in title(good, close, at = null).text!!)
         for (language in UiLang.entries) {
             val strings = AppStrings(language)
             val text = data.practiceText("星期", listOf("xing1", "qi1"))
@@ -226,6 +241,8 @@ class PronunciationPagesTest {
         assertEquals(SoundState.RIGHT, read.syllable("xing1"))
         assertNull(read.cell("ma"))
         assertEquals(listOf(SoundPart.INITIAL to "q"), read.weakest())
+        val close = PracticeProgress.decode(progress.with(PronunciationResult(listOf(verdict("qi1", initial = SoundState.BETTER to "ch")), FloatArray(0))).encode())
+        assertEquals(SoundState.BETTER, close.cell("qi"))
         assertTrue(PracticeProgress.decode("rubbish :: a:").isEmpty)
         // One doubtful sound says nothing; the same one again and again is a habit, with or without a remark.
         val doubtful = PronunciationResult(listOf(verdict("xing1", doubt = .6)), FloatArray(0))

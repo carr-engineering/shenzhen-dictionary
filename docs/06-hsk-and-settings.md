@@ -592,8 +592,8 @@ meanwhile, so that it is seen as it will be (user decision 2026-12-30). The book
 accent and all text on them meet `GLB-086` wherever the sliders stand.
 
 `SET-046` `[MUST]` **Practice results** stay on the device: the last verdict on each syllable and the last eight on each sound and tone (`q`, `ü`,
-3rd tone). A sound or tone is something to keep working on once its last three to eight were doubtful on average: at 40% or more of the limit for a
-remark (`VOICE-104`). No recording and no text of a reading is kept.
+3rd tone). A sound or tone is something to keep working on once its last three to eight were doubtful on average: at a chance of a mistake
+(`VOICE-104`) of 16% or more for a tone and 8% for a consonant or vowel. No recording and no text of a reading is kept.
 
 `SET-031` `[MUST]` The reader has its own text size, set from its three dots with one letter per step and the chosen one filled in, on top of `text_size`.
 

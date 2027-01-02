@@ -83,6 +83,13 @@ class PronunciationTest {
     fun aDoubtfulSoundGetsNoRemark() {
         val doubtful = result("ch", .6f).syllables.single()
         assertEquals(SoundState.RIGHT, doubtful.state)
+        // Between the two lines it could be better, and the weight still counts from the limit of model.txt.
+        val states = (60..99).map { result("ch", it / 100f).syllables.single().initial!! }
+        assertEquals(listOf(SoundState.RIGHT, SoundState.BETTER, SoundState.WRONG), states.map { it.state }.distinct())
+        for (part in states) {
+            assertEquals(if (part.chance > .25) SoundState.WRONG else if (part.chance > .1) SoundState.BETTER else SoundState.RIGHT, part.state)
+            assertEquals(part.chance / .2, part.weight, 1e-9)
+        }
         assertTrue(doubtful.initial!!.chance > result("q", .99f).syllables.single().initial!!.chance)
         // The same sound counts for more where the rest of the text went wrong too.
         fun chance(vararg rest: Said) = result(Said(listOf("qi1"), "ch", sure = .9f), *rest).syllables[0].initial!!.chance

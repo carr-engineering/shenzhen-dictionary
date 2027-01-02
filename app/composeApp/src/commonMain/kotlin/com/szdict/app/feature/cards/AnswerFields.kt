@@ -78,6 +78,7 @@ import com.szdict.app.feature.entry.strokeStyle
 import com.szdict.app.feature.handwriting.HandwritingPlatform
 import com.szdict.app.feature.handwriting.HandwritingState
 import com.szdict.app.feature.handwriting.WritingPad
+import com.szdict.app.feature.pronunciation.advice
 import com.szdict.app.feature.pronunciation.Finding
 import com.szdict.app.feature.pronunciation.PracticeHolder
 import com.szdict.app.feature.pronunciation.PracticePhase
@@ -293,9 +294,9 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
     val phase = holder.phaseAt(where)
     val take = holder.takeAt(where, word.first)?.takeIf { it !== before && phase == PracticePhase.IDLE }
     val problem = holder.problemAt(where)?.takeIf { phase == PracticePhase.IDLE }
-    val clear = take != null && take.result.finished && take.result.first() == null
+    val clear = take != null && take.result.finished && take.result.first(hints = false) == null
     val done by rememberUpdatedState(onRight)
-    LaunchedEffect(take) { if (clear) done() else if (take != null) round.saidWrong(take) }
+    LaunchedEffect(take) { if (clear) { round.hint = take?.let { data.closeCall(it, strings) }; done() } else if (take != null) round.saidWrong(take) }
     val tip = round.tip
     val playing by session.playing.collectAsState()
     Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(if (low) 8.dp else 14.dp), Alignment.CenterHorizontally) {
@@ -327,6 +328,7 @@ internal fun SayWord(session: AppSession, where: Long, round: CardRound, card: E
                                 v.tone.state == SoundState.WRONG -> "Tone is off"
                                 v.initial?.state == SoundState.WRONG -> "Consonant is off"
                                 v.final.state == SoundState.WRONG -> "Vowel is off"
+                                v.state == SoundState.BETTER -> "Almost"
                                 else -> "Good"
                             },
                         ),
@@ -360,7 +362,7 @@ private fun PronunciationData.sayable(card: EntryCard, session: AppSession): Pai
 
 /** What to do differently, in words that do not name the tone or the sound that is asked for: the tips do that later. */
 private fun PronunciationData.hint(take: PracticeTake, strings: AppStrings): String {
-    val at = take.result.first() ?: return strings.text("Say it all in one go, a little slower.")
+    val at = take.result.first(hints = false) ?: return strings.text("Say it all in one go, a little slower.")
     val which = strings.text("Syllable {0}", at + 1)
     val what = when (val f = finding(take.result.syllables[at])) {
         is Finding.ToneOff -> when (f.heard) {
@@ -376,6 +378,10 @@ private fun PronunciationData.hint(take: PracticeTake, strings: AppStrings): Str
     }
     return "$which: ${strings.text(what)}"
 }
+
+/** What could be better in a word that counts as right; null when nothing could. */
+private fun PronunciationData.closeCall(take: PracticeTake, strings: AppStrings): String? =
+    take.result.first()?.takeIf { take.result.syllables[it].state == SoundState.BETTER }?.let { advice(take, it, strings).title }
 
 // ---------------------------------------------------------------- after a mistake
 

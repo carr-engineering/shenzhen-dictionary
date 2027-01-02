@@ -70,15 +70,17 @@ import com.szdict.recognition.pronunciation.SoundPart
 import com.szdict.recognition.pronunciation.SoundState
 import com.szdict.recognition.pronunciation.SyllableVerdict
 
-// Green and red of the tones and of the HSK cards, so that they fit every page colour. Never without a mark or words.
+// Green, brown and red of the tones and of the HSK cards, so that they fit every page colour. Never without a mark or words.
 internal fun DictionaryPalette.ink(state: SoundState): Color = when (state) {
     SoundState.RIGHT -> tones[2]
+    SoundState.BETTER -> tones[1]
     SoundState.WRONG -> tones[0]
     SoundState.MISSING -> muted
 }
 
 internal fun DictionaryPalette.wash(state: SoundState): Color = when (state) {
     SoundState.RIGHT -> hskTints[0]
+    SoundState.BETTER -> hskTints[6]
     SoundState.WRONG -> hskTints[5]
     SoundState.MISSING -> Color.Transparent
 }
@@ -93,6 +95,7 @@ internal fun partName(part: SoundPart): String = when (part) {
 /** How a part or a syllable went. */
 internal fun stateName(state: SoundState): String = when (state) {
     SoundState.RIGHT -> "Good"
+    SoundState.BETTER -> "Could be better"
     SoundState.WRONG -> "Work on it"
     SoundState.MISSING -> "Not said"
 }
@@ -116,7 +119,7 @@ internal fun toneInk(tone: Int): Color {
     return if (settings.toneColors) palette.tone(tone) else palette.fg
 }
 
-/** A check or a cross: the state without its colour. */
+/** A check, a wave or a cross: the state without its colour. */
 @Composable
 internal fun StateMark(state: SoundState, size: Dp = 16.dp, color: Color = LocalDictionaryPalette.current.ink(state)) {
     if (state == SoundState.MISSING) return
@@ -126,6 +129,7 @@ internal fun StateMark(state: SoundState, size: Dp = 16.dp, color: Color = Local
         val path = Path()
         when (state) {
             SoundState.RIGHT -> { path.moveTo(3 * u, 8.5f * u); path.lineTo(6.5f * u, 12 * u); path.lineTo(13 * u, 4.5f * u) }
+            SoundState.BETTER -> { path.moveTo(2.5f * u, 9.5f * u); path.cubicTo(5.5f * u, 3.5f * u, 10.5f * u, 12.5f * u, 13.5f * u, 6.5f * u) }
             else -> { path.moveTo(4 * u, 4 * u); path.lineTo(12 * u, 12 * u); path.moveTo(12 * u, 4 * u); path.lineTo(4 * u, 12 * u) }
         }
         drawPath(path, color, style = stroke)

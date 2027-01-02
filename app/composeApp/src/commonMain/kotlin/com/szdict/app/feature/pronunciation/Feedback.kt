@@ -24,11 +24,20 @@ sealed interface Finding {
     data class ToneOff(val want: Int, val heard: Int) : Finding
 }
 
-/** The syllable to talk about first: the surest mistake, else one that was not said, else a light word said heavily. Null when all is well. */
-internal fun PronunciationResult.first(): Int? =
-    syllables.indices.filter { syllables[it].state == SoundState.WRONG }.maxByOrNull { i -> syllables[i].parts.filter { it.state == SoundState.WRONG }.maxOf { it.chance } }
+/** A word, where every remark is shown; in a longer text what could be better is only told when asked (VOICE-104). */
+internal val PronunciationResult.short: Boolean get() = syllables.size < 5
+
+/**
+ * The syllable to talk about first: the surest mistake, else one that was not said, else with [hints] what could be better, else a
+ * light word said heavily. Null when there is none.
+ */
+internal fun PronunciationResult.first(hints: Boolean = short): Int? {
+    fun surest(state: SoundState) = syllables.indices.filter { syllables[it].state == state }.maxByOrNull { i -> syllables[i].parts.filter { it.state == state }.maxOf { it.chance } }
+    return surest(SoundState.WRONG)
         ?: syllables.indexOfFirst { it.missing }.takeIf { it >= 0 }
+        ?: (if (hints) surest(SoundState.BETTER) else null)
         ?: syllables.indexOfFirst { it.heavy }.takeIf { it >= 0 }
+}
 
 /** The part to talk about first: the surest mistake, else the tone of a word that should be light. */
 internal fun SyllableVerdict.worst(): SoundPart =
@@ -44,7 +53,7 @@ internal fun PronunciationData.finding(verdict: SyllableVerdict, kind: SoundPart
     return when (part.state) {
         SoundState.MISSING -> Finding.NotSaid
         SoundState.RIGHT -> if (verdict.heavy && kind == SoundPart.TONE) Finding.Heavy else Finding.Good
-        SoundState.WRONG -> if (kind == SoundPart.TONE) Finding.ToneOff(part.want + 1, part.heard + 1) else mixup(verdict, part, consonant = kind == SoundPart.INITIAL)
+        SoundState.BETTER, SoundState.WRONG -> if (kind == SoundPart.TONE) Finding.ToneOff(part.want + 1, part.heard + 1) else mixup(verdict, part, consonant = kind == SoundPart.INITIAL)
     }
 }
 

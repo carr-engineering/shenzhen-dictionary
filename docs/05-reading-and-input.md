@@ -1886,12 +1886,13 @@ are never called wrong for their tone. Said with a clear full tone they get a ti
 `VOICE-103` `[MUST]` A syllable is never judged alone, only in a word of two or more: alone, the scorer is not fair.
 
 `VOICE-104` `[MUST]` A syllable is judged on three things, and all three are always shown: its **consonant**, its **vowel** and its
-**tone**, each `Good` or `Work on it`; there is nothing in between. A syllable without a consonant has two. Under each character of a word stands `Good`, or the
-parts that were not; in a sentence of five syllables or more a mark. It talks about one syllable at a time, first the surest mistake, then one that was not
-said, then a light word said heavily; a tap on another shows that one. The headline names what was heard instead, the three parts of
+**tone**, each `Good`, `Could be better` or `Work on it` (user decision 2027-01-02: one line alone was too lenient). A syllable without a consonant has two. Under each
+character of a word stands `Good`, or the parts that were not; in a sentence of five syllables or more a mark. It talks about one syllable at a time, first the surest
+mistake, then one that was not said, then what could be better, then a light word said heavily; a tap on another shows that one. `Could be better` is a hint, no mistake:
+it says `qī sounded a little like chī`, a flashcard still counts as right (`CARD-015`), and a sentence of five syllables or more shows it only for a character that is tapped. The headline names what was heard instead, the three parts of
 that syllable follow, then how to make that sound or tone. A tap on a part is about that part. There are no scores. A clear reading is called clear, not perfect.
-A remark needs a **chance of a real mistake** above a limit (40% for tones, 20% for consonants and vowels) and another sound that was heard. The
-chance comes from how clearly the sound was heard, the other parts of its syllable and the rest of the text (`judge` in `model.txt`, learned by
+A remark needs another sound that was heard and a **chance of a real mistake** above a line: `Could be better` from 20% for tones and 10% for consonants and vowels,
+`Work on it` from 40% and 25%. The chance comes from how clearly the sound was heard, the other parts of its syllable and the rest of the text (`judge` in `model.txt`, learned by
 `train/judge.py` of the shenzhen-pronunciation repository): one doubtful sound alone is seldom a mistake, and native speakers have them too. Doubt
 that comes back counts towards practice only (`SET-046`).
 

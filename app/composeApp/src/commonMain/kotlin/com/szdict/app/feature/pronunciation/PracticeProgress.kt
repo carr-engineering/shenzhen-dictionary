@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 
 /**
  * How practice went (SET-046), kept as text in the settings: for each syllable (`qi1:g`) the last verdict, and for each sound
- * (`iq`, `fv`, `t3`) how doubtful it was the last few times, newest last, as in `iq:0172`: 5 is the limit for a remark. No
+ * (`iq`, `fv`, `t3`) how doubtful it was the last few times, newest last, as in `iq:0172`: 5 is the limit in `model.txt`. No
  * recording and no text is kept.
  */
 class PracticeProgress private constructor(private val marks: Map<String, String>) {
@@ -41,7 +41,7 @@ class PracticeProgress private constructor(private val marks: Map<String, String
         for (s in result.syllables) {
             if (s.missing) continue
             val sounds = Syllables.split(s.reading) ?: continue
-            if (!sounds.er) next[s.reading] = if (s.state == SoundState.RIGHT) "g" else "w"
+            if (!sounds.er) next[s.reading] = when (s.state) { SoundState.RIGHT -> "g"; SoundState.BETTER -> "b"; else -> "w" }
             // How light a little word was is no mistake, so it is no habit either.
             if (!s.heavy) note("t${sounds.tone}", s.tone)
             s.initial?.let { note("i${sounds.initialName}", it) }
@@ -53,11 +53,11 @@ class PracticeProgress private constructor(private val marks: Map<String, String
     fun encode(): String = marks.entries.joinToString(" ") { it.key + ":" + it.value }
 
     /** `u`: "not clear" in earlier versions, which was no mistake nine times out of ten. */
-    private fun state(letter: Char) = if (letter == 'w') SoundState.WRONG else SoundState.RIGHT
+    private fun state(letter: Char) = when (letter) { 'w' -> SoundState.WRONG; 'b' -> SoundState.BETTER; else -> SoundState.RIGHT }
 
     companion object {
         private const val SOUND_HISTORY = 8
-        /** The digit of the limit for a remark. */
+        /** The digit of a weight of 1. */
         private const val LIMIT = 5
         // On recordings of natives and of learners without the habit this names a sound in at most 2 cases of 100.
         private const val HEARINGS = 3

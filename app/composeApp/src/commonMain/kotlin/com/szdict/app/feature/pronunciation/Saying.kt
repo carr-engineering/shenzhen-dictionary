@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -216,14 +218,14 @@ internal fun SayTalk(say: Saying, room: Dp, modifier: Modifier = Modifier, first
 private fun SayParts(data: PronunciationData, verdict: SyllableVerdict, shown: SoundPart, onPick: (SoundPart) -> Unit) {
     val palette = LocalDictionaryPalette.current
     val strings = appStrings()
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(6.dp)) {
         for (part in verdict.said) {
             val state = verdict.part(part)!!.state
             val on = part == shown
             val letters = verdict.letters(part)
             val name = strings.text(partName(part)) + " " + letters + ", " + strings.text(stateName(state))
             Surface(
-                { onPick(part) }, Modifier.weight(1f).clearAndSetSemantics { contentDescription = name; role = Role.Button; selected = on; onClick(null) { onPick(part); true } },
+                { onPick(part) }, Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = name; role = Role.Button; selected = on; onClick(null) { onPick(part); true } },
                 shape = RoundedCornerShape(11.dp), color = if (state == SoundState.RIGHT) Color.Transparent else palette.wash(state), contentColor = palette.fg,
                 border = BorderStroke(if (on) 2.dp else 1.dp, if (on) palette.ink(state) else palette.border),
             ) {
@@ -235,7 +237,7 @@ private fun SayParts(data: PronunciationData, verdict: SyllableVerdict, shown: S
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                         StateMark(state, 14.dp)
-                        Text(strings.text(stateName(state)), color = palette.ink(state), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        Text(strings.text(stateName(state)), color = palette.ink(state), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                     }
                 }
             }
@@ -268,7 +270,9 @@ internal fun SayRibbon(say: Saying, modifier: Modifier = Modifier, low: Boolean 
                 val syllable = said[i].readings.first()
                 val ink = toneInk(syllable.toneNumber)
                 val on = verdict != null && take.picked == i
-                val name = said[i].text + ", " + marked(syllable) + if (verdict == null) "" else ", " + spokenState(verdict, strings)
+                // In a long text a hint waits until its character is tapped.
+                val quiet = !large && !on && verdict?.state == SoundState.BETTER
+                val name = said[i].text + ", " + marked(syllable) + if (verdict == null) "" else ", " + if (quiet) strings.text(stateName(SoundState.RIGHT)) else spokenState(verdict, strings)
                 val pick = { take?.pick(i); say.hearSyllable(syllable) }
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) palette.wash(verdict.state) else Color.Transparent).clickable(onClick = pick)
@@ -283,6 +287,7 @@ internal fun SayRibbon(say: Saying, modifier: Modifier = Modifier, low: Boolean 
                     // Good, or which parts were not. In a long sentence a mark: a tap tells the rest.
                     val notes = when {
                         verdict == null -> emptyList()
+                        quiet -> listOf(SoundState.RIGHT to stateName(SoundState.RIGHT))
                         verdict.missing || verdict.state == SoundState.RIGHT || !large -> listOf(verdict.state to stateName(verdict.state))
                         else -> verdict.said.map { verdict.part(it)!!.state to partName(it) }.filter { it.first != SoundState.RIGHT }
                     }
@@ -421,13 +426,15 @@ internal class Advice(val title: String, val text: String?)
 internal fun PronunciationData.advice(take: PracticeTake, index: Int?, strings: AppStrings, part: SoundPart? = null): Advice {
     val syllables = take.result.syllables
     val texts = texts(strings.lang)
-    if (index == null) return Advice(strings.text("That was clear"), strings.text("Every consonant, vowel and tone was good."))
+    if (index == null) return Advice(strings.text("That was clear"), strings.text(if (syllables.all { it.state == SoundState.RIGHT }) "Every consonant, vowel and tone was good." else "Nothing was wrong. Tap a character to see how it went."))
     val verdict = syllables[index]
     val said = marked(verdict.reading)
     // With noise around, the recording is to be doubted before the learner.
     val noisy = take.hint == com.szdict.recognition.pronunciation.PracticeRecording.Problem.NOISY
     fun tip(finding: Finding) = if (noisy) strings.text("It is noisy here. Try again closer to the microphone.") else texts.tip(finding)
-    return when (val finding = finding(verdict, part ?: verdict.worst())) {
+    val about = part ?: verdict.worst()
+    val hint = verdict.part(about)!!.state == SoundState.BETTER
+    return when (val finding = finding(verdict, about)) {
         Finding.Good -> Advice(
             when (part) {
                 null -> strings.text("{0} was clear", said)
@@ -445,10 +452,12 @@ internal fun PronunciationData.advice(take: PracticeTake, index: Int?, strings: 
         )
         Finding.Heavy -> Advice(strings.text("{0} can be lighter", said), texts.tip(finding))
         is Finding.Mixup -> Advice(
-            strings.text("We heard {0}, not {1}", finding.heardSyllable?.let(::marked) ?: finding.label(finding.heard, strings), if (finding.heardSyllable != null) said else finding.label(finding.want, strings)),
+            (if (finding.heardSyllable != null) marked(finding.heardSyllable) to said else finding.label(finding.heard, strings) to finding.label(finding.want, strings)).let { (heard, want) ->
+                if (hint) strings.text("{0} sounded a little like {1}", want, heard) else strings.text("We heard {0}, not {1}", heard, want)
+            },
             tip(finding),
         )
-        is Finding.ToneOff -> Advice(strings.text("{0} sounded like the {1}", said, strings.toneName(finding.heard)), tip(finding))
+        is Finding.ToneOff -> Advice(strings.text(if (hint) "{0} sounded a little like the {1}" else "{0} sounded like the {1}", said, strings.toneName(finding.heard)), tip(finding))
     }
 }
 

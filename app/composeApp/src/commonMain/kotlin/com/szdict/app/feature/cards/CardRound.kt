@@ -89,6 +89,8 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
     /** The syllables whose tone was another one. */
     var toneNote: List<Int> by mutableStateOf(emptyList())
         private set
+    /** What could be better in a word that was said right. */
+    var hint: String? by mutableStateOf(null)
     /** Turning the card: its back is seen. */
     var turned by mutableStateOf(false)
     /** The user cannot speak now: not asked again in this round. */
@@ -144,7 +146,7 @@ class CardRound(private val session: AppSession, private val desk: CardsDesk, va
 
     private fun enter() {
         loading?.cancel()
-        near = null; typed = ""; sound = ""; soundTries = 0; wrongSaid = 0; given = ""; givenMeaning = null; toneNote = emptyList(); turned = false
+        near = null; typed = ""; sound = ""; soundTries = 0; wrongSaid = 0; given = ""; givenMeaning = null; toneNote = emptyList(); hint = null; turned = false
         fix = null; fixed = emptySet(); skipped = emptySet(); answer = null; before = null; mayBeKnown = false; detail = null; example = null; others = emptyList(); words = emptyList()
         val card = card
         emptyBoxes()

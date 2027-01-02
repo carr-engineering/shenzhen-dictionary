@@ -146,7 +146,8 @@ four can be added. Every step can be skipped.
 
 `CARD-015` `[MUST]` Saying a word wrong is never a mistake: the app says what was off without naming the tone, and the next try counts. After three
 tries that were not right it shows the shape of each tone, after five also the pinyin and the recording; a word said only then comes back the next
-day. A single character is not judged alone; after a mistake it is said in a common word.
+day. A single character is not judged alone; after a mistake it is said in a common word. What only
+could be better (`VOICE-104`) counts as right, and the answer names it.
 
 `CARD-016` `[MUST]` Every way to answer says how many characters the word has, or none does: `Show the number of characters`, on by default. Off, the
 handwriting page starts with one box and adds the next. Words with letters in them, as T恤, always show their boxes.
