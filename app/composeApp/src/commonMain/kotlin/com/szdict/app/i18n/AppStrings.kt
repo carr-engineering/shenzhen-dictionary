@@ -261,6 +261,7 @@ private fun simplifiedChinese(): Map<String, String> = mapOf(
     "Quizlet gets the first {0} words, as many as can be copied at once." to "Quizlet 只会收到前 {0} 个词，一次最多只能复制这么多。",
     "Its words become flashcards" to "其中的词会成为抽认卡",
     "These words are in {0} already" to "这些词已经在“{0}”中",
+    "{0} more are in {1} already" to "另有 {0} 个词已经在“{1}”中",
     "The words could not be saved" to "无法保存词语",
     "Front" to "正面",
     "Card back" to "背面",

@@ -294,8 +294,8 @@ private fun TextAndMarks(lines: () -> TextLayoutResult?, compact: Boolean, text:
             val last = read.lineCount - 1
             if (read.hasVisualOverflow || read.getLineRight(last) > left) null else {
                 val middle = (read.getLineTop(last) + read.getLineBottom(last)) / 2
-                // A longer line above: what is drawn of the marks, 27 dp high, stays under it.
-                val above = if (last > 0 && read.getLineRight(last - 1) > left) read.getLineBottom(last - 1) + 13.5.dp.toPx() else 0f
+                // A longer line above: what is drawn of the marks, 27 dp high, stays 4 dp under it.
+                val above = if (last > 0 && read.getLineRight(last - 1) > left) read.getLineBottom(last - 1) + 17.5.dp.toPx() else 0f
                 (maxOf(middle, above) - corner.height / 2f).roundToInt()
             }
         }

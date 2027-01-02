@@ -233,6 +233,7 @@ private fun traditionalChinese(): Map<String, String> = mapOf(
     "Quizlet gets the first {0} words, as many as can be copied at once." to "Quizlet 只會收到前 {0} 個詞，一次最多只能複製這麼多。",
     "Its words become flashcards" to "其中的詞會成為抽認卡",
     "These words are in {0} already" to "這些詞已經在「{0}」中",
+    "{0} more are in {1} already" to "另有 {0} 個詞已經在「{1}」中",
     "The words could not be saved" to "無法儲存詞語",
     "Front" to "正面",
     "Card back" to "背面",

@@ -168,7 +168,11 @@ fun WordExportScreen(session: AppSession, file: String, onBack: () -> Unit) {
                         listName(l, strings), if (l.feedsFlashcards) strings.text("Its words become flashcards") else null, l.id in into, Role.Checkbox,
                     ) { on -> into = if (on) into + l.id else into - l.id }
                     NewListRow { name -> into = into + desk.create(name).id }
-                    if (!all.isNullOrEmpty() && count == 0 && study.complete) Hint(strings.text("These words are in {0} already", names(chosenLists)), Modifier.padding(top = 12.dp))
+                    val held = all?.count { study.entryOf(it) != null }?.minus(count) ?: 0
+                    if (held > 0 && study.complete) Hint(
+                        if (count == 0) strings.text("These words are in {0} already", names(chosenLists)) else strings.text("{0} more are in {1} already", grouped(held), names(chosenLists)),
+                        Modifier.padding(top = 12.dp),
+                    )
                 } else if (list != null) Preview(study, list, choice, names, Modifier.padding(top = 14.dp, bottom = 8.dp))
                 if (!inApp) when (choice.format) {
                     WordFormat.PLECO -> Unit

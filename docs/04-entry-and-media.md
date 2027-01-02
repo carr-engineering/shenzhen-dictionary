@@ -580,7 +580,7 @@ item 4, `HSK-041`). A single-character entry's outlined recognition badge appear
 badges. Cards in the HSK page's Characters list show the recognition badge alone.
 
 Where the card has the tick and the star (`KNOW-002`, `LIST-002`), they stand in its lower right corner: in the row of the HSK badge, or, on a
-card without one, beside the last line of the meaning if that line leaves them room. Otherwise they get a row of their own.
+card without one, beside the last line of the meaning if that line leaves them room, 4 dp under a longer line above it (user wish 2027-01-02). Otherwise they get a row of their own.
 
 `ENT-071` `[MUST]` Its content derivation (definition concatenation, redirect header suppression,
 embedded-variant stripping, note visibility) is the merge logic of `SRCH-082` and must be implemented
