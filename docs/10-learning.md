@@ -107,7 +107,8 @@ group, undo, and the next chapter.
 
 ## 5. Flashcards
 
-`CARD-001` `[MUST]` `Flashcards` is a destination on Android and iOS (`PROD-050`). Its page shows the deck's cards for today, one button, and the progress.
+`CARD-001` `[MUST]` `Flashcards` is a destination on Android and iOS (`PROD-050`). Its page shows the deck's cards for today, one button, and the progress. Its title and the
+button for the deck's settings are part of it and scroll away under the status bar (`GLB-071`).
 There is one main deck from the start. Flashcards never change marks, lists or points.
 
 `CARD-002` `[MUST]` **Sources.** Lists, each of which feeds one deck or none; the HSK levels after the user's; and the most used words they do not
