@@ -1,0 +1,280 @@
+package com.szdict.recognition.pronunciation
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
+
+/** The listening networks themselves (ARCH-215), native code on every platform; the numbers are described in `scorer.h`. */
+interface PronunciationNet {
+    fun add(bytes: ByteArray, shapes: IntArray, ear: Int, blocks: Int, tones: Int, judges: Int, prior: FloatArray)
+    fun score(audio: FloatArray, sounds: IntArray, counts: IntArray, wideTone: Int, wideSound: Int): FloatArray?
+    fun clear()
+}
+
+enum class SoundPart { TONE, INITIAL, FINAL }
+
+/** The order is from good to bad. */
+enum class SoundState { RIGHT, WRONG, MISSING }
+
+/**
+ * The verdict on one tone, consonant or vowel. [heard] and [want] are places in [Syllables]' lists, for a tone the tone minus one.
+ * [chance]: that a teacher would call it a mistake. [weight]: the same in parts of the limit for a remark, so that 1 is the limit
+ * for every kind.
+ */
+class PartVerdict(val state: SoundState, val heard: Int, val want: Int, val chance: Double = 0.0, val weight: Double = 0.0)
+
+/** [from] to [till]: the stretch to play and draw, in steps of 10 ms. */
+class SyllableVerdict(
+    val reading: String,
+    val tone: PartVerdict,
+    val initial: PartVerdict?,
+    val final: PartVerdict,
+    val start: Int,
+    val end: Int,
+    /** A little word that is always light, such as 的, was said with a full tone: worth a tip, no mistake (VOICE-108). */
+    val heavy: Boolean = false,
+) {
+    val parts: List<PartVerdict> = listOfNotNull(tone, initial, final)
+    val state: SoundState = parts.maxOf { it.state }
+    val missing: Boolean get() = state == SoundState.MISSING
+    var from: Int = 0
+        internal set
+    var till: Int = 0
+        internal set
+
+    fun part(kind: SoundPart): PartVerdict? = when (kind) {
+        SoundPart.TONE -> tone
+        SoundPart.INITIAL -> initial
+        SoundPart.FINAL -> final
+    }
+}
+
+/** What was heard in one recording of a text. [pitch] in Hz for every 10 ms, 0 where there is none. */
+class PronunciationResult(val syllables: List<SyllableVerdict>, val pitch: FloatArray) {
+    /** The text was read to its end. */
+    val finished: Boolean get() = !syllables.last().missing
+
+    /** Hardly anything was right: most likely something else was said (VOICE-109). Too little to tell in a short text. */
+    val otherText: Boolean
+        get() = syllables.size >= OTHER_TEXT_FROM && syllables.filter { !it.missing }.flatMap { it.parts }.let { said -> said.isNotEmpty() && said.sumOf { it.chance } / said.size > OTHER_TEXT }
+
+    private companion object {
+        const val OTHER_TEXT_FROM = 4
+        const val OTHER_TEXT = .3
+    }
+}
+
+/**
+ * Judges a recording against its text (VOICE-100): which tone, consonant and vowel was heard in every syllable. A port
+ * of `Scorer.java` and `Curves.java` of the shenzhen-pronunciation repository, which has the training and the measurements.
+ */
+class PronunciationScorer(private val net: PronunciationNet, file: (String) -> ByteArray) {
+    /** When a part deserves a remark (`train/judge.py`): the limit, the start of the sum and its weights. */
+    private val judges = arrayOfNulls<DoubleArray>(3)
+    /** How much it counts that another sound was heard: expected, heard. */
+    private val table = arrayOfNulls<Array<DoubleArray>>(3)
+    private var wideTone = 0
+    private var wideSound = 0
+
+    init {
+        net.clear()
+        val lines = file("model.txt").decodeToString().split('\n')
+        lines.forEachIndexed { i, line ->
+            val f = line.split(' ')
+            when (f[0]) {
+                "wide" -> { wideTone = f[1].toInt(); wideSound = f[2].toInt() }
+                "judge" -> judges[f[1].toInt()] = DoubleArray(f.size - 2) { f[it + 2].toDouble() }
+                "table" -> {
+                    val size = f[2].toInt()
+                    table[f[1].toInt()] = Array(size) { row -> DoubleArray(size) { f[3 + row * size + it].toDouble() } }
+                }
+                "net" -> {
+                    val shapes = lines[i + 1].trim().split(' ').map { it.toInt() }.toIntArray()
+                    val prior = lines[i + 2].trim().split(' ').map { it.toFloat() }.toFloatArray()
+                    net.add(file(f[1] + ".bin"), shapes, f[2].toInt(), f[3].toInt(), f[4].toInt(), f[5].toInt(), prior)
+                }
+            }
+        }
+    }
+
+    /**
+     * [readings]: the accepted syllables of each character, the likeliest first. Null if the recording is too short.
+     * [audio] is 16 kHz mono.
+     */
+    fun score(audio: FloatArray, readings: List<List<String>>): PronunciationResult? {
+        val accepted = readings.map { all -> all.map { requireNotNull(Syllables.split(it)) { "not a syllable: $it" } } }
+        if (accepted.isEmpty()) return null
+        val counts = IntArray(accepted.size)
+        val sounds = ArrayList<Int>()
+        accepted.forEachIndexed { i, all ->
+            val s = all.first()
+            val before = sounds.size
+            if (s.initial >= 0) sounds += 1 + s.initial
+            sounds += 1 + INI + s.final
+            if (s.er) sounds += 1 + INI + FIN
+            counts[i] = sounds.size - before
+        }
+        val raw = net.score(audio, sounds.toIntArray(), counts, wideTone, wideSound) ?: return null
+        return verdicts(raw, readings, accepted)
+    }
+
+    internal fun verdicts(raw: FloatArray, readings: List<List<String>>, accepted: List<List<Sounds>>): PronunciationResult {
+        val frames = raw[0].toInt()
+        val heard = accepted.mapIndexed { i, all ->
+            val at = 1 + frames + i * ROW
+            if (raw[at] < 0) null else listOf(
+                heard(raw, at + 4 + INI + FIN, TONES, all.map { it.tone - 1 }, SoundPart.TONE),
+                if (all.first().initial >= 0) heard(raw, at + 4, INI, all.map { it.initial }, SoundPart.INITIAL) else null,
+                heard(raw, at + 4 + INI, FIN, all.map { it.final }, SoundPart.FINAL),
+            )
+        }
+        val low = heard.sumOf { parts -> parts.orEmpty().sumOf { it?.low ?: 0.0 } }
+        val count = heard.sumOf { parts -> parts.orEmpty().count { it != null } }
+        val syllables = accepted.mapIndexed { i, all ->
+            val at = 1 + frames + i * ROW
+            val first = all.first()
+            val parts = heard[i]
+            if (parts == null) {
+                fun missing(want: Int) = PartVerdict(SoundState.MISSING, want, want)
+                SyllableVerdict(readings[i].first(), missing(first.tone - 1), if (first.initial >= 0) missing(first.initial) else null, missing(first.final), -1, -1)
+            } else {
+                val rest = (low - parts.sumOf { it?.low ?: 0.0 }) / (count - parts.count { it != null } + CALM)
+                // No teacher minds how 的 is said.
+                val light = all.all { it.tone == 5 }
+                val tone = verdict(SoundPart.TONE, parts, rest, !light)!!
+                SyllableVerdict(
+                    readings[i].first(), tone, verdict(SoundPart.INITIAL, parts, rest), verdict(SoundPart.FINAL, parts, rest)!!,
+                    start = raw[at].toInt(), end = raw[at + 1].toInt(), heavy = light && tone.weight > 1 && tone.heard != tone.want,
+                )
+            }
+        }
+        return PronunciationResult(syllables, raw.copyOfRange(1, 1 + frames)).also(::stretches)
+    }
+
+    /** One part before it is judged. [margin]: how far what was asked for is ahead of everything else. */
+    private class Heard(val margin: Double, val heard: Int, val accepted: List<Int>) {
+        val low: Double get() = margin.coerceIn(LOWEST, 0.0)
+    }
+
+    private fun heard(raw: FloatArray, at: Int, count: Int, accepted: List<Int>, kind: SoundPart): Heard {
+        val counts = table[kind.ordinal]?.get(accepted.first())
+        var top = -1e9
+        var heard = 0
+        for (i in 0 until count) {
+            top = max(top, raw[at + i].toDouble())
+            if (raw[at + i] > raw[at + heard]) heard = i
+        }
+        var yes = 0.0
+        var no = 0.0
+        for (i in 0 until count) {
+            val much = exp(raw[at + i] - top + (counts?.get(i) ?: 0.0))
+            if (i in accepted) yes += much else no += much
+        }
+        return Heard(ln(yes + 1e-300) - ln(no + 1e-300), heard, accepted)
+    }
+
+    /**
+     * Whether a part deserves a remark: a chance from the part itself, the other [parts] of the syllable and the [rest] of the text,
+     * because a doubtful sound alone is seldom a mistake (VOICE-104). [strict]: false where it is never called wrong.
+     */
+    private fun verdict(kind: SoundPart, parts: List<Heard?>, rest: Double, strict: Boolean = true): PartVerdict? {
+        val part = parts[kind.ordinal] ?: return null
+        val judge = requireNotNull(judges[kind.ordinal]) { "model.txt has no judge for $kind" }
+        val m = part.margin.coerceIn(LOWEST, HIGHEST)
+        val want = part.accepted.first()
+        val features = buildList {
+            add(m); add(min(m, 0.0)); add(min(m + 4, 0.0))
+            for (other in SoundPart.entries) if (other != kind) add(parts[other.ordinal]?.low ?: 0.0)
+            add(rest)
+            if (kind == SoundPart.TONE) for (tone in 0 until TONES) add(if (tone == want) 1.0 else 0.0)
+        }
+        check(features.size == judge.size - 2)
+        val chance = 1 / (1 + exp(-features.foldIndexed(judge[1]) { i, sum, x -> sum + x * judge[i + 2] }))
+        // A remark says what was heard instead, so there has to be something else.
+        val wrong = strict && chance > judge[0] && part.heard !in part.accepted
+        return PartVerdict(if (wrong) SoundState.WRONG else SoundState.RIGHT, part.heard, want, chance, chance / judge[0])
+    }
+
+    /** The stretch each syllable is played and drawn from: it starts at the pause in the voice before it, if there is one. */
+    private fun stretches(r: PronunciationResult) {
+        val s = r.syllables.filter { !it.missing }
+        val hz = r.pitch
+        val steps = hz.size
+        fun voiced(t: Int) = hz[t] > 0
+        s.forEachIndexed { i, syllable ->
+            var a = max(0, 2 * syllable.start - 2)
+            if (i == 0) {
+                while (a > 0 && a - 1 < steps && voiced(a - 1)) a--
+            } else {
+                val first = 2 * s[i - 1].end
+                var t = min(steps - 1, 2 * syllable.start + 10)
+                while (t > first) {
+                    if (!voiced(t)) {
+                        var back = t
+                        while (back < steps && !voiced(back)) back++
+                        while (t > first && !voiced(t - 1)) t--
+                        if (back <= 2 * syllable.end + 8) { a = max(t, 2 * syllable.start - 14); break }
+                    }
+                    t--
+                }
+            }
+            syllable.from = a
+        }
+        s.forEachIndexed { i, syllable ->
+            val a = syllable.from
+            val limit = if (i + 1 < s.size) s[i + 1].from else steps
+            var e = a
+            var gap = 0
+            var t = a
+            while (t < limit && (gap < 14 || t < 2 * syllable.end + 6)) {
+                if (voiced(t)) { e = t + 1; gap = 0 } else if (e > a) gap++
+                t++
+            }
+            syllable.till = min(steps, max(e, a + 6))
+        }
+    }
+
+    companion object {
+        private val INI = Syllables.INITIALS.size
+        private val FIN = Syllables.FINALS.size
+        private const val TONES = 5
+        // As in train/judge.py.
+        private const val LOWEST = -12.0
+        private const val HIGHEST = 8.0
+        private const val CALM = 6
+        private val ROW = 4 + INI + FIN + TONES
+    }
+}
+
+/** A point of a pitch line: [x] from 0 to 1 within the syllable, [level] from 1 (low) to 5 (high) on the speaker's own scale. */
+class PitchPoint(val x: Float, val level: Float)
+
+/** The lines of the voice in syllable [index]: one for each unbroken stretch of pitch, none if it was not said or only whispered. */
+fun PronunciationResult.pitchLines(index: Int): List<List<PitchPoint>> {
+    val syllable = syllables[index]
+    val heights = pitch.filter { it > 0 }.sorted()
+    if (heights.isEmpty() || syllable.missing) return emptyList()
+    val low = log2(heights[(heights.size * .05).toInt()].toDouble())
+    val high = log2(heights[((heights.size - 1) * .95).toInt()].toDouble())
+    val middle = (low + high) / 2
+    val half = max((high - low) / 2, 0.33)
+    fun semitones(a: Float, b: Float) = abs(12 * log2(a.toDouble() / b))
+    val runs = ArrayList<IntRange>()
+    for (i in syllable.from until min(syllable.till, pitch.size)) if (pitch[i] > 0) {
+        val last = runs.lastOrNull()
+        if (last != null && last.last == i - 1 && semitones(pitch[i], pitch[i - 1]) < 4) runs[runs.lastIndex] = last.first..i else runs += i..i
+    }
+    val longest = runs.maxByOrNull { it.last - it.first } ?: return emptyList()
+    fun centre(r: IntRange) = pitch[(r.first + r.last + 1) / 2]
+    runs.removeAll { it != longest && !(it.last - it.first >= 3 && semitones(centre(it), centre(longest)) < 7) }
+    val from = runs.first().first
+    val till = max(from + 1, runs.last().last)
+    return runs.map { run ->
+        run.map { i ->
+            PitchPoint((i - from).toFloat() / (till - from), (3 + (log2(pitch[i].toDouble()) - middle) / half * 2).coerceIn(.75, 5.35).toFloat())
+        }
+    }
+}

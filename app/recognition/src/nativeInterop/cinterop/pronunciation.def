@@ -1,0 +1,5 @@
+# The pronunciation scorer (src/nativeInterop/pronunciation); build.gradle.kts compiles it and puts it into the klib.
+language = C
+headers = scorer.h
+headerFilter = scorer.h
+linkerOpts = -lc++

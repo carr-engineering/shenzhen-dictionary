@@ -1,3 +1,4 @@
+import org.gradle.kotlin.dsl.support.serviceOf
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,6 +11,25 @@ val onnxRuntimeFramework = file("ios-frameworks/onnxruntime.xcframework")
 // The reduced Android runtime (ci/onnxruntime.lock, tools/fetch_ort_android.sh): the same Java API
 // with only the kernels of the shipped models. Without it, the full upstream AAR.
 val reducedOnnxRuntime = file("libs/onnxruntime-android.aar")
+
+/** Compiles the pronunciation scorer for one iOS target (ARCH-215). Android builds the same sources in `:core-native`. */
+fun pronunciationLibrary(target: String, simulator: Boolean) = tasks.register("pronunciation${target.replaceFirstChar { it.uppercase() }}") {
+    val sources = file("src/nativeInterop/pronunciation")
+    val output = layout.buildDirectory.dir("pronunciation/$target")
+    inputs.files(sources.resolve("scorer.cpp"), sources.resolve("scorer.h"))
+    outputs.dir(output)
+    val processes = serviceOf<ExecOperations>()
+    doLast {
+        val dir = output.get().asFile
+        processes.exec {
+            commandLine(
+                "xcrun", "--sdk", if (simulator) "iphonesimulator" else "iphoneos", "clang++", "-c", "-O3", "-ffast-math", "-std=c++17", "-fvisibility=hidden",
+                "-target", "arm64-apple-ios16.0" + if (simulator) "-simulator" else "", sources.resolve("scorer.cpp").path, "-o", dir.resolve("scorer.o").path,
+            )
+        }
+        processes.exec { commandLine("xcrun", "libtool", "-static", "-o", dir.resolve("libpronunciation.a").path, dir.resolve("scorer.o").path) }
+    }
+}
 
 // On-device text recognition (OCR with per-character alternatives) and handwriting recognition.
 // commonMain holds the platform-neutral contract plus all geometry, image preparation and decoding;
@@ -63,6 +83,14 @@ kotlin {
             definitionFile.set(file("src/nativeInterop/cinterop/ort.def"))
             packageName("com.szdict.recognition.ort")
             compilerOpts("-F${onnxRuntimeSlice.absolutePath}")
+        }
+        val scorer = pronunciationLibrary(target.name, simulator = slice.endsWith("simulator"))
+        target.compilations.getByName("main").cinterops.create("pronunciation") {
+            definitionFile.set(file("src/nativeInterop/cinterop/pronunciation.def"))
+            packageName("com.szdict.recognition.scorer")
+            includeDirs(file("src/nativeInterop/pronunciation"))
+            extraOpts("-libraryPath", layout.buildDirectory.dir("pronunciation/${target.name}").get().asFile.absolutePath, "-staticLibrary", "libpronunciation.a")
+            tasks.named(interopProcessingTaskName).configure { inputs.files(scorer) }
         }
         target.binaries.all { linkerOpts("-F${frameworks.absolutePath}", "-F${onnxRuntimeSlice.absolutePath}") }
     }
@@ -151,3 +179,6 @@ tasks.register<Exec>("fetchModels") {
     description = "Restores the large model binaries (and the TFLite Web runtime of the browser build) that are not in git."
     commandLine("sh", file("tools/fetch_models.sh").absolutePath)
 }
+
+// PronunciationReferenceTest loads the scorer built for this computer from the folder with the recordings to compare.
+System.getenv("PRONUNCIATION_CHECK")?.let { folder -> tasks.withType<Test>().configureEach { systemProperty("java.library.path", folder) } }
