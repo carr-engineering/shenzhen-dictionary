@@ -274,10 +274,10 @@ expressible as `Loading(previous)`.
 ### 6. Navigation
 
 `ARCH-050` `[REC]` Primary destinations: a simple enum-driven switch, not a heavyweight navigation graph
-— four on Android and iOS (`Search`, `OCR`, `Voice`, `Reading`) and four on Web (`Search`,
+— five on Android and iOS (`Search`, `OCR`, `Subtitles`, `Reading`, `Flashcards`) and four on Web (`Search`,
 `OCR`, `Reading`, `Settings`) per `PROD-050`, each holding state that must survive switching. The enum is
 per platform build, so Web contains no Voice case (`ARCH-014`). **Settings is not a destination** on Android and iOS: it is a full-screen route pushed over
-Search from its card (`SET-005`) and popped like an entry-detail route. So are HSK, Radicals and Pronunciation (`SRCH-116`).
+Search from its card (`SET-005`) and popped like an entry-detail route. So are HSK, Radicals, Saved, History and Pronunciation (`SRCH-116`).
 
 `ARCH-051` `[REC]` Detail presentation follows the single list-detail rule `GLB-125` (two-pane at
 expanded width, single pane below); no other width threshold is defined here.
@@ -414,6 +414,7 @@ per platform, injected at the app layer:
 | `Clipboard` (text read/write, image read; focus-gated) | ClipboardManager (image as a content URI in `ClipData`) | UIPasteboard (`UIPasteControl` for the paste action, so no paste alert) | Async Clipboard API; images from the `paste` event's `clipboardData.files` or `clipboard.read()` |
 | `Translator` (hand-off, `MED-030`…) | `ACTION_PROCESS_TEXT` to Google Translate; web URL if not installed | Translation framework sheet (`.translationPresentation`); Google Translate web URL only when the language pair is unsupported | new tab to Google Translate |
 | `SettingsStore` | DataStore | UserDefaults | IndexedDB / localStorage |
+| The user's own data (`USER-001`) | `user.db`, SQLite | `user.db`, SQLite | IndexedDB, the search history only |
 | `DatasetLocator` | install-time asset pack / APK assets | app bundle | OPFS (`ARCH-145`) |
 | `VoiceModelPack` (state, request, progress, path — `VOICE-095`) | Play: on-demand asset pack via `AssetPackManager`; direct APK: always present | Speech `AssetInventory`, locale-specific system models | absent |
 
@@ -643,6 +644,9 @@ config, toggle buttons such as `show_pronunciation`) reaches every consumer.
 (`SRCH-140`).
 
 `ARCH-113` `[MUST]` Per-mode keys (script, last query) are namespaced by mode (`SET-011`, `SET-013`).
+
+`ARCH-114` `[MUST]` What the user made (history, lists, marks, reading points, flashcards) is not a setting. It has its own port and its own
+file, read once at the start and kept in memory; every change is one transaction. Its rules are in [10 — Learning](10-learning.md) (`USER-001`…).
 
 ---
 

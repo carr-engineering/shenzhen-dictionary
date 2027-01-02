@@ -127,12 +127,12 @@ that Web changesets stay small (`DATA-216`): a surviving entry keeps its id, a n
 unused id above the previous maximum, and a removed entry's id is left as a gap, not reused. Gaps are
 compacted (ids reassigned densely from 0) only in a **rebase** release, which the Web changeset
 manifest marks as full-download-only. Ids are therefore **not guaranteed** stable across dataset
-versions; anything persisted or linked across versions (widget deep links, routes, future bookmarks)
+versions; anything persisted or linked across versions (widget deep links, routes, the user's own data, `USER-004`)
 must key on the natural key instead (`DATA-014`, `DATA-212`).
 
 `DATA-014` `[MUST]` The dataset also exposes a **stable natural key** per entry: a truncated hash of
-`traditional + " " + simplified + " " + reading_canonical`, so external references (widgets, future
-bookmarks, deep links) survive a dataset upgrade. Lookup by natural key must be indexed.
+`traditional + " " + simplified + " " + reading_canonical`, so external references (widgets, deep
+links, the user's lists, marks and flashcards) survive a dataset upgrade. Lookup by natural key must be indexed.
 
 #### 2.2 Sense
 
@@ -1230,8 +1230,8 @@ app's data generation (`GLB-044`), invalidating every in-flight request and cach
 dataset also invalidates every passage id and entry id.
 
 `DATA-212` `[MUST]` Anything the app persists or links across dataset versions uses the natural key
-(`DATA-014`), never `entry_id`. This applies to widget deep links, routes (`GLB-110`) and any future
-bookmark feature.
+(`DATA-014`), never `entry_id`. This applies to widget deep links, routes (`GLB-110`) and the
+user's own data, which also keeps the word's text, by which it is found again after a correction (`USER-004`).
 
 `DATA-213` `[SHOULD]` On mobile, datasets are shipped as whole files inside the app update; no delta
 format is used there. Deltas exist only for the Web offline dataset (`DATA-216`), where the transfer

@@ -563,7 +563,7 @@ how much of the text the words up to the level make up.
 
 `TXT-142` `[MUST]` **List.** The most used words first, with how often each is used and its level; filtered by level and by
 number of uses. Splitting the text gives the written word only. A word with one reading shows it with all its meanings; one with several shows all
-readings and `3 possible readings`, which opens them in place. Its level is that of the easiest reading. The app never picks one for the user. A
+readings and `3 possible readings`, which opens them in place. Its level is that of the easiest reading. A word that is not in HSK says so, also when all its characters are. The app never picks one for the user. A
 reading opens its entry.
 
 `TXT-143` `[MUST]` **Chapter.** The button at the top names the part that is shown. Its sheet lists the whole book and every

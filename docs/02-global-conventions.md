@@ -622,6 +622,7 @@ dictionary mode as a path segment: `zh` (Mandarin) or `yue` (Cantonese).
 | `/{mode}/grammar/{slug}-{id}` | HSK, the grammar of the lesson's level (or the lessons outside HSK), with that lesson pushed (`GLB-117`), its words in that mode. On Web, also the indexable lesson page | all |
 | `/{mode}/hsk`, `/{mode}/hsk/{level}`, `/{mode}/hsk/more` | HSK, optionally at level 1–7 or at the grammar lessons outside HSK (`HSK-104`), in that mode | all |
 | `/{mode}/radicals`, `/{mode}/radicals/{number}` | The radicals (`RAD-001`), optionally with the characters of radical 1–214 (`RAD-010`), in that mode. On Web these have no static page: the address is the app itself | all |
+| `/{mode}/history` | The search history (`HIST-001`), in that mode; on Web the address is the app itself, and it never names a search | all |
 | `/` | Search, empty state, in the persisted mode | all |
 | `/reading` | Reading (empty draft) | all |
 | `/ocr` | OCR destination in its initial input state (`CAM-006`; camera feed with the pick-image button at every width, `CAM-130`…`CAM-135`) | all |

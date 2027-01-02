@@ -463,7 +463,7 @@ private fun StudyWordRow(session: AppSession, study: BookStudy, word: StudyWord,
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("${grouped(word.count)}×", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = palette.fg)
-                Hint(levelName(strings, word.level))
+                Hint(levelName(strings, word.own ?: 8))
             }
             // A spelling with several readings has a tick for each of them, where they are listed.
             if (session.desk.keepsLearning) readings.singleOrNull()?.marked?.let { KnownTick(session, it) }
