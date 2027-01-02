@@ -76,6 +76,7 @@ export function plan(ini, fin, clip) {
   if (I) {
     const shut = I.shut ?? I.go, before = open - 90, early = p => I.at === "lips" || I.shut === "m" ? { ...POSES[p], tongue: POSES[first].tongue, under: POSES[first].under, round: POSES[first].round * .6 } : { ...POSES[p], round: Math.max(POSES[p].round, POSES[first].round * .7) };
     keys.push([before, early(shut)], [open, early(shut)]);
+    if (I.voice) keys.push([v - 25, early(shut)]);          // m, n, l: closed for as long as the sound hums
     if (I.go && v - open > 45) keys.push([open + 25, early(I.go)], [v - 15, early(I.go)]);
     else if (I.air === "puff" && v - open > 45) keys.push([v - 10, blend(early(shut), POSES[first], .75)]);
   } else keys.push([open - 70, blend(POSES.rest, POSES[first], .8)]);
@@ -169,8 +170,8 @@ function gust([x, y], length, dir, spread) {
   return pts;
 }
 /** The air as lines: { d, w, o, inside }. A puff bursts out and curls away, a hiss streams, and m, n, ng go through the nose. */
-export function breath(p) {
-  const out = [], flow = (way, t, o) => { for (let i = 0; i < 9; i++) { const s = ((t + i / 9) % 1 + 1) % 1; out.push({ d: piece(way, s - .035, s + .02), w: 4.500, o: n(o * Math.min(1, s * 6, (1 - s) * 8)), inside: true, nose: way === NOSE }); } };
+export function breath(p, nose = NOSE) {
+  const out = [], flow = (way, t, o) => { for (let i = 0; i < 9; i++) { const s = ((t + i / 9) % 1 + 1) % 1; out.push({ d: piece(way, s - .035, s + .02), w: 4.500, o: n(o * Math.min(1, s * 6, (1 - s) * 8)), inside: true, nose: way === nose }); } };
   if (p.air) {
     const { t, left, kind } = p.air, m = shapes(p).mouth, from = [m[0] - 9, m[1]], puff = kind === "puff", k = Math.max(0, left);
     if (t < 1.1) flow(wayOut(p), p.ms / (puff ? 260 : 420), .95 * k);
@@ -178,7 +179,7 @@ export function breath(p) {
     const lines = puff ? [[96, -1, 20, 7], [112, 0, 0, 7.500], [90, 1, 22, 7]] : [[44, -.0, 0, 4], [54, 0, 0, 4], [42, 0, 0, 4]];
     lines.forEach(([len, dir, spread, w], i) => { const line = puff ? gust([from[0], from[1] + (i - 1) * 6], len, dir, spread) : Array.from({ length: 12 }, (_, j) => [from[0] - len * j / 11, from[1] + (i - 1) * (5 + j * .5) + Math.sin(j * .9 - p.ms / 38 + i) * 1.800]); out.push({ d: piece(line, tail, head), w, o: n(Math.min(1, k * 1.300)) }); });
   }
-  if (p.voiced && p.velum > .4) flow(NOSE, p.ms / 520, Math.min(1, (p.velum - .4) * 3));
+  if (p.voiced && p.velum > .4) flow(nose, p.ms / 520, Math.min(1, (p.velum - .4) * 3));
   return out.filter(q => q.d && q.o > 0);
 }
 
