@@ -34,15 +34,19 @@ kotlin {
         // Shared JVM-family actuals (SQLite driver, inflate, Unicode normalisation, file access) for both targets.
         jvmMain {
             kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            kotlin.srcDir("src/jvmAndNativeMain/kotlin")
             dependencies { implementation("androidx.sqlite:sqlite-bundled:2.7.1") }
         }
         androidMain {
             kotlin.srcDir("src/jvmAndAndroidMain/kotlin")
+            kotlin.srcDir("src/jvmAndNativeMain/kotlin")
             dependencies {
                 implementation("androidx.sqlite:sqlite-bundled:2.7.1")
                 implementation(project(":core-native"))
             }
         }
+        // The user's own data in a database file (USER-001); the Web keeps its part in the browser's database.
+        iosMain { kotlin.srcDir("src/jvmAndNativeMain/kotlin") }
         iosMain.dependencies { implementation("androidx.sqlite:sqlite-bundled:2.7.1") }
         wasmJsMain.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-browser:0.5.0")
